@@ -200,7 +200,8 @@ export function createChain(env: BuildEnv, input: ChainInput): SpecChain {
   const { find, taken } = world(env)
   const chain = newChain(nextSpecChainId(env.projectHome), input, find, taken, now(env))
   for (const spec of chain.specs) refuseElsewhere(env.ownership, { spec })
-  return saveChain(env, chain)
+  // The one that a plan begins with may be under way already: then so is the plan.
+  return saveChain(env, adoptChain(chain, chainRecords(env, chain).map(entry => entry.member), now(env)) ?? chain)
 }
 
 export function updateChain(env: BuildEnv, id: string, input: ChainInput): SpecChain {
@@ -260,16 +261,14 @@ export function holdChainByPerson(env: BuildEnv, id: string): SpecChain {
 
 /**
  * The person gives the chain up: every Spec of it not closed is discarded (their work stays on its branch) and the
- * chain is forgotten, so nothing of it is left on the rails. Refused while one of its Specs is being built: stop it first.
+ * chain is forgotten, so nothing of it is left on the rails. The one that is being built stops first (`stop`), as when it is given up by itself.
  */
-export function discardChain(author: ChangeAuthor, env: BuildEnv, id: string): { chain: SpecChain; changes: SpecChange[] } {
+export function discardChain(author: ChangeAuthor, env: BuildEnv, id: string, stop: (spec: number) => void): { chain: SpecChain; changes: SpecChange[] } {
   const chain = chainToChange(env, id)
-  const entries = chainRecords(env, chain)
-  const building = entries.filter(entry => entry.record.state === 'building').map(entry => entry.record.id)
-  if (building.length) throw new SpecChainError('invalid-state', `Spec ${building.map(specId => `#${specId}`).join(', ')} of this chain is being built: stop it before discarding the chain.`)
-  const given = entries.filter(entry => entry.record.state !== 'closed' && entry.record.state !== 'discarded')
+  const given = chainRecords(env, chain).filter(({ record: { state } }) => state !== 'closed' && state !== 'discarded')
   // All of them or none: one that another computer has is seen before the first is written.
   for (const { record } of given) refuseElsewhere(env.ownership, { spec: record.id })
+  for (const { record } of given) if (record.state === 'building') stop(record.id)
   const changes = given
     .map(entry => changeSpec(author, env, entry.record.id, (current, at) => discardSpec(current, at)))
   forgetChain(env, id)

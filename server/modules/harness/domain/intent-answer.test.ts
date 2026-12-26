@@ -53,6 +53,30 @@ describe('what an agent is answered when it presents an Intent', () => {
     expect(text.endsWith('Step 3: Send what is missing with keep: true.')).toBe(true)
     expect(intentAnswer(steps.slice(0, 2), { name: 'Returns', steps: 2 })).toContain('Marks:\n- M1 (C2)')
   })
+  it('has it say, in what it tells them already, that something comes after it and how they have it', () => {
+    const HALF = 'Half of one of those lines says what is defined now, and that the rest, which the card lists, is one press or one word away.'
+    for (const next of ['done', 'asks', 'late', 'failed'] as const) {
+      expect(said({ created: true, next, leavesMore: true }).endsWith(` ${HALF}`)).toBe(true)
+      expect(said({ created: true, next })).not.toContain(HALF)
+    }
+    // Not while it is still at it, when nothing of its own reaches them.
+    for (const next of ['settle', 'incomplete', 'not-looked'] as const) expect(said({ next, leavesMore: true, marks: [mark], missing: ['It has no title.'] })).not.toContain(HALF)
+  })
+  it('goes on until what they asked for has its steps, and then it ends', () => {
+    const left = [{ number: 2, text: 'Send the list by mail.' }], plan = { name: 'Customers', steps: 2 }, steps: AnsweredIntent[] = [{ id: 2, step: 2, next: 'done', created: true, drawn: true }]
+    const goesOn = intentAnswer(steps, plan, [], 'no-git', { id: 1, left })
+    expect(goesOn).toContain('Of what comes after Spec 1 there is no step yet for:\n2. Send the list by mail.\n')
+    expect(goesOn).not.toContain('the last of this turn')
+    // With something to settle, that too.
+    expect(intentAnswer([{ ...steps[0]!, next: 'settle', marks: [mark] }], plan, [], undefined, { id: 1, left })).toMatch(/Settle all of it[\s\S]*there is no step yet for:/)
+    expect(intentAnswer(steps, plan, [], undefined, { id: 1, left: [] })).toBe(intentAnswer(steps, plan))
+    // It only added some: it is asked whether one of them is of a line, and its turn ends all the same.
+    const untold = intentAnswer(steps, plan, [], undefined, { id: 1, left, isUntold: true })
+    expect(untold).toMatch(/Spec 1 still says that this comes after it:\n2\. Send the list by mail\.[\s\S]*the last of this turn/)
+  })
+  it('says why a step that is there already is not taken, and asks for nothing', () => {
+    expect(intentAnswer([{ id: 2, step: 2, next: 'done' }], { name: 'Customers', steps: 2 }, [{ step: 1, reason: 'Spec 1 stays as it is.', stays: true }])).toContain('\nSpec 1 stays as it is.\nRead and ready.')
+  })
 })
 
 describe('the numbers it is given', () => {

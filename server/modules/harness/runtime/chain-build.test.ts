@@ -17,6 +17,7 @@ import { adoptChainOf, chainNews, chainOf, chainOfConversation, chainStartRefusa
 import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
 import { startBuild } from './start-build'
+import { stopByHand } from './stop-build'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -60,14 +61,13 @@ beforeEach(() => {
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
 describe('giving a chain up', () => {
-  it('discards its Specs not closed and forgets the chain, but never while one is being built', async () => {
-    const first = spec('First'), second = spec('Second'), third = spec('Third')
+  it('stops the one that is being built, discards its Specs not closed and forgets the chain', async () => {
+    const first = spec('First'), second = spec('Second'), third = spec('Third'), interrupted: string[] = []
     createChain(env, { name: 'Web', specs: [first, second, third] })
     changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'c', updatedAt: at }))
-    expect(await code(() => discardChain(PERSON, env, 'K1'))).toBe('invalid-state')
-    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'stopped' as const, stop: { rule: 'prClosed' as const, reason: 'closed', at }, updatedAt: at }))
     changeSpec(PERSON, env, third, (record, at) => ({ ...record, state: 'closed' as const, updatedAt: at }))
-    const given = discardChain(PERSON, env, 'K1')
+    const given = discardChain(PERSON, env, 'K1', id => { stopByHand(PERSON, env, 'p1', id, conversationId => { interrupted.push(conversationId) }) })
+    expect(interrupted).toEqual(['c'])
     expect(given.changes.map(change => change.record.id)).toEqual([first, second])
     expect([first, second, third].map(id => loadSpec(env, id).record.state)).toEqual(['discarded', 'discarded', 'closed'])
     expect(await code(() => loadChain(env, 'K1'))).toBe('unknown-chain')
@@ -538,7 +538,7 @@ describe('in a project the person\'s computers share', () => {
     createChain(env, { name: 'M', specs: [first, second] })
     ownership.away = new Map([['K1', 'MacBook'], [`#${first}`, 'MacBook'], [`#${second}`, 'MacBook']])
     const before = loadChain(env, 'K1')
-    for (const act of [() => updateChain(env, 'K1', { name: 'Other' }), () => launchChainByPerson(PERSON, env, 'K1'), () => holdChainByPerson(env, 'K1'), () => discardChain(PERSON, env, 'K1'), () => dissolveChain(env, 'K1')]) expect(await code(act)).toBe('built-elsewhere')
+    for (const act of [() => updateChain(env, 'K1', { name: 'Other' }), () => launchChainByPerson(PERSON, env, 'K1'), () => holdChainByPerson(env, 'K1'), () => discardChain(PERSON, env, 'K1', () => {}), () => dissolveChain(env, 'K1')]) expect(await code(act)).toBe('built-elsewhere')
     expect(loadChain(env, 'K1')).toEqual(before)
     expect(chainView(env, before).members).toHaveLength(2)
     // Nor does a Spec it is building join a chain here.
@@ -692,9 +692,12 @@ describe('in a project the person\'s computers share', () => {
   it('discards a chain whole or not at all when another computer has one of its Specs', async () => {
     const [first, second] = ['First', 'Second'].map(title => spec(title)) as [number, number], ownership = new FakeOwnership()
     createChain(env, { name: 'Milestone 1', specs: [first, second] })
+    changeSpec(PERSON, env, first, (record, at) => ({ ...record, state: 'building' as const, mode: 'alone' as const, conversationId: 'c', updatedAt: at }))
     env.ownership = ownership; ownership.away.set(`#${second}`, 'Mac C')
-    expect(await code(() => discardChain(PERSON, env, 'K1'))).toBe('built-elsewhere')
-    expect([first, second].map(id => loadSpec(env, id).record.state)).toEqual(['saved', 'saved'])
+    const stop = vi.fn()
+    expect(await code(() => discardChain(PERSON, env, 'K1', stop))).toBe('built-elsewhere')
+    expect(stop).not.toHaveBeenCalled()
+    expect([first, second].map(id => loadSpec(env, id).record.state)).toEqual(['building', 'saved'])
   })
 })
 

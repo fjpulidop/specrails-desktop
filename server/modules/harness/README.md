@@ -216,9 +216,21 @@ agent settles the marks before the person has to look at any of it.
   ([domain/intent-answer.ts](domain/intent-answer.ts) has the words). The first time, that
   answer also asks for the drawing of a screen whose shape changes, when none came: the card
   is up already, and nobody waits for it.
-- **One Intent is what fits in one build and can be opened and tried.** What comes after it
-  goes in `later`, a line each: no numbers of steps nor cards to read. A chain is planned
-  only when the person asks for the whole of it.
+- **One Intent is what fits in one build and can be opened and tried.** Everything else the
+  person named goes in `later`, a line each and in their words: nothing is left out in
+  silence, and there are no numbers of steps nor cards to read. The rest is defined when
+  they ask for it.
+- **What comes after it, defined too** ([runtime/rest-service.ts](runtime/rest-service.ts),
+  and [domain/rest-of-plan.ts](domain/rest-of-plan.ts) for its lines). One press under those
+  lines is said in the mission as what the person asks for. As that turn begins, its agent
+  is told which lines are left and from which step on, and it writes the rest of a plan whose
+  first step is this Intent just as it stands: the same record, with all they answered, wrote
+  and took away. A step says in `takes` the lines it is of, and those leave the Intent. No yes
+  takes what is in `later`, so one given meanwhile holds, and the plan goes on from a first
+  Spec that is saved or being built by then. `summary.rest` says how it goes. When its turn
+  ends without all of it, it says why (a limit, the network, stopped) and they can ask again.
+  What was asked for is only in memory ([runtime/rest-asked.ts](runtime/rest-asked.ts)): the
+  message says it by itself, and after a restart it is offered as before.
 - [runtime/intent-reading.ts](runtime/intent-reading.ts): the cycle. What is presented is
   read at once, the steps of a plan at the same time, and the same call answers with the
   marks. What settles them is read once more, except in a small change; then the reading is

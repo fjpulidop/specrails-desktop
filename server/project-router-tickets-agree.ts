@@ -9,9 +9,11 @@ import { agreementsOf } from './modules/harness/runtime/agreements-of-mission'
 import { chainOf, chainView, loadChain } from './modules/harness/runtime/chain-service'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { askAgent } from './modules/harness/runtime/intent-reading'
+import { askForRest } from './modules/harness/runtime/rest-service'
 import { shownIntent, summaryOf } from './modules/harness/runtime/intent-shown'
 import { dropKept, forgetLapsed, noteAgreement, yesOn } from './modules/harness/runtime/kept-agreements'
 import { isUndoable, undoAgreement, undoPlan } from './modules/harness/runtime/undo-service'
+import { normalizeAppLanguage } from './modules/missions/runtime/agent-operator-prompt'
 import { PERSON } from './modules/specs/domain/spec-history'
 import type { Buildable } from './modules/specs/domain/spec-ownership'
 import { SPEC_LIMITS, clean, openMarks, refuse, type AgreedNext, type AgreedVia, type SpecRecord } from './modules/specs/domain/spec-record'
@@ -21,10 +23,12 @@ import { agreeHostOf, undoPortsOf, type ActingFor } from './person-acts-host'
 import { aboutAgreeing, aboutUndoing, missionsOf, noteAskedOnCard, theirWords, type TheirWords, type WordsAbout, type WordsFor } from './person-words'
 import { bodyOf, type ProjectRoutesDeps } from './project-router-helpers'
 import { envOfRequest, repositoriesToShow } from './project-router-tickets-build'
-import { announceSpec, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
+import { announceSpec, announceStanding, requireParsedTicketIdParam, specFailure } from './project-router-tickets-shared'
 import { intentReaderDeps } from './intent-reader-deps'
 import { checkoutLooks } from './spec-checkout-release'
 
+/** What fits in a message that asks for what comes after an Intent: its lines, and some words before them. */
+const ASKED_CHARS = 4_000
 const NEXT: readonly unknown[] = ['live', 'alone', 'save'] satisfies AgreedNext[]
 const VIA: Partial<Record<ReturnType<typeof callerOf>['kind'], AgreedVia>> = { window: 'app', phone: 'companion', mcp: 'mcp', agent: 'words' }
 
@@ -143,6 +147,20 @@ export function registerTicketAgreeRoutes(deps: ProjectRoutesDeps): void {
       if (typeof text === 'string') noteAskedOnCard(env, id, text)
       res.json({ asked: true })
     } catch (error) { specFailure(res, error, 'send to its agent something of') }
+  })
+  // POST /:projectId/tickets/:id/record/define-later { text, language? }: the person has what comes after it defined too, as the
+  // rest of a plan that this Intent begins: `summary.rest` says how that stands. `text`: what they ask for, in their language, as it is said in its mission.
+  router.post('/:projectId/tickets/:id/record/define-later', onlyPerson, async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const acting = actingFor(req), caller = callerOf(req), { text, language } = bodyOf(req)
+      if (typeof text !== 'string' || !text.trim() || text.length > ASKED_CHARS) refuse('missing-field', `Send in text what they ask for, in ${ASKED_CHARS} characters at most.`)
+      askForRest(acting.env, id, (text as string).trim(), { ...(caller.kind === 'mcp' ? { surface: 'mcp' as const } : caller.kind === 'order' ? { byOrder: caller.device } : {}), ...(typeof language === 'string' ? { language: normalizeAppLanguage(language) ?? undefined } : {}) })
+      const now = await view(acting, id)
+      announceStanding(acting.context, acting.env, now.record)
+      res.json(now)
+    } catch (error) { specFailure(res, error, 'have defined what comes after') }
   })
 
   // GET /:projectId/spec-chains/:chainId/agree?then=&seen=: the same of a whole plan.

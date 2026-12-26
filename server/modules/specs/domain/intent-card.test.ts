@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_LIMITS, agree, answerAsBeside, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, goesWithYes, intentView, leaveToBuilder, lookedAtProject, noteNotStarted, noteReading, planView, questionsAsKept, questionsToKeep, reopenIntent, settleMark, strandedChoices, toSee, turnDecision, undoGesture, untouchedQuestions, withKeptQuestions, withReaderQuestions, type DefineInput } from './intent-card'
+import { CARD_LIMITS, agree, answerAsBeside, answerQuestion, asAgreed, beginReading, cardVersion, carefulOf, changeIntentPart, closeReading, defineIntent, goesWithYes, intentView, laterTaken, leaveToBuilder, lookedAtProject, noteNotStarted, noteReading, planView, questionsAsKept, questionsToKeep, reopenIntent, settleMark, strandedChoices, toSee, turnDecision, undoGesture, untouchedQuestions, withKeptQuestions, withReaderQuestions, type DefineInput } from './intent-card'
 import { SpecRecordError, acceptCriteria, applyReaderPass, dismissMark, newIntent, openMarks, otherWays, readerScope, recordDecision, startBuilding, withoutChoices, type ReaderFinding, type Said, type SpecQuestion, type SpecRecord } from './spec-record'
 
 const T0 = '2026-12-18T10:00:00.000Z', T1 = '2026-12-18T11:00:00.000Z', T2 = '2026-12-18T12:00:00.000Z'
@@ -101,11 +101,11 @@ describe('presenting an Intent', () => {
     expect(code(() => defined({ careful: ['1', '2', '3', '4'] }))).toBe('too-many')
   })
 
-  it('says what comes after it, which is seen with the rest and is nothing to read again nor to look at before a yes', () => {
+  it('says what comes after it, which no yes takes: nothing to read again, nor to look at before one, and one that waits still holds', () => {
     const LATER = ['Importing them, once they can be exported.', 'Sending the file by mail.'], before = read(defined())
     const record = defineIntent(before, { keep: true, later: LATER }, 'agent', T2)
     expect(record.later).toEqual(LATER)
-    expect(cardVersion(record, hash)).not.toBe(cardVersion(before, hash))
+    expect(cardVersion(record, hash)).toBe(cardVersion(before, hash))
     expect(unread(record)).toBe(false)
     expect(toSee(record)).toEqual(toSee(before))
     // A correction that says nothing of it leaves it, and another list takes its place.
@@ -113,6 +113,9 @@ describe('presenting an Intent', () => {
     expect(defineIntent(record, { keep: true, later: [LATER[1]!] }, 'agent', T2).later).toEqual([LATER[1]])
     expect(defineIntent(record, { later: [] }, 'agent', T2)).not.toHaveProperty('later')
     expect(code(() => defined({ later: Array.from({ length: CARD_LIMITS.later + 1 }, (_, index) => `Step ${index}`) }))).toBe('too-many')
+    // A line that is a step of its plan by now is told there, whatever became of this one.
+    expect(laterTaken({ ...record, state: 'building' }, [LATER[0]!], T2)).toMatchObject({ state: 'building', later: [LATER[1]], updatedAt: T2 })
+    expect(laterTaken(record, LATER, T2)).not.toHaveProperty('later')
   })
 
   it('never has more questions wait than a card may ask: the rest go with their recommended answer, or to whoever builds it', () => {

@@ -69,7 +69,7 @@ Quando l’agente vede che il lavoro è poco, la scheda dice **Piccola modifica*
 
 ## Un piano di più Spec
 
-Per qualcosa di più grande, l’agente definisce la prima parte, una che puoi usare appena è finita, e lascia il resto in **Cosa viene dopo**. Se gli chiedi tutto, presenta più Intent in ordine: un piano. Una sola scheda mostra i suoi passi, ognuno con ciò che potrai fare quando sarà finito, e ciò che devi decidere per iniziare. Ciò che chiedono i passi successivi e ciò che ha deciso l’agente occupano una riga ciascuno, che si apre. Apri un passo per leggerlo per intero o per cambiarlo. Ciò che chiedono più passi viene chiesto una volta sola.
+Per qualcosa di più grande, l’agente definisce la prima parte, una che puoi usare appena è finita, e lascia tutto il resto che hai nominato in **Cosa viene dopo**. Con **Definisci anche questo**, sotto quell’elenco, scrive il resto e hai un piano: più Intent in ordine, a cominciare da quello che hai davanti, così come l’hai lasciato. Quello puoi accettarlo senza aspettare gli altri. Una sola scheda mostra i passi del piano, ognuno con ciò che potrai fare quando sarà finito, e ciò che devi decidere per iniziare. Ciò che chiedono i passi successivi e ciò che ha deciso l’agente occupano una riga ciascuno, che si apre. Apri un passo per leggerlo per intero o per cambiarlo. Ciò che chiedono più passi viene chiesto una volta sola.
 
 **Costruisci il piano** lo accetta e comincia dal primo passo, qui con te; gli altri seguono da soli, uno dopo l’altro, come una [catena](../building/4-chains.md). Quello che ha ancora bisogno di una tua risposta la aspetta quando arriva il suo turno. **Lascia che si costruisca da solo** li costruisce tutti senza di te, e **Salva e basta** li lascia salvati.
 

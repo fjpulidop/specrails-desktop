@@ -12,7 +12,7 @@ import { readStore } from '../../specs/runtime/ticket-store'
 import { NEWS_LIMIT, builtApart, factsOf, goesOnElsewhere, newsOf, type IntentFacts } from '../domain/intent-news'
 
 /** `before`: what it knew before the turn that is running, which may not get to its end. */
-interface Told { facts: IntentFacts; before?: IntentFacts; /** The missions it went away from whose agent knows it. */ left?: string[] }
+interface Told { facts: IntentFacts; before?: IntentFacts; /** The missions it went away from whose agent knows it. */ left?: string[]; /** What came after it when a turn ended: its agent has said it by then. */ later?: string[] }
 const fileOf = (env: SpecRecordsEnv, id: number): string => path.join(specRecordDir(env.projectHome, id), 'told.json')
 function read(env: SpecRecordsEnv, id: number): Told | undefined {
   try { const told = JSON.parse(fs.readFileSync(fileOf(env, id), 'utf8')) as Told; return told.facts?.criteria && told.facts.decisions ? told : undefined } catch { return undefined }
@@ -22,8 +22,14 @@ const save = (env: SpecRecordsEnv, id: number, told: Told): void => writeAtomic(
 export const toldOf = (env: SpecRecordsEnv, id: number): IntentFacts | undefined => read(env, id)?.facts
 /** It has it in front, as it stands. */
 export function noteTold(env: SpecRecordsEnv, record: SpecRecord): void {
-  const left = read(env, record.id)?.left?.filter(id => record.cameFrom?.includes(id))
-  save(env, record.id, { facts: factsOf(record), ...(left?.length ? { left } : {}) })
+  const told = read(env, record.id), left = told?.left?.filter(id => record.cameFrom?.includes(id))
+  save(env, record.id, { facts: factsOf(record), ...(left?.length ? { left } : {}), ...(told?.later ? { later: told.later } : {}) })
+}
+/** Something comes after it that is still to be said to them: whatever is settled first, it goes with the last word of the turn that wrote it. */
+export const leavesUnsaid = (env: SpecRecordsEnv, { id, state, later = [] }: SpecRecord): boolean => {
+  if (state !== 'intent' || !later.length) return false
+  const said = read(env, id)?.later
+  return later.some(line => !said?.includes(line))
 }
 
 interface Defined { record: SpecRecord; told: Told; /** Its place in the plan, when it is one of several steps. */ step?: number; /** They agreed to it, and it is built somewhere else. */ apart: boolean }
@@ -55,7 +61,10 @@ export function newsForTurn(env: SpecRecordsEnv, conversationId: string): string
 }
 /** That turn ended. One that was cut may have told it nothing: it is told again. */
 export function newsWereRead(env: SpecRecordsEnv, conversationId: string, gotToTheEnd: boolean): void {
-  for (const { record, told: { before, ...told } } of definedIn(env, conversationId)) if (before) save(env, record.id, { ...told, facts: gotToTheEnd ? told.facts : before })
+  for (const { record, told: { before, ...told } } of definedIn(env, conversationId)) {
+    const isNew = gotToTheEnd && record.later !== undefined && record.later.join('\n') !== told.later?.join('\n')
+    if (before || isNew) save(env, record.id, { ...told, facts: gotToTheEnd || !before ? told.facts : before, ...(isNew ? { later: record.later } : {}) })
+  }
   if (gotToTheEnd) return
   for (const { id } of leftFrom(env, conversationId)) { const told = read(env, id); if (told?.left) save(env, id, { ...told, left: told.left.filter(each => each !== conversationId) }) }
 }

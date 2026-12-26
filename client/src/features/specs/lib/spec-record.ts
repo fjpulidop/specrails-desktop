@@ -130,6 +130,11 @@ export interface SpecRecord {
   savedAt?: string
 }
 
+/**
+ * What comes after an Intent, defined too when the person asks for it: its agent writes those lines as the steps that follow
+ * it. `writing`: also of one that is saved, or being built. `failed`: it was not written, for `why`; they can ask again.
+ */
+export interface RestOfPlan { state: 'offered' | 'writing' | 'failed'; why?: ReadingFailure | 'stopped' | 'unfinished' }
 export interface SpecSummary {
   id: number
   state: SpecState
@@ -147,9 +152,13 @@ export interface SpecSummary {
   /** Saved, and its building is being started this way. */
   starting?: SpecMode
   delivery?: { prUrl?: string; withOpenFindings?: boolean }
+  /** When they last decided what its agent may have asked them: what it had asked before is answered. */
+  decidedAt?: string
   missing?: string[]
   /** Only while it is an Intent. */
   intent?: IntentView
+  /** What comes after an Intent, defined too. Absent: nothing comes after it, or nobody can be asked for it here. */
+  rest?: RestOfPlan
 }
 /** The mission a Spec goes on in, when it is not this one: it was defined here, and another one took it up or builds it. */
 export const goesOnIn = ({ conversationId }: Pick<SpecSummary, 'conversationId'>, here: string | null): string | undefined => conversationId && conversationId !== here ? conversationId : undefined
@@ -207,6 +216,8 @@ export interface SpecStanding {
   usage?: SpecUsage
   lastVerification?: LastVerification
   standing?: RailStanding
+  /** What it is by now, as the news of its change said: all the rest is from before, until it is read again. */
+  now?: SpecState
   delivering: boolean
   /** An Intent: something in it has not been read by Auto Check (all of it, or what changed since). */
   unread?: boolean

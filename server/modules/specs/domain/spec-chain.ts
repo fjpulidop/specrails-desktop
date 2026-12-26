@@ -96,7 +96,8 @@ const launched = (chain: Pick<SpecChain, 'state'>): boolean => chain.state !== '
  * The order of a chain as asked for, checked. `find` gives what is known of a Spec;
  * `taken` says which other chain already holds one.
  */
-function order(chain: Pick<SpecChain, 'id' | 'specs' | 'state'>, asked: unknown, find: (id: number) => ChainMember | undefined, taken: (id: number) => string | undefined): number[] {
+function order(chain: Pick<SpecChain, 'id' | 'specs' | 'state' | 'conversationId'>, asked: unknown, find: (id: number) => ChainMember | undefined, taken: (id: number) => string | undefined): number[] {
+  const isPlan = chain.conversationId !== undefined
   if (!Array.isArray(asked)) refuse('missing-field', 'The Specs of a chain are sent as a list of their numbers, in the order they are built')
   if (asked.length > CHAIN_LIMITS.specs) refuse('too-many', `A chain can have at most ${CHAIN_LIMITS.specs} Specs`)
   const ids: number[] = []
@@ -119,9 +120,12 @@ function order(chain: Pick<SpecChain, 'id' | 'specs' | 'state'>, asked: unknown,
     const other = taken(id)
     if (other && other !== chain.id) refuse('in-another-chain', `Spec #${id} is already in another chain: a Spec is in one chain at most`)
     if (chain.specs.includes(id)) continue
-    // A Spec joins a chain before any work on it: afterwards its work already has a branch of its own.
-    if (member.state === 'discarded' || started(member)) refuse('invalid-state', `Spec #${id} cannot join a chain: work on it has already begun, or it was discarded`)
-    if (launched(chain) && member.state !== 'saved') refuse('not-saved', `Spec #${id} is still an Intent: a chain that was launched takes only saved Specs`)
+    // A Spec joins a chain before any work on it: afterwards its work already has a branch of its own. The one that a plan
+    // begins with may be under way when the rest is defined: the others go on from that branch.
+    const isGround = isPlan && !chain.specs.length && id === ids[0]
+    if (member.state === 'discarded' || (started(member) && !isGround)) refuse('invalid-state', `Spec #${id} cannot join a chain: work on it has already begun, or it was discarded`)
+    // A plan under way waits for its Intents in their turn: it can still be given one more.
+    if (launched(chain) && member.state !== 'saved' && !(isPlan && member.state === 'intent')) refuse('not-saved', `Spec #${id} is still an Intent: a chain that was launched takes only saved Specs`)
   }
   if (launched(chain)) {
     // What was already built is the ground the rest stands on: it stays, and nothing goes above it that was not there.

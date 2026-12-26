@@ -54,12 +54,19 @@ function holdLapsed({ why, reason, code, at }: Lapsed, asks = false): HoldDraft 
   return { kind: asks ? 'question' : 'intent', code: 'lapsed', reasonKey: why === 'refused' && code && REFUSED.includes(code) ? `specs.refused.agree.${code}` : `inbox.hold.lapsed_${why}`, params: { reason: reason ?? '' }, since: at }
 }
 
+/** What comes after an Intent is defined too, when they ask for it: not while it is being written. */
+const defineLater = (ref: Ref, rest: unknown): OfferDraft[] => ['offered', 'failed'].includes(String(asRecord(rest).state)) ? [{ id: 'define_later', labelKey: 'specs.offer.define_later', call: record(ref, { op: 'define_later' }) }] : []
+
 /**
  * An Intent, as its card stands (`summary.intent`): the person says yes to it, with its building or without. What only
  * they can answer goes first, and while Auto Check settles it nothing else can be done. What another place offers of the
  * same Intent is this too. `asked`: the question the answer is for, when it is known.
  */
 export function projectIntent(ref: Ref, summary: Record<string, unknown>, asked?: { question: number; asked: string }): Pick<Projected, 'offers' | 'recommended'> {
+  const { offers, recommended } = projectStage(ref, summary, asked), isChecking = asRecord(summary.autoCheck).state === 'running'
+  return { offers: [...offers, ...(isChecking ? [] : defineLater(ref, summary.rest))], recommended }
+}
+function projectStage(ref: Ref, summary: Record<string, unknown>, asked?: { question: number; asked: string }): Pick<Projected, 'offers' | 'recommended'> {
   const { stage } = (summary.intent ?? {}) as { stage?: string }, { state: checking } = (summary.autoCheck ?? {}) as { state?: string }
   const offer = (id: string, options: Record<string, unknown>, needs?: string[]): OfferDraft => ({ id, labelKey: `specs.offer.${id.replace('.', '_')}`, call: record(ref, options), ...(needs ? { needs } : {}) })
   if (checking === 'running') return { offers: [offer('stop_auto_check', { op: 'stop_auto_check' })], recommended: 'open' }
@@ -81,12 +88,12 @@ export function projectPlan(project: string, chain: { id: string; intent?: { sta
 
 /** An Intent, or a plan of them, that waits for the person: their yes, or first what only they can answer, that `step` asks. */
 export function projectWaitingIntent(project: string, item: Pick<InboxItem, 'action' | 'subjectId' | 'at'> & { intent: NonNullable<InboxItem['intent']> }, step: Ref): Projected {
-  const { stage, asks, first, starts, lapsed } = item.intent, isPlan = item.action === 'open-chain', intent = { stage, ...(starts ? { first: { stage: starts } } : {}) }
+  const { stage, asks, first, starts, lapsed, rest } = item.intent, isPlan = item.action === 'open-chain', intent = { stage, ...(starts ? { first: { stage: starts } } : {}) }
   const own = projectIntent(step, { intent }, first && { question: first.question, asked: first.asked }), plan = isPlan ? projectPlan(project, { id: item.subjectId, intent }, false) : null
   return {
     status: 'needs_you',
     hold: lapsed ? holdLapsed(lapsed, asks > 0) : asks ? { kind: 'question', reasonKey: `inbox.hold.intent_question${asks === 1 ? '' : 's'}`, params: { count: asks }, since: item.at } : { kind: 'intent', reasonKey: `inbox.hold.${stage === 'failed' ? 'intent_failed' : isPlan ? 'plan_ready' : 'intent_ready'}`, since: item.at },
-    offers: [...(plan ? [...own.offers.filter(offer => offer.id === 'answer'), ...plan.offers] : own.offers), open(step)],
+    offers: [...(plan ? [...own.offers.filter(offer => offer.id === 'answer'), ...plan.offers] : own.offers), ...(rest ? defineLater(formatRef('spec', rest.spec, project), rest) : []), open(step)],
     recommended: asks ? own.recommended : plan?.recommended ?? own.recommended,
   }
 }

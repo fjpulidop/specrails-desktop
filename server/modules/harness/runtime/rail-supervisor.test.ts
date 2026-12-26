@@ -223,6 +223,19 @@ describe('the supervisor, running over the rails', () => {
     expect(codes(second)).toEqual(['waiting-queue', 'started'])
   })
 
+  it('gives the place that one leaves to the next in line in the same pass, whether it was delivered or stopped', async () => {
+    capacity = 1
+    const [first, second, third] = ['2026-12-18T09:00:00.000Z', '2026-12-18T10:00:00.000Z', '2026-12-18T11:00:00.000Z'].map((savedAt, index) => rail(`conv-${index + 1}`, 'alone', savedAt)) as [number, number, number], p = ports()
+    await superviseRails(p)
+    expect([codes(first), codes(second), codes(third)]).toEqual([['started'], ['waiting-queue'], ['waiting-queue']])
+    changeSpec(PERSON, env, first, (record, at) => markDelivered(record, { branch: 'spec/1', commit: 'sha1' }, at))
+    await superviseRails(p)
+    expect([codes(first), codes(second), codes(third)]).toEqual([['started', 'finished'], ['waiting-queue', 'started'], ['waiting-queue']])
+    unattended['conv-2'] = { rule: 'missionArchived', reason: 'Its mission was archived.' }
+    await superviseRails(p)
+    expect([codes(second).at(-1), codes(third)]).toEqual(['stopped', ['waiting-queue', 'started']])
+  })
+
   it('warns once when the budget is nearly used and stops the rail when it is gone, cutting the turn and asking for a last note', async () => {
     const id = rail('conv-1')
     changeSpec(PERSON, env, id, (record, at) => setRule(record, 'budget', { minutes: 10, spendUsd: null }, at))

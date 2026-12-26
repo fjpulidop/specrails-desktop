@@ -10,7 +10,10 @@ import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import { readStore } from '../../specs/runtime/ticket-store'
 import type { BuildEnv } from './build-service'
 import { presentByAgent, type DefiningPorts, type PresentedByAgent, type PresentedFrom, type WhatIsPresented } from './define-service'
+import { setDefiningHost } from './harness-hosts'
+import { summaryOf } from './intent-shown'
 import { draftPlanOf } from './plan-service'
+import { askForRest, restNews, restNotWritten } from './rest-service'
 
 const usage = { model: 'm', provider: 'claude', costUsd: 0, costEstimated: false, tokensIn: 1, tokensOut: 1, durationMs: 1 }
 const INTENT: DefineInput = { title: 'Export customers', problem: 'They copy the list.', outcome: 'The list goes out as CSV.', criteria: [{ text: 'There is an Export button.' }, { text: 'It has a row for each one.' }], found: { places: [{ path: 'src/export.ts', why: 'the rows' }], today: 'It cannot be exported.' } }
@@ -212,5 +215,91 @@ describe('an agent presents a plan', () => {
   })
   it('needs the conversation it belongs to', async () => {
     await expect(presentByAgent(PERSON, env, { step: 2, intent: INTENT }, { repositories: [] }, ports)).rejects.toMatchObject({ code: 'missing-field' })
+  })
+})
+
+describe('an agent writes what comes after an Intent', () => {
+  const LATER = ['Import them from a file.', 'Send the list by mail.', 'Merge the ones that are there twice.'], step = (title: string, over: object = {}): object => ({ ...INTENT, title, ...over })
+  const press = (): void => askForRest(env, 1, 'Define this too:', {})
+  beforeEach(async () => {
+    setDefiningHost({ busy: () => false, takesMessages: () => true, tell: async () => true, ask: () => true, isWaiting: () => false, isTakenBack: () => false, goOn: () => false, wroteSince: () => false })
+    await send({ intent: { ...INTENT, later: LATER } })
+    seen = []
+  })
+  afterEach(() => { setDefiningHost(null) })
+
+  it('as the next steps of a plan, and the first stays as it is: its yes too', async () => {
+    const version = (): string => summaryOf(env, now(1)).intent!.version, before = version()
+    press()
+    const { chain, intents, rest } = await send({ plan: 'Customers', steps: [step('Import customers', { takes: [1] }), step('Send the list', { takes: [2] })] as never })
+    expect(chain).toMatchObject({ name: 'Customers', state: 'draft', specs: [1, 2, 3], conversationId: 'conv' })
+    expect(intents.map(({ id, step }) => [id, step])).toEqual([[2, 2], [3, 3]])
+    // A line goes once it has a step, and its agent is told what is left.
+    expect(now(1)).toMatchObject({ title: INTENT.title, outcome: INTENT.outcome, later: [LATER[2]] })
+    expect(rest).toEqual({ id: 1, left: [{ number: 3, text: LATER[2] }] })
+    expect(version()).toBe(before)
+    expect(seen).toEqual(expect.arrayContaining(['card 2, read 1', 'card 3, read 1', 'plan 3', 'change 1, read 1']))
+    const last = await send({ step: 4, intent: step('Merge customers', { takes: 3 }) as never })
+    expect(last.rest).toBeUndefined()
+    expect(last.chain!.specs).toEqual([1, 2, 3, 4])
+    expect(now(1)).not.toHaveProperty('later')
+    expect(restNotWritten(env, 'conv', () => 'unfinished')).toEqual([])
+  })
+  it('without going over the first, whatever it sends of it', async () => {
+    press()
+    const { refused, chain } = await send({ steps: [step('Something else', { step: 1 }), step(INTENT.title!), step('Import customers')] as never })
+    expect(refused).toEqual([1, 1].map(at => ({ step: at, reason: expect.stringContaining('Spec 1 stays as it is'), stays: true })))
+    expect(chain!.specs).toEqual([1, 2])
+    expect(now(1).title).toBe(INTENT.title)
+    // One alone that says nothing of its place is the next one; a change that they ask for in the first goes by its number.
+    expect((await send({ intent: step('Send the list') as never })).chain!.specs).toEqual([1, 2, 3])
+    expect((await send({ spec: 1, intent: { keep: true, outcome: 'The list goes out as a file.' } })).intents).toMatchObject([{ id: 1, created: false }])
+    expect(now(1).outcome).toBe('The list goes out as a file.')
+  })
+  it('all of it done, when its steps say no line and are as many', async () => {
+    press()
+    expect((await send({ steps: [step('Import customers'), step('Send the list')] as never })).rest!.left).toHaveLength(3)
+    expect((await send({ steps: [step('Merge customers')] as never })).rest).toBeUndefined()
+    expect(now(1)).not.toHaveProperty('later')
+  })
+  it('after a first one that they have agreed to meanwhile, or that is being built: nothing of it is built twice', async () => {
+    press()
+    changeSpec(PERSON, env, 1, record => ({ ...record, state: 'saved' }))
+    expect((await send({ steps: [step('Import customers', { takes: [1] })] as never })).chain).toMatchObject({ state: 'draft', specs: [1, 2] })
+    changeSpec(PERSON, env, 1, record => ({ ...record, state: 'building', mode: 'alone' }))
+    expect((await send({ steps: [step('Send the list', { takes: [2] })] as never })).chain!.specs).toEqual([1, 2, 3])
+  })
+  it('as a plan that is under way at once when its first one is', async () => {
+    press()
+    changeSpec(PERSON, env, 1, record => ({ ...record, state: 'building', mode: 'live' }))
+    expect((await send({ steps: [step('Import customers', { takes: [1] })] as never })).chain).toMatchObject({ state: 'running', specs: [1, 2] })
+    // It waits for its Intents in their turn, and can still be given more.
+    expect((await send({ steps: [step('Send the list', { takes: [2] })] as never })).chain).toMatchObject({ state: 'running', specs: [1, 2, 3] })
+    expect(now(3).state).toBe('intent')
+  })
+  it('also when they said it in words: its steps say the lines they are of', async () => {
+    const { chain, rest } = await send({ plan: 'Customers', steps: [step('Import customers', { step: 2, takes: [1] }), step('Send the list', { step: 3, takes: ['Send the list by mail.'] })] as never })
+    expect(chain!.specs).toEqual([1, 2, 3])
+    expect(rest!.left).toEqual([{ number: 3, text: LATER[2] }])
+    expect(now(1).later).toEqual([LATER[2]])
+    // Nobody pressed anything: with its turn over, it is offered again.
+    expect(restNotWritten(env, 'conv', () => 'unfinished').map(({ id }) => id)).toEqual([1])
+    expect(restNews(env, 'conv').text).toBe('')
+  })
+  it('and is asked whether it is saying the same twice, when its new steps do not say it', async () => {
+    const { rest } = await send({ plan: 'Customers', steps: [step('Import customers', { step: 2 })] as never })
+    expect(rest).toEqual({ id: 1, left: LATER.map((text, at) => ({ number: at + 1, text })), isUntold: true })
+    expect(now(1).later).toEqual(LATER)
+    const told = await send({ steps: [{ step: 2, keep: true, takes: [1] }] as never })
+    expect(told.intents).toMatchObject([{ id: 2, created: false }])
+    expect(now(1).later).toEqual(LATER.slice(1))
+    expect(now(2).title).toBe('Import customers')
+  })
+  it('takes no line for a step that could not be stored', async () => {
+    press()
+    const { refused, rest } = await send({ steps: [step('Import customers', { step: 5, takes: [1] })] as never })
+    expect(refused).toHaveLength(1)
+    expect(rest!.left).toHaveLength(3)
+    expect(now(1).later).toEqual(LATER)
   })
 })

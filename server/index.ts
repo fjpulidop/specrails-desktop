@@ -1,7 +1,7 @@
 import { createBuildTurnContext } from './modules/harness/runtime/build-turns'
 import { createRailPorts, startRailSupervisor } from './modules/harness/runtime/rail-ports'
 import { cancelJobs, isDelivering } from './modules/harness/runtime/running-jobs'
-import { SpecRecordError } from './modules/specs/domain/spec-record'
+import { SpecRecordError, type SpecRecord } from './modules/specs/domain/spec-record'
 import { startChainMember, type ChainPorts } from './modules/harness/runtime/chain-build'
 import { chainEngineOf, chainNews } from './modules/harness/runtime/chain-service'
 import { setUpCloudProfiles } from './cloud-profiles-setup'
@@ -16,7 +16,7 @@ import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { goOnWithWhatTheySaid } from './person-acts-host'
 import { buildEnvOf, buildStartDeps, buildingTitle, pullRequestsOf } from './project-router-tickets-build'
-import type { SpecChange } from './modules/specs/runtime/spec-records'
+import { decidedIn, type SpecChange } from './modules/specs/runtime/spec-records'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { resolveProjectTicketsPath } from './workspace-resolution'
 import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
@@ -979,7 +979,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const conversation = getAgentConversation(registry.desktopDb, conversationId)
       continuity.turnStarted(conversationId, { provider: conversation?.provider ?? null, sessionId: conversation?.session_id ?? null })
     },
-    settled: (conversationId, state) => { missionMoved(conversationId); definingTurnEnded(conversationId, state === 'terminal'); continuity.turnSettled(conversationId, state) },
+    settled: (conversationId, state) => { missionMoved(conversationId); defining.ended(conversationId, state === 'terminal'); continuity.turnSettled(conversationId, state) },
+    takenBack: (conversationId) => defining.takenBack(conversationId),
   })
   // In-turn agent policy: write the hook script now (worktrees and the mission
   // cwd reference it), then drain the hook's denial spool into the audit for
@@ -1006,8 +1007,12 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     return buildEnvOf(context, resolveProjectTicketsPath({ slug: context.project.slug, path: context.project.path }), registry.desktopDb, specStateEffects(context))
   }
   // An Intent is read around the turns of its mission, and its agent hears of it in them.
-  const definingTurnEnded = tieDefining({ db: registry.desktopDb, missions: agentChatManager, envFor: harnessEnv })
-  onBackgroundTurnEnded((conversationId) => definingTurnEnded(conversationId, true))
+  const announceStanding = (projectId: string, record: SpecRecord): void => {
+    const env = harnessEnv(projectId)
+    if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } as unknown as WsMessage)
+  }
+  const defining = tieDefining({ db: registry.desktopDb, missions: agentChatManager, envFor: harnessEnv, moved: announceStanding })
+  onBackgroundTurnEnded((conversationId) => defining.ended(conversationId, true))
   const flowTurnContext = createBuildTurnContext({
     conversationProject: (conversationId) => getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null,
     envFor: harnessEnv,
@@ -1063,10 +1068,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const env = harnessEnv(projectId)
       if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
-    moved: (projectId, record) => {
-      const env = harnessEnv(projectId)
-      if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } as unknown as WsMessage)
-    },
+    moved: announceStanding,
     delivering: isDelivering,
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
@@ -1171,6 +1173,11 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const env = projectId ? harnessEnv(projectId) : null
       const change = projectId && env ? personJoined(env, conversationId) : undefined
       if (projectId && change) announceSpecChange(projectId, change)
+    },
+    // They agreed on the card, or delivered from another screen: what its agent had asked is answered.
+    answeredAt: (conversationId) => {
+      const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id, env = projectId ? harnessEnv(projectId) : null
+      return env ? decidedIn(env, conversationId) : undefined
     },
     onPermanentlyDeleted: (id) => {
       missionDeletedForGood(registry.desktopDb, id)

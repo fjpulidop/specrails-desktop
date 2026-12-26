@@ -54,7 +54,8 @@ readable `spec.md` written on every change.
   `carefulOf` what the person has to be told before they agree. An agent corrects it
   with `keep` and `drop`, naming only what changes. `later` is what comes after it, a line each: work
   of several builds is defined one at a time, and agreeing to the first agrees to nothing of the
-  rest. `intentView` is how the card stands, in every
+  rest, so it is not in its `version`. A line goes once it is a step of its plan (`laterTaken`).
+  `intentView` is how the card stands, in every
   summary of an Intent; its `version` is what a gesture sends back, so that nobody
   agrees to an Intent they have not seen. Every field is optional: `schemaVersion`
   stays 1, because a profile's other computers may run an older version.

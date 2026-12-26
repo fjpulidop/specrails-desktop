@@ -5,7 +5,7 @@
  * What each of these does to it is the real domain (`intent-card.ts`); when they happen is told here as the server tells
  * it (`intent-reading.ts` and what agrees and undoes in `server/modules/harness/runtime/`).
  */
-import { agree, beginReading, closeReading, intentView, isUntouched, lacking, noteReading, unanswered, undoGesture, type IntentView } from '../../../../server/modules/specs/domain/intent-card'
+import { agree, asAgreed, beginReading, closeReading, goesWithYes, intentView, isUntouched, lacking, noteReading, unanswered, undoGesture, type IntentView } from '../../../../server/modules/specs/domain/intent-card'
 import { openMarks, SpecRecordError, type AgreedNext, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { buildWorld, RAIL_CAPACITY } from './build-world'
 import { chainWorld } from './chain-world'
@@ -64,6 +64,21 @@ function viewOf(what: Agreed): IntentView | undefined {
   const [intent] = intentsOf(what)
   return 'chain' in what ? chainWorld.view(what.chain).intent : intent && intentView(intent, demoHash)
 }
+/** What a yes to it is to. Refused when it is not the one they have in front, or something of it is missing. */
+function inFront(what: Agreed, then: AgreedNext, seen: unknown): { intents: SpecRecord[]; view: IntentView } {
+  const intents = intentsOf(what, then), view = viewOf(what)
+  if (!view) throw new SpecRecordError('not-an-intent', 'It was already agreed to and saved.')
+  if (intents.some(({ autoCheck }) => autoCheck?.state === 'running')) throw new SpecRecordError('auto-checking', 'Auto Check is reading it. Wait for it to end, or stop it first.')
+  if (seen !== view.version) throw new SpecRecordError('changed-since', 'It changed after they saw it. They have to look at it again.')
+  refuseUnready(intents)
+  return { intents, view }
+}
+/** What has to be decided before it is built alone. */
+function undecided(then: AgreedNext): { place: { running: number; most: number } } | undefined {
+  const running = buildWorld.working()
+  return then === 'alone' && running >= RAIL_CAPACITY ? { place: { running, most: RAIL_CAPACITY } } : undefined
+}
+const isWaiting = (record: SpecRecord): boolean => readings.has(record.id) || unread(record)
 const marksOf = (what: Agreed, then: AgreedNext): string[] => intentsOf(what, then).flatMap(record => openMarks(record).map(mark => `${record.id}:${mark.id}`))
 const tellKept = (what: Agreed): void => { if ('spec' in what) specWorld.touch(what.spec); else chainWorld.touch(what.chain) }
 
@@ -87,24 +102,34 @@ export const intentWorld = {
     if (record.readerSeen && unread(record)) changed.set(record.id, window.setTimeout(() => { void intentWorld.read(record.id) }, pace * QUIET_MS))
     return record
   },
+  /** What their yes would take with it, for whoever asks them first: the door of a phone or of another agent. Nothing is done. */
+  foresee(what: Agreed, then: AgreedNext, seen?: string) {
+    const { intents, view } = inFront(what, then, seen ?? viewOf(what)?.version), needs = undecided(then), goes = intents.map(record => ({ id: record.id, ...goesWithYes(record) }))
+    const asks = intentsOf(what).filter(({ id }) => !intents.some(record => record.id === id)).flatMap(record => unanswered(record).map(({ question }) => ({ spec: record.id, question })))
+    return {
+      version: view.version,
+      specs: intents.map(record => ({
+        id: record.id, title: record.title, outcome: record.outcome,
+        criteria: asAgreed(record).criteria.map(({ id, text, shown }) => ({ id, text, shown, ...(record.criteria.some(own => own.text === text) ? {} : { recommended: true }) })),
+        decisions: record.decisions.filter(({ defining }) => defining).map(({ id, text, turned }) => ({ id, text, turned })),
+      })),
+      took: goes.flatMap(({ id, took }) => took.map(answer => ({ spec: id, ...answer }))), careful: [...new Set(goes.flatMap(({ careful }) => careful))], setAside: goes.flatMap(({ setAside }) => setAside),
+      ...(asks.length ? { asks } : {}), ...(needs ? { needs } : {}), ...(intents.some(isWaiting) ? { unread: true } : {}),
+    }
+  },
   /**
    * The person's one gesture over an Intent, or over all those of a plan: accepted and saved as they had them in front.
    * Nothing is written until all of it can be. When some of it has not been read their yes is `kept`, and goes on by
    * itself once it is. `goOn`: what comes of it when it is saved.
    */
   agree<T>(what: Agreed, { then, seen, decided }: AgreeAsk, goOn: (agreed: SpecRecord[]) => T): T | { kept: { then: AgreedNext } } {
-    const intents = intentsOf(what, then), view = viewOf(what)
-    if (!view) throw new SpecRecordError('not-an-intent', 'It was already agreed to and saved.')
-    if (intents.some(({ autoCheck }) => autoCheck?.state === 'running')) throw new SpecRecordError('auto-checking', 'Auto Check is reading it. Wait for it to end, or stop it first.')
-    if (seen !== view.version) throw new SpecRecordError('changed-since', 'It changed after they saw it. They have to look at it again.')
-    refuseUnready(intents)
-    const running = buildWorld.working()
-    if (then === 'alone' && running >= RAIL_CAPACITY && !decided) throw new DemoRefusal('to-decide', 'Something has to be decided first, and nothing was done.', 409, { needs: { place: { running, most: RAIL_CAPACITY } } })
+    const { intents, view } = inFront(what, then, seen), needs = undecided(then)
+    if (needs && !decided) throw new DemoRefusal('to-decide', 'Something has to be decided first, and nothing was done.', 409, { needs })
     const save = (): T => goOn(historyWorld.asPerson(() => intentsOf(what, then).map(({ id, conversationId }) => {
       origins.set(id, conversationId)
       return specWorld.change(id, (record, now) => agree(record, { then, via: 'app' }, now))
     })))
-    if (!intents.some(record => readings.has(record.id) || unread(record))) return save()
+    if (!intents.some(isWaiting)) return save()
     const kept = { then }, marks = marksOf(what, then)
     keptYes.set(keyOf(what), kept)
     tellKept(what)

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -7,7 +7,8 @@ vi.mock('../../../../../lib/notify-error', () => ({ notifyError: (...args: unkno
 
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
 import { specChainsStore } from '../../../lib/spec-chains-store'
-import type { SpecChain } from '../../../lib/spec-record'
+import { specSummariesStore } from '../../../lib/spec-summaries-store'
+import type { SpecChain, SpecSummary } from '../../../lib/spec-record'
 import { AddToChainDialog } from '../AddToChainDialog'
 import { ChainCard } from '../ChainCard'
 import { ChainChip } from '../ChainChip'
@@ -21,7 +22,7 @@ const card = (chain: SpecChain, onOpenSpec = vi.fn()) => { chains = [chain]; con
 const menu = async (trigger: string, item: string): Promise<void> => { fireEvent.click(screen.getByTestId(trigger)); fireEvent.click(await screen.findByTestId(item)) }
 const last = (calls: Call[]): Call | undefined => calls[calls.length - 1]
 
-beforeEach(() => { specChainsStore.reset(); notifyError.mockReset(); opened = []; chains = []; window.addEventListener(OPEN_MISSION_EVENT, hearOpen) })
+beforeEach(() => { specChainsStore.reset(); specSummariesStore.reset(); notifyError.mockReset(); opened = []; chains = []; window.addEventListener(OPEN_MISSION_EVENT, hearOpen) })
 afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
 
 describe('a chain, as it is shown', () => {
@@ -43,6 +44,17 @@ describe('a chain, as it is shown', () => {
     expect(within(rows[2]!).getByTestId('chain-member-more-13')).toBeInTheDocument()
     expect(screen.getByTestId('chain-hold')).toBeInTheDocument()
     expect(screen.queryByTestId('chain-launch')).toBeNull()
+  })
+
+  it('says that its next steps are being written, while one of its Specs has what comes after it asked for', async () => {
+    const chain = chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building'), member(12, 'intent')] }), summary = (rest?: object) => ({ id: 11, state: 'building', ...(rest ? { rest } : {}) }) as unknown as SpecSummary
+    card(chain)
+    await act(() => specSummariesStore.ensure('p1'))
+    expect(screen.queryByTestId('chain-rest')).not.toBeInTheDocument()
+    act(() => specSummariesStore.apply('p1', summary({ state: 'writing' })))
+    expect(screen.getByTestId('chain-rest')).toHaveTextContent('The next steps are being written.')
+    act(() => specSummariesStore.apply('p1', summary()))
+    expect(screen.queryByTestId('chain-rest')).not.toBeInTheDocument()
   })
 
   it('has every Intent of a plan settled at once, says how far it is, and what each Spec got', async () => {

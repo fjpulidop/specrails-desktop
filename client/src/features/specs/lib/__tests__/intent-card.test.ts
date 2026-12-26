@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { archived, intentRecord, intentStanding, separator } from '../../components/intent-card/__tests__/intent-fixtures'
-import { answeredIn, asAgreed, cardSays, firstUnanswered, goneWith, isAside, isBlank, marksSomethingNew, planSays, saysLess, saysTheSame, seenNow, standingAnswer, takenOut, unanswered, withOrder, withRecommended, withTheirs } from '../intent-card'
+import { answeredIn, asAgreed, cardParts, cardSays, firstUnanswered, goneWith, isAside, isBlank, marksSomethingNew, planSays, saysLess, saysTheSame, seenNow, standingAnswer, takenOut, unanswered, withOrder, withRecommended, withTheirs } from '../intent-card'
 import type { SpecCriterion, SpecRecord } from '../spec-record'
 
 const [first, second] = intentRecord().criteria as [SpecCriterion, SpecCriterion]
@@ -117,6 +117,11 @@ describe('what the card said when they pressed', () => {
     ['a danger that is said now', { careful: ['they asked to be forgotten.'] }],
     ['what an answer would write', { openQuestions: [separator({ options: [{ text: 'Tab', recommended: true }] })] }],
   ])('is not when %s changes', (_what, over) => { expect(saysTheSame(cardSays({ ...before, ...over }), seen)).toBe(false) })
+  it('is when what comes after it changes: no yes takes it, and it may become steps of a plan meanwhile. It is told as new all the same', () => {
+    const more = { ...before, later: ['The orders.'] }
+    expect([saysTheSame(cardSays(more), seen), saysTheSame(cardSays(before), cardSays(more))]).toEqual([true, true])
+    expect(cardParts(more).some(([part]) => part === 'later')).toBe(true)
+  })
 
   it('says less when something was taken out of it and the rest is as it was', () => {
     const gone = { ...before, criteria: before.criteria.slice(1), seeing: undefined }

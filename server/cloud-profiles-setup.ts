@@ -25,7 +25,7 @@ import { createRegistryUsageSource } from './modules/disclosure/adapters/usage'
 import { amend } from './modules/specs/domain/spec-record'
 import { specHistoryOf } from './modules/specs/runtime/spec-history-binding'
 import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
-import { buildsHere, changeSpec, type SpecChange } from './modules/specs/runtime/spec-records'
+import { buildsHere, changeSpec, decidedIn, type SpecChange } from './modules/specs/runtime/spec-records'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime/ownership-handover'
 import { listAgentMessages } from './modules/agents/runtime/agent-store'
@@ -143,12 +143,13 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   }
   /**
    * The cards of a mission that wait for the person: another computer of theirs may answer these. A choice is answered by whatever they
-   * write after it, as in its own screen, also when its agent ended without a word.
+   * write after it, as in its own screen, also when its agent ended without a word, and by what they decide on the card.
    */
-  function asksOf(conversationId: string): MissionAsk[] {
+  function asksOf(projectId: string, conversationId: string): MissionAsk[] {
+    const env = envOf(projectId), answeredAt = env ? decidedIn(env, conversationId) : undefined
     const messages = listAgentMessages(db, conversationId), ofPerson = ({ role, content, context_refs: refs, turn_origin: origin = 'user' }: typeof messages[number]): boolean => role === 'user' && origin === 'user' && !isAppAuthored(content, refs)
     const isAnswered = (question: string): boolean => messages.slice(messages.findIndex(({ id }) => id === question) + 1).some(ofPerson)
-    return projectCards(messages, { busy: false }).filter(({ pending, kind, messageId }) => pending && (kind !== 'options' || !isAnswered(messageId))).map(({ id, kind, data }) => kind === 'options' ? missionAsk(id, data.options as string[]) : missionAsk(id, [], true))
+    return projectCards(messages, { busy: false, answeredAt }).filter(({ pending, kind, messageId }) => pending && (kind !== 'options' || !isAnswered(messageId))).map(({ id, kind, data }) => kind === 'options' ? missionAsk(id, data.options as string[]) : missionAsk(id, [], true))
   }
   function progressOf(projectId: string, record: SpecRecord): ReturnType<typeof specProgress> {
     const env = envOf(projectId), delivering = rails.delivering(projectId, record.id), asks = env ? specAsks(record, deliveryWaiting(env, rails.conversation, record, delivering)) : undefined
@@ -196,7 +197,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
               changed: ticketId => broadcast({ type: 'spec_history_changed', projectId, ticketId, timestamp: stamp() }),
             }),
             createMissionFiles({
-              db, projectId, computers, names, working, asks: asksOf, lost: missions.lost, taken: missions.taken, late: missions.late,
+              db, projectId, computers, names, working, asks: conversationId => asksOf(projectId, conversationId), lost: missions.lost, taken: missions.taken, late: missions.late,
               building: conversationId => { const env = envOf(projectId); return !!env && listSpecRecords(env.projectHome).some(({ id, state, conversationId: mission }) => mission === conversationId && state === 'building' && buildsHere(env, { spec: id })) },
               fileName: (conversationId, attachmentId) => attachmentManager.getAgentMeta(conversationId, attachmentId)?.filename ?? null,
               // A mission is of the app, not of the project that is open.

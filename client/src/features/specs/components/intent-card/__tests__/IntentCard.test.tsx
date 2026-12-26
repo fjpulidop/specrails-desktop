@@ -10,7 +10,7 @@ import { agreementStore } from '../../../lib/agreement-store'
 import { cardDrafts } from '../../../lib/card-drafts'
 import { specChainsStore } from '../../../lib/spec-chains-store'
 import { specStandingStore } from '../../../lib/spec-standing-store'
-import type { ReaderMark, SpecStanding } from '../../../lib/spec-record'
+import type { ReaderMark, RestOfPlan, SpecStanding } from '../../../lib/spec-record'
 import { SpecPanel } from '../../spec-panel/SpecPanel'
 import { resetFreshParts } from '../use-fresh-parts'
 import { archived, clock, eyes, intentHost, intentRecord, intentStanding, separator } from './intent-fixtures'
@@ -172,6 +172,42 @@ describe('what the card of an Intent says', () => {
     expect(line('spec-intent-later').getAllByRole('listitem').map((item) => item.textContent)).toEqual(['The Excel format (.xlsx).', 'The orders.'])
     expect(screen.getByTestId('spec-intent-base')).toHaveTextContent('3 commits')
     expect(screen.getByTestId('spec-intent-base').children).toHaveLength(2)
+  })
+
+  describe('has what comes after it defined too', () => {
+    const LATER = ['The Excel format (.xlsx).', 'The orders.']
+    const stands = (rest?: RestOfPlan, later: string[] = LATER): SpecStanding => { const standing = intentStanding(intentRecord({ later })); return { ...standing, summary: { ...standing.summary, ...(rest ? { rest } : {}) } } }
+    const asked = (calls: Array<{ path: string; body: unknown }>) => calls.filter((call) => call.path === '/tickets/7/record/define-later').map((call) => call.body)
+
+    it('in one press, with its lines as what they ask for, and their yes can be given meanwhile', async () => {
+      const host = await card(stands({ state: 'offered' }), (call, now) => { if (call.path.endsWith('/define-later')) now.now = stands({ state: 'writing' }) })
+      expect(line('spec-intent-rest').getByRole('status')).toBeEmptyDOMElement()
+      press(screen.getByTestId('spec-intent-define-later'))
+      await waitFor(() => expect(screen.getByTestId('spec-intent-rest')).toHaveTextContent('Being written, as the next steps of the plan. What is here can be agreed to meanwhile.'))
+      expect(asked(host.calls)).toEqual([{ text: 'Define this too:\n1. The Excel format (.xlsx).\n2. The orders.', language: 'en' }])
+      expect(screen.queryByTestId('spec-intent-define-later')).not.toBeInTheDocument()
+      expect(line('spec-intent-later').getAllByRole('listitem')).toHaveLength(2)
+      expect(screen.getByTestId('spec-intent-build')).toBeEnabled()
+    })
+    it('saying the one thing there is in the same line', async () => {
+      const host = await card(stands({ state: 'offered' }, [LATER[1]!]))
+      press(screen.getByTestId('spec-intent-define-later'))
+      await waitFor(() => expect(asked(host.calls)).toEqual([{ text: 'Define this too: The orders.', language: 'en' }]))
+    })
+    it.each([
+      ['its limit is used up', 'quota', 'It could not be written.'], ['there is no network', 'network', 'It could not be written.'],
+      ['they stopped its agent', 'stopped', 'It was not written: its agent was stopped.'], ['its agent did not do it', 'unfinished', 'Not all of it is written. What its agent says is in the conversation.'],
+    ] as const)('and when %s it says so, and can be asked for again', async (_when, why, words) => {
+      await card(stands({ state: 'failed', why }))
+      expect(line('spec-intent-rest').getByRole('status')).toHaveTextContent(words)
+      if (why === 'quota' || why === 'network') expect(line('spec-intent-rest').getByRole('status').textContent!.length).toBeGreaterThan(words.length + 5)
+      expect(screen.getByTestId('spec-intent-define-later')).toBeEnabled()
+    })
+    it('only while somebody can be asked for it', async () => {
+      await card(stands())
+      expect(screen.getByTestId('spec-intent-later')).toBeInTheDocument()
+      expect(screen.queryByTestId('spec-intent-rest')).not.toBeInTheDocument()
+    })
   })
 
   it('says that a criterion was reworded after it was read inside its line, and not in front of them', async () => {

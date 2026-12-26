@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAIN_LIMITS, SpecChainError, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdAgain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, personStartRefusal, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
+import { CHAIN_LIMITS, SpecChainError, adoptChain, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdAgain, holdChain, holdForClosedPullRequest, launchChain, mayTakeBackInChain, memberFinished, newChain, personStartRefusal, reopenChain, type ChainMember, type SpecChain } from './spec-chain'
 
 const T0 = '2026-12-19T10:00:00.000Z', T1 = '2026-12-19T11:00:00.000Z'
 const member = (id: number, state: ChainMember['state'], over: Partial<ChainMember> = {}): ChainMember => ({ id, title: `Spec ${id}`, state, ...over })
@@ -157,6 +157,18 @@ describe('a chain of Specs', () => {
     expect(code(() => changeChain(chain, { specs: [1, 2, 3, 5] }, find, taken, T1))).toBe('not-saved')
     // A plan that was never launched may put anything anywhere.
     expect(changeChain(make(members.slice(2)), { specs: [5, 3] }, find, taken, T1).specs).toEqual([5, 3])
+  })
+
+  it('of a mission may begin with a Spec that is under way, and takes more Intents while it is built', () => {
+    const members = [member(1, 'building'), member(2, 'intent'), member(3, 'intent'), member(4, 'delivered')], { find, taken } = world(members)
+    const plan = newChain('K1', { name: 'Customers', specs: [1, 2], conversationId: 'conv' }, find, taken, T0)
+    expect(plan.specs).toEqual([1, 2])
+    const running = adoptChain(plan, members.slice(0, 2), T0)!
+    expect(changeChain(running, { specs: [1, 2, 3] }, find, taken, T1)).toMatchObject({ state: 'running', specs: [1, 2, 3] })
+    // Only what it begins with: work with a branch of its own goes nowhere else, and one put together by hand takes none.
+    expect(code(() => newChain('K1', { name: 'Customers', specs: [2, 1], conversationId: 'conv' }, find, taken, T0))).toBe('invalid-state')
+    expect(code(() => changeChain(running, { specs: [1, 2, 4] }, find, taken, T1))).toBe('invalid-state')
+    expect(code(() => newChain('K1', { name: 'Customers', specs: [1, 2] }, find, taken, T0))).toBe('invalid-state')
   })
 
   it('orders what is left to build also when one that was never built stands before what has begun', () => {

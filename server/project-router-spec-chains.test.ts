@@ -208,6 +208,18 @@ describe('chains of Specs', () => {
     expect(listed[1]!.members[0]).not.toHaveProperty('stop')
   })
 
+  it('are given up whole in one act, also while one of their Specs is being built', async () => {
+    const [a, b] = [await spec('First'), await spec('Second')], projectHome = projectHomeDir('proj')
+    await request(app).post(`${api}/spec-chains`).send({ name: 'M', specs: [a, b] })
+    writeSpecRecord(projectHome, { ...readSpecRecord(projectHome, a)!, state: 'building', mode: 'alone' })
+    broadcast.mockClear()
+    expect((await request(app).post(`${api}/spec-chains/K1/discard`).send({})).body).toEqual({ discarded: [a, b] })
+    // It was stopped as when they stop it, and all that is told is that it was given up.
+    expect(readSpecRecord(projectHome, a)).toMatchObject({ state: 'discarded', stop: { rule: 'person' } })
+    expect(frames('spec_record_updated').map(({ ticketId, summary }) => [ticketId, summary.state])).toEqual([[a, 'discarded'], [b, 'discarded']])
+    expect((await request(app).get(`${api}/spec-chains`)).body.chains).toEqual([])
+  })
+
   it('are told again when a card of theirs is deleted or comes back, by itself or with others', async () => {
     const first = await spec('First'), second = await spec('Second')
     await request(app).post(`${api}/spec-chains`).send({ name: 'M', specs: [first, second] })

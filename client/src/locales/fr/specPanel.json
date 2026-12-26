@@ -142,6 +142,13 @@
     "decidedLater": "Je le déciderai en construisant",
     "seeing": "Comment vous le verrez : {{how}}",
     "later": "Ce qui vient après",
+    "defineLater": "Définir aussi cela",
+    "laterAsked": "Définis aussi ceci :",
+    "laterWriting": "En cours d’écriture, comme les étapes suivantes du plan. Entre-temps, vous pouvez accepter ce qu’il y a déjà.",
+    "laterNotWritten": "Cela n’a pas pu être écrit.",
+    "laterStopped": "Cela n’a pas été écrit : l’agent a été arrêté.",
+    "laterUnfinished": "Tout n’est pas écrit. Ce que dit l’agent se trouve dans la conversation.",
+    "restWriting": "Les étapes suivantes sont en cours d’écriture.",
     "base": {
       "behind_one": "Votre dossier a {{count}} commit de retard sur {{ref}}. Ceci est défini, et sera construit, sur ce que {{ref}} contient maintenant.",
       "behind_other": "Votre dossier a {{count}} commits de retard sur {{ref}}. Ceci est défini, et sera construit, sur ce que {{ref}} contient maintenant.",

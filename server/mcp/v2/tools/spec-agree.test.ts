@@ -122,7 +122,7 @@ describe('the yes of the person to an Intent', () => {
 
   it('is of no agent of a mission', async () => {
     Object.assign(h.ctx, { firstPartyAgent: true, originConversationId: 'm1', requestProjectId: 'p1', agentMode: 'live' })
-    for (const options of [{ op: 'agree', then: 'live' }, { op: 'undo' }, { op: 'ask_agent', mark: 'M1' }, { op: 'agree_chain', chain: 'K1', then: 'save' }, { op: 'undo_chain', chain: 'K1' }]) expect((await record(options)).error, options.op).toMatchObject({ code: 'unauthorized' })
+    for (const options of [{ op: 'agree', then: 'live' }, { op: 'undo' }, { op: 'ask_agent', mark: 'M1' }, { op: 'define_later' }, { op: 'agree_chain', chain: 'K1', then: 'save' }, { op: 'undo_chain', chain: 'K1' }]) expect((await record(options)).error, options.op).toMatchObject({ code: 'unauthorized' })
     expect(desktop.calls).toEqual([])
   })
 })
@@ -176,6 +176,23 @@ describe('what comes after a yes, and beside it', () => {
     desktop.on('POST', `${CARD}/record/ask-agent`, { asked: true })
     expect(await record({ op: 'ask_agent', text: 'Compare it with what we have', question: 0, asked: 'Who may export it?' })).toMatchObject({ ok: true, data: { asked: true } })
     expect(writes()).toEqual([{ path: `${CARD}/record/ask-agent`, body: { text: 'Compare it with what we have', question: 0, asked: 'Who may export it?' } }])
+  })
+
+  it('has what comes after it defined too, in their language and with its lines as the card has them', async () => {
+    const LATER = ['Import them from a file.', 'Send the list by mail.'], shown = (later?: string[]) => { const intent = spec('intent', {}); return { ...intent, record: { ...intent.record, ...(later ? { later } : {}) } } }
+    desktop.on('GET', `${CARD}/record`, shown(LATER))
+    desktop.on('POST', `${CARD}/record/define-later`, { ...shown(LATER), summary: { ...spec('intent').summary, rest: { state: 'writing' } } })
+    const asked = await record({ op: 'define_later' })
+    expect(asked).toMatchObject({ ok: true, summary: expect.stringMatching(/^Asked for in its mission\. .*after spec:shop-api\/7 as the next steps of a plan/) })
+    expect(asked.state.offers.map(({ id }: { id: string }) => id)).not.toContain('define_later')
+    desktop.on('GET', `${CARD}/record`, shown([LATER[0]!]))
+    await record({ op: 'define_later' }, { lang: 'es' })
+    expect(writes()).toEqual([
+      { path: `${CARD}/record/define-later`, body: { text: 'Define this too:\n1. Import them from a file.\n2. Send the list by mail.', language: 'en' } },
+      { path: `${CARD}/record/define-later`, body: { text: 'Define también esto: Import them from a file.', language: 'es' } },
+    ])
+    desktop.on('POST', `${CARD}/record/define-later`, refused('changed-since'))
+    expect((await record({ op: 'define_later' })).error).toMatchObject({ backendCode: 'changed-since', message: expect.not.stringContaining('raw') })
   })
 
   it('shows its sketch whole, as data', async () => {

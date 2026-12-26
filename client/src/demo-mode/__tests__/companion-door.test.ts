@@ -133,6 +133,20 @@ describe('the phone beside the demo', () => {
     missionWorld.abort(mission)
   })
 
+  it('agrees to an Intent in one press, told first what goes with it, and it is built', async () => {
+    const mission = 'demo-mission-55'
+    expect((await call('specrails_missions', { action: 'send', ref: `mission:${mission}`, message: 'El precio de hoy' })).error).toBeUndefined()
+    await vi.waitFor(() => expect(missionWorld.busy(mission)).toBe(false))
+    const { version: seen } = ((await record('state', { ref: '55' })).data as unknown as { summary: { intent: { version: string } } }).summary.intent
+    expect((await record('agree', { ref: '55' }, { then: 'alone', seen: 'another' })).error).toMatchObject({ backendCode: 'changed-since' })
+    const asked = (await record('agree', { ref: '55' }, { then: 'alone', seen })).error as unknown as { code: string; preview: { effect: string; version: string }; resend: { tool: string; args: Record<string, unknown> } }
+    expect(asked).toMatchObject({ code: 'confirmation_required', preview: { version: seen } })
+    for (const { text } of specWorld.get(55)!.criteria) expect(asked.preview.effect).toContain(text)
+    expect(specWorld.get(55)?.state).toBe('intent')
+    expect((await call(asked.resend.tool, asked.resend.args)).error).toBeUndefined()
+    await vi.waitFor(() => expect(specWorld.get(55)?.state).toBe('delivered'))
+  })
+
   it('answers the agent, saves its Intent, builds it and merges, as the computer would see it', async () => {
     const mission = 'demo-mission-55'
     door.receive({ type: 'subscribe', projects: [project], topics: ['missions', 'tickets', 'rails', 'inbox'] } as never)

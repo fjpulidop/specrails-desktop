@@ -43,8 +43,10 @@ describe('the fresh reader', () => {
     expect(text).toContain('- Q1.1 By mail. Then: C1 says "The list arrives by mail." C2, C3 go. The outcome says "The list is sent as CSV." How they will see it says "Open the mail."\n  - Q1.2 As a file.')
   })
 
-  it('knows what comes after it, and that none of it is missing here', () => {
-    expect(intentText({ ...record, later: ['Importing them, once they can be exported.'] })).toContain('Comes after it, and is not built now. Never mark that it is missing:\n- Importing them, once they can be exported.')
+  it('knows what comes after it: none of it is missing here, and what they named that is in neither place is', () => {
+    const text = intentText({ ...record, later: ['Importing them, once they can be exported.'] })
+    expect(text).toContain('Comes after it, and is not built now.')
+    expect(text).toContain('What they named that is neither above nor here is missing: say so. Never mark as missing one of these:\n- Importing them, once they can be exported.')
     expect(intentText(record)).not.toContain('Comes after it')
   })
 

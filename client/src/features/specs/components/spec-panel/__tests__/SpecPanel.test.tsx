@@ -70,6 +70,24 @@ describe('a saved Spec in the panel', () => {
     expect(calls).toEqual([])
   })
 
+  it('says at once that it stopped, and nothing of how it went before, while the rest is read again', async () => {
+    const building = specRecord({ state: 'building', mode: 'alone' }), { now } = await panel(standingOf(building, { standing: 'working', usage: { workedMs: 60_000, spentUsd: null, turns: 1, turnLive: true, held: 'no', step: { at: 1, of: 3, text: 'Write the test' } } }))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent('Working alone')
+    act(() => specStandingStore.moved('p1', 7, 'stopped'))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent(/^Stopped$/)
+    for (const gone of ['spec-panel-progress', 'spec-panel-mode-switch']) expect(screen.queryByTestId(gone)).not.toBeInTheDocument()
+    now.current = standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'person', reason: 'Not now.', at: '2026-12-18T10:00:00.000Z' } }), { standing: 'stopped' })
+    await act(() => specStandingStore.refresh('p1', 7))
+    expect(screen.getByTestId('spec-panel-state')).toHaveTextContent(/^Stopped$/)
+    expect(specStandingStore.read('p1', 7).standing).not.toHaveProperty('now')
+  })
+
+  it('says that what comes after it is still being written, also once it is saved', async () => {
+    const saved = standingOf(specRecord())
+    await panel({ ...saved, summary: { ...saved.summary, rest: { state: 'writing' } } })
+    expect(screen.getByTestId('spec-rest')).toHaveTextContent('The next steps are being written.')
+  })
+
   it('and on a rail too', async () => {
     const started = standingOf(specRecord())
     await panel({ ...started, summary: { ...started.summary, starting: 'alone' } })

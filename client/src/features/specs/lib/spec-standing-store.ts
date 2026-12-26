@@ -3,7 +3,7 @@
 // of them, and what was read stays while it is read again. No React here.
 
 import { specApi } from './spec-record-api'
-import type { SpecStanding } from './spec-record'
+import type { SpecStanding, SpecState } from './spec-record'
 
 interface StandingCell { standing: SpecStanding | null; error: unknown; loading: boolean }
 interface Entry extends StandingCell { listeners: Set<() => void>; flight: Promise<void> | null; again: boolean; /** What is being read may be from before what was shown since. */ isBehind: boolean; readAt: number; snapshot: StandingCell }
@@ -58,12 +58,17 @@ export const specStandingStore = {
     target.flight = run
     return run
   },
+  /** News of a change: how it stood before is not said any more, however long it takes to read it again. */
+  moved(projectId: string, specId: number, state: SpecState): void {
+    const target = entry(keyOf(projectId, specId))
+    if (target.standing && (target.standing.now ?? target.standing.record.state) !== state) publish(target, { standing: { ...target.standing, now: state } })
+  },
   /** What something they did answered: it is on the screen at once, and a read that left before it does not take it away. */
   apply(projectId: string, specId: number, { record, summary, ...rest }: Pick<SpecStanding, 'record' | 'summary'> & Partial<Pick<SpecStanding, 'kept' | 'lapsed'>>): void {
     const target = entry(keyOf(projectId, specId))
     if (!target.standing) return
     if (target.flight) { target.again = true; target.isBehind = true }
-    publish(target, { standing: { ...target.standing, record, summary, ...('kept' in rest ? { kept: rest.kept } : {}), ...('lapsed' in rest ? { lapsed: rest.lapsed } : {}) } })
+    publish(target, { standing: { ...target.standing, now: undefined, record, summary, ...('kept' in rest ? { kept: rest.kept } : {}), ...('lapsed' in rest ? { lapsed: rest.lapsed } : {}) } })
   },
   /** Tests start from nothing. */
   reset(): void { entries.clear() },

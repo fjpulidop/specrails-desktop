@@ -142,6 +142,13 @@
     "decidedLater": "I will decide it as I build",
     "seeing": "How you will see it: {{how}}",
     "later": "What comes after it",
+    "defineLater": "Define this too",
+    "laterAsked": "Define this too:",
+    "laterWriting": "Being written, as the next steps of the plan. What is here can be agreed to meanwhile.",
+    "laterNotWritten": "It could not be written.",
+    "laterStopped": "It was not written: its agent was stopped.",
+    "laterUnfinished": "Not all of it is written. What its agent says is in the conversation.",
+    "restWriting": "The next steps are being written.",
     "base": {
       "behind_one": "Your folder is {{count}} commit behind {{ref}}. This is defined, and will be built, on what {{ref}} has now.",
       "behind_other": "Your folder is {{count}} commits behind {{ref}}. This is defined, and will be built, on what {{ref}} has now.",

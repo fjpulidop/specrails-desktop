@@ -69,7 +69,7 @@ Cuando el agente ve que hay poco que hacer, la tarjeta dice **Cambio pequeño** 
 
 ## Un plan de varias Specs
 
-Para algo más grande, el agente define la primera parte, una que puedas usar en cuanto esté terminada, y deja el resto en **Lo que viene después**. Si le pides todo, presenta varios Intents en orden: un plan. Una sola tarjeta muestra sus pasos, cada uno con lo que podrás hacer cuando esté terminado, y lo que tienes que decidir para empezar. Lo que preguntan los pasos siguientes y lo que ha decidido el agente ocupan una línea cada uno, que se abre. Abre un paso para leerlo entero o para cambiarlo. Lo que preguntan varios pasos se pregunta una sola vez.
+Para algo más grande, el agente define la primera parte, una que puedas usar en cuanto esté terminada, y deja todo lo demás que has nombrado en **Lo que viene después**. Con **Definir también esto**, debajo de esa lista, escribe el resto y tienes un plan: varios Intents en orden, que empieza por el que tienes delante, tal como lo dejaste. Ese lo puedes aceptar sin esperar a los demás. Una sola tarjeta muestra los pasos del plan, cada uno con lo que podrás hacer cuando esté terminado, y lo que tienes que decidir para empezar. Lo que preguntan los pasos siguientes y lo que ha decidido el agente ocupan una línea cada uno, que se abre. Abre un paso para leerlo entero o para cambiarlo. Lo que preguntan varios pasos se pregunta una sola vez.
 
 **Construir el plan** lo acepta y empieza por el primer paso, aquí contigo; los demás siguen solos, uno detrás de otro, como una [cadena](../building/4-chains.md). El que aún necesite una respuesta tuya la espera cuando le toca. **Que se construya solo** los construye todos sin ti, y **Solo guardar** los deja guardados.
 

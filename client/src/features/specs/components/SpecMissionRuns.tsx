@@ -47,6 +47,7 @@ import { useChainBuiltElsewhere, useSpecBuiltElsewhere, useSpecTurnElsewhere } f
 import { useConversationPlan } from '../hooks/useSpecChains'
 import { useAgreementOf } from '../hooks/useAgreement'
 import { useConversationSpec, useMovedSpec, useSpecStanding } from '../hooks/useSpecStanding'
+import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { useStandingsOf } from '../hooks/useStandingsOf'
 import { useWorkedMs } from '../hooks/useWorkedMs'
 import { isToBeRead, isWaiting, pressedOn, type Agreement, type Pressed } from '../lib/agreement-store'
@@ -235,21 +236,18 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
 
 /** States in which the conversation talks to the Spec's builder, in the Spec's checkout (server: build-turns). */
 const withBuilder = (state: SpecState): boolean => state === 'building' || state === 'delivered' || state === 'stopped'
-/** When they last decided what its agent may have asked them: that they agree to it, that it is delivered. `Infinity` while that is being done. */
-function decidedAt({ record, summary, delivering }: SpecStanding): number | undefined {
-  if (delivering || startingOf(summary)) return Infinity
-  const times = [record.agreed?.at, record.delivery?.deliveredAt].filter((at) => at !== undefined).map(parseTimestampMs)
-  return times.length ? Math.max(...times) : undefined
-}
 /**
  * A conversation that builds a Spec works in the Spec's own checkout: the git strip shows that branch, and what they send mid-turn may cut it. What
  * its agent asked before they decided it on the card, or on another screen, is answered.
  */
 export function useSpecConversationMode(conversationId: string | null, projectId: string | null): MissionConversationMode | null {
   const { t } = useTranslation('specPanel')
-  const { spec } = useConversationSpec(projectId, conversationId)
+  const { spec } = useConversationSpec(projectId, conversationId), summaries = useSpecSummaries(projectId)
   const { standing } = useSpecStanding(spec && spec.state !== 'intent' ? projectId : null, spec?.id ?? null)
-  const known = standing && standing.record.id === spec?.id ? standing : null, answeredAt = known ? decidedAt(known) : undefined
+  const known = standing && standing.record.id === spec?.id ? standing : null
+  // Of all its Specs: one that is merged is not the one it is about any more, and what was asked of it stays answered. Without an end while they are being heeded.
+  const decided = known?.delivering || (known && startingOf(known.summary)) ? [Infinity] : [...summaries.values()].flatMap((one) => one.decidedAt && (one.conversationId === conversationId || one.id === spec?.id) ? [parseTimestampMs(one.decidedAt)] : [])
+  const answeredAt = decided.length ? Math.max(...decided) : undefined
   // One that another conversation builds is no work of this one.
   const branch = spec && known && goesOnIn(spec.summary, conversationId) === undefined && withBuilder(known.record.state) ? known.workspace?.repositories[0]?.branch : undefined
   return useMemo(() => {

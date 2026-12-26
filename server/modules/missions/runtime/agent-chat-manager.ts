@@ -178,6 +178,8 @@ interface QueuedTurn {
 interface TurnLifecycleObserver {
   started(conversationId: string): void
   settled(conversationId: string, state: 'terminal' | 'aborted' | 'interrupted'): void
+  /** Something that waited in the queue was taken out of it, and will not be said. */
+  takenBack?(conversationId: string): void
 }
 
 /** A projection rebuild was requested while a turn is running. */
@@ -983,6 +985,9 @@ export class AgentChatManager {
   }
 
   private _lifecycleObserver: TurnLifecycleObserver | null = null
+  private _tellTakenBack(conversationId: string): void {
+    try { this._lifecycleObserver?.takenBack?.(conversationId) } catch (error) { console.warn(`[agent-chat] what was taken out of the queue of ${conversationId} was not told:`, error) }
+  }
 
   private _startLifecycle(conversationId: string): void {
     const startedAt = new Date().toISOString()
@@ -2771,6 +2776,7 @@ export class AgentChatManager {
     else this._queue.delete(conversationId)
     this._turnSnapshotVersion += 1
     this._broadcast({ type: 'agent_queue_removed', conversationId, queueId, timestamp: new Date().toISOString() })
+    this._tellTakenBack(conversationId)
     return true
   }
 
@@ -2829,6 +2835,7 @@ export class AgentChatManager {
     this._queue.delete(conversationId)
     this._turnSnapshotVersion += 1
     this._broadcast({ type: 'agent_queue_cleared', conversationId, messages: [...uncertain, ...cancelled.map(({ message }) => message)], timestamp: new Date().toISOString() })
+    this._tellTakenBack(conversationId)
   }
 
   /** The network waits stored in the database (none when they cannot be read). */

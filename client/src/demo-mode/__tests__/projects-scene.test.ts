@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyWorkspacePlan, previewWorkspacePlan } from '../../features/missions/lib/workspace-plan'
-import { createAgentConversation, getAgentConversation, patchAgentConversation, sendAgentMessage } from '../../features/missions/lib/agent-api'
+import { createAgentConversation, getAgentConversation, sendAgentMessage } from '../../features/missions/lib/agent-api'
 import { specApi } from '../../features/specs/lib/spec-record-api'
 import en from '../../locales/en/agent.json'
 import es from '../../locales/es/agent.json'
@@ -46,10 +46,11 @@ describe('the Projects scene', () => {
     expect(applied).toMatchObject({ projectName: 'Entregas', created: true })
     expect(heard.filter(message => message.type === 'repository.clone_progress').length).toBeGreaterThan(2)
     expect((await getAgentConversation(MISSION)).messages.find(row => row.id === PLAN)?.intents).toMatchObject([{ kind: 'workspace-plan', status: 'accepted' }])
-    await patchAgentConversation(MISSION, { pinnedProjectId: applied.projectId })
-    await sendAgentMessage(MISSION, 'Listo, continúa.')
     await quiet(MISSION)
-    const { projectId } = applied
+    const { projectId } = applied, { conversation, messages } = await getAgentConversation(MISSION)
+    // Specrails tells the agent: nothing is written in the person's name.
+    expect(conversation.pinned_project_id).toBe(projectId)
+    expect(messages.filter(({ role }) => role === 'user').map(({ context_refs }) => context_refs?.[0]?.label)).toEqual([undefined, 'Specrails'])
     expect((await specApi.summaries(projectId)).map(record => record.id)).toEqual([1])
     const { summary } = await specApi.standing(projectId, 1)
     expect(summary.intent).toMatchObject({ stage: 'ready', asks: 0 })
@@ -105,8 +106,6 @@ describe('the Projects scene', () => {
     const card = (await getAgentConversation(id)).messages.at(-1)!
     expect(card.content).toContain(projectsSceneText('es').example)
     const applied = await applyWorkspacePlan(id, card.id, 0, { include: [0, 1, 2], destinations: {}, projectName: 'Entregas' }, {})
-    await patchAgentConversation(id, { pinnedProjectId: applied.projectId })
-    await sendAgentMessage(id, 'Listo, continúa.')
     await quiet(id)
     expect((await specApi.standing(applied.projectId, 1)).record).toMatchObject({ state: 'intent', conversationId: id })
     // Once it is there, neither this mission nor the one the scene opens with writes it again.

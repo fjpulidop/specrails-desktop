@@ -107,13 +107,18 @@ function pick(row: Row, keys: string[]): Row {
   return Object.fromEntries(keys.filter((key) => row[key] !== undefined && row[key] !== null).map((key) => [key, row[key]]))
 }
 
+/** What is kept in the database has no zone: it is UTC. */
+const timeOf = (at: string): number => Date.parse(at.includes('T') ? at : `${at.replace(' ', 'T')}Z`)
+
 /**
  * Every card of the transcript, oldest first. `busy`: a turn is running, so the
  * newest message's chips (options, readings) are not answerable yet, exactly
- * like the app (newest card only, not mid-turn). System rows re-posted in
+ * like the app (newest card only, not mid-turn). `answeredAt`: when the person last
+ * decided by another way (they agreed on the card, or delivered it): what was asked
+ * before is asked no more. System rows re-posted in
  * place keep only their latest copy per dedupe identity.
  */
-export function projectCards(messages: readonly MessageLike[], options: { busy: boolean; provider?: string }): MissionCard[] {
+export function projectCards(messages: readonly MessageLike[], options: { busy: boolean; provider?: string; answeredAt?: string | null }): MissionCard[] {
   const cards: MissionCard[] = []
   const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant')
   for (const message of messages) {
@@ -126,8 +131,8 @@ export function projectCards(messages: readonly MessageLike[], options: { busy: 
     const content = message.content ?? ''
     const newest = message.id === lastAssistant?.id && !options.busy
     const decided = (kind: string, index: number) => (message.intents ?? []).find((intent) => intent.kind === kind && intent.proposalIndex === index)
-    const opts = parseOptions(content)
-    if (opts) cards.push({ id: cardId(message.id, 'options', 0), kind: 'options', messageId: message.id, pending: newest, ...(newest ? { decisions: opts.map((_, i) => String(i)) } : {}), data: { options: opts }, at: message.created_at })
+    const opts = parseOptions(content), asks = newest && !(options.answeredAt && timeOf(message.created_at) < timeOf(options.answeredAt))
+    if (opts) cards.push({ id: cardId(message.id, 'options', 0), kind: 'options', messageId: message.id, pending: asks, ...(asks ? { decisions: opts.map((_, i) => String(i)) } : {}), data: { options: opts }, at: message.created_at })
     fences(content, 'workspace-plan').forEach((raw, index) => {
       const parsed = parseWorkspacePlan(raw)
       if (!parsed.ok) return

@@ -142,6 +142,13 @@
     "decidedLater": "我在构建时决定",
     "seeing": "如何看到效果：{{how}}",
     "later": "之后要做的事",
+    "defineLater": "把这些也定义好",
+    "laterAsked": "把这些也定义好：",
+    "laterWriting": "正在写成计划的后续步骤。这期间你可以先接受已有的内容。",
+    "laterNotWritten": "没能写完。",
+    "laterStopped": "没有写：它的代理被停止了。",
+    "laterUnfinished": "还没有全部写完。代理的说明在对话里。",
+    "restWriting": "正在写后续步骤。",
     "base": {
       "behind_one": "你的文件夹比 {{ref}} 落后 {{count}} 个提交。这里按 {{ref}} 现在的内容定义，构建也从那里开始。",
       "behind_other": "你的文件夹比 {{ref}} 落后 {{count}} 个提交。这里按 {{ref}} 现在的内容定义，构建也从那里开始。",
