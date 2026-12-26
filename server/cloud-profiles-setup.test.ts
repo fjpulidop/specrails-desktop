@@ -157,9 +157,9 @@ afterEach(async () => {
   fs.rmSync(home, { recursive: true, force: true })
 })
 
-describe('switched off, as it is unless somebody turns it on', () => {
+describe('switched off by the person', () => {
   it('nothing is made, asked or written, and every project is only here', async () => {
-    vi.stubEnv('SPECRAILS_CLOUD_URL', ''); vi.stubEnv('SPECRAILS_CLOUD_PROFILES', '')
+    vi.stubEnv('SPECRAILS_CLOUD_URL', ''); vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'false')
     expect(isCloudProfilesEnabled()).toBe(false)
     const here = app({ on: false }); addShop(here)
     expect((await request(here.http).get('/api/cloud')).body.cloud).toMatchObject({ enabled: false, session: 'out', active: 'local', projects: [] })

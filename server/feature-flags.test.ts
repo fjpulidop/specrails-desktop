@@ -33,11 +33,12 @@ describe('feature-flags', () => {
 
 describe('cloud profiles', () => {
   afterEach(() => { vi.unstubAllEnvs() })
-  it('are off until somebody turns them on, and a server of your own turns them on', () => {
+  it('are on until somebody turns them off, whatever server they use', () => {
     const read = (on: string, url: string): [boolean, string] => { vi.stubEnv('SPECRAILS_CLOUD_PROFILES', on); vi.stubEnv('SPECRAILS_CLOUD_URL', url); return [isCloudProfilesEnabled(), cloudProfilesServer()] }
-    expect(read('', '')).toEqual([false, 'https://cloud.specrails.dev'])
+    expect(read('', '')).toEqual([true, 'https://cloud.specrails.dev'])
     expect(read('true', '')).toEqual([true, 'https://cloud.specrails.dev'])
     expect(read('', 'http://127.0.0.1:4400/')).toEqual([true, 'http://127.0.0.1:4400'])
+    expect(read('false', '')[0]).toBe(false)
     expect(read('false', 'http://127.0.0.1:4400')[0]).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ its `docs/clients.md`) keeps opaque encrypted records and says who builds what. 
 Spec, a name or a setting. Code never goes there: it travels with Git, as always.
 Who trusts whom, and what that does not cover: [cloud profiles: who trusts whom](../../../docs/internals/cloud-profiles-security.md).
 
-Off by default: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature-flags.ts) and
+On by default, and it asks nothing of the network until the person signs in: see `isCloudProfilesEnabled` in [feature-flags.ts](../../feature-flags.ts) and
 [configuration](../../../docs/internals/configuration.md).
 
 ## Where to change behavior

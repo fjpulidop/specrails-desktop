@@ -43,7 +43,7 @@ describe('docs-router', () => {
     delete process.env.SPECRAILS_BUNDLED_DOCS_PATH
     delete process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH
     // Nor whether the cloud is on there: here it is off unless a test turns it on.
-    vi.stubEnv('SPECRAILS_CLOUD_PROFILES', ''); vi.stubEnv('SPECRAILS_CLOUD_URL', '')
+    vi.stubEnv('SPECRAILS_CLOUD_PROFILES', 'false'); vi.stubEnv('SPECRAILS_CLOUD_URL', '')
   })
 
   afterEach(() => {
