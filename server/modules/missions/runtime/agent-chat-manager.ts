@@ -3314,7 +3314,7 @@ export class AgentChatManager {
   /** The mission's network wait as the route, the MCP state and the card show it (null: not waiting). */
   networkWait(conversationId: string): NetworkWaitView | null {
     const state = this._networkWaits.get(conversationId)
-    return state ? networkWaitView(state, this._queue.get(conversationId)?.length ?? 0) : null
+    return state ? networkWaitView(state, this._queue.get(conversationId)?.filter(({ text, options }) => !isAppAuthored(text, options.contextRefs)).length ?? 0) : null
   }
 
   /**
