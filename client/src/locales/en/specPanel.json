@@ -222,6 +222,10 @@
       "asks_one": "It waits for your answer to one question",
       "asks_other": "It waits for your answer to {{count}} questions",
       "needsGit": "To build it, this project needs a Git repository. Add one in the project’s settings",
+      "noCommits": "There is no commit yet in {{names}}, and a build starts from one.",
+      "leftOut": "An empty one leaves out the files in its folder: if the agent needs them, commit them yourself.",
+      "commit": "Make the first commit",
+      "commitEmpty": "Make an empty one",
       "building": "This mission is building #{{id}}: deliver it first, or let this one build alone"
     },
     "limits": "Limits…",
@@ -676,6 +680,7 @@
     "noRepository_other": "{{specs}} do not say which repositories they are built in. Choose them on each Spec.",
     "noGitRepository": "This project has no Git repository to build in.",
     "noCommits": "This project’s repository has no commits yet. Make the first one, and build it again.",
+    "noGitIdentity": "Git does not know yet who you are on this computer. Set your name and email in it (user.name and user.email), and try again.",
     "closedBeforeStart": "Specrails closed before it started.",
     "cloudOffline": "There is no connection with the cloud, and this project needs it to start. Try again when it is back.",
     "cloudNotReady": "The cloud is not up to date on this computer yet. Try again in a moment.",

@@ -178,6 +178,9 @@ interface SpecWork {
 }
 interface SpecUsage extends SpecWork { turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
 
+/** A repository with no commit at all. `hasFiles`: a first one made from here leaves out what is in its folder. */
+export interface BareRepository { id: string; name: string; hasFiles: boolean }
+
 /** Everything the panel shows of one Spec (GET …/tickets/:id/build/state). */
 export interface SpecStanding {
   record: SpecRecord
@@ -205,6 +208,8 @@ export interface SpecStanding {
   undelivered?: boolean
   /** While it waits for their word: where what was built can be seen, from this computer and from its network. */
   seeAt?: { local: string[]; network: string[] }
+  /** Not built yet, and nobody has committed anything in these repositories: a build branches from a commit. */
+  noCommits?: BareRepository[]
 }
 
 export interface RailRow extends SpecWork {

@@ -360,6 +360,9 @@ describe('git and GitHub', () => {
     expect(calls(`POST ${P}/git/checkout`)[0].body).toEqual({ branch: 'develop' })
     const first = await tool({ action: 'git_initial_commit' })
     expect(first.envelope.summary).toContain('abcdef01')
+    // In the one that is named, in a project with several.
+    route(`POST ${P}/repositories/primary-p1/git/initial-commit`, { status: 201, body: { sha: 'fedcba9876543210', repositoryId: 'primary' } })
+    expect((await tool({ action: 'git_initial_commit', repository: 'primary-p1' })).envelope.summary).toContain('fedcba98')
   })
 })
 

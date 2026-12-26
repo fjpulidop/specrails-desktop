@@ -33,6 +33,7 @@ beforeEach(() => {
 afterEach(() => { end(); window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
 
 const repository = (id: string, name: string, kind = 'git'): object => ({ id, projectId: 'p1', name, path: `/shop/${name}`, isPrimary: id === 'r1', kind, integrationBranch: null, addedAt: '' })
+const withoutCommits = (hasFiles: boolean) => ({ ...read(), noCommits: [{ id: 'r1', name: 'web', hasFiles }] })
 const shop = (...repositories: object[]): object => ({ id: 'p1', name: 'Shop', slug: 'shop', path: '/shop', added_at: '', repositories })
 
 describe('the one gesture', () => {
@@ -138,6 +139,43 @@ describe('the one gesture', () => {
     expect(agreed(host)).toEqual([])
     press('spec-intent-save')
     await waitFor(() => expect(agreed(host)).toEqual([{ then: 'save', seen: 'v2' }]))
+  })
+
+  it('says before they press that nobody has committed yet, and makes the first commit there', async () => {
+    projects = [shop(repository('r1', 'web'))]
+    const fix = () => screen.getByTestId('spec-cannot-build-fix')
+    const host = await card(withoutCommits(false), (call, host) => {
+      if (!call.path.endsWith('/git/initial-commit')) return accepts()(call, host)
+      host.now = read()
+      return { status: 201, body: { sha: 'a'.repeat(40) } }
+    })
+    expect(note()).toHaveTextContent('There is no commit yet in web, and a build starts from one.')
+    press('spec-intent-build'); press('spec-intent-alone')
+    await settled()
+    expect(agreed(host)).toEqual([])
+    expect(fix()).toHaveTextContent('Make the first commit')
+    fireEvent.click(fix())
+    await waitFor(() => expect(screen.getByTestId('spec-intent-build')).not.toHaveAttribute('aria-disabled'))
+    expect(host.calls.map(({ method, path }) => `${method} ${path}`)).toEqual(['POST /repositories/r1/git/initial-commit'])
+    expect(screen.queryByTestId('spec-cannot-build-fix')).not.toBeInTheDocument()
+    press('spec-intent-build')
+    await waitFor(() => expect(agreed(host)).toEqual([{ then: 'live', seen: 'v2' }]))
+  })
+
+  it('says what a first commit made from here leaves out, and why it could not be made', async () => {
+    projects = [shop(repository('r1', 'web'))]
+    await card(withoutCommits(true), (call) => call.path.endsWith('/git/initial-commit') ? { status: 409, body: { error: 'git_identity_missing', detail: 'Git has no author identity.' } } : undefined)
+    expect(note()).toHaveTextContent('An empty one leaves out the files in its folder: if the agent needs them, commit them yourself. Make an empty one')
+    fireEvent.click(screen.getByTestId('spec-cannot-build-fix'))
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith('That could not be done', expect.objectContaining({ detail: 'Git does not know yet who you are on this computer. Set your name and email in it (user.name and user.email), and try again.' })))
+  })
+
+  it('looks again when they come back: they may have committed somewhere else', async () => {
+    projects = [shop(repository('r1', 'web'))]
+    const host = await card(withoutCommits(false), accepts())
+    host.now = read()
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(screen.queryByTestId('spec-cannot-build-fix')).not.toBeInTheDocument())
   })
 
   it('does not build a second one with them in the mission that is building another: it can go alone', async () => {
@@ -686,7 +724,25 @@ describe('once they have agreed', () => {
   it('says why it could not start in their words, when the app has them', async () => {
     intentHost(saved({ notStarted: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits', at: '' } }))
     render(<SpecPanel projectId="p1" specId={7} conversationId="conv-1" />)
+    // It has one by now: that stands in the way no more.
+    await screen.findByTestId('spec-panel-build')
+    expect(screen.queryByTestId('spec-not-started')).not.toBeInTheDocument()
+  })
+
+  it('has the first commit beside the buttons that build it, once it is saved, and why it did not start', async () => {
+    projects = [shop(repository('r1', 'web'))]
+    intentHost(saved({ notStarted: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits', at: '' } }, { noCommits: [{ id: 'r1', name: 'web', hasFiles: false }] }), (call, host) => {
+      if (!call.path.endsWith('/git/initial-commit')) return undefined
+      host.now = saved({ notStarted: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits', at: '' } })
+      return { status: 201, body: { sha: 'a'.repeat(40) } }
+    })
+    render(<SpecPanel projectId="p1" specId={7} conversationId="conv-1" />)
     expect(await screen.findByTestId('spec-not-started')).toHaveTextContent('could not start: This project’s repository has no commits yet. Make the first one, and build it again.')
+    expect(screen.getByTestId('spec-build-note')).toHaveTextContent('There is no commit yet in web, and a build starts from one.')
+    expect([screen.getByTestId('spec-build-live'), screen.getByTestId('spec-build-alone')].map((button) => (button as HTMLButtonElement).disabled)).toEqual([true, true])
+    fireEvent.click(screen.getByTestId('spec-cannot-build-fix'))
+    await waitFor(() => expect(screen.getByTestId('spec-build-live')).toBeEnabled())
+    expect(screen.queryByTestId('spec-not-started')).not.toBeInTheDocument()
   })
 
   it('says where it is, when something had been written while it was starting', async () => {

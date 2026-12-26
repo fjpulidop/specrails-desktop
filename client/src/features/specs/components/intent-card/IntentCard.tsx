@@ -13,7 +13,8 @@ import { firstBuild } from '../../lib/first-build'
 import { asAgreed, firstUnanswered, isBlank, ofQuestion, seenNow, unanswered, withRecommended, type CardSays } from '../../lib/intent-card'
 import { lapsedWords } from '../../lib/lapsed-yes'
 import { carefulOf, intentGaps, isAskedByThem, openMarks, type AgreedNext, type IntentGap, type IntentView, type SpecStanding } from '../../lib/spec-record'
-import { SpecRepositories, useBuildableRepositories, useNeedsGit } from '../spec-panel/SpecRepositories'
+import { SpecRepositories, useBuildableRepositories } from '../spec-panel/SpecRepositories'
+import { useCannotBuild } from '../spec-panel/use-cannot-build'
 import { Fold, Since } from './card-parts'
 import { CardCriteria } from './CardCriteria'
 import { CardDecisions } from './CardDecisions'
@@ -73,7 +74,7 @@ export function IntentCard({ projectId, standing, heading = true, marks, aside, 
   const acts = useIntentActs(projectId, record, root, record.id, { changed: onChanged, wrote: fresh.wrote }), { fields, answering, stale } = acts.drafts
   const agreement = useAgreementOf(projectId, record.id), pressed = pressedOn(agreement, standing.kept), isWriting = useIsChanging(projectId, record.id), takeBack = useTakeBack()
   const buildable = useBuildableRepositories(projectId), gaps = intentGaps(record, buildable.length).filter((gap) => !isBeingWritten(gap, fields))
-  const needsGit = useNeedsGit(projectId), isFirst = useFirstBuild(projectId)
+  const cannotBuild = useCannotBuild(projectId, standing.noCommits ?? [], onChanged), isFirst = useFirstBuild(projectId)
   const summaries = useSpecSummaries(projectId)
   // One mission builds one Spec at a time.
   const building = useMemo(() => record.conversationId ? [...summaries.values()].find((other) => other.id !== record.id && other.conversationId === record.conversationId && other.state === 'building' && (other.mode ?? 'live') === 'live') : undefined, [summaries, record.conversationId, record.id])
@@ -200,7 +201,7 @@ export function IntentCard({ projectId, standing, heading = true, marks, aside, 
           )}
           {!readOnly && (
             <CardGesture root={root} {...(inTurn ? { primary: 'save', others: [], primaryLabel: t('card.agree.inTurn'), otherwise: inTurn } : { primary: 'live', others: ['save', 'alone'], ...(isFirst ? { ways: { live: t('card.ways.live'), alone: t('card.ways.alone') } } : {}), onLimits: limits })} careful={carefulOf(record).map((text) => ({ text, fresh: fresh.of(`careful:${text}`), own: fresh.isOwn([`careful:${text}`]) }))} recommended={withRecommended(record)} notice={notice} agreement={pressed} isWriting={isWriting} stage={view.stage}
-              off={off} offToBuild={needsGit ? { why: t('card.off.needsGit') } : undefined} offLive={building ? { why: t('card.off.building', { id: building.id }) } : undefined}
+              off={off} offToBuild={cannotBuild} offLive={building ? { why: t('card.off.building', { id: building.id }) } : undefined}
               onPress={press} />
           )}
         </>}

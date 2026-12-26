@@ -8,6 +8,7 @@ import type { NotDelivered } from './spec-record-api'
 export function refusalWords(t: TFunction<never>, code: string, details: readonly string[], said: string): string | null {
   switch (code) {
     case 'repository_has_no_commits': return t('specPanel:errors.noCommits')
+    case 'git_identity_missing': return t('specPanel:errors.noGitIdentity')
     case 'closed-before-start': return t('specPanel:errors.closedBeforeStart')
     // How much fits comes only in what the server says.
     case 'too-long': { const most = /(\d+) characters/.exec(said)?.[1]; return most ? t('specPanel:errors.tooLong', { most: Number(most).toLocaleString(i18n.language) }) : null }

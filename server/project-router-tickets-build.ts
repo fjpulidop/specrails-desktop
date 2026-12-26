@@ -25,7 +25,7 @@ import { DEFAULT_WAIT_MS, endHeard, endOfJob, runningJob, specJobs, startOrJoin 
 import { stopByHand } from './modules/harness/runtime/stop-build'
 import { hadInFront, yesOn } from './modules/harness/runtime/kept-agreements'
 import { isUndoable } from './modules/harness/runtime/undo-service'
-import { measureBaselineInBackground, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
+import { measureBaselineInBackground, repositoriesToBuildIn, startBuild, type BuildStartDeps } from './modules/harness/runtime/start-build'
 import { bringDeliveredBranch } from './modules/harness/runtime/delivered-branch'
 import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
 import { adoptChainOf, chainEngineOf, chainOf, chainStartRefusal, chainView } from './modules/harness/runtime/chain-service'
@@ -59,6 +59,7 @@ import { listBackgroundProcesses } from './transient-children'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
 import { endMissionPlan } from './modules/missions/runtime/mission-plan'
 import { answersFrom, personSaid, personWroteSince } from './modules/missions/runtime/person-messages'
+import { readWithoutCommits } from './project-git'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
 import { resolveIntegrationBranch } from './integration-branch'
@@ -112,6 +113,17 @@ export function buildEnvOf({ project, db }: { project: { id: string; slug: strin
 export function repositoriesToShow(project: Parameters<typeof getProjectRepositories>[0]): { repositories?: Array<{ id: string; name: string }> } {
   const buildable = buildableRepositoriesOf(project)
   return buildable.length > 1 ? { repositories: buildable.map(({ id, name }) => ({ id, name })) } : {}
+}
+
+/**
+ * The repositories it would be built in where nobody has committed anything, while it can still be started: a build
+ * branches from a commit. `hasFiles`: what is in the folder would be left out of a first commit made from here.
+ */
+async function withoutCommits(project: Parameters<typeof getProjectRepositories>[0], record: SpecRecord): Promise<{ noCommits?: Array<{ id: string; name: string; hasFiles: boolean }> }> {
+  if (record.state !== 'intent' && record.state !== 'saved') return {}
+  const all = getProjectRepositories(project).filter(({ kind }) => kind === 'git')
+  const found = await Promise.all(repositoriesToBuildIn(record, all).map(async ({ id, name, path: folder }) => { const bare = await readWithoutCommits(folder); return bare ? [{ id, name, ...bare }] : [] }))
+  return found.flat().length ? { noCommits: found.flat() } : {}
 }
 
 /** The repositories of a project a Spec can be built in: its Git ones (a context folder holds no work of its own). */
@@ -448,7 +460,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       res.json({ ...state, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
         ...(onRail(state.record) ? { standing: told?.there !== undefined ? railStandingThere(state.record, readRailState(env, id), told) : railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}),
         delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),
-        ...(told?.there === undefined ? await toSee(req, env, state.record) : {}),
+        ...(told?.there === undefined ? { ...await toSee(req, env, state.record), ...await withoutCommits(ctx(req).project, state.record) } : {}),
         // An Intent: whether saving it will first put something in front of the fresh reader.
         ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project),
         // Whether the person can still take back their last gesture on it, and what stands of a yes that waited for it to be read:

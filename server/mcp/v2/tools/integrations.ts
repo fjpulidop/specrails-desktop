@@ -867,10 +867,10 @@ export const integrationsTool = defineTool({
     },
     git_initial_commit: {
       tier: 'write',
-      doc: 'Creates an empty first commit in the primary repository when it has none (repository_has_no_commits), so a build can branch from it. The files in the folder stay out of it, and of what is built until somebody commits them.',
+      doc: 'Creates an empty first commit in the primary repository, or in repository, when it has none (repository_has_no_commits; noCommits in the state of a Spec), so a build can branch from it. The files in the folder stay out of it, and of what is built until somebody commits them.',
       handler: async (ctx, args) => {
-        const row = ctx.v2.project(args)
-        const out = asRecord(await apiCall(ctx, 'POST', `/projects/${enc(row.id)}/git/initial-commit`, {}))
+        const { row, base } = codeScope(ctx, args)
+        const out = asRecord(await apiCall(ctx, 'POST', `${base}/git/initial-commit`, {}))
         return result(out, { summary: ctx.v2.t('integrations.summary.git_initial_commit', { project: row.name, sha: String(out.sha ?? '').slice(0, 8) }) })
       },
     },
