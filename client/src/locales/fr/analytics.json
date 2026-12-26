@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "Le fournisseur a terminé ces invocations sans exposer assez de télémétrie pour déterminer leur coût.",
     "trackingStarted": "Suivi démarré le {{date}}",
     "trackingStartedFallback": "Le suivi démarre à la première invocation",
-    "emptyState": "Aucune invocation pour cette période de filtrage.",
+    "emptyState": "Pas encore d’invocation sur cette période.",
     "segmentTitle": "{{label}} : {{value}}",
     "apiEquivalent": "Estimation équivalente en API",
     "statInvocations": "Invocations",
