@@ -6,6 +6,7 @@ import { apiCall } from '../../tools/types'
 import { decodeCursor, encodeCursor } from '../core/cursor'
 import { V2ToolError, relay, result, type V2Envelope } from '../core/envelope'
 import { hasMessage, type Lang } from '../core/lang'
+import { providerName } from '../core/provider-name'
 import { formatRef, parseRef, type Ref } from '../core/refs'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { neutralize, untrusted } from '../core/untrusted'
@@ -80,9 +81,6 @@ function word(ctx: V2CallContext, key: string, fallback: string): string {
 function tc(ctx: V2CallContext, key: string, count: number, params: Record<string, string | number | null | undefined>): string {
   return ctx.v2.t(count === 1 && hasMessage(`${key}_one`) ? `${key}_one` : key, params)
 }
-
-const PROVIDER_NAMES: Record<string, string> = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', kimi: 'Kimi', opencode: 'OpenCode' }
-const providerName = (id: string) => PROVIDER_NAMES[id] ?? id
 
 // ── Windows (since/until) ──────────────────────────────────────────────────
 
