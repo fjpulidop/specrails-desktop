@@ -215,8 +215,8 @@ Spec and its plan.
 - Shortcuts are conversation-scoped ([`run-strip-keys.ts`](components/run-strip-keys.ts)):
   ⌥R jumps to the strip, ⌥[ / ⌥] switch runs outside text fields.
 - A card that opens by itself leaves the keyboard to whoever is writing; **Esc** in the
-  composer closes it before it interrupts the turn. One whose run goes on in the conversation behind
-  (`autoFoldToken`) folds by itself, once.
+  composer closes it before it interrupts the turn, and so it does when nothing has the keyboard, as after a
+  button that is gone. One whose run goes on in the conversation behind (`autoFoldToken`) folds by itself, once.
 
 Things that happened in the mission are one event line each
 ([`AgentRunEventLine`](components/AgentRunEventLine.tsx)). A run of the app's own
