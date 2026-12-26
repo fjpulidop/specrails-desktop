@@ -189,10 +189,10 @@ describe('specrails_overview(project)', () => {
       rails: [
         { ref: 'spec:shop-api/4', standing: 'working', status: 'running', proven: '1/3' },
         { ref: 'spec:shop-api/5', standing: 'delivered', status: 'delivered' },
-        { ref: 'spec:shop-api/6', standing: 'stopped', status: 'needs_you', stopped: { rule: 'budget', reason: 'Out of time.' } },
+        { ref: 'spec:shop-api/6', standing: 'stopped', status: 'needs_you', stopped: { rule: 'budget', reason: expect.stringMatching(/^The time or the spend set for this Spec is used up/) } },
       ],
       capacity: 2,
-      chains: [{ ref: 'chain:shop-api/K1', name: 'Checkout', standing: 'held', status: 'needs_you', progress: '1/3', current: 'spec:shop-api/4', heldReason: 'The checks of #4 failed.' }],
+      chains: [{ ref: 'chain:shop-api/K1', name: 'Checkout', standing: 'held', status: 'needs_you', progress: '1/3', current: 'spec:shop-api/4', heldReason: 'Specrails held the chain: The checks of #4 failed.' }],
     })
     expect(envelope.untrusted).toEqual(expect.arrayContaining(['/data/rails/*/title', '/data/chains/*/name', '/data/chains/*/heldReason']))
     expect(envelope.summary).toBe('Shop API: 4 Specs (saved 3, being built 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
@@ -202,6 +202,8 @@ describe('specrails_overview(project)', () => {
     const { envelope } = await overview({ action: 'project', project: 'shop', lang: 'es' })
     expect(envelope.summary).toMatch(/\(guardada 3, en construcción 1\)/)
     expect(envelope.summary).not.toMatch(/saved|being built/)
+    // And why one stopped, as its panel says it.
+    expect(envelope.data.rails[2].stopped).toEqual({ rule: 'budget', reason: expect.stringMatching(/^Se agotó el tiempo/) })
   })
 
   it('detail adds the newest specs per column and each chain\'s Specs', async () => {

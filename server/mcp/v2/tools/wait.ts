@@ -11,6 +11,7 @@ import { formatRef, parseRef, resolveProjectSelector, type RefKind } from '../co
 import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { statusFromChain, statusFromOrder, statusFromSpec, statusFromSpecState, statusFromWord, type CanonicalStatus } from '../core/status-map'
 import { orderDraft, orderJournalDrafts } from '../core/order-events'
+import { heldWhy, stoppedWhy } from '../core/decision-sources'
 import { specJournalDrafts } from '../core/spec-events'
 import { neutralize, untrusted } from '../core/untrusted'
 import { F } from '../core/views'
@@ -97,14 +98,15 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
 }
 
 function reasonOf(event: JournalEvent, t: Translate): string | undefined {
+  const told = ({ reasonKey, params }: ReturnType<typeof stoppedWhy>): string => t(reasonKey, params)
   if (event.refKind === 'spec' && event.kind === 'spec.state') {
-    if (event.status === 'stopped') return t('core.hold.stopped', { reason: event.detail ?? '' })
+    if (event.status === 'stopped') return told(stoppedWhy({ rule: event.hold ?? '', reason: event.detail ?? '', code: event.data?.code }))
     if (event.hold === 'start') return t('inbox.hold.not_started', { reason: event.detail ?? '' })
     if (event.status === 'intent') return !event.hold ? undefined : event.hold.startsWith('lapsed_') ? t(`inbox.hold.${event.hold}`, { reason: event.detail ?? '' }) : t(`wait.reason.intent_${event.hold}`)
     if (event.attention === 'question') return t('core.hold.amendment')
   }
   if (event.refKind === 'order') return event.hold === 'not_sent' ? t('cloud.order.state.notSent') : orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })
-  if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? t('core.hold.chain.held', { reason: event.detail ?? '' }) : t('wait.reason.chain_stopped')
+  if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? told(heldWhy(event.detail ?? '')) : t('wait.reason.chain_stopped')
   switch (event.attention) {
     case 'blocked': return t('wait.reason.blocked')
     default: return undefined

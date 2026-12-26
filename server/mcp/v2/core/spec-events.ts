@@ -51,7 +51,7 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
       attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' || (lapsed && !waits) ? 'approval' : waits,
       settled: SETTLED_SPEC.has(state),
       title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text((failed ?? lapsed)?.reason),
-      data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : null,
+      data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : state === 'stopped' && typeof stop?.code === 'string' ? { code: stop.code } : null,
       source: 'spec_record_updated',
     }]
   }

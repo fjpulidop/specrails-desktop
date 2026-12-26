@@ -101,6 +101,20 @@ export function projectNotStarted(project: string, item: Pick<InboxItem, 'action
   return { status: 'needs_you', hold, offers: offers.flatMap(each => each.id === 'build.alone' ? [live(spec), each] : [each]), recommended: `build.${item.start.mode}` }
 }
 
+/** A reason as `Translate` takes it. */
+interface InWords { reasonKey: string; params: { reason: string } }
+const WORDED_STOPS = ['budget', 'noProgress', 'specrailsFailure', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'], AGENT_CANNOT = ['signin', 'notStarted', 'silent', 'failed']
+/**
+ * Why a Spec stopped. What the supervisor wrote (a limit, no progress, Specrails failing) is said in the person's language,
+ * and first why its agent could not work when that was it (`code`); what the agent or the person wrote is theirs, word for word.
+ */
+export function stoppedWhy({ rule, reason, code }: { rule: string; reason: string; code?: unknown }): InWords {
+  const why = AGENT_CANNOT.find(one => one === code) ?? WORDED_STOPS.find(one => one === rule)
+  return { reasonKey: why ? `core.hold.stopped_why.${why}` : 'core.hold.stopped', params: { reason } }
+}
+/** Why Specrails holds a plan. */
+export const heldWhy = (reason: string): InWords => ({ reasonKey: reason === 'prClosed' ? 'core.hold.chain.pr_closed' : 'core.hold.chain.held', params: { reason } })
+
 /** A Spec that stopped: build it again alone or with the person, give it more room, or discard it. */
 export function projectStopped(ref: Ref, stop: { rule: string; reason: string; code?: unknown }, since: string): Projected {
   const offers: OfferDraft[] = [
@@ -111,11 +125,7 @@ export function projectStopped(ref: Ref, stop: { rule: string; reason: string; c
     { id: 'discard', labelKey: 'core.offer.spec.discard', call: record(ref, { op: 'discard' }) },
     open(ref),
   ]
-  // A stop the supervisor wrote (a limit, no progress, Specrails failing) is said in the person's language, and first why its
-  // agent could not work when that was it; a reason the agent or the person wrote is theirs, word for word.
-  const worded = ['budget', 'noProgress', 'specrailsFailure', 'prClosed', 'missionElsewhere', 'missionArchived', 'cardDeleted'].includes(stop.rule)
-  const why = ['signin', 'notStarted', 'silent', 'failed'].find(code => code === stop.code) ?? (worded ? stop.rule : null)
-  return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, reasonKey: why ? `core.hold.stopped_why.${why}` : 'core.hold.stopped', params: { reason: stop.reason }, since }, offers }
+  return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, ...stoppedWhy(stop), since }, offers }
 }
 
 /**
@@ -197,7 +207,7 @@ export function projectChain(project: string, chain: NonNullable<InboxItem['chai
     const closed = chain.heldReason === 'prClosed'
     return {
       status: statusFromChain('held', true),
-      hold: { kind: 'chain', code: closed ? 'prClosed' : 'specrails', reasonKey: closed ? 'core.hold.chain.pr_closed' : 'core.hold.chain.held', params: { reason: chain.heldReason ?? '' }, since },
+      hold: { kind: 'chain', code: closed ? 'prClosed' : 'specrails', ...heldWhy(chain.heldReason ?? ''), since },
       offers: [
         { id: 'chain.launch', labelKey: 'core.offer.chain.launch', call: call('launch_chain') },
         closed ? { id: 'chain.discard', labelKey: 'core.offer.chain.discard', call: call('discard_chain') } : { id: 'chain.dissolve', labelKey: 'core.offer.chain.dissolve', call: call('dissolve_chain') },
