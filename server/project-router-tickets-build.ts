@@ -149,6 +149,9 @@ export function chainEngineFrom(desktopDb: Parameters<typeof getAgentConversatio
   return conversationId => engineOf(desktopDb, conversationId) ?? (project.provider ? { provider: project.provider } : undefined)
 }
 
+/** The conversation that builds a Spec beside the one that defined it, both about the same thing: its number tells which is which. */
+export const buildingTitle = ({ id, title }: Pick<SpecRecord, 'id' | 'title'>): string => `#${id} ${title}`.trim().slice(0, 200)
+
 /**
  * Who builds a Spec: the agent of the first of `missions` that is not gone, else the one that builds its chain, else the
  * project's own provider. So a Spec whose mission cannot build it any more goes on with an agent like the one it had. The
@@ -291,7 +294,7 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
     // built by an agent of its own: like each Spec of a chain, it gets a conversation, which the
     // person opens to follow it. Without one, nothing would ever push its rail. So is one whose
     // mission cannot build it any more, by an agent set as that one's was.
-    const conversation = createAgentConversation(desktopDb, { provider: engine.provider, model: engine.model ?? null, reasoningEffort: engine.effort ?? null, pinnedProjectId: context.project.id, title: record.title.slice(0, 200) || null })
+    const conversation = createAgentConversation(desktopDb, { provider: engine.provider, model: engine.model ?? null, reasoningEffort: engine.effort ?? null, pinnedProjectId: context.project.id, title: buildingTitle(record) })
     getAgentChatManager()?.notifyConversationCreated(conversation.id)
     return conversation.id
   }, {

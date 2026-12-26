@@ -197,7 +197,7 @@ describe('building a Spec', () => {
     expect(started.status).toBe(200)
     const conversationId = started.body.record.conversationId as string
     expect(conversationId).toMatch(/^[0-9a-f-]{36}$/)
-    expect(getAgentConversation(desktopDb, conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: 'Export' })
+    expect(getAgentConversation(desktopDb, conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: `#${id} Export` })
     // Started again, it goes on with the same one.
     expect((await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })).body.record.conversationId).toBe(conversationId)
   })
@@ -818,7 +818,7 @@ describe('in a project the person\'s computers share', () => {
     const id = await savedSpec()
     const first = await started(id)
     expect(first.body.record.conversationId).not.toBe('conv-1')
-    expect(getAgentConversation(desktopDb, first.body.record.conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: 'Export' })
+    expect(getAgentConversation(desktopDb, first.body.record.conversationId)).toMatchObject({ pinned_project_id: 'proj-1', title: `#${first.body.record.id} Export` })
     // Started again, it goes on with the same one.
     expect((await started(id, { mode: 'live' })).body.record.conversationId).toBe(first.body.record.conversationId)
     expect(conversations()).toBe(1)
@@ -839,7 +839,7 @@ describe('in a project the person\'s computers share', () => {
     ownership.onClaim = () => {}
     const { status, body } = await started(second, { mode: 'live', conversationId: stays })
     expect([status, body.record.conversationId === stays, conversations()]).toEqual([200, false, before + 1])
-    expect(getAgentConversation(desktopDb, body.record.conversationId)).toMatchObject({ title: 'Export', provider: 'claude' })
+    expect(getAgentConversation(desktopDb, body.record.conversationId)).toMatchObject({ title: `#${body.record.id} Export`, provider: 'claude' })
     expect(getAgentConversation(desktopDb, stays)!.elsewhere).toBeDefined()
   })
 
