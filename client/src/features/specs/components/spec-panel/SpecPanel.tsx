@@ -211,7 +211,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
         </header>
       )}
 
-      {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
+      {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={(asItWas) => setLaunch(asItWas ? 'launch' : 'relaunch')} onStarted={started} />}
       {elsewhere && !left && <SpecOrders projectId={projectId} standing={standing} build={elsewhere} onRelaunch={() => setLaunch('launch')} />}
       {!elsewhere && <OrdersAbout projectId={projectId} item={`spec/${record.id}`} />}
       {/* Delivered to pull requests of its own, or on a branch of this computer: the person merges it here once it can go in. A Spec of a chain is merged with its chain. */}

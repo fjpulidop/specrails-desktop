@@ -496,6 +496,16 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
     expect(calls[0]).toEqual({ method: 'POST', path: '/tickets/7/record/discard', body: {} })
   })
 
+  it('launches it again as it was when the only thing missing was an agent that could work', async () => {
+    await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'noProgress', code: 'signin', reason: 'Its agent has no session.', at: '' } })))
+    const task = screen.getByTestId('spec-task-stopped')
+    // What its reason says to do is the button in front, and it speaks of no margin.
+    expect(within(task).getAllByRole('button').map((button) => button.textContent)).toEqual(['Discard', 'Take it up live', 'Relaunch…'])
+    fireEvent.click(within(task).getByTestId('spec-stopped-relaunch'))
+    expect(await screen.findByTestId('spec-launch-dialog')).not.toHaveTextContent('margin')
+    expect(screen.getByTestId('spec-launch-confirm')).toHaveTextContent('Launch')
+  })
+
   it('shows the words the agent wrote when it stopped for something only a person has', async () => {
     await panel(standingOf(specRecord({ state: 'stopped', mode: 'alone', stop: { rule: 'personOnly', reason: 'Necesito la clave de la API de pagos.', at: '' } })))
     expect(screen.getByTestId('spec-task-stopped')).toHaveTextContent('Stopped by: What only a person has')

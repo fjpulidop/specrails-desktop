@@ -129,6 +129,7 @@ describe('specrails_inbox(list)', () => {
     expect(delivery).toMatchObject({ project: 'blog', subject: `spec:blog/${ids.delivery}`, status: 'ready_for_review' })
     expect(delivery.choices[0]).toMatchObject({ id: 'deliver', recommended: true })
     expect(stop).toMatchObject({ rule: 'budget', detail: 'The 240 minutes of work set for this Spec are used up.', subject: `spec:shop-api/${ids.stopped}` })
+    expect(stop.why).toBeUndefined()
     expect(stop.choices.map((choice: { id: string }) => choice.id)).toContain('limit.raise')
     expect(envelope.summary).toMatch(/^5 things need the person/)
     // Nothing of the old world: no runs, loops, reviews or questions.
@@ -142,6 +143,14 @@ describe('specrails_inbox(list)', () => {
     expect(asked).toMatchObject({ projectId: 'p1', projectName: 'Shop API', mission: 'mission:conv-amend', amendment: { id: ids.amendmentId, change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.' }, state: { status: 'needs_you' } })
     expect(limit).toMatchObject({ projectId: 'p1', limit: { scope: 'desktop', period: 'week', limitUsd: 20, spentUsd: 21 }, state: { status: 'blocked' } })
     expect(limit.state.hold.reason).toBe('The app-wide weekly spend limit is reached: 21.00 of 20.00 USD; it resets 2026-12-21T00:00:00.000Z.')
+  })
+
+  it('says in their language what to put right when the agent of a Spec could not work', async () => {
+    seedMixed()
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => startBuilding(record, 'alone', at, 'conv-stop'))
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'Its agent has no session.', code: 'signin' }, at))
+    const { envelope } = await inbox({ action: 'list', filter: { kind: 'stopped' }, lang: 'es' })
+    expect(envelope.data.items[0].why).toMatch(/^Su agente no podía trabajar: tu proveedor de IA te pide que inicies sesión\./)
   })
 
   it('reads several projects at once, and filters by project and kind', async () => {

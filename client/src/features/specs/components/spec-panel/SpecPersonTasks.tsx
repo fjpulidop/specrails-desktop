@@ -67,7 +67,8 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
   readOnly?: boolean
   onChanged: () => void | Promise<void>
   /** Opens the launch dialog to send a stopped Spec out again with other rules. */
-  onRelaunch: () => void
+  /** `asItWas`: its agent could not work, so it lacked nothing else. */
+  onRelaunch: (asItWas: boolean) => void
   onStarted?: (conversationId: string) => void
 }) {
   const { t } = useTranslation('specPanel')
@@ -156,12 +157,13 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
         </Task>
       )
     }
-    const words = stopWords(t, task.stop)
+    const words = stopWords(t, task.stop), asItWas = !!task.stop.code
+    const relaunch = <Button type="button" variant={asItWas ? 'default' : 'outline'} size="sm" disabled={busy !== null} data-testid="spec-stopped-relaunch" onClick={() => onRelaunch(asItWas)}>{asItWas ? `${t('launch.confirm.relaunch')}…` : t('tasks.stopped.relaunch')}</Button>
+    const resume = <Button type="button" variant={asItWas ? 'outline' : 'default'} size="sm" disabled={busy !== null} data-testid="spec-stopped-resume" onClick={resumeLive}>{spinner('resume')}{t('tasks.stopped.resume')}</Button>
     return (
       <Task key="stopped" state="blocked" testId="spec-task-stopped" actions={!readOnly && <>
         <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="spec-stopped-discard" onClick={() => setConfirm('discard')}>{t('tasks.stopped.discard')}</Button>
-        <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-stopped-relaunch" onClick={onRelaunch}>{t('tasks.stopped.relaunch')}</Button>
-        <Button type="button" size="sm" disabled={busy !== null} data-testid="spec-stopped-resume" onClick={resumeLive}>{spinner('resume')}{t('tasks.stopped.resume')}</Button>
+        {asItWas ? <>{resume}{relaunch}</> : <>{relaunch}{resume}</>}
       </>}>
         <p className="font-medium">{words.headline}</p>
         <p className="mt-0.5 break-words text-muted-foreground">{words.detail}</p>

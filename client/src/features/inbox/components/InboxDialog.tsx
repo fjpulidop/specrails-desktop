@@ -66,7 +66,8 @@ function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
             )}
             <span className="truncate" title={title}>{title}</span>
           </p>
-          <p className="truncate text-caption text-muted-foreground">
+          {/* Read whole: it may be what they have to put right before anything goes on. */}
+          <p className="line-clamp-3 break-words text-caption text-muted-foreground">
             <span className={runStateLook(state).text}>{kindLabel}</span>
             {detailText && <span>{` · ${detailText}`}</span>}
             {age ? ` · ${age === 'now' ? t('age.now') : t('age.ago', { age: localizedRelativeTime(item.at) })}` : ''}
