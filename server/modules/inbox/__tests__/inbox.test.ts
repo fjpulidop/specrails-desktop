@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import express from 'express'
 import { initDb, type DbInstance } from '../../../db'
 import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
-import { acceptCriteria, amend, applyReaderPass, applyReview, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
+import { acceptCriteria, amend, applyReaderPass, applyReview, closeSpec, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
 import { beginReading, changeIntentPart, closeReading, noteNotStarted, noteReading } from '../../specs/domain/intent-card'
 import { changeSpec, specHash } from '../../specs/runtime/spec-records'
 import { readSpecRecord, writeSpecChain } from '../../specs/runtime/spec-record-store'
@@ -193,6 +193,23 @@ describe('inbox projection: Specs', () => {
     const items = specItems()
     expect(items.map(item => item.kind).sort()).toEqual(['chain', 'stopped', 'stopped'])
     expect(items.find(item => item.kind === 'chain')).toMatchObject({ subjectId: 'K1', detail: 'Spec of conv-a', chain: { standing: 'stopped', current: a, done: 0, total: 2 } })
+  })
+
+  it('says once that a plan ended, for as long as something of it is not merged, and nothing of a Spec by itself', () => {
+    const a = spec('conv-a', 'live'), b = spec('conv-b', 'live'), other = spec('conv-c', 'live')
+    const plan = (state: string, over = {}): void => writeSpecChain(env.projectHome, { id: 'K1', name: 'Checkout', specs: [a, b], state, conversationId: 'conv-plan', createdAt: iso(-60_000), updatedAt: iso(-10_000), ...over } as never)
+    for (const id of [a, b, other]) changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { branch: 'feat/checkout', commit: 'c'.repeat(40) } as never, at))
+    expect(specItems()).toEqual([])
+    plan('done', { doneAt: iso(-20_000) })
+    expect(specItems()).toEqual([expect.objectContaining({
+      id: inboxItemId('p1', 'finished', 'K1'), kind: 'finished', action: 'open-chain', subjectId: 'K1', title: 'Checkout', conversationId: 'conv-plan', specId: b, at: iso(-20_000), version: `finished:${iso(-20_000)}`,
+      chain: { id: 'K1', name: 'Checkout', standing: 'done', done: 2, total: 2 },
+    })])
+    // One of them merged, and then the other: nothing is left to look at.
+    changeSpec(PERSON, env, a, (record, at) => closeSpec(record, at))
+    expect(specItems()).toHaveLength(1)
+    changeSpec(PERSON, env, b, (record, at) => closeSpec(record, at))
+    expect(specItems()).toEqual([])
   })
 
   it('asks nothing for a Spec that was deleted, until it is taken out of the trash, nor for one that is gone for good', () => {

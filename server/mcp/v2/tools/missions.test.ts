@@ -68,6 +68,8 @@ let liveTurns: Map<string, Row>
 let workCalls: Map<string, Row[]>
 /** The Spec each mission defines or builds (`GET /projects/:id/conversations/:id/spec`). */
 let missionSpecs: Map<string, Row>
+/** The plan of several Specs each mission defined (`GET /projects/:id/conversations/:id/plan`). */
+let missionPlans: Map<string, Row>
 /** Automatic session renewal: what the coordinator reports and the forces it received. */
 let renewalFake: { state: Row | null; outcome: Row; forces: Array<{ id: string; continueAfter: boolean | undefined }> }
 
@@ -161,6 +163,7 @@ function fakeWorkspaceSetup(): WorkspaceSetup {
 
 function stubProjectRoutes(): Router {
   const router = Router()
+  router.get('/:projectId/conversations/:conversationId/plan', (req, res) => { res.json({ chain: missionPlans.get(req.params.conversationId) ?? null }) })
   router.get('/:projectId/conversations/:conversationId/spec', (req, res) => {
     res.json(missionSpecs.get(req.params.conversationId) ?? null)
   })
@@ -172,7 +175,7 @@ function stubProjectRoutes(): Router {
 beforeEach(async () => {
   fs.mkdirSync(testHome, { recursive: true })
   renewalFake = { state: null, outcome: { status: 'none', reason: 'no-session' }, forces: [] }
-  busy = new Set(); queue = new Map(); sent = []; replyMode = 'reply'; streaming = ''; missionSpecs = new Map()
+  busy = new Set(); queue = new Map(); sent = []; replyMode = 'reply'; streaming = ''; missionSpecs = new Map(); missionPlans = new Map()
   agentTurns = new Set(); liveTurns = new Map(); workCalls = new Map(); supervisors = new Map(); networkWaits = new Map(); networkActions = []; reminders = new Map(); reminderPatches = []
   h = createHarness()
   const app = express()
@@ -692,6 +695,18 @@ describe('specrails_missions: get, cards and links', () => {
     const plain = await missions({ action: 'get', ref: `mission:${mission()}` })
     expect(plain.envelope.data.spec).toBeUndefined()
     expect(plain.envelope.state.offers.map((offer: Row) => offer.id)).not.toContain('spec')
+  })
+
+  it('tells how far the plan it defined is, also once it is finished', async () => {
+    const id = mission()
+    const chainOf = async (): Promise<Row> => (await missions({ action: 'get', ref: `mission:${id}` })).envelope
+    expect((await chainOf()).data.chain).toBeUndefined()
+    missionPlans.set(id, { id: 'K1', name: 'Checkout', standing: 'working', done: 1, total: 2, members: [] })
+    expect((await chainOf()).data.chain).toEqual({ ref: 'chain:shop-api/K1', name: 'Checkout', standing: 'working', done: 1, total: 2 })
+    missionPlans.set(id, { id: 'K1', name: 'Checkout', standing: 'done', done: 2, total: 2, members: [] })
+    const over = await chainOf()
+    expect(over.data.chain).toMatchObject({ standing: 'done', done: 2, total: 2 })
+    expectUntrusted(over, '/data/chain/name')
   })
 
   it('says in which mission a Spec goes on when another one took it up, and what is said here does not reach its build', async () => {

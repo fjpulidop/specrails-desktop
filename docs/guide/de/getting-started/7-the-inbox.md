@@ -12,6 +12,7 @@ Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** 
 | **Änderung eines Kriteriums angefragt** | Der Agent bittet darum, ein Kriterium hinzuzufügen, zu ändern oder zurückzuziehen. Nimm es an oder lehne es ab |
 | **Bereit: wartet auf dein Wort** | Eine live gebaute Spec hat jede Prüfung bestanden und wartet auf deine Freigabe zum Liefern |
 | **Review-Befunde blockieren noch** | Die Reviews sind aufgebraucht, und es bleiben blockierende Befunde. Liefere mit sichtbaren Befunden oder arbeite weiter |
+| **Plan fertig** | Alle Specs eines [Plans](../building/4-chains.md) sind gebaut, und was sie geliefert haben, ist noch nicht gemergt. Du erfährst es einmal, für den ganzen Plan. Öffne ihn, um zu sehen, was gebaut wurde, und um es zu mergen |
 | **Kette wartet auf eine gestoppte Spec**, **Kette angehalten** | Eine [Kette](../building/4-chains.md) kann erst weitergehen, wenn du handelst |
 | **Niemand baut mehr daran** | Der Computer, der an einer Spec oder einer Kette gebaut hat, gehört nicht mehr zu deinen. Du kannst [auf diesem weitermachen](../cloud/2-several-computers.md#continue-here) |
 | **Arbeit pausiert** | Ein Ausgabenlimit ist aufgebraucht: Rails warten, bis es zurückgesetzt wird oder du es erhöhst. Siehe [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget) |

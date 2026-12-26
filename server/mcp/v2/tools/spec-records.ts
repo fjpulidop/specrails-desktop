@@ -19,7 +19,7 @@ import { shortHash } from '../core/canonical'
 import { bindingArgs } from '../core/confirm'
 import type { PreviewInput } from '../core/registry'
 import { cloudOf, cloudPointers, elsewhereHold, inLine, profileField, progressLine, type CloudProject, type Elsewhere } from '../core/cloud'
-import { projectElsewhere, projectPlan, projectSpec } from '../core/decision-sources'
+import { projectElsewhere, projectFinished, projectPlan, projectSpec } from '../core/decision-sources'
 import { RESPONSE_BUDGET } from '../core/size-guard'
 import { cardOf } from '../core/spec-card'
 import { addressOf, deliveredElsewhere, isOwnershipRefusal } from '../core/ownership-refusals'
@@ -165,6 +165,7 @@ export function specRecordActions(target: Target) {
     // A chain another computer has can only be taken over: its row carries that decision.
     const stateOf = (chain: Row): Row => {
       const there = cloud.chain(String(chain.id)), intent = asRecord(chain.intent)
+      if (!there && chain.standing === 'done' && (chain.members as Row[]).some(member => member.state === 'delivered')) return { state: ctx.v2.state({ ...projectFinished(row.slug, chain as unknown as Parameters<typeof projectFinished>[1], String(chain.doneAt ?? '')), versionFacts: { d: chain.doneAt } }) }
       // A plan that waits for the person's yes carries it.
       if (!there) return intent.version ? { state: ctx.v2.state({ status: 'waiting', ...projectPlan(row.slug, { id: String(chain.id), intent, lapsed: chain.lapsed as Parameters<typeof projectPlan>[1]['lapsed'] }, asRecord(chain.autoCheck).state === 'running'), versionFacts: { i: intent.version, l: asRecord(chain.lapsed).at ?? null } }) } : {}
       return { state: ctx.v2.state({ ...projectElsewhere(formatRef('chain', String(chain.id), row.slug), statusFromChain(String(chain.standing ?? '')), there, null), versionFacts: { e: there.id } }) }

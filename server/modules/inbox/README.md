@@ -33,6 +33,9 @@ every item is projected from state other capabilities already persist, one proje
   findings left (`waits: 'findings'`). Never while its agent is in a turn, or while it is going out.
 - `chain`: a chain Specrails held (with its reason), or one that waits on a stopped
   Spec with others still behind it. A chain the person held themselves is not listed.
+- `finished`: a plan whose Specs are all finished, for as long as something it delivered here is not merged
+  (`open-chain`, `chain.standing: 'done'`, at the time it ended). One for the whole plan: a Spec that was delivered is no
+  item by itself.
 - `abandoned`: a Spec being built, or a launched chain between two of them, whose computer (`computer`) is not in the
   account any more and that asks nothing else. A chain whose current Spec has an item of its own adds none.
 - `limit`: a reached spend limit (daily, weekly or monthly; project or app-wide),

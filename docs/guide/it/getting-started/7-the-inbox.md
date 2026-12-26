@@ -12,6 +12,7 @@ Il pulsante **Da gestire** nella barra del titolo (**Cmd+Shift+I**, **Ctrl+Alt+I
 | **Richiesta modifica di un criterio** | L’agente chiede di aggiungere, modificare o ritirare un criterio. Accetta o rifiuta |
 | **Pronto: attende il tuo via libera** | Una Spec costruita dal vivo ha superato ogni controllo e aspetta il tuo via libera per la consegna |
 | **Rilievi della revisione lo bloccano ancora** | Le revisioni si sono esaurite con rilievi che bloccano. Consegna con i rilievi in vista, oppure continua a lavorare |
+| **Piano completato** | Tutte le Spec di un [piano](../building/4-chains.md) sono costruite e ciò che hanno consegnato non è ancora unito. Ti viene detto una volta sola, per tutto il piano. Aprilo per vedere che cosa è stato costruito e unirlo |
 | **Catena in attesa di una Spec fermata**, **Catena trattenuta** | Una [catena](../building/4-chains.md) non può andare avanti finché non agisci |
 | **Non la costruisce più nessuno** | Il computer che stava costruendo una Spec o una catena non è più uno dei tuoi. Puoi [continuarla su questo](../cloud/2-several-computers.md#continue-here) |
 | **Lavoro in pausa** | Un limite di spesa è esaurito: i rail aspettano finché non si azzera o non lo aumenti. Vedi [limiti di spesa](../insights/1-spend-and-limits.md#daily-budget) |

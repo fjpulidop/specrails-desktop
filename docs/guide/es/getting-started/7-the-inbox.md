@@ -12,6 +12,7 @@ El botón **Pendientes** de la barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I**
 | **Piden cambiar un criterio** | El agente pide añadir, cambiar o retirar un criterio. Acéptalo o recházalo |
 | **Listo: espera tu visto bueno** | Una Spec construida en vivo pasó todas las comprobaciones y espera tu visto bueno para entregarse |
 | **Hallazgos de la revisión aún lo bloquean** | Las revisiones se agotaron con hallazgos que bloquean. Entrega con los hallazgos a la vista, o sigue trabajando |
+| **Plan terminado** | Todas las Specs de un [plan](../building/4-chains.md) están construidas y lo que han entregado aún no está fusionado. Se te avisa una vez, por el plan entero. Ábrelo para ver qué se ha construido y fusionarlo |
 | **Cadena a la espera de una Spec parada**, **Cadena retenida** | Una [cadena](../building/4-chains.md) no puede seguir hasta que actúes |
 | **Ya no la construye nadie** | El ordenador que estaba construyendo una Spec o una cadena ya no es uno de los tuyos. Puedes [seguir con ella en este](../cloud/2-several-computers.md#continue-here) |
 | **Trabajo en pausa** | Se ha agotado un límite de gasto: los rails esperan hasta que se renueve o lo subas. Consulta [límites de gasto](../insights/1-spend-and-limits.md#daily-budget) |

@@ -16,7 +16,8 @@ import { OPEN_MISSION_EVENT } from '../../../lib/mission-events'
 import { InboxProvider } from '../context/InboxContext'
 import { InboxDialog } from '../components/InboxDialog'
 import { inboxItemText } from '../lib/inbox-item-text'
-import { attentionCategoryOf, primaryLabelKey, type InboxItem } from '../lib/inbox-model'
+import { attentionCategoryOf, primaryLabelKey, readInboxSnapshot, type InboxItem } from '../lib/inbox-model'
+import { inboxAttentionCopy } from '../hooks/useInboxAttention'
 import { inboxItemRunState } from '../lib/inbox-run-state'
 
 const base = { projectId: 'p1', projectName: 'Alpha', detail: null, at: new Date(Date.now() - 60_000).toISOString(), version: 'v' }
@@ -39,6 +40,17 @@ describe('inbox model: chains and mission cards', () => {
     expect(inboxItemRunState(chainItem())).toBe('blocked')
     expect(inboxItemRunState(held)).toBe('paused')
     expect(attentionCategoryOf(chainItem())).toBe('failed')
+  })
+
+  it('says that a plan ended and is not merged, once for all of it, and opens the plan', async () => {
+    const over = chainItem({ id: 'p1:finished:ch1', kind: 'finished', detail: null, version: 'finished:2026-12-26', chain: { id: 'ch1', name: 'Checkout', standing: 'done', done: 3, total: 3 } })
+    expect(text(over)).toEqual({ title: 'Checkout', kindLabel: 'Plan finished', detail: '3 of 3 Specs done · not merged yet' })
+    expect([primaryLabelKey(over), inboxItemRunState(over), attentionCategoryOf(over), inboxAttentionCopy(over).kind]).toEqual(['actions.openPlan', 'done', 'done', 'done'])
+    // As the server sends it.
+    const { items } = readInboxSnapshot({ items: [{ ...over, projectName: 'Alpha' }], projects: [], generatedAt: '' })
+    expect(items).toEqual([expect.objectContaining({ kind: 'finished', chain: over.chain })])
+    await loadLanguage('es')
+    expect(inboxItemText(over, i18n.getFixedT('es'))).toEqual({ title: 'Checkout', kindLabel: 'Plan terminado', detail: '3 de 3 Specs hechas · sin fusionar todavía' })
   })
 
   it('words a mission that stopped waiting for its network, in the person\'s language', async () => {

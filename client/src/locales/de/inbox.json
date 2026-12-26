@@ -28,6 +28,7 @@
     "deliveryFindings": "Review-Befunde blockieren noch",
     "chainStopped": "Kette wartet auf eine gestoppte Spec",
     "chainHeld": "Kette angehalten",
+    "finished": "Plan fertig",
     "abandoned": "Niemand baut mehr daran"
   },
   "actions": {
@@ -102,7 +103,8 @@
   "attempt": "Versuch {{number}}",
   "chain": {
     "progress": "Rail {{done}} von {{total}} fertig",
-    "specs": "{{done}} von {{total}} Specs erledigt"
+    "specs": "{{done}} von {{total}} Specs erledigt",
+    "unmerged": "noch nicht gemergt"
   },
   "missionCard": {
     "networkWait": "Verbindung verloren · wartet auf dich"

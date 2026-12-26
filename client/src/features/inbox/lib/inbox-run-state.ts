@@ -16,6 +16,8 @@ const INBOX_KIND_RUN_STATE = {
   start: 'blocked',
   // A chain waits on one of its Specs (a held chain is paused, below).
   chain: 'blocked',
+  // A plan is all built: what it delivered waits to be merged.
+  finished: 'done',
   // The computer that was building it is not the person's any more: nobody goes on with it.
   abandoned: 'blocked',
   // A reached spend limit paused the work until the limit moves.
@@ -27,7 +29,7 @@ const INBOX_KIND_RUN_STATE = {
 } as const satisfies Record<InboxKind, RunState>
 
 /** A chain Specrails held is paused, not blocked. */
-export function inboxItemRunState(item: { kind: InboxKind; chain?: { standing: 'stopped' | 'held' } | null; intent?: { asks: number } | null }): RunState {
+export function inboxItemRunState(item: { kind: InboxKind; chain?: { standing: string } | null; intent?: { asks: number } | null }): RunState {
   if (item.kind === 'chain' && item.chain?.standing === 'held') return 'paused'
   if (item.kind === 'intent' && item.intent?.asks) return 'needs-input'
   return INBOX_KIND_RUN_STATE[item.kind]

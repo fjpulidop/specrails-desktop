@@ -180,6 +180,9 @@ describe('specrails_specs(record)', () => {
       expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-chains')
       expect(listed.data.chains[0].members).toEqual([{ id: 7, state: 'closed', ref: 'spec:proj/7' }, { id: 9, state: 'saved', waitsFor: 7, ref: 'spec:proj/9' }])
     }
+    // One that ended and is not merged says so, with the way to merge it.
+    api.mockResolvedValue({ chains: [{ ...chain, standing: 'done', done: 2, doneAt: '2026-12-26T10:00:00.000Z', members: [{ id: 7, state: 'closed' }, { id: 9, state: 'delivered' }] }] })
+    expect(((await action.handler(ctx(), { options: { op: 'chains' } })) as { data: { chains: Array<{ state: Record<string, unknown> }> } }).data.chains[0]!.state).toMatchObject({ status: 'delivered', hold: { kind: 'merge' }, offers: [{ id: 'merge' }, { id: 'merge_state' }] })
     // The plan of one mission; a mission with none answers an empty list.
     api.mockResolvedValue({ chain })
     expect(((await action.handler(ctx(), { options: { op: 'chains', conversation: 'conv 1' } })) as { data: { chains: unknown[] } }).data.chains).toHaveLength(1)
