@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../../test-utils'
 
 vi.mock('../../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn(), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 const notifyError = vi.fn()
@@ -549,12 +549,10 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
 
     it('names what its agent will do for failing checks and a branch behind, and offers nothing for what the repository asks', async () => {
       for (const [reason, label] of [['checks-failing', 'Fix the checks'], ['behind', 'Bring up to date']] as const) {
-        const { unmount } = render(<div />)
-        unmount()
+        cleanup()
         specStandingStore.reset()
         await panel(delivered(), (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason, resolver: 7, pullRequests: [pr(reason)] } } } : undefined)
-        const rows = await screen.findAllByTestId('spec-merge')
-        expect(within(rows[rows.length - 1]!).getByTestId('spec-merge-action')).toHaveTextContent(label)
+        expect(within(await screen.findByTestId('spec-merge')).getByTestId('spec-merge-action')).toHaveTextContent(label)
       }
     })
 

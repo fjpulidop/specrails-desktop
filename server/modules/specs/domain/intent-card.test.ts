@@ -598,6 +598,21 @@ describe('what has to be read again', () => {
     expect([unread(turned), unread(turnDecision(turned, 'D1', { back: true }, T2))]).toEqual([false, true])
     expect(unread(turnDecision(read(turned, [], ['D1']), 'D1', { back: true }, T2))).toBe(false)
   })
+  it('is a way with another outcome when there is a sketch, whatever its reader said: the sketch is of the outcome that stands', () => {
+    const sketch = { hash: 'page', at: T0 }, ways = ['Q1.1', 'Q1.2', 'Q1.3', 'D1']
+    const plain = defined({
+      openQuestions: [{ question: 'How do they get it?', options: [{ text: 'As a file', recommended: true }, { text: 'By mail', outcome: 'The list arrives by mail.' }, { text: 'As a sheet' }] }],
+      decisions: [{ text: 'It goes when they press.', reason: 'It is usual.', otherwise: { text: 'It goes every night.', outcome: 'The list is there every morning.' } }],
+    })
+    const left = (record: SpecRecord): boolean[] => [answerQuestion(record, 0, { option: 1 }, T1), answerQuestion(record, 0, { option: 2 }, T1), turnDecision(record, 'D1', { turn: true }, T1)].map(unread)
+    expect(left(read(plain, [], ways))).toEqual([false, false, false])
+    // Drawn before it was read, or afterwards.
+    const drawn = read(defineIntent(plain, { keep: true }, 'agent', T0, { sketch }), [], ways)
+    expect([left(drawn), left(defineIntent(read(plain, [], ways), { keep: true }, 'agent', T0, { sketch }))]).toEqual([[true, false, true], [true, false, true]])
+    // Drawn again with the one they took, going back is another outcome too.
+    const again = read(defineIntent(answerQuestion(drawn, 0, { option: 1 }, T1), { keep: true }, 'agent', T2, { sketch: { ...sketch, hash: 'another' } }), [], ways)
+    expect([again, answerQuestion(again, 0, { option: 0 }, T2), answerQuestion(again, 0, { open: true }, T2)].map(unread)).toEqual([false, true, true])
+  })
   it('names every way that was not taken, and says what taking it would change', () => {
     const named = (record: SpecRecord): string[] => otherWays(record).map(({ name, text }) => `${name} ${text}`)
     expect(named(defined())).toEqual(['Q1.2 Semicolon', 'D1 Archived customers are included.'])

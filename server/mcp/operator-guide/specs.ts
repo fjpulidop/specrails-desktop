@@ -72,7 +72,7 @@ export const TOPIC_RAIL_LAUNCH_CARDS = `# A Spec built alone on a rail
 
 A rail is a Spec built alone, with its rules. It begins when the person agrees to
 it that way: on its card, in its panel (where its rules are set), or telling you.
-A plan of several Specs is launched whole as a chain.
+A plan of several Specs left alone is launched whole as a chain.
 
 **The rules** (every Spec starts with the project's defaults; only the person
 changes them, for that Spec):
@@ -116,7 +116,9 @@ built one after another, alone, on ONE branch that ends in ONE pull request
   What decides something for several steps is asked in each of them in the same
   words, each with what it changes there: the person answers it once.
 - **The person** has it as one card and agrees to it in one gesture: every step
-  is saved as its own Spec and, when they say so, the chain is launched.
+  is saved as its own Spec. Live, it begins with the first, in this conversation,
+  and the others follow alone; alone, all of it is launched. A step that asks
+  what only they can answer stays an Intent until its turn (standing \`asks\`).
 - **A step that waits** for what an earlier one settles says so (\`completes\`).
   Whoever builds it adds those last criteria before starting, and never changes
   the ones the person agreed to.
@@ -131,7 +133,7 @@ built one after another, alone, on ONE branch that ends in ONE pull request
   verification of the whole content, a review of what it changed).
 - **Reading**: \`specrails_specs(record, options:{op:"chains"})\` lists every
   chain with its Specs, how far it is and its standing (plan, ready, working,
-  checks, stopped, held, done); \`options.conversation\` gives the chain a
+  checks, asks, stopped, held, done); \`options.conversation\` gives the chain a
   mission planned. Follow one with \`specrails_wait(until, refs:["chain:<project>/K1"])\`.
 - Putting a chain together by hand, launching it, holding it and dissolving it
   are the person's, in the app.

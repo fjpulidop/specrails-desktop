@@ -9,7 +9,7 @@
  */
 import {
   SPEC_LIMITS, acceptCriteria, activeCriteria, changeIntentItem, choicesOf, clean, cleanList, decisionWay, fields, isAskedByThem, isForThem, mapChoices, mechanicalProblems, nextId, openMarks, optionWay, proposeIntent,
-  readCareful, readChanges, readShown, readerScope, refuse, rewordCriterion, saveSpec, seenAtTheEnd, takeBack, touch, withoutChoices,
+  readCareful, readChanges, readShown, readerScope, refuse, rewordCriterion, saveSpec, seenAtTheEnd, takeBack, touch, withSketch, withoutChoices,
   type AgreedNext, type AgreedVia, type BuildableRepository, type ChoiceChanges, type ChoiceDid, type IntentInput, type IntentReading, type PreparedCriterion, type ReaderMark, type ReadingFailure, type Said, type SpecActor, type SpecDecision, type SpecFound, type SpecMode, type SpecQuestion, type SpecRecord, type WrittenCriterion,
 } from './spec-record'
 
@@ -122,7 +122,7 @@ export function defineIntent(record: SpecRecord, input: DefineInput, by: SpecAct
   if (careful !== undefined) next = withLines(next, 'careful', cleanList(careful ?? undefined, 'What to be careful with', CARD_LIMITS.careful).map(readCareful))
   if (later !== undefined) next = withLines(next, 'later', cleanList(later ?? undefined, 'What comes later', CARD_LIMITS.later).map(line => clean(line, CARD_LIMITS.laterLine, 'What comes later')))
   if (knows.pictures?.length) next = { ...next, pictures: knows.pictures.slice(-CARD_LIMITS.pictures) }
-  if (knows.sketch !== undefined) { const { sketch: _sketch, ...others } = next; next = knows.sketch ? { ...others, sketch: knows.sketch } : others }
+  if (knows.sketch !== undefined) next = withSketch(next, knows.sketch)
   for (const entry of marks === undefined ? [] : list(marks, MARK_FORM)) {
     const item = fields(entry)
     if (!item || typeof item.id !== 'string') refuse('missing-field', MARK_FORM)
@@ -505,7 +505,7 @@ export function strandedChoices(record: SpecRecord): string[] {
 }
 
 /** What is said, whatever its case, its spaces and how it ends. */
-const plain = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!。]+$/, '').trim()
+const plain = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').replace(/[\s.!?。？]+$/, '').trim()
 /** Two steps of a plan that ask the same in the same words ask it once: one answer holds in both. */
 export const isSameQuestion = (one: string, other: string): boolean => plain(one) === plain(other)
 

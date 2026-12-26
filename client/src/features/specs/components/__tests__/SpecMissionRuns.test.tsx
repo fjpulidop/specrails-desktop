@@ -254,6 +254,9 @@ describe('the Spec of a conversation in its run strip', () => {
     current = intentStanding(intentRecord({ openQuestions: [archived()] }), { stage: 'asks', asks: 1 })
     act(changed)
     await waitFor(() => expect(hook.result.current[0]).toMatchObject({ state: 'needs-input', autoOpenToken: `plan:K1:2:asks:${archived().question}` }))
+    // Built with them it starts with the first: what a later one asks waits for its turn, and stops nothing.
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ intent: { stage: 'asks', asks: 1, small: false, looked: true, version: 'p4', first: { id: 7, stage: 'ready', asks: 0 } } }) }))
+    expect(hook.result.current[0]).toMatchObject({ state: 'review', meta: 'Ready. Auto Check has read it', autoOpenToken: 'plan:K1:2' })
     // The agent adds a step: the entry opens again. Every step saved: it can be built.
     chains = [plan({ standing: 'ready', total: 3, members: [member(7, 'saved'), member(8, 'saved'), member(9, 'saved')], intent: undefined })]
     current = standingOf(specRecord({ state: 'saved' }))

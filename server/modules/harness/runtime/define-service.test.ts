@@ -160,7 +160,7 @@ describe('an agent presents a plan', () => {
   it('asks once what several steps ask, and takes the answer in all of them', async () => {
     const save = { question: 'Where are they kept?', options: [{ text: 'In a file', recommended: true }, { text: 'In the cloud', criteria: [{ text: 'They are there on another computer.' }] }] }, other = { question: 'Which ones go?', options: ['All', 'The ones chosen'] }
     const { records } = await send({ plan: 'Lists', steps: [
-      { ...INTENT, openQuestions: [save, other, { question: 'Who may do it?' }] }, { ...INTENT, title: 'Import customers', openQuestions: [{ ...save, options: [save.options[0]!, { text: 'In the cloud', criteria: [{ text: 'They come from the cloud.' }] }] }, { question: 'And the old ones?' }] },
+      { ...INTENT, openQuestions: [save, other, { question: 'Who may do it?' }] }, { ...INTENT, title: 'Import customers', openQuestions: [{ ...save, question: 'where are they kept', options: [save.options[0]!, { text: 'In the cloud', criteria: [{ text: 'They come from the cloud.' }] }] }, { question: 'And the old ones?' }] },
     ] as never })
     // The same one takes the room of one: only what would be a fourth is settled without them.
     expect(records.map(({ openQuestions }) => openQuestions.map(({ settledBy, delegated }) => settledBy ?? (delegated ? 'left' : 'waits')))).toEqual([['waits', 'waits', 'waits'], ['waits', 'left']])
