@@ -43,6 +43,13 @@ describe('defining a Spec', () => {
     expect(presentIntent(PERSON, env, { conversationId: 'conv-2' }, INTENT, 'agent').record.id).not.toBe(first.record.id)
   })
 
+  it('is written also when a decision comes as theirs before they have it in front, without the reason it needs then', () => {
+    const asked = { decisions: [{ text: 'It can be turned off.', asked: true }] }, said = { text: 'And let me turn it off.', at: '2026-12-22T10:00:00.000Z' }
+    const first = presentIntent(PERSON, env, { conversationId: 'conv-1' }, { ...INTENT, ...asked }, 'agent', { said })
+    expect(first).toMatchObject({ created: true, waits: false, left: ['The decision "It can be turned off." needs its reason. Send it again with keep: true.'], record: { criteria: [{ id: 'C1' }, { id: 'C2' }], decisions: [] } })
+    expect(presentIntent(PERSON, env, { conversationId: 'conv-1' }, { keep: true, ...asked }, 'agent', { said })).toMatchObject({ left: [], record: { decisions: [{ by: 'person', said }] } })
+  })
+
   it('names the repositories its work changes in a project with several, by name', () => {
     env = { ...env, repositories: () => [{ id: 'repo-desktop', name: 'specrails-desktop' }, { id: 'repo-web', name: 'specrails-web' }] }
     const first = presentIntent(PERSON, env, { conversationId: 'conv-1' }, INTENT, 'agent')
