@@ -6,6 +6,9 @@ import { RepositoryValidationError } from './project-repositories'
 import { safeFolderName } from './modules/workspace-setup'
 import { isPathSafe } from './util/path-safety'
 
+/** What makes a commit of Specrails' own carry its name, before the order of git. */
+export const SPECRAILS_SIGNS = ['-c', 'user.name=Specrails', '-c', 'user.email=builder@specrails.dev']
+
 const execFileAsync = promisify(execFile)
 
 async function git(cwd: string, args: string[]): Promise<void> {
@@ -34,7 +37,7 @@ export async function createEmptyGitRepository(input: { destination?: unknown; n
     await git(target, ['init', '-b', 'main'])
     await fs.writeFile(path.join(target, 'README.md'), `# ${name}\n`, 'utf8')
     await git(target, ['add', 'README.md'])
-    await git(target, ['-c', 'user.name=Specrails', '-c', 'user.email=builder@specrails.dev', 'commit', '-m', 'Initial commit'])
+    await git(target, [...SPECRAILS_SIGNS, 'commit', '-m', 'Initial commit'])
     return target
   } catch {
     await fs.rm(target, { recursive: true, force: true })
