@@ -8,6 +8,11 @@ import type { PowerController } from './application'
 
 export const ACTIVITY_SCOPE = 'work'
 const ACTIVITY_INTERVAL_MS = 5_000
+/**
+ * What ran last goes on holding for this long. Seconds go by with nothing at work between a turn and the next one of its
+ * rail, and between two Specs of a chain: asleep in them, nobody would look at the rails again until somebody came.
+ */
+const LINGER_MS = 60_000
 
 export interface ActivityObserver {
   /** Read now (also what the interval calls). */
@@ -22,9 +27,12 @@ export function startActivityObserver(deps: {
   intervalMs?: number
   setInterval?: (fn: () => void, ms: number) => unknown
   clearInterval?: (handle: unknown) => void
+  now?: () => number
   log?: (line: string) => void
 }): ActivityObserver {
-  let failed = false
+  // A clock that nobody puts back or forward.
+  const now = deps.now ?? (() => performance.now())
+  let failed = false, held: string[] = [], heldAt = 0
   const tick = (): void => {
     let keys: string[]
     try { keys = deps.read(); failed = false }
@@ -32,7 +40,9 @@ export function startActivityObserver(deps: {
       if (!failed) { failed = true; try { deps.log?.(`[power] could not read what is running; keeping the current state: ${error instanceof Error ? error.message : String(error)}`) } catch { /* logging never fails the tick */ } }
       return
     }
-    deps.power.setScope(ACTIVITY_SCOPE, keys)
+    if (keys.length) { held = keys; heldAt = now() }
+    else if (now() - heldAt >= LINGER_MS) held = []
+    deps.power.setScope(ACTIVITY_SCOPE, held)
   }
   const set = deps.setInterval ?? ((fn, ms) => { const timer = setInterval(fn, ms); timer.unref?.(); return timer })
   const clear = deps.clearInterval ?? ((handle) => clearInterval(handle as NodeJS.Timeout))

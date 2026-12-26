@@ -4,7 +4,7 @@
  *
  * Holders (see `modules/power`): missions with work in flight (a turn, the
  * agent's own turn or sub-agents still running in its Core session; a Spec on a
- * rail is a mission).
+ * rail is a mission), and rails that wait for something that comes back by itself.
  */
 import type { DbInstance } from './db'
 import { createPowerController, setPowerController, type PowerController, type PowerSource } from './modules/power'
