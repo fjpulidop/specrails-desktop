@@ -124,9 +124,9 @@ export function interpolate(template: string, params: Params = {}): string {
   })
 }
 
-/** Message `area.key` in `lang`, falling back to English, then to the key itself. */
+/** Message `area.key` in `lang`, falling back to English, then to the key itself. `{{onThisComputer}}` needs no param: see `translator`. */
 export function t(lang: Lang, key: string, params?: Params): string {
-  return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, params)
+  return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, { onThisComputer: lookup(lang, 'core.word.on_this_computer'), ...params })
 }
 
 /** True when the key exists in English (the reference catalog). */
@@ -136,8 +136,10 @@ export function hasMessage(key: string): boolean {
 
 export type Translate = (key: string, params?: Params) => string
 
-export function translator(lang: Lang): Translate {
-  return (key, params) => t(lang, key, params)
+/** [computer]: the name of this computer, when its words are read somewhere else. On a phone, "this computer" would be the phone. */
+export function translator(lang: Lang, computer?: string): Translate {
+  const named = computer ? { onThisComputer: t(lang, 'core.word.on_computer', { name: computer }) } : undefined
+  return (key, params) => t(lang, key, named ? { ...named, ...params } : params)
 }
 
 /** Languages whose status words read lowercased inside a sentence ("saved 3, being built 1"). */

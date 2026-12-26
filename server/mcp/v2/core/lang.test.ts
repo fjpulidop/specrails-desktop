@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { initDesktopDb, setDesktopSetting } from '../../../desktop-db'
-import { detectLang, interpolate, normalizeLang, resolveLang, t } from './lang'
+import { CATALOGS, I18N_AREAS } from '../i18n/catalog'
+import { detectLang, interpolate, normalizeLang, resolveLang, SUPPORTED_LANGS, t, translator } from './lang'
 
 describe('language resolution', () => {
   it('normalizes locale tags to the eight app languages', () => {
@@ -34,6 +35,29 @@ describe('language resolution', () => {
     expect(t('en', 'core.nope.missing')).toBe('core.nope.missing')
     expect(t('en', 'core.summary.done', { label: 'specrails_specs(get)' })).toBe('specrails_specs(get) done.')
     expect(interpolate('{{a}} and {{ b }} and {{c}}', { a: 1, b: 'two' })).toBe('1 and two and {{c}}')
+  })
+})
+
+describe('this computer', () => {
+  it('is said as such here, and by its name to whoever reads the words somewhere else', () => {
+    expect(t('es', 'missions.hold.coming')).toBe('Está en camino; no se puede decir nada en ella hasta que esté en este ordenador.')
+    expect(translator('es')('missions.hold.coming')).toBe(t('es', 'missions.hold.coming'))
+    expect(translator('es', 'Estudio')('missions.hold.coming')).toBe('Está en camino; no se puede decir nada en ella hasta que esté en Estudio.')
+    expect(translator('en', 'Studio')('missions.choice.continue_here', { computer: 'Tower' })).toBe('The mission continues on Studio instead of on Tower.')
+  })
+
+  it('needs no param in any language, and leaves nothing of it for a phone to read', () => {
+    for (const lang of SUPPORTED_LANGS) {
+      const texts = I18N_AREAS.flatMap(area => Object.entries(CATALOGS[lang]?.[area] ?? {}).filter(([, text]) => text.includes('{{onThisComputer}}')).map(([key]) => `${area}.${key}`))
+      expect(texts.length, lang).toBeGreaterThan(20)
+      for (const key of texts) {
+        const here = t(lang, key), there = translator(lang, 'Studio')(key)
+        expect([here, there].join(), `${lang} ${key}`).not.toContain('onThisComputer')
+        expect(here, `${lang} ${key}`).toContain(t(lang, 'core.word.on_this_computer'))
+        expect(there, `${lang} ${key}`).toContain('Studio')
+        expect(there, `${lang} ${key}`).not.toContain(t(lang, 'core.word.on_this_computer'))
+      }
+    }
   })
 })
 

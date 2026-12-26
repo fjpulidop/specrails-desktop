@@ -222,7 +222,7 @@ describe('the inbox and the overview', () => {
     cloud.view = signedInView({ computers: [], left: [BEA], builds })
     const LEFT = 'Tower had it and is not in the account any more: it can only be read until another computer continues it.'
     const LEFT_CHAIN = 'Tower had the whole chain K1 and is not in the account any more: it can only be read until another computer continues it.'
-    const choices = [{ id: 'take_over', label: 'Continue on this computer', effect: 'It goes on here; what Tower had not published stays there.' }]
+    const choices = [{ id: 'take_over', label: 'Continue on this computer', effect: 'It continues on this computer; what Tower had not published stays there.' }]
     for (const read of [() => call(client, 'specrails_inbox', { action: 'list' }), () => call(client, 'specrails_overview', { action: 'app' })]) {
       const { envelope } = await read(), items = (envelope.data.items ?? envelope.data.needsYou) as Array<Record<string, unknown>>
       expect(items.find(({ ref }) => ref === 'inbox:p1:stopped:7')).toMatchObject({ why: LEFT, choices })
@@ -244,7 +244,7 @@ describe('the inbox and the overview', () => {
     const { envelope } = await call(client, 'specrails_inbox', { action: 'list', lang: 'es' }), items = envelope.data.items as Array<Record<string, any>>
     expect(items.find(({ ref }) => ref === 'inbox:p1:stopped:7')).toMatchObject({
       why: 'El ordenador que la tenía ya no está en la cuenta: solo se puede leer hasta que se siga en otro ordenador.',
-      choices: [{ id: 'take_over', effect: 'Sigue aquí; lo que otro ordenador no hubiera publicado se queda allí.' }],
+      choices: [{ id: 'take_over', effect: 'Sigue en este ordenador; lo que otro ordenador no hubiera publicado se queda allí.' }],
     })
     expect(items.find(({ ref }) => ref === 'inbox:p1:chain:K1')).toMatchObject({ why: 'El ordenador que tenía toda la cadena K1 ya no está en la cuenta: solo se puede leer hasta que se siga en otro ordenador.' })
     expect(JSON.stringify(envelope)).not.toContain(BEA)
@@ -266,7 +266,7 @@ describe('the inbox and the overview', () => {
       const { envelope: opened } = await call(client, 'specrails_inbox', { action: 'open', ref: subject })
       expect(opened).toMatchObject({ summary: expect.stringMatching(/^Work nobody is building any more in Shop API/), data: { computer: 'Tower' }, state: { status: 'needs_you', offers: [{ id: 'open' }, { id: 'take_over', call: { args: { ref: subject, options: { op: 'take_over' } } } }] } })
       const { envelope: asked } = await call(client, 'specrails_inbox', { action: 'act', ref: subject, offerId: 'take_over' })
-      expect(asked.error.preview.effect).toContain(`Continues ${words} on this computer. Tower, which was building it, is not one of the person's computers any more: what it had not delivered will not be here`)
+      expect(asked.error.preview.effect).toContain(`Continues ${words} on this computer. Tower, which was building it, is not one of the person's computers any more: what it had not delivered will not arrive`)
     }
   })
 
