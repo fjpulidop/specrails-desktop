@@ -45,9 +45,12 @@ every entry resolves. Detail belongs in a topic, read on demand with
 `specrails_system(help, topic)`.
 
 What has to be done first in a turn is said again right before the person's message
-(`OPENING_NOTE`): a line of what it will look at, before any tool. In the core alone
+(`openingNote`): a line of what it will look at, before any tool. In the core alone
 one turn in eight went straight to its tools, and nobody read a word for half a
-minute. A build turn and what Specrails writes on its own carry none.
+minute. After a turn that the person stopped, the next one also says, once, that
+what they asked there is not pending: the session of the provider keeps it, and an
+agent took it up again, or confirmed what had been added to it, whatever they wrote.
+A build turn and what Specrails writes on its own carry none of it.
 
 Providers with a system-prompt argument (Claude through Core, local engines)
 get the core as the system prompt; the `CLAUDE.md` in the app-owned cwd carries
