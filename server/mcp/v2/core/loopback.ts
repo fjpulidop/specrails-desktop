@@ -45,6 +45,9 @@ export function typedApiError(err: McpApiError): V2ToolError {
   return typed
 }
 
+/** Which refusal of the route an error is: its code, or nothing when it is not one. */
+export const refusalCode = (error: unknown): string => error instanceof V2ToolError && error.cause instanceof McpApiError ? String(asRecord(error.cause.data).error ?? '') : ''
+
 export async function api(ctx: McpToolContext, method: LoopbackMethod, path: string, body?: unknown, waits?: Waits): Promise<Row> {
   try {
     return await apiRow(ctx, method, path, body, waits)

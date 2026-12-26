@@ -207,7 +207,7 @@ describe('the Spec of a conversation in its run strip', () => {
     // With every criterion shown a live build waits for the person's word: on the computer that has it.
     const usage = { workedMs: 60_000, spentUsd: null, turns: 1, turnLive: true, held: 'no' as const, total: { workedMs: 360_000, spentUsd: null, turns: 3 } }
     const { result } = await runsOf(specRecord({ state: 'building', mode: 'live' }), { usage })
-    await waitFor(() => expect(result.current[0]!.meta).toContain('6m 0s'))
+    await waitFor(() => expect(text(result.current[0]!.meta)).toContain('6m 0s'))
     expect(result.current[0]).toMatchObject({ tone: 'info', state: 'working', working: true, autoOpenToken: null })
     const headline = result.current[0]!.headline as { props: { children: string } }
     expect(headline.props.children).toBe('Being built on Studio')
@@ -379,7 +379,7 @@ describe('the Spec of a conversation in its run strip', () => {
 
   it('runs while it is built and asks for a decision the moment something waits for the person', async () => {
     const hook = await runsOf(specRecord({ state: 'building', mode: 'live' }), { gaps: [{ kind: 'verification', text: '' }], workspace: { repositories: [{ id: 'app', name: 'App', path: '/wt', branch: 'spec/7-export' }] }, usage: { workedMs: 65_000, spentUsd: null, turns: 1, turnLive: false, held: 'no' } })
-    await waitFor(() => expect(hook.result.current[0]!.meta).toBe('0/2 shown · 1m 5s'))
+    await waitFor(() => expect(text(hook.result.current[0]!.meta)).toBe('0/2 shown · 1m 5s'))
     expect(hook.result.current[0]).toMatchObject({ label: 'Spec', tone: 'running', state: 'working', working: false, autoOpenToken: null })
     // Everything passes: with the person present the delivery waits for their word. The agent asks for it beside where to
     // see it, so the card does not cover that; its button is on the strip.
@@ -393,6 +393,18 @@ describe('the Spec of a conversation in its run strip', () => {
     act(changed)
     await waitFor(() => expect(hook.result.current[0]!.autoOpenToken).toBe('task:7:A2'))
     expect(hook.result.current[0]!.state).toBe('needs-input')
+  })
+
+  it('goes on counting the time while its agent works, without waiting for news of it', async () => {
+    const usage = { workedMs: 5_000, spentUsd: null, turns: 1, turnLive: true, held: 'no' as const, workingSince: new Date().toISOString() }
+    const hook = await runsOf(specRecord({ state: 'building', mode: 'live' }), { usage })
+    await waitFor(() => expect(text(hook.result.current[0]!.meta)).toContain('5s'))
+    vi.useFakeTimers()
+    try {
+      const { container } = render(<>{hook.result.current[0]!.meta}</>)
+      act(() => { vi.advanceTimersByTime(3_000) })
+      expect(container.textContent).toBe('0/2 shown · 8s')
+    } finally { vi.useRealTimers() }
   })
 
   it('speaks through its rail’s standing when it is built alone, and is a decision again when it stops', async () => {

@@ -25,10 +25,11 @@ export const HOW_TO_BUILD = {
 export const WORK_WAIT = { waitMs: 240_000, timeoutMs: 270_000 }
 
 const isRow = (value: unknown): value is Row => !!value && typeof value === 'object' && !Array.isArray(value)
-const str = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
+export const str = (value: unknown): string => typeof value === 'string' ? value.trim() : ''
 /** Ids, as a list or in one line. */
 const idsOf = (value: unknown): string[] => (Array.isArray(value) ? value : str(value).split(/[\s,]+/)).map(item => str(item)).filter(Boolean)
-const first = (input: Row, keys: readonly string[]): string => { for (const key of keys) { const value = str(input[key]); if (value) return value } return '' }
+/** The first of these fields that says something. */
+export const first = (input: Row, keys: readonly string[]): string => { for (const key of keys) { const value = str(input[key]); if (value) return value } return '' }
 
 // ── A command, however it was written ───────────────────────────────────────────────────────
 
