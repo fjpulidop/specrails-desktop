@@ -20,13 +20,14 @@ Di lo que quieres. El agente mira tu proyecto y lo pone por escrito como un **In
 | **Lo que haré si no dices nada** | Lo que el agente ha decidido por ti, por qué, y la otra forma de hacerlo |
 | **Cómo lo verás** | Lo primero que hay que hacer para verlo funcionar |
 | **Ojo** | Encima de los botones: lo que no se puede deshacer o lo que otras personas van a notar |
+| **Lo que viene después** | Lo que has pedido y este Intent deja para más adelante |
 | Al final, plegado | **Problema**, **Lo que dejo fuera**, **Lo que hay que respetar**, **Lo que he encontrado** en el proyecto y lo que dijo **Auto Check** |
 
 Un Intent dice qué y por qué, nunca cómo. Si una parte del cómo te importa, dila: va en **Lo que hay que respetar**. Cuando hace falta poneros de acuerdo en el aspecto de algo, el agente puede añadir un boceto. Con varios repositorios, la tarjeta dice también cuáles cambia el trabajo.
 
 ## Responde lo que te toca
 
-Cada pregunta trae las respuestas que encajan en tu proyecto, y un ejemplo con cifras cuando ayuda. Elige una, escribe la tuya en **Otra cosa…** o elige **Que lo decida el agente**. Los criterios cambian con tu respuesta, y la tarjeta señala lo nuevo.
+Cada pregunta trae las respuestas que encajan en tu proyecto, y un ejemplo con cifras cuando ayuda. Elige una, escribe la tuya en **Otra cosa…** o elige **Que lo decida el agente**. Lo que tu respuesta añade o quita se lee justo debajo de la pregunta. Si cambia algo que no estaba preparado, el agente lo escribe y se vuelve a leer; si mientras tanto das el sí, espera a eso.
 
 **Recomendada** es la respuesta que elegiría el agente. Si no tocas la pregunta, tu sí se queda con esa, y la tarjeta lo dice junto a los botones. Una pregunta sin respuesta recomendada te espera: hasta que la respondas, no se guarda ni se construye nada.
 
@@ -39,6 +40,8 @@ Cada pregunta trae las respuestas que encajan en tu proyecto, y un ejemplo con c
 Lo que cambias a mano se vuelve a leer antes de construirlo. Si el agente reescribe algo que habías escrito tú, la tarjeta muestra lo que decía antes.
 
 Hay criterios que solo tú puedes juzgar, como «se ve tranquilo». Dicen **A tu juicio** y nunca retienen una entrega: la entrega los enumera para que los mires.
+
+Un Intent puede seguir en otra misión: abre una y pídelo por su número, como #12. Desde entonces está allí, y la misión de la que salió dice adónde ha ido.
 
 ## Di que sí
 
@@ -62,13 +65,13 @@ Lo que ha resuelto está al final de la tarjeta, en **Auto Check**. Si aún camb
 
 ## Cambios pequeños
 
-Cuando el agente ve que hay poco que hacer, la tarjeta dice **Cambio pequeño** y es más corta, con el resto en **Detalles**. Se lee una vez y se construye con menos ceremonia, pero con las mismas garantías: su propia copia, una prueba de cada criterio, una revisión independiente y una pull request. **Mirarlo más a fondo** lo trata como a cualquier otro.
+Cuando el agente ve que hay poco que hacer, la tarjeta dice **Cambio pequeño** y es más corta. El resto está en **Detalles**, que dice cuántas decisiones ha tomado el agente por ti. Se lee una vez y se construye con menos ceremonia, pero con las mismas garantías: su propia copia, una prueba de cada criterio, una revisión independiente y una pull request. **Mirarlo más a fondo** lo trata como a cualquier otro.
 
 ## Un plan de varias Specs
 
-Para algo más grande, el agente presenta varios Intents en orden: un plan. Una sola tarjeta muestra sus pasos, lo que decides tú en todos ellos y lo que ha decidido el agente. Abre un paso para leerlo entero o para cambiarlo.
+Para algo más grande, el agente presenta varios Intents en orden: un plan. Una sola tarjeta muestra sus pasos, cada uno con lo que podrás hacer cuando esté terminado, y lo que tienes que decidir para empezar. Lo que preguntan los pasos siguientes y lo que ha decidido el agente ocupan una línea cada uno, que se abre. Abre un paso para leerlo entero o para cambiarlo. Lo que preguntan varios pasos se pregunta una sola vez.
 
-**Construir el plan** los acepta y los guarda todos, y se construyen solos, uno detrás de otro, como una [cadena](../building/4-chains.md). **Solo guardar** los deja guardados.
+**Construir el plan** lo acepta y empieza por el primer paso, aquí contigo; los demás siguen solos, uno detrás de otro, como una [cadena](../building/4-chains.md). El que aún necesite una respuesta tuya la espera cuando le toca. **Que se construya solo** los construye todos sin ti, y **Solo guardar** los deja guardados.
 
 ## Specs sin conversación
 

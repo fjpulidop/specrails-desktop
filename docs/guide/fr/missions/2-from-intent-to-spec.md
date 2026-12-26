@@ -20,13 +20,14 @@ Dites ce que vous voulez. L'agent regarde votre projet, puis met votre demande p
 | **Ce que je ferai si vous ne dites rien** | Ce que l'agent a décidé pour vous, pourquoi, et l'autre façon de faire |
 | **Comment vous le verrez** | La première chose à faire pour le voir fonctionner |
 | **Attention** | Au-dessus des boutons : ce qu'on ne peut pas annuler, ou ce que d'autres personnes vont remarquer |
+| **Ce qui vient après** | Ce que vous avez demandé et que cet Intent laisse pour plus tard |
 | À la fin, replié | **Problème**, **Ce que je laisse de côté**, **Ce qu'il faut respecter**, **Ce que j'ai trouvé** dans le projet et ce qu'a dit **Auto Check** |
 
 Un Intent dit quoi et pourquoi, jamais comment. Si une partie du comment compte pour vous, dites-la : elle va dans **Ce qu'il faut respecter**. Quand il faut se mettre d'accord sur l'aspect de quelque chose, l'agent peut ajouter un croquis. Avec plusieurs dépôts, la carte indique aussi ceux que le travail modifie.
 
 ## Répondre à ce qu'il vous revient de décider
 
-Chaque question vient avec les réponses qui conviennent à votre projet, et avec un exemple chiffré quand c'est utile. Choisissez-en une, écrivez la vôtre dans **Autre chose…**, ou choisissez **Laisser l'agent décider**. Les critères changent avec votre réponse, et la carte signale ce qui est nouveau.
+Chaque question vient avec les réponses qui conviennent à votre projet, et avec un exemple chiffré quand c'est utile. Choisissez-en une, écrivez la vôtre dans **Autre chose…**, ou choisissez **Laisser l'agent décider**. Ce que votre réponse ajoute ou retire se lit juste sous la question. Si elle change quelque chose qui n'était pas préparé, l'agent l'écrit et le tout est relu ; si vous dites oui entre-temps, votre oui attend cette lecture.
 
 **Recommandée** est la réponse que l'agent choisirait. Si vous ne touchez pas à la question, votre oui retient celle-là, et la carte le dit à côté des boutons. Une question sans réponse recommandée vous attend : tant que vous n'y avez pas répondu, rien n'est enregistré ni construit.
 
@@ -39,6 +40,8 @@ Chaque question vient avec les réponses qui conviennent à votre projet, et ave
 Ce que vous changez à la main est relu avant d'être construit. Si l'agent reformule quelque chose que vous aviez écrit, la carte montre ce qui était écrit avant.
 
 Certains critères, vous seul pouvez en juger, par exemple « ça paraît calme ». Ils portent la mention **À vous de juger** et ne retiennent jamais une livraison : la livraison les liste pour que vous les regardiez.
+
+Un Intent peut continuer dans une autre mission : ouvrez-en une et demandez-le par son numéro, par exemple #12. Dès lors il se trouve là-bas, et la mission d'où il vient indique où il est parti.
 
 ## Dire oui
 
@@ -62,13 +65,13 @@ Ce qu'il a réglé se trouve à la fin de la carte, sous **Auto Check**. S'il y 
 
 ## Petits changements
 
-Quand l'agent voit qu'il y a peu à faire, la carte indique **Petit changement** et elle est plus courte, avec le reste sous **Détails**. Il est lu une fois et construit avec moins de cérémonie, mais avec les mêmes garanties : sa propre copie, une preuve pour chaque critère, une revue indépendante et une pull request. **Y regarder de plus près** le traite comme n'importe quel autre.
+Quand l'agent voit qu'il y a peu à faire, la carte indique **Petit changement** et elle est plus courte. Le reste est sous **Détails**, qui indique combien de décisions l'agent a prises pour vous. Il est lu une fois et construit avec moins de cérémonie, mais avec les mêmes garanties : sa propre copie, une preuve pour chaque critère, une revue indépendante et une pull request. **Y regarder de plus près** le traite comme n'importe quel autre.
 
 ## Un plan de plusieurs Specs
 
-Pour quelque chose de plus gros, l'agent présente plusieurs Intents dans l'ordre : un plan. Une seule carte montre ses étapes, ce qu'il vous revient de décider dans chacune et ce que l'agent a décidé. Ouvrez une étape pour la lire en entier ou la modifier.
+Pour quelque chose de plus gros, l'agent présente plusieurs Intents dans l'ordre : un plan. Une seule carte montre ses étapes, chacune avec ce que vous pourrez faire quand elle sera terminée, et ce que vous devez décider pour commencer. Ce que demandent les étapes suivantes et ce que l'agent a décidé tiennent chacun sur une ligne, qui s'ouvre. Ouvrez une étape pour la lire en entier ou la modifier. Ce que plusieurs étapes demandent n'est demandé qu'une fois.
 
-**Construire le plan** les accepte et les enregistre tous, et ils sont construits seuls, l'un après l'autre, comme une [chaîne](../building/4-chains.md). **Enregistrer seulement** les laisse enregistrés.
+**Construire le plan** l'accepte et commence par la première étape, ici avec vous ; les autres suivent seules, l'une après l'autre, comme une [chaîne](../building/4-chains.md). Celle qui a encore besoin d'une réponse de votre part l'attend quand vient son tour. **Le laisser se construire seul** les construit toutes sans vous, et **Enregistrer seulement** les laisse enregistrées.
 
 ## Des Specs sans conversation
 

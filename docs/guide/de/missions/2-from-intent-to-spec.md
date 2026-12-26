@@ -20,13 +20,14 @@ Sag, was du willst. Der Agent sieht sich dein Projekt an und schreibt deinen Wun
 | **Das mache ich, wenn du nichts sagst** | Was der Agent für dich entschieden hat, warum, und wie es auch anders geht |
 | **So wirst du es sehen** | Was du als Erstes tust, um es laufen zu sehen |
 | **Achtung** | Über den Knöpfen: was sich nicht rückgängig machen lässt oder was andere bemerken werden |
+| **Was danach kommt** | Was du dir gewünscht hast und dieser Intent für später lässt |
 | Am Ende, eingeklappt | **Problem**, **Was ich weglasse**, **Was einzuhalten ist**, **Was ich gefunden habe** und was **Auto Check** gesagt hat |
 
 Ein Intent sagt, was und warum, nie wie. Ist dir ein Teil des Wie wichtig, sag es: Es steht dann unter **Was einzuhalten ist**. Muss vereinbart werden, wie etwas aussieht, kann der Agent eine Skizze hinzufügen. Bei mehreren Repositorys sagt die Karte auch, welche die Arbeit ändert.
 
 ## Beantworte, was bei dir liegt
 
-Jede Frage bringt die Antworten mit, die zu deinem Projekt passen, und ein Beispiel mit Zahlen, wenn es hilft. Wähle eine, schreib deine eigene unter **Etwas anderes…** oder wähle **Den Agenten entscheiden lassen**. Die Kriterien ändern sich mit deiner Antwort, und die Karte markiert, was neu ist.
+Jede Frage bringt die Antworten mit, die zu deinem Projekt passen, und ein Beispiel mit Zahlen, wenn es hilft. Wähle eine, schreib deine eigene unter **Etwas anderes…** oder wähle **Den Agenten entscheiden lassen**. Was deine Antwort hinzufügt oder wegnimmt, steht direkt unter der Frage. Ändert sie etwas, das nicht vorbereitet war, schreibt der Agent es hinein, und es wird noch einmal gelesen; sagst du inzwischen Ja, wartet dein Ja darauf.
 
 **Empfohlen** ist die Antwort, die der Agent wählen würde. Lässt du die Frage stehen, gilt mit deinem Ja diese Antwort, und die Karte sagt es neben den Knöpfen. Eine Frage ohne empfohlene Antwort wartet auf dich: Bis du sie beantwortest, wird nichts gespeichert oder gebaut.
 
@@ -39,6 +40,8 @@ Jede Frage bringt die Antworten mit, die zu deinem Projekt passen, und ein Beisp
 Was du von Hand änderst, wird vor dem Bauen noch einmal gelesen. Formuliert der Agent etwas um, das du geschrieben hast, zeigt die Karte, was vorher dort stand.
 
 Manche Kriterien kannst nur du beurteilen, zum Beispiel „es wirkt ruhig“. Bei ihnen steht **Dein Urteil**, und sie halten eine Lieferung nie auf: Die Lieferung listet sie für dich zum Ansehen auf.
+
+Ein Intent kann in einer anderen Mission weitergehen: Öffne eine und nenne seine Nummer, etwa #12. Von da an ist er dort, und die Mission, aus der er kommt, sagt, wohin er gegangen ist.
 
 ## Sag Ja
 
@@ -62,13 +65,13 @@ Was geklärt wurde, steht am Ende der Karte unter **Auto Check**. Würde er noch
 
 ## Kleine Änderungen
 
-Sieht der Agent, dass wenig zu tun ist, steht auf der Karte **Kleine Änderung**, und sie ist kürzer; der Rest steht unter **Details**. Sie wird einmal gelesen und mit weniger Aufwand gebaut, aber mit denselben Garantien: einer eigenen Arbeitskopie, einem Nachweis für jedes Kriterium, einem unabhängigen Review und einem Pull Request. **Genauer hinsehen** behandelt sie wie jede andere.
+Sieht der Agent, dass wenig zu tun ist, steht auf der Karte **Kleine Änderung**, und sie ist kürzer. Der Rest steht unter **Details**; dort siehst du auch, wie viele Entscheidungen der Agent für dich getroffen hat. Sie wird einmal gelesen und mit weniger Aufwand gebaut, aber mit denselben Garantien: einer eigenen Arbeitskopie, einem Nachweis für jedes Kriterium, einem unabhängigen Review und einem Pull Request. **Genauer hinsehen** behandelt sie wie jede andere.
 
 ## Ein Plan aus mehreren Specs
 
-Für etwas Größeres legt der Agent mehrere Intents in einer Reihenfolge vor: einen Plan. Eine einzige Karte zeigt seine Schritte, was in allen bei dir liegt und was der Agent entschieden hat. Öffne einen Schritt, um ihn ganz zu lesen oder zu ändern.
+Für etwas Größeres legt der Agent mehrere Intents in einer Reihenfolge vor: einen Plan. Eine einzige Karte zeigt seine Schritte, jeden mit dem, was du danach tun kannst, und was du entscheiden musst, damit es losgeht. Was spätere Schritte fragen und was der Agent entschieden hat, steht in je einer Zeile, die du öffnen kannst. Öffne einen Schritt, um ihn ganz zu lesen oder zu ändern. Was mehrere Schritte fragen, wird nur einmal gefragt.
 
-**Den Plan bauen** nimmt alle an und speichert sie, und sie werden allein gebaut, einer nach dem anderen, als [Kette](../building/4-chains.md). **Nur speichern** speichert sie, ohne sie zu bauen.
+**Den Plan bauen** nimmt ihn an und beginnt mit dem ersten Schritt, hier mit dir; die anderen folgen von selbst, einer nach dem anderen, als [Kette](../building/4-chains.md). Einer, der noch eine Antwort von dir braucht, wartet darauf, wenn er an der Reihe ist. **Allein bauen lassen** baut alle ohne dich, und **Nur speichern** speichert sie, ohne sie zu bauen.
 
 ## Specs ohne Gespräch
 
