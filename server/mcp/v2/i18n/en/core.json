@@ -31,7 +31,7 @@
   "appState.hint.done": "Finished successfully",
   "appState.hint.stopped": "Ended without finishing: cancelled, skipped or superseded",
   "hold.provider_limit": "The provider's usage limit was reached.",
-  "hold.provider_limit_until": "The provider's usage limit was reached; it accepts requests again at {{at}}.",
+  "hold.provider_limit_until": "The provider's usage limit was reached; it accepts requests again: {{at}}.",
   "hold.question": "The mission asks you something.",
   "hold.quota": "Waiting for provider quota.",
   "hold.capacity": "Waiting for free capacity on this machine.",

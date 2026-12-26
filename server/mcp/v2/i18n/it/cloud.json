@@ -327,7 +327,7 @@
   "order.kind.mission.card": "Rispondere a una domanda della missione {{item}}",
   "order.kind.mission.stop": "Interrompere l’agente della missione {{item}}",
   "order.state.sending": "Non ancora inviata: parte quando c’è connessione",
-  "order.state.waiting": "In attesa di {{computer}}, fino alle {{time}}",
+  "order.state.waiting": "In attesa di {{computer}} (fino a {{time}})",
   "order.state.running": "{{computer}} se ne sta occupando",
   "order.state.runningHere": "Questo computer se ne sta occupando",
   "order.state.done": "Fatto",

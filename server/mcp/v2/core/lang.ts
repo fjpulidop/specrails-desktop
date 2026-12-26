@@ -126,10 +126,32 @@ export function interpolate(template: string, params: Params = {}): string {
   })
 }
 
-/** Message `area.key` in `lang`, falling back to English, then to the key itself. `{{onThisComputer}}` needs no param: see `translator`. */
+export const LOCALE: Record<Lang, string> = { en: 'en-US', es: 'es-ES', fr: 'fr-FR', de: 'de-DE', pt: 'pt-PT', it: 'it-IT', zh: 'zh-CN', ja: 'ja-JP' }
+
+/** "23:10" today, "Mon 09:00" within a week, else "Dec 2, 09:00" (the machine's local time). */
+export function clockText(lang: Lang, iso: string | null, now = new Date()): string {
+  if (!iso) return '?'
+  const at = new Date(iso)
+  if (!Number.isFinite(at.getTime())) return '?'
+  const locale = LOCALE[lang] ?? 'en-US'
+  const time: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', hour12: false }
+  const sameDay = at.toDateString() === now.toDateString()
+  if (sameDay) return new Intl.DateTimeFormat(locale, time).format(at)
+  const days = Math.abs(at.getTime() - now.getTime()) / 86_400_000
+  if (days < 6.5) return new Intl.DateTimeFormat(locale, { weekday: 'short', ...time }).format(at)
+  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', ...time }).format(at)
+}
+
+/** A moment, as the machines write it. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/
+
+/**
+ * Message `area.key` in `lang`, falling back to English, then to the key itself. `{{onThisComputer}}` needs no param: see
+ * `translator`. A moment is said by the person's clock; the calls and the fields keep it as it is.
+ */
 export function t(lang: Lang, key: string, params: Params = {}): string {
   const onThisComputer = params.onThisComputer ?? lookup(lang, 'core.word.on_this_computer')
-  const said = Object.entries(params).map(([name, value]) => [name, value && typeof value === 'object' ? t(lang, String(value.key), { onThisComputer, ...value.params }) : value] as const)
+  const said = Object.entries(params).map(([name, value]) => [name, value && typeof value === 'object' ? t(lang, String(value.key), { onThisComputer, ...value.params }) : typeof value === 'string' && INSTANT.test(value) ? clockText(lang, value) : value] as const)
   return interpolate(lookup(lang, key) ?? lookup('en', key) ?? key, { onThisComputer, ...Object.fromEntries(said) })
 }
 

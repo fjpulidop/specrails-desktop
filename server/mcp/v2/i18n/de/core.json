@@ -31,7 +31,7 @@
   "appState.hint.done": "Erfolgreich abgeschlossen",
   "appState.hint.stopped": "Ohne Abschluss beendet: abgebrochen, übersprungen oder ersetzt",
   "hold.provider_limit": "Das Nutzungslimit des Anbieters ist erreicht.",
-  "hold.provider_limit_until": "Das Nutzungslimit des Anbieters ist erreicht; ab {{at}} nimmt er wieder Anfragen an.",
+  "hold.provider_limit_until": "Das Nutzungslimit des Anbieters ist erreicht; er nimmt wieder Anfragen an: {{at}}.",
   "hold.question": "Die Mission fragt dich etwas.",
   "hold.quota": "Wartet auf Anbieterkontingent.",
   "hold.capacity": "Wartet auf freie Kapazität auf diesem Rechner.",

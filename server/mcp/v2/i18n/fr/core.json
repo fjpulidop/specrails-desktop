@@ -31,7 +31,7 @@
   "appState.hint.done": "Terminé avec succès",
   "appState.hint.stopped": "Terminé sans aboutir : annulé, ignoré ou remplacé",
   "hold.provider_limit": "La limite d'utilisation du fournisseur est atteinte.",
-  "hold.provider_limit_until": "La limite d'utilisation du fournisseur est atteinte ; il accepte de nouveau les requêtes à {{at}}.",
+  "hold.provider_limit_until": "La limite d'utilisation du fournisseur est atteinte ; il accepte de nouveau les requêtes : {{at}}.",
   "hold.question": "La mission vous pose une question.",
   "hold.quota": "En attente du quota du fournisseur.",
   "hold.capacity": "En attente de capacité libre sur cette machine.",
