@@ -343,8 +343,9 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
     if (langHint) session.langHinted = true
     const rows = () => { try { return ctx.registry.listProjects?.() ?? [] } catch { return [] } }
     const known: Known = { t, mission: id => { try { return getAgentConversation(ctx.desktopDb, id)?.title ?? null } catch { return null } } }
-    /** The person's own dialog in their client: nothing on it says which project it is about. */
-    const askThem = (extra: unknown, preview: Preview, forPerson?: string) => askPerson(extra, t, { effect: spoken(preview.effect, { ...known, project: slug => rows().find(row => row.slug === slug)?.name ?? slug }) }, forPerson)
+    /** The same where nothing else says which project it is about: the person's own dialog in their client, or a mission of none. */
+    const knownAnywhere: Known = { ...known, project: slug => rows().find(row => row.slug === slug)?.name ?? slug }
+    const askThem = (extra: unknown, preview: Preview, forPerson?: string) => askPerson(extra, t, { effect: spoken(preview.effect, knownAnywhere) }, forPerson)
     const reply = (envelope: V2Envelope) => {
       if (langHint) (envelope as V2Envelope & { lang?: string; langHint?: string }).langHint = langHint
       // An external client's decision that waits on the person: the menu, ready to show (in-app agents answer through cards).
@@ -596,7 +597,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           value = await spec.handler(callCtx, args)
         } catch (err) {
           stopBeat()
-          if (journal) recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, error: { code: err instanceof V2ToolError ? err.code : 'internal', message: err instanceof Error ? err.message : String(err) } })
+          if (journal) recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, error: { code: err instanceof V2ToolError ? err.code : 'internal', message: err instanceof Error ? err.message : String(err) } }, journal.projectId ? known : knownAnywhere)
           if (!(err instanceof PreviewOutdated)) throw err
           // Without a yes to void, because there was nothing to ask, it is asked for the first time.
           const now = await buildPreview()
@@ -606,7 +607,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
         stopBeat()
         if (journaled) {
           journal ??= journalCreated(callCtx, value)
-          if (journal) handle = recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, value })
+          if (journal) handle = recordJournalAction(callCtx, journal, { tool: def.name, action, tier, args, value }, journal.projectId ? known : knownAnywhere)
           if (handle && late) handle.amend(late)
         }
         if (tier !== 'read') emitActivity(callCtx, def.name, action, tier, def.title)
