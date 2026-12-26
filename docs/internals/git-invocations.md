@@ -42,6 +42,17 @@ origin` runs there at most every ten minutes, and not when anybody has fetched s
 fails is not tried again for an hour. It only moves `refs/remotes/origin/*`, as the fetch before
 every build does.
 
+## The settings of the computer are read — `gitExecEnv`
+
+`gitExecEnv()` (the git bar, the Git diagnostics and the Code section, in
+`server/modules/code/runtime/file-provenance.ts`) overrides what a repository could
+set to run a program of its own: `core.fsmonitor`, `core.hooksPath` and the `ext`
+protocol. The rest stays as the person's Git has it, with the settings of the whole
+computer: Git for Windows keeps there how lines end (`core.autocrlf`) and the filters
+of large files. With `GIT_CONFIG_NOSYSTEM`, files that nobody has touched look
+changed, and switching branch is refused or writes them wrong. A test that runs Git
+beside it has to read the same settings.
+
 ## index.lock awareness — `git-index-lock.ts`
 
 - **Live lock.** A `status` through the `GitRunner`, the git bar and the

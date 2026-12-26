@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'child_process'
 import * as fs from 'fs'
 import * as os from 'os'
@@ -9,7 +9,7 @@ import {
 import { __resetCheckoutWorkersCache, checkoutWorkersArgs, createWorktree, defaultGitRunner, listWorktrees } from '../../../worktree-manager'
 
 const git = (cwd: string, ...args: string[]): string =>
-  execFileSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1' } }).trim()
+  execFileSync('git', args, { cwd, encoding: 'utf8' }).trim()
 
 let tmp: string
 let repo: string
@@ -26,6 +26,8 @@ function commitFile(name: string, content: string, message: string): string {
 beforeEach(async () => {
   await __resetPreparedCheckouts()
   __resetCheckoutWorkersCache()
+  // For what is under test too: with only one of them, the lines of Windows end in two ways.
+  vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1')
   tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'sr-prep-')))
   repo = path.join(tmp, 'repo')
   root = path.join(tmp, 'worktrees')
@@ -43,6 +45,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await __resetPreparedCheckouts()
+  vi.unstubAllEnvs()
   fs.rmSync(tmp, { recursive: true, force: true })
 })
 

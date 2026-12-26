@@ -15,7 +15,6 @@ const GIT_ENV = {
   GIT_AUTHOR_EMAIL: 'test@test.local',
   GIT_COMMITTER_NAME: 'test',
   GIT_COMMITTER_EMAIL: 'test@test.local',
-  GIT_CONFIG_NOSYSTEM: '1',
 }
 
 function run(cwd: string, ...args: string[]): void {
@@ -97,6 +96,32 @@ describe('project-git', () => {
     run(repo, 'checkout', '--', 'file.txt')
   })
 
+  it('works with the Git settings of the whole computer, where Windows keeps how lines end and the filters of large files', async () => {
+    const own = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-git-own-'))
+    const copy = path.join(own, 'copy'), notes = path.join(copy, 'notes.txt'), photo = path.join(copy, 'sea.photo')
+    const write = (lines: string, picture: string): void => { fs.writeFileSync(notes, lines); fs.writeFileSync(photo, picture) }
+    fs.mkdirSync(copy)
+    fs.writeFileSync(path.join(own, 'computer'), '[core]\n\tautocrlf = true\n[filter "large"]\n\tclean = sed s/photo/pointer/\n\tsmudge = sed s/pointer/photo/\n\trequired = true\n')
+    vi.stubEnv('GIT_CONFIG_NOSYSTEM', '0'); vi.stubEnv('GIT_CONFIG_SYSTEM', path.join(own, 'computer')); vi.stubEnv('GIT_CONFIG_GLOBAL', path.join(own, 'person'))
+    const git = (...args: string[]): string => execFileSync('git', args, { cwd: copy, encoding: 'utf8', stdio: 'pipe', env: { ...GIT_ENV, ...process.env } })
+    try {
+      git('init', '--initial-branch=main')
+      fs.writeFileSync(path.join(copy, '.gitattributes'), '*.photo filter=large -text\n')
+      write('one\r\n', 'photo of the sea\n')
+      git('add', '.'); git('commit', '-m', 'first')
+      git('checkout', '-b', 'feature')
+      write('one\r\ntwo\r\n', 'photo of the beach\n')
+      git('commit', '-am', 'second')
+      git('checkout', 'main')
+      // Saved again as it was: Git has to read it to know that it is the same.
+      for (const file of [notes, photo]) fs.utimesSync(file, new Date(), new Date(Date.now() - 60_000))
+      expect((await getProjectGitInfo(copy)).dirty).toBe(false)
+      expect(await checkoutProjectBranch(copy, 'feature')).toEqual({ ok: true })
+      expect([notes, photo].map((file) => fs.readFileSync(file, 'utf8'))).toEqual(['one\r\ntwo\r\n', 'photo of the beach\n'])
+      expect(git('status', '--porcelain')).toBe('')
+    } finally { vi.unstubAllEnvs(); fs.rmSync(own, { recursive: true, force: true }) }
+  })
+
   it('reports an unborn fresh repo as git:true with no commits', async () => {
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-fresh-'))
     try {
@@ -156,7 +181,7 @@ describe('project-git', () => {
       expect(info.worktrees[0].isMain).toBe(true)
       const linked = info.worktrees[1]
       expect(linked.branch).toBe('feature')
-      expect(fs.realpathSync(linked.path)).toBe(fs.realpathSync(wtPath))
+      expect(fs.realpathSync.native(linked.path)).toBe(fs.realpathSync.native(wtPath))
     } finally {
       run(repo, 'worktree', 'remove', '--force', wtPath)
     }

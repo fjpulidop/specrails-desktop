@@ -41,11 +41,14 @@ export function gitExecEnv(): NodeJS.ProcessEnv {
   // M2: these git calls run INSIDE the project repo (cwd = project.path), and git
   // honors the repo's own .git/config. A hostile repo added as a project can ship
   // `[core] fsmonitor = <script>` (or a hook) that git executes during index
-  // refresh (diff / status) → RCE. Strip system config and override the
-  // hook-bearing keys for ALL invocations via GIT_CONFIG_PARAMETERS (same
-  // precedence as `-c`, so it wins over the repo's local config). Disabling
-  // fsmonitor only costs a perf hint; these reads never need hooks.
-  env.GIT_CONFIG_NOSYSTEM = '1'
+  // refresh (diff / status) → RCE. Override the hook-bearing keys for ALL
+  // invocations via GIT_CONFIG_PARAMETERS (same precedence as `-c`, so it wins
+  // over the repo's local config). Disabling fsmonitor only costs a perf hint;
+  // these reads never need hooks.
+  // The settings of the whole computer are read, as the person's own are: no
+  // repository can write them, and Git for Windows keeps there how lines end and
+  // the filters of large files. Without them, files that nobody has touched look
+  // changed, and switching branch is refused or writes them wrong.
   env.GIT_CONFIG_PARAMETERS = "'core.fsmonitor=false' 'core.hooksPath=/dev/null' 'protocol.ext.allow=user'"
   return env
 }
