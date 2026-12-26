@@ -68,6 +68,14 @@ describe('the fresh reader', () => {
     expect(readerUserPrompt(record, FULL)).not.toContain('What the person wrote')
   })
 
+  it('looks for what they named and is left as it was, though what causes it is put right', () => {
+    expect(READER_SYSTEM_PROMPT).toContain('When they name what is wrong and this puts right something else beside it, what they named is not covered yet, even if the other one is the cause: say so.')
+    // The agent found it and ruled it out in what only who builds reads: they never knew.
+    expect(READER_SYSTEM_PROMPT).toContain('another cause of the same problem that nothing covers, or that was ruled out where they do not see it.')
+    const found = { at: NOW, places: [], discarded: ['Only a darker header: the gap is above it.'] }
+    expect(readerUserPrompt({ ...record, found }, FULL)).toContain('Found in the project:\n- Ruled out: Only a darker header: the gap is above it.')
+  })
+
   it('has the rules of the project, what was found in it and the rest of the plan', () => {
     const seen: SpecRecord = { ...record, found: { at: NOW, places: [{ path: 'web/customers.js', symbol: 'renderList', why: 'where the list is painted' }], today: 'The list is painted from the API.', commands: ['npm test'] } }
     const step = (title: string): SpecRecord => defineIntent(newIntent(2, NOW), { title, problem: 'p', outcome: `${title} is there.`, criteria: [{ text: `${title} can be seen.` }], decisions: [{ text: `${title} is blue.`, reason: 'As the rest.' }] }, 'agent', NOW)
