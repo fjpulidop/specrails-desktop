@@ -415,6 +415,16 @@ describe('building a Spec', () => {
       expect(deliverMock).toHaveBeenCalledTimes(1)
     })
 
+    it('says what the person left for after it once it is delivered, only when they are there to be offered it', async () => {
+      const deliveredOf = async (mode: 'live' | 'alone'): Promise<unknown> => {
+        const id = await building(mode)
+        const change = changeSpec(PERSON, envNow() as never, id, (record, at) => markDelivered({ ...record, later: ['Import them too.'] }, { branch: 'spec/1-export', commit: 'sha1' }, at))
+        deliverMock.mockResolvedValueOnce({ delivered: true, change, pullRequests: [], summary: 's', withOpenFindings: false, unreviewedChanges: false })
+        return (await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body.later
+      }
+      expect([await deliveredOf('live'), await deliveredOf('alone')]).toEqual([['Import them too.'], undefined])
+    })
+
     it('has the work read while its agent tries it, with how each criterion will be shown, and the delivery waits for that reading', async () => {
       const id = await building()
       let end: (value: unknown) => void = () => undefined
@@ -441,16 +451,6 @@ describe('building a Spec', () => {
       aheadMock.mockReturnValueOnce(undefined)
       expect((await ahead({})).body).toEqual({ reading: false, refused: [] })
       expect((await ahead({ proofs: [{ criterionId: 'C1', kind: 'sermon' }] })).status).toBe(400)
-    })
-
-    it('says what the person left for after it once it is delivered, only when they are there to be offered it', async () => {
-      const deliveredOf = async (mode: 'live' | 'alone'): Promise<unknown> => {
-        const id = await building(mode)
-        const change = changeSpec(PERSON, envNow() as never, id, (record, at) => markDelivered({ ...record, later: ['Import them too.'] }, { branch: 'spec/1-export', commit: 'sha1' }, at))
-        deliverMock.mockResolvedValueOnce({ delivered: true, change, pullRequests: [], summary: 's', withOpenFindings: false, unreviewedChanges: false })
-        return (await request(app).post(`${api}/tickets/${id}/build/deliver`).send({})).body.later
-      }
-      expect([await deliveredOf('live'), await deliveredOf('alone')]).toEqual([['Import them too.'], undefined])
     })
 
     it('looks for the yes that the agent passes on in what the person wrote in that mission once they were asked', async () => {
