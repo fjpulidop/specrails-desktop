@@ -4,7 +4,7 @@
   "summary.list_none": "{{project}} にこれらのフィルターに一致する Spec はありません。",
   "summary.search": "「{{query}}」に一致する Spec {{count}} 件。",
   "summary.search_none": "「{{query}}」に一致する Spec はありません。",
-  "summary.get": "{{ref}}「{{title}}」: {{status}}。",
+  "summary.get": "{{ref}}「{{title}}」：{{status}}。",
   "summary.created": "{{ref}} を作成しました。",
   "summary.updated": "{{ref}} を更新しました：{{status}}。",
   "summary.deleted": "{{ref}} を「最近削除した項目」に移動しました。restore で元に戻せます。",

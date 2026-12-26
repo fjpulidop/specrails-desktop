@@ -81,7 +81,7 @@
   },
   "toolbar": {
     "newSpec": "新建 Spec",
-    "newSpecTooltip": "新建 Spec (⌘↵)"
+    "newSpecTooltip": "新建 Spec（⌘↵）"
   },
   "search": {
     "placeholder": "搜索 Spec",

@@ -53,7 +53,7 @@ export function SpecOrders({ projectId, standing: { record }, build, onRelaunch 
 
   return (
     <section className="space-y-2" data-testid="spec-orders" aria-label={tc('orders.there.ask', { computer })}>
-      {why && <p className="text-caption text-muted-foreground" data-testid="spec-orders-why">{why === 'notAccepting' ? tc('orders.there.howToAllow', { computer }) : `${computer}: ${tc(`orders.where.${why}`)}`}</p>}
+      {why && <p className="text-caption text-muted-foreground" data-testid="spec-orders-why">{why === 'notAccepting' ? tc('orders.there.howToAllow', { computer }) : t('common:labelled', { label: computer, value: tc(`orders.where.${why}`) })}</p>}
       {(changes.length > 0 || delivery || stop) && (
         <ul aria-label={t('tasks.heading')} className="divide-y divide-border/50 rounded-card border border-border bg-muted/40 px-3">
           {changes.map(({ amendment, seen }) => (

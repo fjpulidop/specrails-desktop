@@ -9,7 +9,7 @@
   "loading": "Nutzung wird geladen…",
   "loadFailed": "Aktualisierung fehlgeschlagen. Erneut versuchen.",
   "unknown": "Nutzung nicht verfügbar",
-  "used": "{{value}}% genutzt",
+  "used": "{{value}} % genutzt",
   "updated": "Aktualisiert {{time}}",
   "stale": "Veraltet",
   "resets": "Zurücksetzung {{time}}",

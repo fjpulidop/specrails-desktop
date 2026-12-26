@@ -62,7 +62,7 @@
     "cleanUp": "Clean up",
     "cleanUpHint": "Remove what finished processes left behind"
   },
-  "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100 % is every core busy.",
+  "cpuShareHint": "Of the whole Mac ({{cores}} cores): 100% is every core busy.",
   "memoryNotice": {
     "swapped": "{{size}} in swap",
     "inRamHint": "Memory in RAM. Memory a simulator compressed or swapped out is shown apart.",
