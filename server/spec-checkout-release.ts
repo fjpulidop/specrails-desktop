@@ -89,7 +89,7 @@ export function builderActs(audit: { service: Pick<AgentAuditService, 'mayHaveWr
   }
 }
 
-export function checkoutReleasePorts(project: RepositoryProject & { id: string }, git: GitRunner = defaultGitRunner): CheckoutReleasePorts & Pick<TakenBackPorts, 'stopProcesses'> {
+export function checkoutReleasePorts(project: RepositoryProject & { id: string }, git: GitRunner = defaultGitRunner): Omit<CheckoutReleasePorts, 'deletedForGood'> & Pick<TakenBackPorts, 'stopProcesses'> {
   return {
     setAside: (checkout, label) => setAsideUncommitted(git, checkout, label, 'Its Spec was over, and its checkout was taken off the disk.'),
     leftovers: checkout => checkoutLeftovers(git, checkout),
