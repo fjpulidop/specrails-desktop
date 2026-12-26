@@ -610,6 +610,9 @@
     "policy": {
       "subagent_blocked": "尽管此项目已关闭子代理，提供商仍启动了一个子代理；它已被停止。"
     },
+    "provider": {
+      "line_too_large": "代理的部分输出过大，无法读取，因此未包含在此任务中。"
+    },
     "retry": "重试",
     "retryFailed": "仍不可用。请查看应用日志了解原因。",
     "dismiss": "关闭",

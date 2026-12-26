@@ -48,7 +48,7 @@ export function AgentDeferredChangeNotice({ onApplyNow }: { onApplyNow: () => Pr
 }
 
 const HOST_NOTICES = new Set(['host_degraded', 'journal_locked'])
-const KNOWN_NOTICES = new Set([...HOST_NOTICES, 'policy.subagent_blocked', 'subagents.delegation_unsupported', 'subagents.driver_unavailable'])
+const KNOWN_NOTICES = new Set([...HOST_NOTICES, 'policy.subagent_blocked', 'provider.line_too_large', 'subagents.delegation_unsupported', 'subagents.driver_unavailable'])
 
 /** Session notices the user can act on: host trouble (with Retry) and policy enforcement. */
 export function AgentSessionNotices({ notices, onDismiss }: { notices: SessionNotice[]; onDismiss: (noticeId: string) => void }) {
@@ -80,7 +80,7 @@ export function AgentSessionNotices({ notices, onDismiss }: { notices: SessionNo
             className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-caption ${warning ? 'border-accent-warning/35 bg-accent-warning/[0.07] text-muted-foreground' : 'border-border/40 bg-surface/40 text-muted-foreground'}`}>
             {warning ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-warning" aria-hidden /> : <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
             <div className="min-w-0 flex-1 space-y-0.5">
-              <p>{known ? t(`sessionNotice.${notice.code}`, { provider: providerLabel(notice.provider) }) : notice.message}</p>
+              <p className="line-clamp-3 [overflow-wrap:anywhere]">{known ? t(`sessionNotice.${notice.code}`, { provider: providerLabel(notice.provider) }) : notice.message}</p>
               {retryError === notice.id && <p className="text-destructive">{t('sessionNotice.retryFailed')}</p>}
             </div>
             {host && notice.scope && (

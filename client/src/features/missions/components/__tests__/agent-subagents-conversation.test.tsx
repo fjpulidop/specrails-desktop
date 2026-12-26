@@ -185,6 +185,12 @@ describe('mission conversation with Core sub-agents', () => {
     await waitFor(() => expect(screen.queryByTestId('agent-session-notices')).not.toBeInTheDocument())
   })
 
+  it('says in words that something of the provider was too large to read', async () => {
+    await mount([])
+    emit({ type: 'agent_session_notice', conversationId: 'c1', level: 'warning', code: 'provider.line_too_large', message: 'raw', timestamp: 't' })
+    expect(await screen.findByText(/^The agent said something too large to read/)).toBeInTheDocument()
+  })
+
   it('keeps the agents that work at the end while their turn runs, and then under what launched them', async () => {
     await mount([])
     const turn = turnEvents(emit, 'c1', 'turn-7')

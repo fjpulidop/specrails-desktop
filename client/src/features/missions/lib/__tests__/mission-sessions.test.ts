@@ -134,6 +134,11 @@ describe('session notices', () => {
     expect(applySessionMessage(state, { type: 'agent_session_notice', conversationId: 'c1' })).toBe(state)
   })
 
+  it('leaves out the pieces of an answer that could not be read, which say nothing to a person', () => {
+    expect(applySessionMessage(empty, notice('provider.unparseable'))).toBe(empty)
+    expect(applySessionMessage(empty, notice('provider.line_too_large')).get('c1')!.notices).toHaveLength(1)
+  })
+
   it('clears host notices of a scope when its host is ready again', () => {
     let state = applySessionMessage(empty, notice('host_degraded', 'acme'))
     state = applySessionMessage(state, { ...notice('journal_locked', 'other'), conversationId: 'c2' })

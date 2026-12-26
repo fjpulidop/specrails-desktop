@@ -610,6 +610,9 @@
     "policy": {
       "subagent_blocked": "Der Anbieter hat einen Sub-Agenten gestartet, obwohl Sub-Agenten in diesem Projekt deaktiviert sind; er wurde gestoppt."
     },
+    "provider": {
+      "line_too_large": "Der Agent hat etwas gesendet, das zu groß zum Lesen ist. Es fehlt in dieser Mission."
+    },
     "retry": "Erneut versuchen",
     "retryFailed": "Weiterhin nicht verfügbar. Die Ursache steht im App-Log.",
     "dismiss": "Schließen",

@@ -610,6 +610,9 @@
     "policy": {
       "subagent_blocked": "The provider started a sub-agent even though sub-agents are off for this project; it was stopped."
     },
+    "provider": {
+      "line_too_large": "The agent said something too large to read, and it was left out of this mission."
+    },
     "retry": "Retry",
     "retryFailed": "Still unavailable. Check the app log for the cause.",
     "dismiss": "Dismiss",

@@ -610,6 +610,9 @@
     "policy": {
       "subagent_blocked": "Il provider ha avviato un sub-agente anche se i sub-agenti sono disattivati per questo progetto; è stato fermato."
     },
+    "provider": {
+      "line_too_large": "L’agente ha inviato qualcosa di troppo grande da leggere, che è stato escluso da questa missione."
+    },
     "retry": "Riprova",
     "retryFailed": "Ancora non disponibile. Controlla il log dell'app per la causa.",
     "dismiss": "Ignora",

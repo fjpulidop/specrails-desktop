@@ -121,8 +121,8 @@ export function applySessionMessage(state: MissionSessionsState, message: Sessio
     case 'agent_turn_done':
       return update(state, conversationId, (view) => view.backgroundTurn?.turnId === message.turnId ? { ...view, backgroundTurn: null } : view)
     case 'agent_session_notice': {
-      // The status line says that the provider is trying again.
-      if (!message.code || message.code === 'provider.retrying') return state
+      // The status line says that the provider is trying again, and what could not be read of it says nothing to anybody.
+      if (!message.code || message.code === 'provider.retrying' || message.code === 'provider.unparseable') return state
       const notice: SessionNotice = {
         id: `${message.code}:${message.timestamp ?? Date.now()}`,
         code: message.code,
