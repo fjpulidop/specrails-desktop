@@ -376,6 +376,16 @@ export function appLanguageNote(language: string | null | undefined, isPersons =
  * rest: one turn in eight went straight to its tools, and nobody read a word for half a minute.
  */
 export const OPENING_NOTE = '[Begin with a line to the person, before any tool: what you will look at, or change.]'
+/**
+ * In the turn after one that the person stopped. The session of its provider keeps what they had asked in it, and an agent
+ * took it up again, or confirmed what had been added to it, whatever they wrote now.
+ */
+export const STOPPED_NOTE = '[The person stopped your previous turn. What they asked in it is not pending: go back to it only if this message is about it, and confirm nothing of it.]'
+
+/** What an agent is told right before the message of the person. */
+export function openingNote(isAfterStop: boolean): string {
+  return [isAfterStop ? STOPPED_NOTE : '', OPENING_NOTE].filter(Boolean).join('\n\n')
+}
 
 /** Heads the person's own instructions (Settings ▸ AI providers ▸ Mission agent). Fixed text. */
 export const PERSON_INSTRUCTIONS_PREAMBLE = `

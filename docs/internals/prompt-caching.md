@@ -36,7 +36,7 @@ The user turn, in order ([agent-chat-manager.ts](../../server/modules/missions/r
 3. The project snapshot ([agent-context-resolver.ts](../../server/modules/missions/runtime/agent-context-resolver.ts)), or a one-line pointer to the one the session already holds.
 4. A review the build agent must address, once (rides the next user turn).
 5. The open plan, and what happened out of the agent's sight since its last turn ([turn-news.ts](../../server/modules/missions/runtime/turn-news.ts)).
-6. The telemetry line (build session): the only volatile values. In a mission, the line that asks for a first word (`OPENING_NOTE`), always the same.
+6. The telemetry line (build session): the only volatile values. In a mission, the line that asks for a first word (`openingNote`), always the same; before it, only after a turn that the person stopped, that what they asked there is not pending.
 7. The person's message, attachments and resolved references.
 
 Two calls leave nothing in the cache, because nobody sends the same text twice: a question to a

@@ -58,7 +58,7 @@ import { setAgentChatManager } from './agent-chat-registry'
 import { publishMissionPlan } from './mission-plan'
 import { SessionRenewalCoordinator } from './session-renewal'
 import { SESSION_RENEWAL_DEFAULTS } from '../../../shared/session-renewal-settings'
-import { OPENING_NOTE } from './agent-operator-prompt'
+import { OPENING_NOTE, STOPPED_NOTE } from './agent-operator-prompt'
 import { FLOW_SESSION_BOUNDARY, type IntentTurn } from './flow-turn-context'
 import { MissionCoreSessions } from './mission-core-sessions'
 
@@ -295,6 +295,38 @@ describe('Intent turns in missions', () => {
     await manager.sendMessage(conversation.id, 'build it')
     await waitFor(() => doneCount() === 3)
     expect(last()).not.toContain(OPENING_NOTE)
+  })
+
+  it('says after a stop, once, that what was asked in that turn is not pending, and nothing of it to who builds', async () => {
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    /** What the agent gets with it. */
+    const say = async (text: string): Promise<string> => {
+      const done = doneCount()
+      await manager.sendMessage(conversation.id, text)
+      await waitFor(() => doneCount() > done)
+      return String((host.requests.filter((request) => request.method === 'session.send').at(-1)!.params.input as { text: string }).text)
+    }
+    /** Begins a turn and stops it, as the person does. */
+    const stop = async (sessionId: () => string, text: string) => {
+      const stops = host.requests.filter((request) => request.method === 'session.interrupt').length
+      host.holdTurn = true
+      const seen = broadcasts.filter((message) => message.type === 'agent_stream').length
+      const sending = manager.sendMessage(conversation.id, text)
+      await waitFor(() => broadcasts.filter((message) => message.type === 'agent_stream').length > seen)
+      manager.abort(conversation.id)
+      await waitFor(() => host.requests.filter((request) => request.method === 'session.interrupt').length > stops)
+      host.emit(sessionId(), [{ type: 'turn.completed', turnId: `t${host.turn}`, status: 'stopped', text: 'partial', usage }])
+      await sending
+      await waitFor(() => !manager.isBusy(conversation.id))
+      host.holdTurn = false
+    }
+    await stop(() => [...host.journals.keys()].at(-1)!, 'write the guide')
+    expect((await say('how much is 7 by 8?')).endsWith(`${STOPPED_NOTE}\n\n${OPENING_NOTE}\n\nhow much is 7 by 8?`)).toBe(true)
+    expect(await say('and by 9?')).not.toContain(STOPPED_NOTE)
+    // What a build was doing goes on being its work.
+    flow = flowTurn()
+    await stop(() => 'flow:f1', 'build it')
+    expect(await say('with the blue one')).not.toContain(STOPPED_NOTE)
   })
 
   it('what Specrails says on its own, always in English, does not decide the language of the answer', async () => {
