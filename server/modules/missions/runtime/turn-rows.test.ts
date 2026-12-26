@@ -38,6 +38,16 @@ describe('the messages as an agent is told them', () => {
     expect(asTurns(old)).toEqual(old)
   })
 
+  it('say of a request that was stopped before it was answered that it is not pending, and nothing of the other ends', () => {
+    const end = (status: string, code: string) => row('system', JSON.stringify({ kind: 'turn-end', v: 1, turnId: 't1', status, code, startedAt: null, endedAt: '2026-12-25T10:00:00.000Z' }))
+    const asked = row('user', 'Write the guide'), notPending = ['system', 'The person stopped the agent before it answered this. It is not pending.', []]
+    expect(told(asTurns([asked, end('stopped', 'stopped')]))).toEqual([['user', 'Write the guide', []], notPending])
+    expect(told(asTurns([asked, work('t1'), end('stopped', 'stopped'), row('user', 'And the hours?')]))).toEqual([['user', 'Write the guide', []], notPending, ['user', 'And the hours?', []]])
+    expect(told(asTurns([asked, row('assistant', 'I begin', { core_turn_id: 't1' }), end('stopped', 'stopped')]))).toEqual([['user', 'Write the guide', []], ['assistant', 'I begin', []]])
+    for (const [status, code] of [['interrupted', 'closed'], ['failed', 'service_down'], ['stopped', 'budget']] as const) expect(told(asTurns([asked, end(status, code)]))).toEqual([['user', 'Write the guide', []]])
+    expect(buildAgentHistoryBlock([asked, end('stopped', 'stopped')])).toContain('It is not pending.')
+  })
+
   it('fill the same room in all that is written for one: a new session, a summary, a move, a side question', () => {
     const summary = row('system', JSON.stringify({ kind: SESSION_SUMMARY_KIND, summary: 'So far, so good', at: '2026-12-25T09:00:00.000Z' }))
     const seeded = (messages: AgentMessage[]) => { const at = messages.findIndex(({ content }) => content === 'Question of t15'); return [...messages.slice(0, at), summary, ...messages.slice(at)] }

@@ -270,6 +270,25 @@ describe('the messages of a turn', () => {
       expect(spent()).toEqual([expect.objectContaining({ id: `core-turn:${mission}:t1`, status: 'aborted' })])
     })
 
+    it.each([
+      ['after', 'the next one goes on in that session, and does not say it again', true],
+      ['before', 'the next one says it', false],
+    ])('the first of a mission, stopped %s its provider was given it: %s', async (_when, _then, isGiven) => {
+      core.starts = false
+      const sent = () => core.requests.flatMap(({ method, params }) => (method === 'session.send' ? [params.input as { inputId: string; text: string }] : []))
+      const turn = manager.sendMessage(mission, 'Write the guide')
+      await waitFor(() => sent().length === 1)
+      manager.abort(mission)
+      if (isGiven) { core.emit(mission, [{ type: 'session.provider-ref', providerSessionRef: 'theirs' }]); core.begin() } else core.emit(mission, [{ type: 'input.state', inputId: sent()[0]!.inputId, state: 'interrupted' }])
+      await turn
+      await waitFor(() => !manager.isBusy(mission))
+      core.starts = true
+      await ask('And the opening hours?', (id) => [says(id, 'From nine to six.'), ...ends(id)])
+      expect(sent()[1]!.text).toContain('And the opening hours?')
+      expect(sent()[1]!.text.includes('Write the guide')).toBe(!isGiven)
+      expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'stopped stopped'], ['user', 'And the opening hours?'], ['assistant', 'From nine to six.']])
+    })
+
     describe('stopped, and Core does not confirm it', () => {
       const asked = [['user', 'Write the guide'], ['assistant', 'I begin with the'], ['turn-end', 'failed stop_unconfirmed']]
       beforeEach(async () => {

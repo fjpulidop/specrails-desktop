@@ -2241,6 +2241,9 @@ export class AgentChatManager {
         if (answer.messageId) {
           persistSession(r.sessionId, { events: r.events })
           announceDone(r, answer)
+        } else if (r.core && r.turnId && r.sessionId) {
+          // The next message goes on in that session of the provider, which has this one and that it was cut: it is not told again.
+          persistSession(r.sessionId)
         }
         if (r.errorCode === STOP_UNCONFIRMED) {
           // Core does not answer, or what it was told to stop goes on: when it says how it ended, that takes the place of this.
