@@ -9,7 +9,7 @@
   "loading": "Cargando uso…",
   "loadFailed": "No se pudo actualizar el uso. Inténtalo de nuevo.",
   "unknown": "Uso no disponible",
-  "used": "{{value}}% usado",
+  "used": "{{value}} % usado",
   "updated": "Actualizado {{time}}",
   "stale": "Desactualizado",
   "resets": "Se reinicia {{time}}",
