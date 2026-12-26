@@ -895,6 +895,70 @@ describe('missions on Core agent sessions', () => {
   })
 })
 
+describe('a mission that changes project', () => {
+  const clock = { now: () => Date.now(), after: (ms: number, callback: () => void) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } }
+
+  it('goes on in a session of the new one, in the same thread, and everything said there is read', async () => {
+    _resetAgentCapabilitiesForTest()
+    const db = initDesktopDb(':memory:'), broadcasts: Array<Record<string, unknown>> = [], hosts = new Map<string, FakeCoreHost>()
+    const launch = vi.fn(async (scope: string) => { const host = new FakeCoreHost(); host.turn = hosts.size * 100; hosts.set(scope, host); return host })
+    const registry = new SessionHostRegistry({ launcher: { launch }, clock })
+    const manager = new AgentChatManager((message) => broadcasts.push(message as unknown as Record<string, unknown>), db, 4200, null)
+    manager.setCoreSessions(new MissionCoreSessions({
+      db, registry, port: 4200, broadcast: (message) => broadcasts.push(message), adapterFor: getAdapter,
+      availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: (id) => (id === 'p1' ? 'reservas' : null), revokeCapability: revokeAgentCapability,
+    }))
+    const done = () => broadcasts.filter((message) => message.type === 'agent_done').length
+    try {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), next = `${conversation.id}:g1`
+      await manager.sendMessage(conversation.id, 'an idea')
+      await waitFor(() => done() === 1)
+      const home = hosts.get('global')!
+      // Its journal goes much further than the one it is going to have in the project.
+      home.emit(conversation.id, Array.from({ length: 40 }, () => ({ type: 'session.phase', phase: 'idle' }) as Body))
+      await waitFor(() => getSessionCursor(db, conversation.id)?.lastSeq === home.journals.get(conversation.id)!.length)
+
+      updateAgentConversation(db, conversation.id, { pinned_project_id: 'p1', session_id: 'thread-1' })
+      broadcasts.length = 0
+      await manager.sendMessage(conversation.id, 'now in its project')
+      await waitFor(() => done() === 1)
+
+      const project = hosts.get('reservas')!
+      expect(home.closedSessions).toEqual(new Set([conversation.id]))
+      expect(project.requests.filter(({ method, params }) => method === 'session.open' && !params.resume).map(({ params }) => [params.sessionId, params.providerSessionRef])).toEqual([[next, 'thread-1']])
+      expect(getSessionCursor(db, conversation.id, next)).toMatchObject({ scope: 'reservas', lastSeq: project.journals.get(next)!.length })
+      expect(getSessionCursor(db, conversation.id)).toMatchObject({ scope: 'global' })
+      expect(broadcasts.filter(({ type, delta }) => type === 'agent_stream' && delta === 'reply t101')).toHaveLength(1)
+      expect(listAgentMessages(db, conversation.id).filter(({ role }) => role === 'assistant').map(({ content }) => content)).toEqual(['reply t1', 'reply t101'])
+
+      await manager.sendMessage(conversation.id, 'and again')
+      await waitFor(() => done() === 2)
+      expect(project.requests.filter(({ method, params }) => method === 'session.open' && !params.resume)).toHaveLength(1)
+
+      // What it did is read again from where it was done.
+      await manager.rebuildSessionProjection(conversation.id)
+      expect(getSessionCursor(db, conversation.id)).toMatchObject({ scope: 'global', lastSeq: home.journals.get(conversation.id)!.length })
+      expect(listAgentMessages(db, conversation.id).filter(({ role }) => role === 'assistant')).toHaveLength(3)
+    } finally {
+      await manager.shutdown()
+      await registry.stopAll()
+    }
+  })
+
+  it('does not open the place of a project that is gone', async () => {
+    const launch = vi.fn(async (_scope: string) => new FakeCoreHost()), db = initDesktopDb(':memory:')
+    const registry = new SessionHostRegistry({ launcher: { launch }, clock })
+    const sessions = new MissionCoreSessions({
+      db, registry, port: 4200, broadcast: () => {}, adapterFor: getAdapter,
+      availability: async () => ({ enabled: true, flag: 'auto', reason: 'test' }), projectKey: () => null, revokeCapability: revokeAgentCapability,
+    })
+    const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+    await expect(sessions.renewMissionSession(conversation, 'claude', 'project_changed', 'gone')).resolves.toBe(`${conversation.id}:g1`)
+    expect(launch).not.toHaveBeenCalled()
+    await registry.stopAll()
+  })
+})
+
 describe('the session host of a project that somebody is writing to', () => {
   const clock = { now: () => Date.now(), after: (ms: number, callback: () => void) => { const timer = setTimeout(callback, ms); return { cancel: () => clearTimeout(timer) } } }
   const project = { pinned_project_id: 'p1' }

@@ -262,7 +262,13 @@ export class MissionCoreSessions {
     } else if (!state.provider) {
       setMissionCoreSessionProvider(this.deps.db, conversationId, adapter.id)
     }
-    if (!renewed && !(await this.onlyWriter(client, conversationId, sessionId))) {
+    const ranIn = renewed ? null : getSessionCursor(this.deps.db, conversationId, sessionId)?.scope ?? null
+    if (ranIn !== null && ranIn !== scope) {
+      // The mission changed project. Each one has a host and a journal of its own: the session ends where it was, which lets go of
+      // the provider's thread, and that thread goes on in a session of the new one.
+      left = this.lastReading(conversationId, null)?.held
+      sessionId = await this.renewMissionSession(conversation, adapter.id, 'project_changed', ranIn)
+    } else if (!renewed && !(await this.onlyWriter(client, conversationId, sessionId))) {
       sessionId = await this.renewMissionSession(conversation, adapter.id, 'build_still_running')
       renewed = true
     } else if (!renewed && this.takenOver.has(missionSessionKey(conversationId, sessionId))) {
@@ -493,17 +499,20 @@ export class MissionCoreSessions {
   /**
    * Move the mission to a new Core session opened with `provider`: the current
    * generation is closed in Core (its journal stays for the projection) and is
-   * never sent another turn. Called between turns only. Returns the new id.
+   * never sent another turn. Called between turns only. `scope` is where the
+   * current one ran, when that is not where the mission is now. Returns the new id.
    */
-  async renewMissionSession(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, provider: string, reason: string): Promise<string> {
+  async renewMissionSession(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, provider: string, reason: string, scope = this.scopeOf(conversation)): Promise<string> {
     const previous = this.missionSessionId(conversation.id)
     const next = missionCoreSessionId(conversation.id, renewMissionCoreSession(this.deps.db, conversation.id, provider).generation)
     this.closedSessions.add(missionSessionKey(conversation.id, previous))
     if (this.current.get(conversation.id) === previous) this.current.delete(conversation.id)
     this.contexts.delete(missionSessionKey(conversation.id, previous))
     console.log(`[agent-chat] mission ${conversation.id} continues in Core session ${next} (${reason})`)
+    // Nothing runs in a place that is not open, and it is not opened to say so: its project may be gone.
+    if (scope !== this.scopeOf(conversation) && this.deps.registry.status(scope) !== 'ready') return next
     try {
-      const client = await this.deps.registry.acquire(this.scopeOf(conversation))
+      const client = await this.deps.registry.acquire(scope)
       await client.request('session.close', { sessionId: previous, reason })
     } catch (error) {
       const code = (error as { code?: string }).code
@@ -876,13 +885,12 @@ export class MissionCoreSessions {
    * is silent; clients then receive the rebuilt state in one pass.
    */
   async rebuildProjection(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>): Promise<{ lastSeq: number; subagents: number } | null> {
-    const scope = this.scopeOf(conversation)
     const conversationId = conversation.id
     // Every Core session of the mission (its own and its Flows'), each from its own journal.
     const cursors = listSessionCursors(this.deps.db, conversationId)
     if (cursors.length === 0) return null
     let lastSeq = 0
-    for (const { coreSessionId } of cursors) {
+    for (const { coreSessionId, scope } of cursors) {
       this.deps.registry.untrack(scope, coreSessionId)
       this.tracked.delete(missionSessionKey(conversationId, coreSessionId))
       resetSessionProjection(this.deps.db, conversationId, coreSessionId)
