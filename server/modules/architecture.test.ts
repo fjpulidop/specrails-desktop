@@ -38,7 +38,7 @@ const coreDependencies: Record<string, string[]> = {
   'cloud-profiles/domain/contract.ts': ['../../accounting/domain/spend-sum', '../../specs/domain/spec-ownership', '../../specs/domain/spec-progress', './orders'],
   'cloud-profiles/domain/encryption.ts': [],
   'cloud-profiles/domain/left-alone.ts': ['../../specs/domain/spec-record', './contract', './merge'],
-  'cloud-profiles/domain/merge.ts': ['../../specs/domain/spec-record', './contract'],
+  'cloud-profiles/domain/merge.ts': ['../../specs/domain/intent-card', '../../specs/domain/spec-record', './contract'],
   'cloud-profiles/domain/notice-box.ts': ['./notice-texts', 'zod'],
   'cloud-profiles/domain/notice-rule.ts': ['../../specs/domain/spec-chain', '../../specs/domain/spec-progress', '../../specs/domain/spec-record', './contract', './notice-box', './notice-texts'],
   'cloud-profiles/domain/notice-texts.ts': [],
