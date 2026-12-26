@@ -791,4 +791,11 @@ describe('once they have agreed', () => {
     render(<SpecPanel projectId="p1" specId={7} conversationId="conv-1" />)
     expect(await screen.findByTestId('spec-agreed-words')).toHaveTextContent('You said: “yes, save it”')
   })
+
+  it.each([['save', 'later, please', false], ['live', 'here, with me', true]] as const)('once it is built, tells the words that had it built, and not the ones that only saved it: %s', async (then, text, isTold) => {
+    intentHost(saved({ state: 'building', mode: 'live', agreed: { at: '', via: 'words', then, said: { text, at: '' } } }))
+    render(<SpecPanel projectId="p1" specId={7} conversationId="conv-1" />)
+    await screen.findByTestId('spec-panel-more')
+    expect(screen.queryByText(`You said: “${text}”`) !== null).toBe(isTold)
+  })
 })
