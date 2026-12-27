@@ -130,9 +130,18 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
   function withHands(args: Args, reply: Reply): Reply {
     const project = desk.projects.get(String(args.project)) ?? desk.projects.all().find(({ row }) => row.slug === args.project), op = operationOf(args), json = reply.json as Args
     if (!calls || !project || json.ok !== true) return reply
-    const marks = (state: unknown, item: string): void => { const hold = isObject(state) ? state.hold : undefined; if (isObject(hold) && hold.kind === 'elsewhere' && calls.acts(project, item)) hold.acts = true }
+    const t = translator(args.lang as Lang)
+    /** Its words stop saying that it is only read, and say where it is. */
+    const marks = (state: unknown, item: string, chain?: string): void => {
+      const hold = isObject(state) ? state.hold : undefined
+      if (!isObject(hold) || hold.kind !== 'elsewhere') return
+      const computer = calls.acts(project, item)
+      if (computer) Object.assign(hold, { acts: true, reason: chain ? t('core.hold.elsewhere.acts_chain', { computer, chain }) : t('core.hold.elsewhere.acts', { computer }) })
+    }
     if (op === 'state') { const id = Number(/(\d+)$/.exec(String(args.ref))?.[1]); return { ...reply, json: calls.standing(project.row.id, id) ?? (marks(json.state, `spec/${id}`), json) } }
-    if (op === 'chains' && isObject(json.data)) for (const chain of rowsOf(json.data.chains)) marks(chain.state, `chain/${String(chain.id)}`)
+    if (!isObject(json.data)) return reply
+    for (const row of [...rowsOf(json.data.records), ...rowsOf(json.data.rails)]) marks(row, `spec/${String(row.id)}`)
+    if (op === 'chains') for (const chain of rowsOf(json.data.chains)) marks(chain.state, `chain/${String(chain.id)}`, String(chain.id))
     return reply
   }
 

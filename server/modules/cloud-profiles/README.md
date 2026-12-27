@@ -425,7 +425,8 @@ another one, or a phone, until its person says so on it.**
   what that call answered, with how the Spec stands after it, compressed (64 KiB; what does not fit goes without its data and says so). The person is waiting on the phone,
   so it lives 75 s and is taken back if nobody took it, it is not told nor listed, it has a count of its own (110 an hour), and it does not wait its turn behind a
   long order. Everything that it changed is in the cloud before the phone hears of it. A computer says that it does them (`calls: true` in its
-  document); with none that does, the phone only reads and sends the orders of the list. Whom it accepts, the letters, the ledger and "once at most" are those of every order.
+  document); with none that does, the phone only reads and sends the orders of the list. What a computer has is then told as being there and not as only read,
+  and while the person looks at it the page asks that computer how it stands (once every 45 s at most, when the copy moved), which knows what the copy does not carry. Whom it accepts, the letters, the ledger and "once at most" are those of every order.
 - **The thirteen steps** are written at the top of [order-runner.ts](runtime/order-runner.ts), and their order matters: nothing is
   looked at before it opened with a compared key, nothing is asked of the server before everything here agrees, and it is written down that it
   begins before anything is done. Specrails closed in the middle never does it twice: what had begun and not finished is `unknown`, unless

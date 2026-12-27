@@ -138,6 +138,8 @@
   "choice.chain.discard": "Le Spec aperte vengono scartate e la catena sparisce; il lavoro resta nel branch.",
   "hold.elsewhere": "Ce l’ha {{computer}}, un altro computer: qui si può solo leggere.{{seen}}",
   "hold.elsewhere.chain": "{{computer}}, un altro computer, ha tutta la catena {{chain}}: qui si può solo leggere.{{seen}}",
+  "hold.elsewhere.acts": "È su {{computer}}.",
+  "hold.elsewhere.acts_chain": "Tutta la catena {{chain}} è su {{computer}}.",
   "hold.elsewhere.left": "L’aveva {{computer}}, che non è più nell’account: si può solo leggere finché non la si continua su un altro computer.",
   "hold.elsewhere.left_chain": "{{computer}}, che non è più nell’account, aveva tutta la catena {{chain}}: si può solo leggere finché non la si continua su un altro computer.",
   "hold.elsewhere.left_nameless": "Il computer che l’aveva non è più nell’account: si può solo leggere finché non la si continua su un altro computer.",

@@ -19,6 +19,10 @@ type Args = Record<string, unknown>
 const asObject = (value: unknown): Args => value && typeof value === 'object' && !Array.isArray(value) ? value as Args : {}
 /** While a yes of theirs waits there, how it stands is asked again this often. */
 const WAITING_YES_MS = 20_000
+/** What a computer has moves while it is looked at: how it stands is asked again no more often than this, as an hour has only so many calls. */
+const HELD_MS = 45_000
+/** What it said before stands in for what is being asked again, and no longer than this. */
+const MEANWHILE_MS = 2 * 60_000
 /** Heard of a moment ago: it would take it now. */
 const THERE_MS = 10 * 60_000
 
@@ -30,12 +34,15 @@ export interface CallsDeps {
   sendFile: (to: string, file: { name: string; content: Uint8Array }) => Promise<string>
   /** Once what is there now has been read. */
   fresh: () => Promise<void>
+  /** How that Spec stands is known better than a moment ago. */
+  changed: (project: DeskProject, id: number) => void
   now: () => number
 }
-export function createCalls({ desk, session, orders, sendFile, fresh, now }: CallsDeps) {
+export function createCalls({ desk, session, orders, sendFile, fresh, changed, now }: CallsDeps) {
   /** How a Spec stood after something was done to it, as its computer said it: good while the copy says of it what it said then. */
   const stands = new Map<string, { rev: string; at: number; json: unknown }>()
   const asking = new Map<string, Promise<void>>()
+  const askedAt = new Map<string, number>()
 
   const takes = ({ id, compared }: KnownComputer, project: DeskProject): boolean => {
     const said = desk.computers.saysOf(id), me = session.identity()?.device
@@ -95,7 +102,7 @@ export function createCalls({ desk, session, orders, sendFile, fresh, now }: Cal
     /** Some computer does what a phone asks: what can be done from here is known by this. */
     works: (): boolean => session.carries() !== 'never' && desk.projects.all().some(project => takers(project).length > 0),
     /** Whoever has it does what is asked from here, so it is not only to be read. */
-    acts(project: DeskProject, item: string): boolean { const holder = holderOf(project, item); return !!holder && takers(project).some(({ id }) => id === holder) },
+    acts(project: DeskProject, item: string): string | null { const holder = holderOf(project, item); return (holder && takers(project).find(({ id }) => id === holder)?.name) || null },
     async make(tool: string, args: Args): Promise<Reply> {
       const item = itemOfCall(args), project = projectOf(args, item)
       try {
@@ -107,19 +114,29 @@ export function createCalls({ desk, session, orders, sendFile, fresh, now }: Cal
         throw error
       }
     },
-    /** What its computer said of how a Spec stands, when it is of what the copy has. A yes that waits there moves by itself: it is asked again without anybody waiting. */
+    /**
+     * What its computer said of how a Spec stands, when it is of what the copy has. It is asked again without anybody waiting: a yes that
+     * waits there moves by itself, and what a computer has on it (its last verification, what can be undone) is not in the copy.
+     */
     standing(projectId: string, id: number): unknown {
-      const project = desk.projects.get(projectId), item = `spec/${id}`, known = stands.get(`${projectId}/${item}`)
-      if (!project || !known) return undefined
-      if (known.rev !== revOf(project, item)) { stands.delete(keyOf(project, item)); return undefined }
-      const isWaiting = !!asObject(asObject(known.json).data).kept, key = keyOf(project, item)
-      if (isWaiting && now() - known.at > WAITING_YES_MS && !asking.has(key)) {
+      const project = desk.projects.get(projectId), item = `spec/${id}`
+      if (!project) return undefined
+      const key = keyOf(project, item), known = stands.get(key), isOfNow = known?.rev === revOf(project, item), isHeld = this.acts(project, item) !== null
+      const isWaiting = isOfNow && !!asObject(asObject(known.json).data).kept
+      const every = isWaiting ? WAITING_YES_MS : isHeld && !isOfNow ? HELD_MS : null
+      if (every !== null && now() - Math.max(isWaiting ? known.at : 0, askedAt.get(key) ?? 0) > every && !asking.has(key)) {
+        askedAt.set(key, now())
         asking.set(key, make('specrails_specs', { action: 'record', project: projectId, ref: String(id), options: { op: 'state' } }, project, item)
-          .then(({ status, json }) => { if (status === 200 && asObject(json).ok === true) keepHow(project, item, json) }, () => undefined).finally(() => asking.delete(key)))
+          .then(({ status, json }) => { if (status === 200 && asObject(json).ok === true) { keepHow(project, item, json); changed(project, id) } }, () => undefined).finally(() => asking.delete(key)))
       }
-      return known.json
+      if (!known || isOfNow) return known?.json
+      // It moved. While it is asked, what was said last goes on, unless the copy says that it is somewhere else by now.
+      const stateOf = asObject(asObject(asObject(known.json).data).record).state, copied = asObject(project.specs.get(id)?.content.record).state
+      if (isHeld && stateOf === copied && now() - known.at < MEANWHILE_MS) return known.json
+      stands.delete(key)
+      return undefined
     },
-    forget(): void { stands.clear() },
+    forget(): void { stands.clear(); askedAt.clear() },
   }
 }
 export type Calls = ReturnType<typeof createCalls>

@@ -138,6 +138,8 @@
   "choice.chain.discard": "As Specs abertas são descartadas e a cadeia desaparece; o trabalho fica no branch.",
   "hold.elsewhere": "Está em {{computer}}, outro computador: aqui só se pode ler.{{seen}}",
   "hold.elsewhere.chain": "{{computer}}, outro computador, tem toda a cadeia {{chain}}: aqui só se pode ler.{{seen}}",
+  "hold.elsewhere.acts": "Está em {{computer}}.",
+  "hold.elsewhere.acts_chain": "Toda a cadeia {{chain}} está em {{computer}}.",
   "hold.elsewhere.left": "Tinha-a {{computer}}, que já não está na conta: só se pode ler até ser continuada noutro computador.",
   "hold.elsewhere.left_chain": "{{computer}}, que já não está na conta, tinha toda a cadeia {{chain}}: só se pode ler até ser continuada noutro computador.",
   "hold.elsewhere.left_nameless": "O computador que a tinha já não está na conta: só se pode ler até ser continuada noutro computador.",

@@ -107,6 +107,25 @@ describe('what a computer has', () => {
     expect(await hold((await world({ held: ['spec/4'] })).phone)).toMatchObject({ kind: 'elsewhere', acts: true })
     expect(await hold((await world({ held: ['spec/4'], calls: false })).phone)).not.toHaveProperty('acts')
   })
+  it('is told as its computer has it, which knows more than the copy: at once what there is, and that when it comes', async () => {
+    const all = await world({ held: ['spec/4'] }), { account, phone, clock } = all
+    const look = async (): Promise<Json> => (await phone.tool('specs', { action: 'record', project: ATLAS, ref: '4', options: { op: 'state' } })).json as Json
+    expect(await look()).not.toHaveProperty('data.last')
+    const there = { status: 200, json: { v: 2, ok: true, summary: '', data: { record: { id: 4, state: 'stopped' }, last: 'verified' } } }
+    expect((await answers(all, there)).args).toMatchObject({ options: { op: 'state' } })
+    await vi.waitFor(() => { expect(phone.frames.map(({ type }) => type)).toContain('spec_record_updated') })
+    expect(await look()).toHaveProperty('data.last', 'verified')
+    // It is of what the copy has: nothing more is asked, however long it is looked at.
+    const asked = account.mail.size
+    clock.now += 10 * 60_000
+    await look()
+    expect(account.mail.size).toBe(asked)
+  })
+  it('says on the board where it is, and not that it is only read', async () => {
+    const held = async (phone: Phone): Promise<string | undefined> => ((await phone.tool('specs', { action: 'record', project: ATLAS, options: { op: 'summaries' } })).json as { data: { records: { id: number; hold?: { reason: string } }[] } }).data.records.find(({ id }) => id === 4)?.hold?.reason
+    expect(await held((await world({ held: ['spec/4'] })).phone)).toBe('It is on Studio.')
+    expect(await held((await world({ held: ['spec/4'], calls: false })).phone)).toContain('only be read')
+  })
   it('is asked of that one alone, wherever else it could be', async () => {
     const all = await world({ held: ['spec/4'] }), { account, phone, write } = all
     await phone.door.confirm(LAPTOP, await account.between(LAPTOP))

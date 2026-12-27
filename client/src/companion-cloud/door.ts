@@ -126,6 +126,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   let readers: Array<() => void> = []
   const calls = createCalls({
     desk, session, orders, now, fresh: () => new Promise(resolve => { readers.push(resolve) }),
+    changed: project => tell('onFrame', JSON.stringify({ type: 'spec_record_updated', projectId: project.row.id })),
     sendFile: async (to, file) => (await pictures.send(to, [file]))[0]!.id,
   })
 

@@ -138,6 +138,8 @@
   "choice.chain.discard": "未完了の Spec は破棄され、チェーンは消えます。作業はブランチに残ります。",
   "hold.elsewhere": "別のコンピューター {{computer}} にあります。ここでは読むことしかできません。{{seen}}",
   "hold.elsewhere.chain": "チェーン {{chain}} 全体が別のコンピューター {{computer}} にあります。ここでは読むことしかできません。{{seen}}",
+  "hold.elsewhere.acts": "{{computer}} にあります。",
+  "hold.elsewhere.acts_chain": "チェーン {{chain}} 全体が {{computer}} にあります。",
   "hold.elsewhere.left": "これを持っていた {{computer}} は、もうアカウントにありません。別のコンピューターで続けるまでは、読むことしかできません。",
   "hold.elsewhere.left_chain": "チェーン {{chain}} 全体を持っていた {{computer}} は、もうアカウントにありません。別のコンピューターで続けるまでは、読むことしかできません。",
   "hold.elsewhere.left_nameless": "これを持っていたコンピューターは、もうアカウントにありません。別のコンピューターで続けるまでは、読むことしかできません。",

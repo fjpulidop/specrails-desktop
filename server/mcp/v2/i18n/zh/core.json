@@ -138,6 +138,8 @@
   "choice.chain.discard": "未完成的 Spec 会被丢弃，链随之消失；工作保留在分支上。",
   "hold.elsewhere": "它在另一台电脑 {{computer}} 上：在这里只能读取。{{seen}}",
   "hold.elsewhere.chain": "整条链 {{chain}} 在另一台电脑 {{computer}} 上：在这里只能读取。{{seen}}",
+  "hold.elsewhere.acts": "它在 {{computer}} 上。",
+  "hold.elsewhere.acts_chain": "整条链 {{chain}} 在 {{computer}} 上。",
   "hold.elsewhere.left": "原先持有它的 {{computer}} 已不在该账户中：在另一台电脑上继续之前，只能读取。",
   "hold.elsewhere.left_chain": "原先持有整条链 {{chain}} 的 {{computer}} 已不在该账户中：在另一台电脑上继续之前，只能读取。",
   "hold.elsewhere.left_nameless": "原先持有它的电脑已不在该账户中：在另一台电脑上继续之前，只能读取。",

@@ -138,6 +138,8 @@
   "choice.chain.discard": "Its open Specs are discarded and the chain is gone; the work stays on its branch.",
   "hold.elsewhere": "{{computer}}, another computer, has it: here it can only be read.{{seen}}",
   "hold.elsewhere.chain": "{{computer}}, another computer, has the whole chain {{chain}}: here it can only be read.{{seen}}",
+  "hold.elsewhere.acts": "It is on {{computer}}.",
+  "hold.elsewhere.acts_chain": "The whole chain {{chain}} is on {{computer}}.",
   "hold.elsewhere.left": "{{computer}} had it and is not in the account any more: it can only be read until another computer continues it.",
   "hold.elsewhere.left_chain": "{{computer}} had the whole chain {{chain}} and is not in the account any more: it can only be read until another computer continues it.",
   "hold.elsewhere.left_nameless": "The computer that had it is not in the account any more: it can only be read until another computer continues it.",
