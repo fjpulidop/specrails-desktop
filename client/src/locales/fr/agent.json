@@ -39,7 +39,10 @@
     "loadError": "Impossible de charger la pièce jointe : {{error}}",
     "remove": "Retirer {{name}}",
     "elsewhere": "{{name}} : ce fichier est sur l’ordinateur où il a été joint",
-    "notHere": "{{name}} : cette image n’est pas ici"
+    "notHere": "{{name}} : cette image n’est pas ici",
+    "computerOff": "{{name}} : l’ordinateur qui a cette image est éteint ou hors ligne. Appuyez pour réessayer",
+    "olderComputer": "{{name}} : mettez à jour Specrails sur l’ordinateur qui a cette image pour la voir ici",
+    "notBrought": "{{name}} : elle n’a pas pu être récupérée. Appuyez pour réessayer"
   },
   "maximize": "Agrandir",
   "restore": "Restaurer",

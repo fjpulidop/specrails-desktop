@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1803 source/build files. Nearby tests are linked where names
+Includes 1806 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1770,6 +1770,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [http.ts](../../server/modules/cloud-profiles/adapters/http.ts) · [test](../../server/modules/cloud-profiles/adapters/http.test.ts)
 - [orders-http.ts](../../server/modules/cloud-profiles/adapters/orders-http.ts) · [test](../../server/modules/cloud-profiles/adapters/orders-http.test.ts)
+- [picture-cache.ts](../../server/modules/cloud-profiles/adapters/picture-cache.ts) · [test](../../server/modules/cloud-profiles/adapters/picture-cache.test.ts)
 - [picture-reducer.ts](../../server/modules/cloud-profiles/adapters/picture-reducer.ts) · [test](../../server/modules/cloud-profiles/adapters/picture-reducer.test.ts)
 - [push.ts](../../server/modules/cloud-profiles/adapters/push.ts) · [test](../../server/modules/cloud-profiles/adapters/push.test.ts)
 
@@ -1813,6 +1814,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [order-runner.ts](../../server/modules/cloud-profiles/runtime/order-runner.ts) · [test](../../server/modules/cloud-profiles/runtime/order-runner.test.ts)
 - [order-sender.ts](../../server/modules/cloud-profiles/runtime/order-sender.ts) · [test](../../server/modules/cloud-profiles/runtime/order-sender.test.ts)
 - [orders.ts](../../server/modules/cloud-profiles/runtime/orders.ts) · [test](../../server/modules/cloud-profiles/runtime/orders.test.ts)
+- [picture-asker.ts](../../server/modules/cloud-profiles/runtime/picture-asker.ts) · [test](../../server/modules/cloud-profiles/runtime/picture-asker.test.ts)
 - [pictures-ports.ts](../../server/modules/cloud-profiles/runtime/pictures-ports.ts)
 - [pictures.ts](../../server/modules/cloud-profiles/runtime/pictures.ts) · [test](../../server/modules/cloud-profiles/runtime/pictures.test.ts)
 - [portable.ts](../../server/modules/cloud-profiles/runtime/portable.ts) · [test](../../server/modules/cloud-profiles/runtime/portable.test.ts)
@@ -2285,6 +2287,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [app-resources.ts](../../server/modules/terminals/domain/app-resources.ts) · [test](../../server/modules/terminals/domain/app-resources.test.ts)
 - [app-urls.ts](../../server/modules/terminals/domain/app-urls.ts) · [test](../../server/modules/terminals/domain/app-urls.test.ts)
+- [lasting-command.ts](../../server/modules/terminals/domain/lasting-command.ts) · [test](../../server/modules/terminals/domain/lasting-command.test.ts)
 - [mission-resources.ts](../../server/modules/terminals/domain/mission-resources.ts) · [test](../../server/modules/terminals/domain/mission-resources.test.ts)
 - [run-ports.ts](../../server/modules/terminals/domain/run-ports.ts) · [test](../../server/modules/terminals/domain/run-ports.test.ts)
 - [safe-command.ts](../../server/modules/terminals/domain/safe-command.ts) · [test](../../server/modules/terminals/domain/safe-command.test.ts)

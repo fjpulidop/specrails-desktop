@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { CloudRefusal as Refusal, type WireClaim } from '../ports'
 import { createFakeNotices, type FakeNotices } from './fake-notices'
 import { orderRoutes, type FakeOrder } from './fake-orders'
+import { pictureRoutes, type FakePicture } from './fake-pictures'
 
 export const FAKE_LIMITS = {
   recordBytes: 2 * 1024 * 1024, batchRecords: 100, batchBytes: 6 * 1024 * 1024, pageBytes: 4 * 1024 * 1024, pageRecords: 500,
@@ -43,6 +44,7 @@ interface FakeData {
   recovery: Map<string, { publicKey: string; sealedKey: string; proof: string; deviceId: string }>
   profiles: Map<string, FakeProfile>
   orders: Map<string, FakeOrder>
+  pictures: Map<string, FakePicture>
   /** By phone. */
   notices: Map<string, FakeNotices>
 }
@@ -81,7 +83,7 @@ export type FakeCloud = ReturnType<typeof startFakeCloud>
 export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; features?: string[] } = {}) {
   const limits = { ...FAKE_LIMITS, ...options.limits }, recipients = limits.devices + limits.phones + limits.pendingDevices + 1
   const knows = (feature: string): boolean => cloud.features?.includes(feature) ?? false
-  const data: FakeData = { accounts: new Map(), codes: new Map(), devices: new Map(), recovery: new Map(), profiles: new Map(), orders: new Map(), notices: new Map() }
+  const data: FakeData = { accounts: new Map(), codes: new Map(), devices: new Map(), recovery: new Map(), profiles: new Map(), orders: new Map(), pictures: new Map(), notices: new Map() }
   const failures: Array<{ when: 'before' | 'after' | 'broken' | 'slow'; path?: RegExp; retryInMs: number }> = []
   let ahead = 0, last = 0
   // Never the same twice, so that what was created first is always listed first.
@@ -460,6 +462,7 @@ export function startFakeCloud(options: { limits?: Partial<typeof FAKE_LIMITS>; 
     }],
     // The first version knows nothing of them.
     ...orderRoutes({ data, now, parse, known: () => ifKnown('orders') }),
+    ...pictureRoutes({ data, now, parse, known: () => ifKnown('pictures'), shared: () => knows('shared_pictures') }),
     ...notices.routes,
   ]
 

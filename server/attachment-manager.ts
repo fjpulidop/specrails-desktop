@@ -552,7 +552,7 @@ export class AttachmentManager {
    * null when the file is unusable. Synchronous so a projection can call it
    * inside its transaction.
    */
-  importAgentGeneratedImage(conversationId: string, sourcePath: string, writtenAs?: string): Attachment | null {
+  importAgentGeneratedImage(conversationId: string, sourcePath: string, writtenAs?: string, filename = path.basename(sourcePath)): Attachment | null {
     if (!path.isAbsolute(sourcePath)) return null
     let stat: fs.Stats
     try { stat = fs.lstatSync(sourcePath) } catch { return null }
@@ -562,7 +562,6 @@ export class AttachmentManager {
     const mimeType = sniffImageMimeType(buffer)
     if (!mimeType) return null
     const id = newId()
-    const filename = path.basename(sourcePath)
     const attachment: Attachment = {
       id,
       filename,

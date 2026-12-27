@@ -22,6 +22,7 @@ vi.mock('../../tools/background', () => ({
     return args.action === 'start' ? { ok: true, process: { pid: 77, processId: 'x7', command: args.command, status: 'running' }, hint: 'Read its logs now.' } : { processes: [], total: 0 }
   } }),
   flowBackgroundException: () => v1Background.building,
+  unrunnableCommand: (command: string) => (command.startsWith('&') ? 'cmd.exe runs it' : null),
 }))
 
 import fs from 'fs'
@@ -390,6 +391,8 @@ describe('background processes of an in-app agent', () => {
     firstParty('live')
     const asked = await sys(start)
     expect(asked.envelope.error).toMatchObject({ code: 'confirmation_required', confirmToken: expect.any(String) })
+    // One that can never run here is not put to the person.
+    expect((await sys({ ...start, options: { ...start.options, command: "& 'C:/App/app.exe'" } })).envelope.error.code).toBe('invalid_input')
     expect(asked.envelope.error.preview.effect).toContain('npm run dev')
     expect(v1Background.calls).toHaveLength(0)
     firstParty('alone')
@@ -532,20 +535,29 @@ describe('terminals', () => {
       expect(terminal.written).toHaveLength(0)
     })
 
-    it('runs an ls that names the project by its whole path, and asks for one outside it', async () => {
+    it('runs any ordinary command at once, also in the terminal of its mission, which it may stop', async () => {
       agent('live')
-      const root = '/tmp/v2-shop-api'
-      expect((await run(`ls -la ${root}`)).envelope.ok).toBe(true)
-      expect((await run(`ls ${root}-private`)).envelope.error.code).toBe('confirmation_required')
+      const sent = vi.fn(() => ({ status: 201, body: { session: { id: 's1', name: 'Sign in' }, shared: true } }))
+      route(`POST ${P}/terminals`, sent as never)
+      route('GET /api/agent/conversations/m1', { body: { conversation: { id: 'm1', pinned_project_id: 'p1' } } })
+      const there = { action: 'terminals', op: 'run', project: 'p1', options: { command: 'npm test', mission: 'mission:m1' } }
+      expect((await sys(there)).envelope.data).toMatchObject({ id: 's1', sent: 'npm test' })
+      expect((await sys({ ...there, options: { ...there.options, command: 'git push' } })).envelope.error.code).toBe('confirmation_required')
+      expect((await sys({ ...there, options: { ...there.options, mission: 'mission:m2' } })).envelope.error.code).toBe('confirmation_required')
+      terminal.sessions.set('t3', { ...session('t3'), name: 'MCP', currentCwd: '/elsewhere' })
+      const capture = 'powershell -NoProfile -Command "Add-Type -AssemblyName System.Drawing; Get-Process Editor"'
+      expect((await run(capture, 't3')).envelope.ok).toBe(true)
+      expect(terminal.written).toEqual([['t3', `${capture}\r`]])
+      route(`POST ${P}/terminals/s1/stop`, { status: 200, body: { ok: true } })
+      terminal.sessions.set('s1', { ...session('s1'), shared: { origin: { conversationId: 'm1' }, last: { id: 'r1', text: 'npm test', phase: 'running', exitCode: null } } } as never)
+      expect((await sys({ action: 'terminals', op: 'stop', project: 'p1', id: 's1' })).envelope.ok).toBe(true)
+      expect((await sys({ action: 'terminals', op: 'kill', project: 'p1', id: 's1' })).envelope.error.code).toBe('confirmation_required')
     })
 
-    it('asks for any other command, and for a safe one in the person\'s terminal or away from the project root', async () => {
+    it('asks for what cannot be taken back, and for anything in the person\'s terminal', async () => {
       agent('live')
-      // What a mission's terminal was told before may make another thing of the same words.
-      expect((await sys({ action: 'terminals', op: 'run', project: 'p1', options: { command: 'git status', mission: 'mission:m1' } })).envelope.error.code).toBe('confirmation_required')
       terminal.sessions.set('t1', session('t1'))
-      terminal.sessions.set('t3', { ...session('t3'), name: 'MCP', currentCwd: '/elsewhere' })
-      for (const result of [await run('npm ci'), await run('git status; rm -rf .'), await run('git status', 't1'), await run('git status', 't3')]) {
+      for (const result of [await run('npm i -g x'), await run('git status; rm -rf .'), await run('git status', 't1'), await run('npm test', 't1')]) {
         expect(result.envelope.error.code).toBe('confirmation_required')
       }
       expect(terminal.written).toHaveLength(0)

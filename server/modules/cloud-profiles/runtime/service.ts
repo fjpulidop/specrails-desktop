@@ -24,7 +24,9 @@ import { localOf, messageOf } from './documents'
 import { createNotices } from './notices'
 import { createOrderLedger } from './order-ledger'
 import { createPictures } from './pictures'
-import type { PictureFiles } from './pictures-ports'
+import type { PictureCache, PictureFiles } from './pictures-ports'
+import { createPictureAsker, NotSeen, whyNotSeen, type Seen, type WhyNotSeen } from './picture-asker'
+import type { PictureSize, WhichPicture } from '../domain/pictures'
 import { createOrders, type OrderHost } from './orders'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
 import { createProfileOpener, twinOf, type CloudProject, type LocalProject, type OpenFrom, type RepositoryFolder } from './open-profile'
@@ -79,6 +81,8 @@ export interface CloudProfilesDeps {
   /** What the app does for what is asked of this computer from another one, or from a phone. */
   orders: OrderHost
   pictures: PictureFiles
+  /** The ones of other computers, once they were seen here. */
+  seenPictures: PictureCache
   /** What leaves for the phones of the person while their app is closed. `server`: the cloud of this computer. `isMuted`: a project they want to hear nothing of. */
   notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean }
   /** Somebody is looking: changes are looked for more often. */
@@ -194,6 +198,21 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     takePictures: (mission, from, sent) => pictures.take(mission, from, sent),
   })
   const pictures = createPictures({ api: deps.api, session, store, files: deps.pictures, read: asItIs, mission: id => deps.missions.find(id), now: at, hurry: () => { if (!current) schedule() } })
+  const picturesElsewhere = createPictureAsker({
+    self: () => isIn() ? session.self() : null, peer: session.compared, now: at,
+    holders(projectId, mission) {
+      const project = isIn() ? store.projectOf(projectId) : undefined, away = deps.missions.find(mission)
+      if (!project || away === undefined) throw new NotSeen('not_there')
+      if (!session.offers('shared_pictures')) throw new NotSeen('older')
+      const compared = session.comparedComputers(), home = away && compared.includes(away.computerId) ? away.computerId : null, others = compared.filter(id => id !== home && !isOurs(id))
+      if (!home && !others.length) throw new NotSeen(away ? 'not_here' : 'not_there')
+      return { profile: project.profileId, project: project.id, home, others }
+    },
+    send: ({ body, ...ask }) => deps.api.askPictures({ ...ask, body: Buffer.from(body).toString('base64') }),
+    answer: async id => { const body = await deps.api.picture(id); return body === null ? null : Buffer.from(body, 'base64') },
+    drop: id => deps.api.dropPicture(id),
+    kept: (key, mission) => deps.seenPictures.read(mission, key), keep: (key, seen, mission) => deps.seenPictures.write(mission, key, seen),
+  })
   const notices = createNotices({
     db: deps.db, store, session, now: at, ...deps.notices,
     isActive: () => isIn() && !stopped && !leaving && !ending,
@@ -232,7 +251,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   // ── Keeping in step ──────────────────────────────────────────────────────────────────────
 
   /** Nothing of the account is known any more: every project of it goes on here as a local one, and so does what other computers had of them. */
-  function letGo(): void { sync.letGo(); store.clear(); orders.clear(); pictures.forget(); notices.letGo(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
+  function letGo(): void { sync.letGo(); store.clear(); orders.clear(); pictures.forget(); picturesElsewhere.forget(); deps.seenPictures.clear(); notices.letGo(); unreached.clear(); rests.forget(); settings.set(RECENT, '[]'); settleMissions() }
   /**
    * The person deleted the account from here. It may only be known a while later, by another round or after a restart, and by then nobody remembers how
    * the other computers were called: it is written down before it is asked for (`ENDED`).
@@ -924,6 +943,12 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       /** Until nothing that came is in hand. */
       idle: async () => { await orders.idle(); await pictures.idle() },
     },
+    /** A picture of a mission that another computer has. In words, why it cannot be seen. */
+    async pictureElsewhere(projectId: string, mission: string, which: WhichPicture, size: PictureSize): Promise<Seen | { why: WhyNotSeen }> {
+      try { return await picturesElsewhere.see(projectId, mission, which, size) } catch (error) { return { why: whyNotSeen(error) } }
+    },
+    /** The mission is deleted here for good. */
+    forgetPictures: (mission: string): void => deps.seenPictures.clear(mission),
     /** What this computer tells a phone while its app is closed (`notices.ts`). */
     notices: {
       /** Whether it does. The phone has its own switch: this one is of this computer. */

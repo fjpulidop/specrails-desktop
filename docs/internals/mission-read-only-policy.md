@@ -126,11 +126,17 @@ diagnostics.
 To solve a problem on the machine, a mission agent runs commands in the
 project's terminal, where the person sees them:
 `specrails_system(terminals)` op `run`. The server, not the prompt, decides what
-needs a yes. A command line of the closed list in
-[`safe-command.ts`](../../server/modules/terminals/domain/safe-command.ts)
-(read-only diagnostics; no installs and no project scripts) runs at once, live
-only, in the mission's own project and in a terminal the tool opened. Any other
-answers `confirmation_required` and runs after the person agrees.
+needs a yes. With the person there, an ordinary command runs at once in the
+mission's own project: in its terminal, or in one the tool opened, never in one
+of the person's. What cannot be taken back or goes beyond the project (it
+deletes or overwrites, needs an administrator, installs on the system, changes
+git, publishes, or is seen from the network) answers `confirmation_required`
+and runs after the person agrees:
+[`lasting-command.ts`](../../server/modules/terminals/domain/lasting-command.ts).
+What is off limits to agents never runs, whoever agrees. Background processes
+(`specrails_system(background)`) follow the same rule, and a mission stops its
+own without asking. It is the same from the phone: a person who directs the
+mission from there is as present as at the computer.
 
 ## Verification
 

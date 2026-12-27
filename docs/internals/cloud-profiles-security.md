@@ -32,7 +32,8 @@ Another program of the same person on the same computer is no boundary: it can r
 - **Orders.** A closed list of what Specrails can do, never a command, a path, a tool or a setting. Each one is sealed for one
   computer, expires, is taken once and written down before it runs. It says what the sender saw: if that has changed, it is
   refused. The person says at the computer that runs it whom it accepts them from, one by one, computers and phones, all switched
-  off at first: letting a phone in is another yes. How many it takes is bounded by the hour; what stops something is never held
+  off at first: letting a phone in is another yes. From then on what they write in a mission from there is theirs as much as what they write here,
+  also as the yes to something the agent asks before doing it: the lock of the phone is what protects it. How many it takes is bounded by the hour; what stops something is never held
   back by that, and has a bound of its own by the minute.
 - **Notices to a phone.** They go from the computer straight to the company that delivers them for that browser, sealed for the phone: the company sees that
   one comes from Specrails, from which address, to which phone, when and which ones are about the same, not what they say, and the server of the cloud sees none.

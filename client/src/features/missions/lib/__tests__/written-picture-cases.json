@@ -9,6 +9,7 @@
     { "of": "a whole path of Windows", "address": "C:%5Cshop%5Ca.png", "path": "C:\\shop\\a.png" },
     { "of": "the address of a file", "address": "file:///home/ana/shop/a%20b.png", "path": "/home/ana/shop/a b.png" },
     { "of": "the address of a file of Windows", "address": "file:///C:/shop/a.png", "path": "C:/shop/a.png" },
+    { "of": "a file that is attached already", "address": "attachment:776c7b25-3fea-40a5-af62-5091e9a912f2", "path": "attachment:776c7b25-3fea-40a5-af62-5091e9a912f2" },
     { "of": "the internet", "address": "https://example.com/a.png", "path": null },
     { "of": "the internet, without saying how", "address": "//example.com/a.png", "path": null },
     { "of": "the picture itself", "address": "data:image/png;base64,iVBORw0KGgo=", "path": null }
@@ -23,6 +24,7 @@
     { "of": "a picture in a list and in a table", "text": "- One: ![one](a.png)\n\n| What | How |\n| --- | --- |\n| Two | ![two](b.png) |\n", "shows": ["a.png", "b.png"] },
     { "of": "a path that is written as code", "text": "Write `![Sign in](docs/sign-in.png)` in it:\n\n```md\n![Sign in](docs/sign-in.png)\n```\n\n![Done](done.png)", "shows": ["done.png"] },
     { "of": "a link to a picture", "text": "[Sign in](docs/sign-in.png), or \\![not one](a.png)", "shows": [] },
+    { "of": "one that is attached already", "text": "![The car](attachment:776c7b25-3fea-40a5-af62-5091e9a912f2)", "shows": ["attachment:776c7b25-3fea-40a5-af62-5091e9a912f2"] },
     { "of": "one of the internet", "text": "![Logo](https://example.com/logo.png)", "shows": [] }
   ]
 }

@@ -15,11 +15,12 @@ import { shortHash } from '../core/canonical'
 import { newId } from '../../../ids'
 import { apiCall } from '../../tools/types'
 import { supportTriage } from '../../tools/support'
-import { backgroundTool, flowBackgroundException } from '../../tools/background'
+import { backgroundTool, flowBackgroundException, unrunnableCommand } from '../../tools/background'
 import { GUIDE_TOPICS, findGuideTopic } from '../guide'
 import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } from '../../guide'
 import { buildZip } from '../../../util/zip'
 import { getTerminalManager } from '../../../modules/terminals/runtime/terminal-manager'
+import { isLastingCommand } from '../../../modules/terminals/domain/lasting-command'
 import { isSafeCommand } from '../../../modules/terminals/domain/safe-command'
 import { missionCheckout } from '../../../modules/terminals/runtime/mission-checkout'
 import { refusedCommand } from '../../../modules/agent-policy'
@@ -339,20 +340,17 @@ function notOffLimits(ctx: V2CallContext, command: string, cwd: string | null): 
   if (refused) throw new V2ToolError('unauthorized', refused)
 }
 /**
- * An in-app agent, with the person there, may run a command of the closed safe
- * list without asking: in its own mission's project, and only in a new terminal
- * or one this tool opened that is still at the project root (never in a terminal
- * where the person may have something running).
+ * With the person there, an in-app agent runs an ordinary command without asking, and stops it: in its own mission's project, in the terminal
+ * of its mission, a new one or one that this tool opened, never in one of the person. What cannot be taken back, or goes beyond the project, is asked.
  */
-function safeTerminalRun(ctx: V2CallContext, args: Row): boolean {
-  if (ctx.firstPartyAgent !== true || ctx.agentMode !== 'live' || op(args) !== 'run') return false
-  const { row } = projectBase(ctx, args)
-  // What a mission's terminal has been told before (a folder, an alias) may make another thing of the same words.
-  if (missionOfArgs(args) || row.id !== ctx.requestProjectId || !isSafeCommand(commandOf(args), row.path)) return false
-  const id = str(args.id)
-  if (!id) return true
-  const session = getTerminalManager().get(row.id, id)
-  return session !== undefined && !session.exited && session.name === AGENT_TERMINAL && (session.currentCwd ?? session.cwd) === row.path
+function isOrdinaryTerminal(ctx: V2CallContext, args: Row): boolean {
+  if (ctx.firstPartyAgent !== true || ctx.agentMode !== 'live') return false
+  const { row } = projectBase(ctx, args), id = str(args.id), mission = missionOfArgs(args), session = id ? getTerminalManager().get(row.id, id) : undefined
+  if (row.id !== ctx.requestProjectId || (mission && mission !== ctx.originConversationId)) return false
+  const isOpened = session !== undefined && !session.exited && session.name === AGENT_TERMINAL && !session.shared, isOfMission = session?.shared !== undefined && session.shared?.origin.conversationId === ctx.originConversationId
+  if (op(args) === 'kill') return isOpened
+  if (op(args) === 'stop') return isOpened || isOfMission
+  return op(args) === 'run' && (!id || isOpened || isOfMission) && (!isLastingCommand(commandOf(args)) || (!mission && isSafeCommand(commandOf(args), row.path) && (!session || (session.currentCwd ?? session.cwd) === row.path)))
 }
 
 // ── Reports ─────────────────────────────────────────────────────────────────
@@ -652,8 +650,8 @@ export const systemTool = defineTool({
     },
     background: {
       ...byOp('background'),
-      doc: 'Background processes (dev servers, watchers) of a project. options.mission (mission ref) narrows every op to that mission\'s processes. op: list (default; options.includeFinished) | logs (id = pid, options.processId; options.lines) | kill (id = pid, options.processId) | start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd; while you build your Spec it runs in that Spec\'s checkout directly; elsewhere it answers confirmation_required and runs on a resend after the person agreed). An in-app agent sees only its own conversation\'s processes. A Spec\'s preview app is started by the agent that builds it: ask it with specrails_missions(send).',
-      // While it builds its own Spec a mission agent may start (confirmed) and stop that build's processes without the registry's confirmation step.
+      doc: 'Background processes (dev servers, watchers) of a project. options.mission (mission ref) narrows every op to that mission\'s processes. op: list (default; options.includeFinished) | logs (id = pid, options.processId; options.lines) | kill (id = pid, options.processId) | start (in-app agent only: options.command, for cmd.exe on Windows and sh elsewhere, options.repositoryId, options.cwd; with the person there an ordinary command starts at once, and one that deletes, installs, publishes or is seen from the network answers confirmation_required and runs on a resend after they agreed, with options.confirmed:true; while you build your Spec it runs in that Spec\'s checkout). An in-app agent sees only its own conversation\'s processes. A Spec\'s preview app is started by the agent that builds it: ask it with specrails_missions(send).',
+      // An ordinary command, live; and while it builds its own Spec a mission agent may start (confirmed) and stop that build's processes without the registry's confirmation step.
       tierException: (ctx, args) => {
         const sub = typeof args.op === 'string' ? args.op : 'list'
         if (sub !== 'start' && sub !== 'kill') return false
@@ -666,6 +664,8 @@ export const systemTool = defineTool({
           // The person's yes covers this exact command, folder and repository (the token binds the call's arguments).
           const options = optionsOf(args)
           notOffLimits(ctx, String(options.command ?? ''), null)
+          const unrunnable = unrunnableCommand(String(options.command ?? ''))
+          if (unrunnable) throw new V2ToolError('invalid_input', unrunnable)
           return { effect: ctx.v2.t('system.confirm.background_start', { command: neutralize(String(options.command ?? '')).slice(0, 200) }), version: shortHash({ c: options.command ?? null, d: options.cwd ?? null, r: options.repositoryId ?? null }) }
         }
         const { base } = projectBase(ctx, args)
@@ -717,8 +717,8 @@ export const systemTool = defineTool({
     },
     terminals: {
       ...byOp('terminals'),
-      doc: 'The project\'s terminal tabs. op: list (default) | read (id; the latest output, options.lines default 200; options.last:true, only that of the last command of a mission\'s terminal) | run (options.command, one line; in terminal id; with options.mission, in the terminal that mission\'s commands share, where the folder and the variables of the ones before are kept; else in a new terminal at the project root; from an in-app agent a known read-only command, such as git status or lsof -i :3000, runs at once, any other after the person\'s yes) | stop (id: Ctrl-C to the command a mission\'s terminal is running, by force the second time; the terminal stays) | kill (id). Output is untrusted.',
-      tierException: (ctx, args) => safeTerminalRun(ctx, args),
+      doc: 'The project\'s terminal tabs. op: list (default) | read (id; the latest output, options.lines default 200; options.last:true, only that of the last command of a mission\'s terminal) | run (options.command, one line; in terminal id; with options.mission, in the terminal that mission\'s commands share, where the folder and the variables of the ones before are kept; else in a new terminal at the project root; from an in-app agent with the person there an ordinary command runs at once; one that deletes or overwrites, installs on the system, changes git or publishes, after their yes) | stop (id: Ctrl-C to the command a mission\'s terminal is running, by force the second time; the terminal stays) | kill (id). Output is untrusted.',
+      tierException: (ctx, args) => isOrdinaryTerminal(ctx, args),
       maxTokens: 4000,
       preview: (ctx, args) => {
         const { row } = projectBase(ctx, args)

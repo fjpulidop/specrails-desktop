@@ -13,7 +13,8 @@ import { filesShown, liveTextShows, liveTurnMoved, liveTurnOf, liveTurnsOf, pict
 import { toolInputPreview, toolInputView, toolResultView } from './mission-tool-detail'
 import { parseTurnWork, type StoredWork } from './turn-rows'
 import type { WorkSpan } from './turn-work-calls'
-import { pictureFile, writtenPictures } from './written-pictures'
+import { attachedId } from './written-path'
+import { givenFiles, pictureFile, writtenPictures } from './written-pictures'
 
 export interface TranscribedTurn {
   conversationId: string
@@ -27,16 +28,16 @@ export interface TranscriptPort {
   db: DbInstance
   send: (message: Record<string, unknown>) => void
   /** Copies an image into the conversation's attachments, and with it what the text that shows it says; its id, or null when it cannot be used. */
-  importImage: (path: string, writtenAs?: string) => string | null
+  importImage: (path: string, writtenAs?: string, filename?: string) => string | null
   /** The folders whose files the mission can show. Without them, a picture that a text shows by its path is only its name. */
   folders?: () => readonly string[]
 }
 
 /** Copies the images that a turn makes into the attachments of its conversation. */
-export function imageImporter(conversationId: string, copy: (conversationId: string, path: string, writtenAs?: string) => string | null = (id, path, writtenAs) => attachmentManager.importAgentGeneratedImage(id, path, writtenAs)?.id ?? null): TranscriptPort['importImage'] {
-  return (path, writtenAs) => {
+export function imageImporter(conversationId: string, copy: (conversationId: string, path: string, writtenAs?: string, filename?: string) => string | null = (id, path, writtenAs, filename) => attachmentManager.importAgentGeneratedImage(id, path, writtenAs, filename)?.id ?? null): TranscriptPort['importImage'] {
+  return (path, writtenAs, filename) => {
     try {
-      const id = copy(conversationId, path, writtenAs)
+      const id = copy(conversationId, path, writtenAs, filename)
       if (!id) console.warn(`[agent-chat] generated image skipped (${conversationId}): ${path} is missing or not an image`)
       return id
     } catch (error) {
@@ -107,7 +108,10 @@ function picturesOf(text: string, known: ShownPictures, conversationId: string, 
     if (!written.length) return known
     const inside = folders!()
     return new Map([...known, ...written.map((one) => {
-      const file = pictureFile(one, inside), id = file && importImage(file, one)
+      // One that is attached already is copied too: it can be of the message that the person sent it with.
+      const attached = attachedId(one), its = attached ? fileOf(conversationId, attached) : null
+      const file = its ? attachmentManager.getAgentFilePath(conversationId, its.id) : attached ? null : pictureFile(one, inside)
+      const id = file && (!its || its.mimeType.startsWith('image/')) ? importImage(file, one, its?.filename) : null
       return [one, id ? fileOf(conversationId, id) : null] as const
     })])
   } catch (error) {
@@ -115,6 +119,10 @@ function picturesOf(text: string, known: ShownPictures, conversationId: string, 
     return known
   }
 }
+
+/** The attached files that a text gives and are not pictures: they go with it, as they are. */
+const filesGiven = (text: string, conversationId: string): string[] =>
+  givenFiles(text).filter((id) => fileOf(conversationId, id)?.mimeType.startsWith('image/') === false)
 
 /** `shown`: the pictures that were found while it was written. */
 function storeSaid(port: TranscriptPort, turn: TranscribedTurn, id: string, piece: Pick<SaidPiece, 'text' | 'startedAt' | 'image'>, endedAt: string, shown?: ShownPictures): AgentMessage | null {
@@ -124,7 +132,7 @@ function storeSaid(port: TranscriptPort, turn: TranscribedTurn, id: string, piec
   const generated = piece.image ? port.importImage(piece.image.path) : null
   // The ones that were not there when they were written are looked for once more.
   const known = new Map([...[...shown ?? []].filter(([, file]) => file), ...picturesOfRow(stored)])
-  const attachmentIds = generated ? [generated] : [...new Set([...stored?.attachment_ids ?? [], ...filesShown(picturesOf(piece.text, known, turn.conversationId, port)).map(({ id: fileId }) => fileId)])]
+  const attachmentIds = generated ? [generated] : [...new Set([...stored?.attachment_ids ?? [], ...filesShown(picturesOf(piece.text, known, turn.conversationId, port)).map(({ id: fileId }) => fileId), ...filesGiven(piece.text, turn.conversationId)])]
   if (!piece.text && !attachmentIds.length) return null
   return addAgentMessage(port.db, {
     id, conversationId: turn.conversationId, role: 'assistant', content: piece.text, turnOrigin: turn.origin, coreTurnId: turn.turnId,

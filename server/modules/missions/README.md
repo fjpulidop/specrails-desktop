@@ -244,9 +244,11 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
 - **A picture that a text shows by the path of a file** (`docs/page.png`, not an address) is copied to the attachments of its message
   as soon as its words are whole, by the same door and with the same limits as the ones that an agent makes
   (`importAgentGeneratedImage`), with what the text says of it (`writtenAs`), by which each window finds it there: those same
-  words tell it, and its row afterwards. Only the files of the mission's folders are looked at: the worktrees of the Spec that
-  it builds, else the repositories of its project ([written-pictures.ts](runtime/written-pictures.ts)). Of any other, a window
-  says the name.
+  words tell it, and its row afterwards. A path that is not whole is of the mission's folders: the worktrees of the Spec that
+  it builds, else the repositories of its project ([written-pictures.ts](runtime/written-pictures.ts)). A whole one can be of
+  anywhere in this computer, never of another of the network. Of one that is not there, a window says the name.
+- **A file that is attached to the conversation** is said by its id, with the address `attachment:<id>`: as a picture it is
+  shown, and as a link, when it is not one, it is given. It goes with that reply, and no other turn starts because of it.
 - **What it cost** is a row of `agent_invocations` for each turn of Core, of its own id, written in the transaction that reads
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;
@@ -453,8 +455,9 @@ A mission of a project in a [cloud profile](../cloud-profiles/README.md) is on o
   turn starts because of it. The ids wait in `desktop_settings['mission_late_messages:<id>']` until a turn that said them has
   kept its session, also when they arrive while the app closes. A message that changes or arrives again later is not said twice.
 - **What the person writes from another computer** in a mission that is here comes as an [order](../cloud-profiles/README.md#asking-another-computer),
-  through the same routes. Its message keeps where it was written (`by_order`), the agent is told so, and it is not the person being here:
-  `personWroteSince` does not count it as the yes to a held-back action, and a build alone goes on alone.
+  through the same routes. Its message keeps where it was written (`by_order`), the agent is told so, and it counts
+  as if the person had written it here: it can be the yes to a held-back action, and a build alone becomes a live one. Only what they wrote
+  before the last thing the agent said had reached them (`unseen`) is no yes, because it answers something else.
 - **`holdRestoredWaits`**: when the app starts, the network waits of the missions of a project in the cloud do not continue
   until the first round has ended, or has found out that there is no connection: another computer may have gone on with them.
 

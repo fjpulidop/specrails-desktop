@@ -1,9 +1,10 @@
 /** The pictures of a mission, which do not travel with it: each one has an id that says what the computer that has them is asked for. */
 import type { WhichPicture } from '../../../../server/modules/cloud-profiles/domain/pictures'
+import { attachedId } from '../../../../server/modules/missions/runtime/written-path'
 
 const TYPES: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' }
-/** What it is, by its name, which is all that is known here. Undefined: it is not a picture that a phone opens. */
-export const typeOf = (name: string): string | undefined => TYPES[/\.([a-z]{3,4})$/i.exec(name)?.[1]?.toLowerCase() ?? '']
+/** What it is, by its name, which is all that is known here. Undefined: it is not a picture that a phone opens. One said by its id is known when it comes. */
+export const typeOf = (name: string): string | undefined => attachedId(name) ? 'image/png' : TYPES[/\.([a-z]{3,4})$/i.exec(name)?.[1]?.toLowerCase() ?? '']
 
 /** `isWritten`: the text of the message shows it, by this path. */
 type Known = WhichPicture & { isWritten?: boolean }
@@ -16,5 +17,5 @@ export const forgetPictures = (): void => known.clear()
 /** As the app keeps an attachment. Its size is not known here. */
 export function pictureFile(id: string): { id: string; filename: string; storedName: string; mimeType: string; size: number; addedAt: string; writtenAs?: string } | null {
   const which = pictureOf(id), mimeType = which && typeOf(which.name)
-  return which && mimeType ? { id, filename: which.name.split(/[\\/]/).at(-1)!, storedName: '', mimeType, size: 0, addedAt: '', ...(which.isWritten ? { writtenAs: which.name } : {}) } : null
+  return which && mimeType ? { id, filename: attachedId(which.name) ? '' : which.name.split(/[\\/]/).at(-1)!, storedName: '', mimeType, size: 0, addedAt: '', ...(which.isWritten ? { writtenAs: which.name } : {}) } : null
 }

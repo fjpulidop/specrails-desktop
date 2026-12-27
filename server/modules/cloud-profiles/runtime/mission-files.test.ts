@@ -182,10 +182,10 @@ describe('what arrives', () => {
     mac.missions.open(M, 'shop-mac'); mac.missions.say(M, 'a', 'Yes, delete it', { by_order: 'PC', created_at: at(9) })
     settle(mac, pc)
     expect([there().messages[0]!.byOrder, byOn(pc)]).toEqual(['PC', 'PC'])
-    // Somebody writes the mission again without it: here it still is not what the person said in front of this computer.
+    // Somebody writes the mission again without it: here it still says where they wrote it, and it is what the person said.
     const { byOrder: _gone, ...bare } = there().messages[0]!
     cloud.set(LOCAL, { content: { ...there(), title: 'Again', messages: [bare] } as unknown as Json, rev: 9 }); mac.bring()
-    expect([mac.missions.row(M)!.title, byOn(mac), personWroteSince(mac.db, M, Date.parse('2026-12-22T10:00:01Z'))]).toEqual(['Again', 'PC', false])
+    expect([mac.missions.row(M)!.title, byOn(mac), personWroteSince(mac.db, M, Date.parse('2026-12-22T10:00:01Z'))]).toEqual(['Again', 'PC', true])
   })
 
   it('has the cards that wait for the person where it is, only while they can be answered from elsewhere', () => {

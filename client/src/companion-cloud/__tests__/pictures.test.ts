@@ -40,6 +40,22 @@ describe('the pictures of a mission', () => {
     expect(all.map(({ name, mimeType, writtenAs }) => [name, mimeType, writtenAs])).toEqual([['captura ñ.png', 'image/png', undefined], ['captura ñ.png', 'image/png', undefined], ['gone.jpg', 'image/jpeg', undefined], ['page.png', 'image/png', 'out/page.png']])
     expect(new Set(all.map(({ id }) => id)).size).toBe(4)
   })
+  it('are found where the text shows them by a path of the computer, which does not reach the page', async () => {
+    const { account, phone, mission, profile, see } = await world(), path = 'C:\\Users\\Ana\\Mis juegos\\World 1.png'
+    const held = atlas()[mission] as unknown as MissionDocument, asked: string[] = []
+    account.givesPictures(ask => { asked.push(...ask.pictures.map(({ name }) => name)); return gives(ask) })
+    // As agents write it: in angle brackets, with each bar twice or once.
+    for (const [place, written] of [path.replaceAll('\\', '\\\\'), path].entries()) {
+      await account.write(profile, mission, { ...held, home: STUDIO, messages: [{ id: `w${place}`, role: 'assistant', content: `Here:\n\n![The car](<${written}>)\n\nDone.`, at: '2026-03-02 09:01:00' }] } as unknown as Json)
+      await phone.door.refresh()
+      const { json } = await phone.tool('missions', { action: 'get', ref: `mission:${LOGIN_MISSION}`, options: { view: 'mobile', cards: 'all' } }), [file] = found(json), text = JSON.stringify(json)
+      expect(file).toMatchObject({ name: 'World 1.png', writtenAs: expect.stringMatching(/^pictures\/[0-9a-f]{8}\/World 1\.png$/) })
+      expect(text).toContain(`![The car](<${file!.writtenAs!.replace(' ', '%20')}>)`)
+      expect(text).not.toMatch(/Mis juegos|\[path\]/)
+      expect(await see(file!.id)).toEqual(['image/jpeg', 10])
+      expect(asked.at(-1)).toBe(path)
+    }
+  })
   it('come together the first time, and stay: also with the computer off and the page closed', async () => {
     const { account, phone, db, see, sent, files } = await world(), [one, two, gone, page] = (await files()).map(({ id }) => id) as [string, string, string, string]
     expect(await Promise.all([see(one), see(two), see(gone), see(page), see(one)])).toEqual([['image/jpeg', 10], ['image/jpeg', 10], 'not_there', ['image/jpeg', 10], ['image/jpeg', 10]])

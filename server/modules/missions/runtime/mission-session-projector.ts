@@ -26,7 +26,7 @@ export interface MissionSessionProjectorDeps {
   /** Agent actions audit of the mission's project (null when it has none loaded). */
   agentAudit?: (projectId: string) => Pick<AgentAuditRecorder, 'record'> | null
   /** Copy a generated image into the conversation's attachments; its id, or null when unusable. */
-  importGeneratedImage?: (conversationId: string, path: string, writtenAs?: string) => string | null
+  importGeneratedImage?: (conversationId: string, path: string, writtenAs?: string, filename?: string) => string | null
   /** The folders whose files a mission can show (`TranscriptPort.folders`). */
   folders?: (conversationId: string) => readonly string[]
   /** A tool call the in-turn policy hook denied (after commit): the mission shows it as a system row. */

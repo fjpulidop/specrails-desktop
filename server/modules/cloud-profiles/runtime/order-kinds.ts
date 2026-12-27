@@ -31,7 +31,7 @@ const CALLS: { [K in Doing]: (order: OrderOf<K>, about: About) => OrderCall[] } 
   'spec.discard': (order, about) => [...(about.isBuilding ? [post(`${spec(about, order.item)}/build/stop-by-person`)] : []), post(`${spec(about, order.item)}/record/discard`)],
   'chain.launch': (order, about) => [post(`${chain(about, order.item)}/launch`, engineOf(order))],
   'chain.hold': (order, about) => [post(`${chain(about, order.item)}/hold`)],
-  'mission.send': (order, about) => [post(`${mission(order.item)}/send`, { text: order.text, queueId: about.id, ...(about.attached?.length ? { attachments: { ids: about.attached } } : {}) })],
+  'mission.send': (order, about) => [post(`${mission(order.item)}/send`, { text: order.text, queueId: about.id, seen: order.seen, ...(about.attached?.length ? { attachments: { ids: about.attached } } : {}) })],
   'mission.card': (order, about) => {
     const [message, kind, index] = order.card.split(':')
     return order.answer === 'dismiss' ? [{ method: 'PATCH', route: `${mission(order.item)}/messages/${encodeURIComponent(message!)}/intent`, body: { kind, proposalIndex: Number(index), status: 'dismissed' } }] : [post(`${mission(order.item)}/send`, { text: about.card!.options[order.answer], queueId: about.id })]

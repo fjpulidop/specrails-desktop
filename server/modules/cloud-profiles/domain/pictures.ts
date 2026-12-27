@@ -1,5 +1,5 @@
 /**
- * The pictures of a mission do not travel with it. A phone asks the computer that has them for the ones it shows, small, and for the one that
+ * The pictures of a mission do not travel with it. A phone, or another computer, asks the one that has them for the ones it shows, small, and for the one that
  * the person opens, larger. What both write, and nothing of how it goes.
  */
 import { z } from 'zod'

@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { resolveBundledNodeExe } from '../../../path-resolver'
+import { findNodeRuntime } from '../../../core-node-runtime'
 import { windowsSpawnEnv } from '../../../util/win-spawn'
 import type { BackgroundProcessControl } from './background-process-control'
 import { WINDOWS_JOB_SUPERVISOR } from '../../../windows-job-supervisor'
@@ -51,8 +51,8 @@ export interface WindowsBackgroundBootstrap {
 }
 
 export function spawnWindowsBackgroundBootstrap(command: string, cwd: string): WindowsBackgroundBootstrap {
-  const node = resolveBundledNodeExe() ?? (!(process as NodeJS.Process & { pkg?: unknown }).pkg ? process.execPath : null)
-  if (!node) throw new Error('The bundled Node runtime is required to start a Windows background application.')
+  const node = findNodeRuntime()
+  if (!node) throw new Error('Specrails found no Node.js to start a background application with: neither its own nor one on PATH. Install Node.js, start Specrails again and repeat this.')
   if (Buffer.byteLength(command, 'utf8') > 250_000) throw new Error('The background command exceeds the startup transport limit.')
   const directory = mkdtempSync(path.join(tmpdir(), 'specrails-job-'))
   const script = path.join(directory, 'supervisor.ps1'), bootstrap = path.join(directory, 'bootstrap.cjs')

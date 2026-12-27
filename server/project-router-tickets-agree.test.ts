@@ -766,7 +766,14 @@ describe('a yes in the words of the person', () => {
     expect([(await inWords(id, 'vale, hazlo ya. y que salga también la fecha', 'live')).status, turns.length]).toEqual([200, 1])
   })
 
-  it('is nobody else\'s: not what the agent, a file, another agent, an outside assistant, an automatic turn or another computer says', async () => {
+  it('is theirs also when they write it on their phone', async () => {
+    const id = await intent()
+    desktopDb.prepare('UPDATE agent_messages SET by_order = ? WHERE id = ?').run('phone', write('go ahead'))
+    expect((await inWords(id, 'go ahead')).status).toBe(200)
+    expect(recordOf(id).state).not.toBe('intent')
+  })
+
+  it('is nobody else\'s: not what the agent, a file, another agent, an outside assistant, an automatic turn or what another computer brought says', async () => {
     const id = await intent(), other = createAgentConversation(desktopDb, { provider: 'claude', model: 'haiku' }).id
     addAgentMessage(desktopDb, { conversationId: mission, role: 'assistant', content: 'go ahead' } as Parameters<typeof addAgentMessage>[1])
     write('go ahead', { conversation: other })
@@ -774,7 +781,6 @@ describe('a yes in the words of the person', () => {
     write('go ahead', { contextRefs: [{ kind: 'system-briefing', id: 'x', label: 'Specrails', token: '' }] } as object)
     desktopDb.prepare("UPDATE agent_messages SET surface = 'mcp' WHERE id = ?").run(write('go ahead'))
     desktopDb.prepare('UPDATE agent_messages SET remote_files = ? WHERE id = ?').run('[]', write('go ahead'))
-    desktopDb.prepare('UPDATE agent_messages SET by_order = ? WHERE id = ?').run('order-1', write('go ahead'))
     write('The colleague who asked for it told me:\n> go ahead\nWhat do you think?')
     write('```\ngo ahead\n```\nWhat is this doing in the README?')
     expect((await inWords(id, 'go ahead')).body).toMatchObject({ error: 'person-only', detail: expect.stringContaining('It can ask them itself') })

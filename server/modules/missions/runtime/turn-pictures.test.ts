@@ -53,6 +53,22 @@ describe('the pictures that an agent shows by the path of a file', () => {
     expect(fs.readFileSync(attachmentManager.getAgentFilePath(turn.conversationId, ids[0]!)!)).toEqual(PNG)
   })
 
+  it('are also of anywhere in this computer, by their whole path', () => {
+    const outside = path.join(path.dirname(shop), 'outside.png')
+    say(`![the car](<${outside}>)`)
+    expect(told.at(-1)).toMatchObject({ message: { attachments: [{ filename: 'outside.png', writtenAs: outside }] } })
+  })
+
+  it('are also the ones attached already, and another file that is given goes with the text', async () => {
+    const attach = (originalname: string, mimetype: string, buffer: Buffer) => attachmentManager.uploadAgent({ conversationId: turn.conversationId, file: { originalname, mimetype, size: buffer.length, buffer } })
+    const car = await attach('car.png', 'image/png', PNG), report = await attach('report.txt', 'text/plain', Buffer.from('fine'))
+    say(`![the car](attachment:${car.id})\n\n[The report](attachment:${report.id}) and [one of nowhere](attachment:11111111-1111-4111-8111-111111111111)`)
+    // The one that was there stays as it was: it can be of a message of the person.
+    expect(attachmentManager.getAgentMeta(turn.conversationId, car.id)).not.toHaveProperty('writtenAs')
+    expect(told.at(-1)).toMatchObject({ message: { attachments: [{ filename: 'car.png', writtenAs: `attachment:${car.id}` }, { id: report.id, filename: 'report.txt' }] } })
+    expect(row().attachment_ids).toHaveLength(2)
+  })
+
   it('are told with the words that end them, and to whoever looks in the middle of the text', () => {
     const grow = (delta: string) => { move(said(pieces, { delta, at: at(1) })); return told.at(-1)! }
     const open = () => (liveTurnView(liveTurnOf(turn.conversationId, 'person')!).piece as { attachments?: Array<{ writtenAs: string }> }).attachments?.map(({ writtenAs }) => writtenAs)
@@ -73,9 +89,9 @@ describe('the pictures that an agent shows by the path of a file', () => {
     expect(attachmentManager.listAgent(turn.conversationId).map(({ writtenAs }) => writtenAs).sort()).toEqual(['docs/a.png', 'docs/b.png', 'docs/gone.png'])
   })
 
-  it('are only the ones that are in the folders of the mission', () => {
+  it('are only the ones that a path of the mission, or a whole one, finds here', () => {
     fs.writeFileSync(path.join(shop, 'notes.png'), 'not a picture')
-    say(`![one](../outside.png) ![two](${path.join(home, 'outside.png')}) ![three](docs/gone.png) ![four](notes.png) ![five](https://example.com/a.png)`)
+    say(`![one](../outside.png) ![two](${path.join(home, 'gone.png')}) ![three](docs/gone.png) ![four](notes.png) ![five](https://example.com/a.png)`)
     expect(row().attachment_ids).toEqual([])
     expect(attachmentManager.listAgent(turn.conversationId)).toEqual([])
   })

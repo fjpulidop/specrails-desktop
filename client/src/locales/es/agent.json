@@ -39,7 +39,10 @@
     "loadError": "No se pudo cargar el adjunto: {{error}}",
     "remove": "Quitar {{name}}",
     "elsewhere": "{{name}}: este archivo está en el ordenador donde se adjuntó",
-    "notHere": "{{name}}: esta imagen no está aquí"
+    "notHere": "{{name}}: esta imagen no está aquí",
+    "computerOff": "{{name}}: el ordenador que tiene esta imagen está apagado o sin conexión. Pulsa para volver a intentarlo",
+    "olderComputer": "{{name}}: actualiza Specrails en el ordenador que tiene esta imagen para verla aquí",
+    "notBrought": "{{name}}: no se ha podido traer. Pulsa para volver a intentarlo"
   },
   "maximize": "Maximizar",
   "restore": "Restaurar",

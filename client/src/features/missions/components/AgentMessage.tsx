@@ -472,7 +472,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
           <CopyButton text={content} timestampIso={createdAt} />
           <div className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl rounded-br-sm border border-border/50 bg-foreground/[0.06] px-3.5 py-2 text-sm text-foreground">
             <AgentContextInlineTokens content={content} contextRefs={contextRefs} />
-            <AgentAttachmentChips conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
+            <AgentAttachmentChips conversationId={conversationId} messageId={messageId} attachments={attachments} remoteFiles={remoteFiles} />
             {(deliveryStatus || deliveryReceipt) && <div className="mt-1 flex justify-end"><AgentDeliveryReceipt receipt={deliveryReceipt} status={deliveryStatus} /></div>}
           </div>
         </div>
@@ -510,7 +510,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
     }
   }, [content, streaming, tolerantFences])
   const showChips = !!options && !!isLast && !streaming && !!onPickOption
-  const files = useMemo(() => ({ conversationId, attachments }), [conversationId, attachments])
+  const files = useMemo(() => ({ conversationId, messageId: streaming ? undefined : messageId, attachments }), [conversationId, messageId, streaming, attachments])
   return (
     <article aria-label={t('message.agent')} aria-busy={streaming || undefined} className="group relative flex flex-col gap-1">
       {/* As wide as the text and, beside it, the copy of a message that has no footer. */}
@@ -524,7 +524,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
         </div>
         {!streaming && !hasFooter && body.trim() && <CopyButton text={body} timestampIso={createdAt} className="absolute right-0 top-0 h-5 w-5 border border-border/60 bg-card hover:bg-surface" />}
       </div>
-      <AgentReplyAttachments conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
+      <AgentReplyAttachments conversationId={conversationId} messageId={streaming ? undefined : messageId} attachments={attachments} remoteFiles={remoteFiles} />
       {!streaming && cardBlocks.map((block) => {
         const Card = MISSION_FENCE_CARDS[block.tag]
         return Card ? (

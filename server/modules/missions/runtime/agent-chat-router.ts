@@ -35,6 +35,7 @@ import {
   listDeletedAgentConversations,
   listExpiredAgentConversationIds,
   AGENT_TRASH_RETENTION_MS,
+  hasSaidAfter,
   lastSaidId,
   listAgentMessages,
   addAgentMessage,
@@ -77,6 +78,8 @@ interface AgentRouterDeps {
   sessionSummary?: Pick<SessionSummaryDeps, 'createGenerator' | 'cwd'>
   /** Test seam for `@file` (defaults to the code explorer's bounded listing). */
   fileSearch?: ReturnType<typeof createMissionFileSearch>
+  /** A picture of a message that is on another computer of the person. `why`: one word for why it cannot be seen. */
+  pictureElsewhere?: (projectId: string, conversationId: string, which: { message: string; name: string; nth: number }, size: 'small' | 'large') => Promise<{ type: string; content: Uint8Array } | { why: string }>
   /** Somebody wrote in a conversation (the app, the phone or their own MCP client), as opposed to a turn Specrails started itself. Never a reason to fail the send. */
   onPersonMessage?: (conversationId: string) => void
   /** When the person last decided, by another way than writing here, what its agent may have asked them (ISO). */
@@ -906,6 +909,21 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     stream.pipe(res)
   })
 
+  // One that the message only names: the computer where it was made is asked for it.
+  router.get('/conversations/:id/pictures-elsewhere', async (req: Request, res: Response) => {
+    const id = String(req.params.id), { message, name, nth, size } = req.query, projectId = getAgentConversation(desktopDb, id)?.pinned_project_id
+    const place = nth === undefined ? 0 : Number(nth)
+    if (typeof message !== 'string' || !message || message.length > 200 || typeof name !== 'string' || !name || name.length > 4096 || !Number.isInteger(place) || place < 0 || place > 1000) {
+      res.status(400).json({ error: 'message and name say which picture' })
+      return
+    }
+    const picture = projectId && deps.pictureElsewhere ? await deps.pictureElsewhere(projectId, id, { message, name, nth: place }, size === 'large' ? 'large' : 'small') : { why: 'not_there' }
+    if ('why' in picture) { res.status(404).json({ error: picture.why }); return }
+    res.setHeader('Content-Type', picture.type)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.end(Buffer.from(picture.content))
+  })
+
   router.delete('/conversations/:id/attachments/:attachmentId', async (req: Request, res: Response) => {
     const id = String(req.params.id)
     if (!getAgentConversation(desktopDb, id)) {
@@ -968,8 +986,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     // `surface: 'mcp'`: written from the person's own MCP client (v2 send); the turn tells the agent so.
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
     // `byOrder`: the person wrote it in front of another computer, or of a phone. The mark says it, never the body.
+    // It takes a while to come: `seen` is the last message they had there, and what the agent said since is not what they answer.
     // `byAgent`: the agent of another mission sent it (v2 send); it is never the person's yes to a confirmation, nor their words.
     const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined, byAgent = body.byAgent === true || caller.kind === 'agent'
+    const unseen = byOrder !== undefined && typeof body.seen === 'string' && hasSaidAfter(desktopDb, conversation.id, body.seen)
     // A quick reply names the message whose question it answers.
     const questionId = typeof body.questionId === 'string' && body.questionId ? body.questionId : undefined
     // The app's (or MCP session's) language: the agent writes its intent card in it.
@@ -985,7 +1005,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const deliveryMode = said ?? (queued && !byAgent && takesWhatIsAdded(conversation) ? 'steer' : undefined)
     // The same text sent again within seconds (a double tap, the same option
     // picked twice) is the message already admitted: answer with its queueId.
-    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, surface, byAgent, byOrder, questionId }) : null
+    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, surface, byAgent, byOrder, unseen, questionId }) : null
     if (repeated) {
       const original = getAgentInput(desktopDb, conversation.id, repeated)
       const pendingOriginal = manager.pendingMessages(conversation.id).find((item) => item.queueId === repeated)
@@ -1008,9 +1028,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     try {
-      // They are not present here, and the agent of another mission is not them: a build that goes on alone still does.
-      if (!byOrder && !byAgent) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
-      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(questionId ? { questionId } : {}), ...(language ? { language } : {}) }).catch((e) =>
+      // The agent of another mission is not them: a build that goes on alone still does.
+      if (!byAgent) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
+      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(unseen ? { unseen } : {}), ...(questionId ? { questionId } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
       const input = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined

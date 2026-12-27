@@ -621,6 +621,15 @@ export async function fetchAgentAttachmentBlob(conversationId: string, attachmen
   return res.blob()
 }
 
+/** A picture of a message that is on another computer of the person. */
+export interface PictureElsewhere { message: string; name: string; /** Of several with that name, which, from 0. */ nth: number }
+/** The error says why in one word (`runtime/picture-asker.ts` of server/modules/cloud-profiles). */
+export async function fetchPictureElsewhere(conversationId: string, { message, name, nth }: PictureElsewhere, size: 'small' | 'large'): Promise<Blob> {
+  const res = await fetch(`${base}/conversations/${conversationId}/pictures-elsewhere?${new URLSearchParams({ message, name, nth: String(nth), size })}`)
+  if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`)
+  return res.blob()
+}
+
 export async function deleteAgentAttachment(conversationId: string, attachmentId: string): Promise<void> {
   await requestJson(`${base}/conversations/${conversationId}/attachments/${attachmentId}`, { method: 'DELETE' })
 }

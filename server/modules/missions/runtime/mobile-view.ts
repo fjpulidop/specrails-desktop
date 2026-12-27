@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { automaticTurnAbout, type AutomaticTurn } from './automatic-turns'
 import { sendableText } from './mission-live'
 import { MISSION_PLAN_KIND, parseMissionPlanRow } from './mission-plan'
+import { pathForPhone } from './written-pictures-text'
 
 /**
  * A mission as the Companion (the phone) renders it: the conversation screen's
@@ -247,6 +248,7 @@ export function missionSnapshot(value: unknown, attachmentOf: MobileAttachmentLo
     const attachments = (Array.isArray(record(message).attachment_ids) ? record(message).attachment_ids as unknown[] : [])
       .filter((id): id is string => typeof id === 'string').slice(0, 10)
       .map(attachmentOf).filter((view): view is MobileAttachmentView => view !== null)
+      .map(view => view.writtenAs === undefined ? view : { ...view, writtenAs: pathForPhone(view.writtenAs) })
     const automatic = automaticTurnOf(message)
     bounded.unshift({ ...pick(message, ['id', 'role', 'created_at', 'delivery_status', 'delivery_receipt', 'queue_id', 'turn_origin', 'core_turn_id']), content, ...(automatic ? { automatic } : {}), ...(attachments.length ? { attachments } : {}), intents: (Array.isArray(record(message).intents) ? record(message).intents as unknown[] : []).slice(0, 30).map(value => pick(value, ['kind', 'proposalIndex', 'status'])), ...(card ? { card } : {}) })
   }

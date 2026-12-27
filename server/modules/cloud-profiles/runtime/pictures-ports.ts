@@ -14,5 +14,12 @@ export interface PictureFiles {
   /** Its id as an attachment of that mission. Throws when it is not a picture. */
   keep(mission: string, sent: { name: string; content: Uint8Array }): Promise<string>
 }
-export interface OwnedPictures { session: DeviceKeys & { offers(feature: 'pictures'): boolean; comparedPhones(): string[] } }
+/** The ones of other computers that were seen here. */
+export interface PictureCache {
+  read(mission: string, key: string): Promise<Extract<Picture, { content: Uint8Array }> | null>
+  write(mission: string, key: string, picture: Extract<Picture, { content: Uint8Array }>): Promise<void>
+  /** Without a mission, all of them. */
+  clear(mission?: string): void
+}
+export interface OwnedPictures { session: DeviceKeys & { offers(feature: 'pictures'): boolean; comparedDevices(): string[] } }
 export interface StoredProjects { project(id: string): { id: string; profileId: string; projectId: string | null; } | undefined }

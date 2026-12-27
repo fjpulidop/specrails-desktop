@@ -39,7 +39,10 @@
     "loadError": "无法加载附件：{{error}}",
     "remove": "移除 {{name}}",
     "elsewhere": "{{name}}：此文件在添加它的那台电脑上",
-    "notHere": "{{name}}：这张图片不在这里"
+    "notHere": "{{name}}：这张图片不在这里",
+    "computerOff": "{{name}}：存有这张图片的电脑已关机或离线。按下可重试",
+    "olderComputer": "{{name}}：请更新存有这张图片的电脑上的 Specrails，才能在这里查看",
+    "notBrought": "{{name}}：无法获取。按下可重试"
   },
   "maximize": "最大化",
   "restore": "恢复",
