@@ -19,7 +19,7 @@ Vous lisez vos projets avec leurs Specs, leurs chaînes et leurs missions, et vo
 
 Le téléphone peut aussi demander quelque chose à un ordinateur, si vous l'autorisez sur cet ordinateur. Activez **Le laisser demander des choses à cet ordinateur** au moment de laisser entrer le téléphone ou, plus tard, activez son interrupteur sous **Demandes de vos ordinateurs et téléphones**. Il peut demander [les mêmes choses qu'un autre ordinateur](3-ask-another-computer.md#what-you-can-ask), et si cet ordinateur est éteint, votre demande l'attend pendant une heure au plus. Un lancement s'arrête si cet ordinateur n'a pas encore accepté les commandes du projet : acceptez-les là-bas. **Ce que vous avez demandé**, dans les paramètres de l'app, dit ce qu'est devenue chaque demande.
 
-Pour le reste, comme écrire ou modifier une Spec, commencer une mission, fusionner, regarder le code, laisser entrer ou retirer un ordinateur ou supprimer le compte, utilisez l'ordinateur ou [appairez-y le téléphone](../integrations/4-mobile-companion.md).
+Tant qu'un ordinateur qui accepte les demandes de ce téléphone est allumé, vous pouvez aussi écrire ou modifier une Spec, commencer une mission et choisir [sur quel ordinateur](2-several-computers.md#continue-here) elle continue. Laisser entrer ou retirer un ordinateur et supprimer le compte se fait sur un ordinateur. Vous pouvez aussi [appairer le téléphone avec l'un d'eux](../integrations/4-mobile-companion.md) et travailler directement avec lui.
 
 ## Activer les notifications {#notices}
 

@@ -24,6 +24,8 @@ Choisissez ensuite **Ce qui manque sur cet ordinateur**, dans le menu du profil,
 
 Un seul ordinateur à la fois construit une Spec ou écrit dans une mission. Pour la poursuivre sur celui-ci, ouvrez-la et choisissez **Continuer ici**. L'autre ordinateur s'arrête dès qu'il l'apprend.
 
+Pour choisir vous-même l’ordinateur, ouvrez le menu qui porte son nom dans la zone où vous écrivez. Dans une nouvelle mission, il indique où elle commence ; dans une mission ouverte, choisir un autre ordinateur l’y transfère. L’autre ordinateur doit être allumé et [accepter les demandes](3-ask-another-computer.md) de celui-ci. Sur le téléphone, le même menu est à gauche du projet et, dans une mission ouverte, il apparaît en touchant son titre. Les fichiers joints sur cet ordinateur n’accompagnent pas une mission qui commence sur un autre.
+
 - **Une Spec** en construction attend ici, arrêtée, que vous la démarriez. Elle repart de ce qui était déjà livré ou, si rien ne l'était, de la branche du projet. Le travail non livré reste sur l'autre ordinateur.
 - **Une Spec d'une chaîne** vient avec toute la chaîne, qui attend que vous la relanciez.
 - **Une mission** continue à partir de ses messages. L'agent d'ici sait ce qui s'est dit, pas ce que l'autre retenait en plus, et les modifications qui n'ont pas été poussées vers le dépôt restent là-bas.

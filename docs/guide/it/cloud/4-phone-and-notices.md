@@ -19,7 +19,7 @@ Leggi i tuoi progetti con le loro Spec, catene e missioni, e vedi che cosa ti as
 
 Il telefono può anche chiedere qualcosa a un computer, se lo permetti su quel computer. Attiva **Lascia che chieda cose a questo computer** quando fai entrare il telefono oppure, più avanti, attiva il suo interruttore sotto **Richieste dai tuoi computer e telefoni**. Può chiedere [le stesse cose di un altro computer](3-ask-another-computer.md#what-you-can-ask), e se quel computer è spento, ciò che chiedi lo aspetta fino a un’ora. Un lancio si interrompe se quel computer non ha ancora accettato i comandi del progetto: accettali lì. **Cosa hai chiesto**, nelle impostazioni dell’app, dice com’è andata ogni richiesta.
 
-Per il resto, come scrivere o modificare una Spec, iniziare una missione, unire, guardare il codice, far entrare o rimuovere un computer o eliminare l’account, usa il computer oppure [associagli il telefono](../integrations/4-mobile-companion.md).
+Finché è acceso un computer che accetta richieste da questo telefono, puoi anche scrivere o modificare una Spec, iniziare una missione e scegliere [su quale computer](2-several-computers.md#continue-here) prosegue. Far entrare o rimuovere un computer ed eliminare l’account si fa su un computer. Puoi anche [associare il telefono a uno](../integrations/4-mobile-companion.md) e lavorarci direttamente.
 
 ## Attivare le notifiche {#notices}
 

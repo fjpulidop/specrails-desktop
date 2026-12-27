@@ -19,7 +19,7 @@ You read your projects with their Specs, chains and missions, what waits for you
 
 The phone can also ask a computer to do something, if you allow it on that computer. Turn on **Let it ask this computer for things** as you let the phone in or, later, turn on its switch under **Orders from your computers and phones**. It can ask for [the same things as another computer](3-ask-another-computer.md#what-you-can-ask), and if that computer is off, what you ask waits for it for up to an hour. A launch stops if that computer has not accepted the project's commands yet: accept them there. **What you asked for**, in the app's settings, says how each one went.
 
-For the rest, such as writing or editing a Spec, starting a mission, merging, looking at the code, letting in or removing a computer or deleting the account, use the computer or [pair the phone with it](../integrations/4-mobile-companion.md).
+While a computer that accepts orders from this phone is on, you can also write or edit a Spec, start a mission and choose [on which computer](2-several-computers.md#continue-here) it goes on. Letting in or removing a computer and deleting the account are done on a computer. You can also [pair the phone with one](../integrations/4-mobile-companion.md) and work with it directly.
 
 ## Turn on notices {#notices}
 

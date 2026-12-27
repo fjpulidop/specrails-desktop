@@ -85,6 +85,7 @@ import { BackgroundProcessesPanel } from '../../background/components/Background
 import { HoverPopover } from '../../../components/ui/hover-popover'
 import { MissionPlanPill } from './MissionPlanPill'
 import { closeRunStripPanel } from './run-strip-keys'
+import { MissionComputerSelector, MoveMissionSelector, useMissionComputers, useStartMissionThere } from '../../cloud-profiles/components/MissionComputer'
 import { MissionElsewhereStrip } from '../../cloud-profiles/components/MissionElsewhere'
 import { MissionOrders } from '../../cloud-profiles/components/MissionOrders'
 import { useWrittenHere } from '../../cloud-profiles/hooks/useWrittenThere'
@@ -175,7 +176,7 @@ export function AgentComposer({
     active, messages, conversations, providersReady, draftPinnedProjectId,
     draftProvider, draftModel, draftEffort, setEffort,
     send, abort, setProvider, setModel, setPinnedProject, materializeDraftConversation,
-    editQueuedMessage, wasQueueConsumed, setMissionPlace,
+    editQueuedMessage, wasQueueConsumed, setMissionPlace, selectConversation, refreshConversations,
   } = useAgentChat()
   const isStreaming = useIsStreaming()
   const [resourcesOpen, setResourcesOpen] = useState(false)
@@ -422,6 +423,11 @@ export function AgentComposer({
   const activeId = active?.id ?? null
   // Nobody has written here yet: the composer reads as the new-mission one (project selector, no run pills).
   const unstarted = isUnstartedMission(active, messages.length, isStreaming)
+  // On which of the person's computers it begins. One that cannot take it any more is not chosen.
+  const missionProjectId = active ? active.pinned_project_id : draftPinnedProjectId
+  const otherComputers = useMissionComputers(missionProjectId), startThere = useStartMissionThere()
+  const [startOnId, setStartOnId] = useState<string | null>(null)
+  const startOn = unstarted ? otherComputers.find(({ id, why }) => id === startOnId && !why) ?? null : null
   useEffect(() => { setSelectedProcess(null); setProcessHistoryScope(null) }, [activeId, backgroundProjectId])
   // The output of `/help` or `/cost`, above the composer (never a message).
   const [commandPanel, setCommandPanel] = useState<ComposerPanelView | null>(null)
@@ -851,6 +857,23 @@ export function AgentComposer({
       references: inlineReferences,
       attachments: attached,
       submission: requestIdentity,
+    }
+    if (startOn && missionProjectId) {
+      // It begins on another of the person's computers: nothing of it is made here, and it arrives as any mission of that one.
+      if (attached.length) { notifyError(t('cloudProfiles:mission.choose.filesStay')); return }
+      clearSubmittedComposerDraft(draftKey, submitted)
+      submittingRef.current = true
+      setSubmitting(true)
+      try {
+        const begun = await startThere(startOn, { projectId: missionProjectId, text: textForTurn, provider, ...(effectiveModel ? { model: effectiveModel } : {}), ...(effort ? { effort } : {}) })
+        if (!begun) { restoreSubmittedComposerDraft(draftKey, submitted); return }
+        await refreshConversations()
+        await selectConversation(begun)
+      } finally {
+        submittingRef.current = false
+        setSubmitting(false)
+      }
+      return
     }
     setComposerSubmission(draftKey, requestIdentity)
     // Clear BEFORE awaiting: the box must empty in the same beat the user bubble
@@ -1317,6 +1340,8 @@ export function AgentComposer({
               </Suspense>
             </HoverPopover>
           )}
+          {unstarted ? <MissionComputerSelector computers={otherComputers} chosen={startOn?.id ?? null} busy={submitting && !!startOn} onChoose={(computer) => setStartOnId(computer?.id ?? null)} />
+            : active && <MoveMissionSelector missionId={active.id} projectId={active.pinned_project_id} />}
           {unstarted && !hideProjectSelector && (
           <div className="flex min-w-0 items-center overflow-hidden [&_button]:h-8 [&_button]:text-sm [&_button_span]:max-w-20 @max-[640px]:[&_button_span]:hidden"><AgentProjectSelector
             pinnedProjectId={active ? active.pinned_project_id : draftPinnedProjectId}

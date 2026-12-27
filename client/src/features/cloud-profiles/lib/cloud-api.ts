@@ -4,7 +4,7 @@
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import { API_ORIGIN } from '../../../lib/origin'
 import { cloudStore } from './cloud-store'
-import type { Buildable, CloudErrorCode, ComesWithMission, MissingView, MissionAsk, NoticeEnd, OpeningPlan, OrderRequest, OrderView } from './types'
+import type { Buildable, CloudErrorCode, ComesWithMission, MissingView, MissionAsk, NoticeEnd, OpeningPlan, OrderRequest, OrderView, SentThere } from './types'
 
 export class CloudError extends Error {
   /** `unreachable`: Specrails itself did not answer. `detail`: the server's own words, in English. `details`: who or which, for the refusals of what is built (`ownershipWords`). `comes`: what would come with that mission, when the person was not told of all of it. */
@@ -84,5 +84,8 @@ export const cloudApi = {
   /** What the agent of a mission that another computer has asks, and the last thing that was said in it, as it is known here. */
   missionAsks: (id: string) => ask<{ asks: MissionAsk[]; last: string | null }>('GET', `/missions/${at(id)}/asks`),
   /** This computer goes on with a mission that another one has, and with what it builds. `told`: what the person was told that comes; with more than that it is refused, and the refusal says what (`comes`). */
+  /** A mission that begins on another computer, and one that goes on there. Both wait for that computer to answer. */
+  startMissionThere: (mission: { to: string; projectId: string; text: string; provider?: string; model?: string; effort?: string }) => ask<SentThere>('POST', '/missions/start', mission),
+  sendMissionThere: (id: string, there: { to: string; projectId: string; confirm?: string }) => ask<SentThere>('POST', `/missions/${at(id)}/send-to`, there),
   continueMission: (id: string, told: readonly ComesWithMission[]) => ask('POST', `/missions/${at(id)}/continue`, { told: told.map(({ spec, chain }) => ({ spec, chain: chain?.id })) }),
 }

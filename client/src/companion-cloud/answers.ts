@@ -154,7 +154,7 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
     async call(tool: string, body: Args): Promise<Reply> {
       const action = typeof body.action === 'string' ? body.action : '', args = { ...body, lang: isLang(body.lang) ? body.lang : language() }
       if (isRead(tool, action, args)) { const reply = await read(tool, action, args); return action === 'record' ? withHands(args, reply) : reply }
-      return calls?.works() && isCarried(tool, action) ? calls.make(tool, args) : notAvailable(`${tool}(${action})`)
+      return calls?.works() && isCarried(tool, args) ? calls.make(tool, args) : notAvailable(`${tool}(${action})`)
     },
   }
 }

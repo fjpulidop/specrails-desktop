@@ -48,6 +48,7 @@ On by default, and it asks nothing of the network until the person signs in: see
 | Attending to what comes, step by step | [runtime/order-runner.ts](runtime/order-runner.ts) |
 | What goes, its number, its answer and taking it back | [runtime/order-sender.ts](runtime/order-sender.ts) |
 | Which routes of the app each one is | [runtime/order-kinds.ts](runtime/order-kinds.ts) |
+| A mission that begins on another computer, or is sent to one | `carry` in [runtime/orders.ts](runtime/orders.ts), `startThere` and `sendThere` in [runtime/service.ts](runtime/service.ts): the same call that a phone makes, and the same door there |
 | What a phone does here through the cloud, as if it were connected directly | [domain/phone-calls.ts](domain/phone-calls.ts) (pure, it runs in the phone's page too), [runtime/phone-calls.ts](runtime/phone-calls.ts); its door, `answerPhoneFromAfar` in [mobile-mcp.ts](../../mobile/mobile-mcp.ts); the phone's side, [calls.ts](../../../client/src/companion-cloud/calls.ts) |
 | What of a Spec or a mission can be answered from elsewhere | [runtime/order-asks.ts](runtime/order-asks.ts) |
 | What was asked, and whom this computer accepts | [runtime/order-ledger.ts](runtime/order-ledger.ts) (`cloud_orders`, `cloud_order_senders`) |

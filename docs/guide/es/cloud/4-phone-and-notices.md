@@ -19,7 +19,7 @@ Lees tus proyectos con sus Specs, sus cadenas y sus misiones, lo que te espera e
 
 El móvil también puede pedirle cosas a un ordenador, si lo permites en ese ordenador. Activa **Dejar que le pida cosas a este ordenador** al dejar entrar al móvil o, más tarde, activa su interruptor en **Órdenes de tus ordenadores y móviles**. Puede pedir [lo mismo que otro ordenador](3-ask-another-computer.md#what-you-can-ask), y si ese ordenador está apagado, lo que pides lo espera hasta una hora. Un lanzamiento se detiene si ese ordenador aún no ha aceptado los comandos del proyecto: acéptalos allí. **Lo que has pedido**, en los ajustes de la app, dice cómo ha ido cada cosa.
 
-Para lo demás, como escribir o editar una Spec, empezar una misión, fusionar, mirar el código, dejar entrar o quitar un ordenador o borrar la cuenta, usa el ordenador o [empareja el móvil con él](../integrations/4-mobile-companion.md).
+Mientras esté encendido un ordenador que acepte órdenes de este móvil, también puedes escribir o editar una Spec, empezar una misión y elegir [en qué ordenador](2-several-computers.md#continue-here) sigue. Dejar entrar o quitar un ordenador y borrar la cuenta se hace en un ordenador. También puedes [emparejar el móvil con uno](../integrations/4-mobile-companion.md) y trabajar con él directamente.
 
 ## Activa los avisos {#notices}
 

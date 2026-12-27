@@ -24,6 +24,8 @@ Wähle dann **Was auf diesem Computer fehlt**, im Menü des Profils in **Einstel
 
 Immer nur ein Computer baut eine Spec oder schreibt in einer Mission. Um auf diesem damit weiterzumachen, öffne sie und wähle **Hier weitermachen**. Der andere Computer hört auf, sobald er davon erfährt.
 
+Um den Computer selbst zu wählen, öffne das Menü mit seinem Namen in dem Feld, in dem du schreibst. Bei einer neuen Mission steht dort, wo sie beginnt; bei einer offenen bringt die Wahl eines anderen Computers sie dorthin. Der andere muss eingeschaltet sein und [Aufträge](3-ask-another-computer.md) von diesem annehmen. Auf dem Telefon steht dasselbe Menü links vom Projekt, und in einer offenen Mission erscheint es, wenn du auf ihren Titel tippst. Dateien, die du hier anhängst, gehen nicht mit einer Mission, die auf einem anderen Computer beginnt.
+
 - **Eine Spec**, die gerade gebaut wurde, wartet hier gestoppt, bis du sie startest. Sie beginnt mit dem, was schon geliefert war, oder, wenn es nichts gab, mit dem Branch des Projekts. Nicht gelieferte Arbeit bleibt auf dem anderen Computer.
 - **Eine Spec aus einer Kette** kommt mit der ganzen Kette, die wartet, bis du sie wieder startest.
 - **Eine Mission** geht mit ihren Nachrichten weiter. Der Agent hier weiß, was gesagt wurde, nicht, was sich der andere darüber hinaus gemerkt hat, und Änderungen, die nicht ins Repository gepusht wurden, bleiben dort.

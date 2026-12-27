@@ -447,6 +447,15 @@
     "leftAlone": "这个项目变为只在这台电脑上时，它没有在这里构建。启动它即可在这里构建。"
   },
   "mission": {
+    "choose": {
+      "label": "电脑：{{computer}}",
+      "chosen": "已选择",
+      "started": "任务已在 {{computer}} 上开始。",
+      "moved": "任务现在在 {{computer}} 上。",
+      "moveTitle": "在 {{computer}} 上继续这个任务？",
+      "move": "在那里继续",
+      "filesStay": "附加的文件会留在这台电脑上。请移除它们，或在这里开始任务。"
+    },
     "other": "另一台电脑",
     "that": "那台电脑",
     "on": "在 {{computer}} 上",

@@ -19,7 +19,7 @@ Lê os seus projetos com as suas Specs, cadeias e missões, e vê o que espera p
 
 O telemóvel também pode pedir coisas a um computador, se o permitir nesse computador. Ative **Deixar que peça coisas a este computador** ao deixar entrar o telemóvel ou, mais tarde, permita-o em **Pedidos dos seus computadores e telemóveis**. Pode pedir [o mesmo que outro computador](3-ask-another-computer.md#what-you-can-ask), e se esse computador estiver desligado, o que pedir espera por ele até uma hora. Um lançamento é interrompido se esse computador ainda não tiver aceitado os comandos do projeto: aceite-os lá. **O que pediu**, nas definições da app, diz como correu cada coisa.
 
-Para o resto, como escrever ou editar uma Spec, começar uma missão, integrar, ver o código, deixar entrar ou retirar um computador ou eliminar a conta, use o computador ou [emparelhe o telemóvel com ele](../integrations/4-mobile-companion.md).
+Enquanto estiver ligado um computador que aceite pedidos deste telemóvel, também pode escrever ou editar uma Spec, começar uma missão e escolher [em que computador](2-several-computers.md#continue-here) continua. Deixar entrar ou retirar um computador e eliminar a conta faz-se num computador. Também pode [emparelhar o telemóvel com um](../integrations/4-mobile-companion.md) e trabalhar diretamente com ele.
 
 ## Ativar as notificações {#notices}
 

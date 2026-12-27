@@ -376,6 +376,11 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
 
   async function route(asked: string, query: URLSearchParams, body: unknown): Promise<unknown> {
     const [, method, what, act] = /^(GET|POST) \/v1\/orders(?:\/([^/]+)(\/cancel)?)?$/.exec(asked) ?? []
+    if (method === 'GET' && what === 'places' && !act) {
+      const places = await about.places(query.get('project') ?? '')
+      if (!places) throw new No(404, 'not_there')
+      return { places }
+    }
     if (method === 'GET' && what === 'about' && !act) {
       const item = query.get('item'), project = query.get('project') ?? ''
       if (!isItem(item)) throw badOrder()

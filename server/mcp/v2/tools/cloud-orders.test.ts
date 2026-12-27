@@ -61,6 +61,31 @@ const KINDS: Array<{ kind: string; args: Row; options?: Row; says: string[]; sen
   { kind: 'mission.stop', args: { ref: `mission:${MISSION}` }, says: ['Interrupt the agent of the mission «Export»', '10 minutes'], sent: { item: `mission/${MISSION}` } },
 ]
 
+describe('on which computer a mission is', () => {
+  const agree = async (options: Row, args: Row): Promise<Record<string, any>> => { const { error } = await ask(plain, options, args); expect(error.code).toBe('confirmation_required'); return { effect: error.preview.effect, ...await ask(plain, options, { ...args, confirm: error.confirmToken }) } }
+  beforeEach(() => { cloud.view = { ...cloud.view, computers: cloud.view.computers.map(one => one.there ? { ...one, there: { ...one.there, calls: true } } : one) } })
+  it('begins one on the computer that the person names, with their words', async () => {
+    const begun = await agree({ op: 'start_mission', computer: 'Tower', text: 'Dark theme', engine: { provider: 'codex' } }, { project: 'shop-api' })
+    expect(begun.effect).toContain('Begins a mission of Shop API on Tower')
+    expect(begun.effect).toContain('> Dark theme')
+    expect(begun).toMatchObject({ ok: true, data: { mission: 'mission:new-one', on: 'Tower' } })
+    expect(cloud.calls.filter(([name]) => name === 'startThere')).toEqual([['startThere', { to: BEA, projectId: 'p1', text: 'Dark theme', provider: 'codex' }]])
+  })
+  it('sends one there, and brings what that computer asks before it does it', async () => {
+    desktop.on('GET', `/agent/conversations/${MISSION}`, { conversation: { id: MISSION, title: 'Export', pinned_project_id: 'p1' }, messages: [] })
+    const wanted = { op: 'send_mission', computer: 'Tower' }, args = { ref: `mission:${MISSION}` }
+    expect(await agree(wanted, args)).toMatchObject({ ok: true, summary: 'The mission «Export» is on Tower now.' })
+    ;(cloud.service as unknown as Row).sendThere = async (...said: unknown[]) => { cloud.calls.push(['asked', ...said]); return { order: orderView({ state: 'done' }), asks: { confirm: 't1', effect: 'Its agent stops.' } } }
+    expect((await agree(wanted, args)).error).toMatchObject({ code: 'conflict', message: expect.stringContaining('Its agent stops.'), next: [{ args: { options: { op: 'send_mission', agreed: 't1' } } }] })
+    await agree({ ...wanted, agreed: 't1' }, args)
+    expect(cloud.calls.at(-1)).toEqual(['asked', MISSION, { to: BEA, projectId: 'p1', confirm: 't1' }])
+  })
+  it('says why not: an older version there', async () => {
+    cloud.view = askableView()
+    expect((await ask(plain, { op: 'start_mission', computer: 'Tower', text: 'x' }, { project: 'shop-api' })).error.message).toContain('older version')
+  })
+})
+
 describe('asking another computer for something', () => {
   beforeEach(() => { cloud.asks = { asks: [{ card: 'm1:options:0', options: ['The first one', 'The second one'], seen: HASH('o') }, { card: 'm1:workspace-plan:0', options: [], dismiss: true, seen: HASH('p') }], last: 'last-one' } })
 

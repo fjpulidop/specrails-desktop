@@ -8,6 +8,7 @@ features. Keep imports focused on a subpath so importing a model does not eagerl
 load every UI component. Changes to this surface require updating the boundary manifest.
 
 - [components/BuiltElsewhere.tsx](components/BuiltElsewhere.tsx)
+- [components/MissionComputer.tsx](components/MissionComputer.tsx)
 - [components/MissionElsewhere.tsx](components/MissionElsewhere.tsx)
 - [components/MissionOrders.tsx](components/MissionOrders.tsx)
 - [components/OrderStatus.tsx](components/OrderStatus.tsx)
@@ -80,6 +81,7 @@ such route) nothing of it exists here: no menu, no section, and no request after
 | `components/OpenProfileDialog.tsx` | Where the copies go and what will be done; then how each project goes. |
 | `components/MissingHere.tsx` | What this computer lacks for the projects of a profile, with the way to solve each thing. |
 | `components/BuiltElsewhere.tsx` | The mark and the one line of what another computer builds, with "Continue here…". |
+| `components/MissionComputer.tsx` | On which computer a mission begins, and the way to send one that is here to another. It is in the composer of a mission. |
 | `components/MissionElsewhere.tsx` | The mark of a mission that another computer has, and the line at the foot of its box, with "Continue here". Everything else of those missions is of [missions](../missions/README.md). |
 | `components/MissionOrders.tsx` | The box that takes the place of the composer of that mission: a message for its agent there, its questions, to interrupt it, and that line. A message that was not done there goes back to the field, or to the composer when the mission is here by then, while the window is open. |
 

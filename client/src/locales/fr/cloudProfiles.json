@@ -447,6 +447,15 @@
     "leftAlone": "Elle n’était pas en construction ici quand ce projet est resté uniquement sur cet ordinateur. Lancez-la pour la construire ici."
   },
   "mission": {
+    "choose": {
+      "label": "Ordinateur : {{computer}}",
+      "chosen": "Choisi",
+      "started": "La mission a commencé sur {{computer}}.",
+      "moved": "La mission est maintenant sur {{computer}}.",
+      "moveTitle": "Continuer cette mission sur {{computer}} ?",
+      "move": "Continuer là-bas",
+      "filesStay": "Les fichiers joints restent sur cet ordinateur. Retirez-les ou commencez la mission ici."
+    },
     "other": "un autre ordinateur",
     "that": "L’autre ordinateur",
     "on": "Sur {{computer}}",

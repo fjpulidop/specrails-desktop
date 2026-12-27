@@ -19,8 +19,12 @@ export const CARRIED: Readonly<Record<string, readonly string[]>> = {
   specrails_settings: ['get', 'set'],
   specrails_integrations: ['code_tree', 'code_find', 'code_read', 'git_initial_commit'],
   specrails_providers: ['models'],
+  /** Only to go on with a mission on the computer that is asked (`isMove`). */
+  specrails_projects: ['profiles'],
 }
-export const isCarried = (tool: string, action: string): boolean => Object.hasOwn(CARRIED, tool) && CARRIED[tool]!.includes(action)
+/** That computer goes on with a mission that another one has. It is the one that is chosen, so the call says which (`on`). */
+export const isMove = (args: Args): boolean => args.action === 'profiles' && inside(args, 'options').op === 'continue_mission'
+export const isCarried = (tool: string, args: Args): boolean => Object.hasOwn(CARRIED, tool) && CARRIED[tool]!.includes(String(args.action)) && (args.action !== 'profiles' || isMove(args))
 
 const READS: ReadonlySet<string> = new Set(['get', 'cost', 'models', 'code_tree', 'code_find', 'code_read'])
 const RECORD_READS: ReadonlySet<unknown> = new Set([undefined, '', 'state', 'sketch', 'summaries', 'rails', 'chains', 'merge_state'])
@@ -30,6 +34,8 @@ export const isCallRead = (args: Args): boolean => args.action === 'record' ? RE
 /** What the answer changes things of, for the order that takes it: a Spec, a chain, a mission, or only the project. */
 export function itemOfCall(args: Args): string {
   const { chain, mission } = inside(args, 'options')
+  // The one that is asked does not have it yet: as one about the mission, it would be refused.
+  if (isMove(args)) return 'project'
   // A card is named by its number alone too, beside its project.
   if (typeof args.ref === 'string' && /^[1-9]\d{0,8}$/.test(args.ref.trim())) return `spec/${args.ref.trim()}`
   for (const named of [args.ref, chain, mission]) {

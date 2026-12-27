@@ -447,6 +447,15 @@
     "leftAlone": "It was not being built here when this project became a local project. Start it to build it here."
   },
   "mission": {
+    "choose": {
+      "label": "Computer: {{computer}}",
+      "chosen": "Chosen",
+      "started": "The mission has begun on {{computer}}.",
+      "moved": "The mission is on {{computer}} now.",
+      "moveTitle": "Continue this mission on {{computer}}?",
+      "move": "Continue there",
+      "filesStay": "Attached files stay on this computer. Remove them, or start the mission here."
+    },
     "other": "another computer",
     "that": "That computer",
     "on": "On {{computer}}",

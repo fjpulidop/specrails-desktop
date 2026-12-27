@@ -19,7 +19,7 @@ Du liest deine Projekte mit ihren Specs, Ketten und Missionen und siehst, was da
 
 Das Telefon kann einem Computer auch Aufträge geben, wenn du es dort erlaubst. Schalte **Darf diesem Computer Aufträge geben** ein, wenn du das Telefon hereinlässt, oder erlaube es dem Telefon später unter **Aufträge von deinen Computern und Telefonen**. Es kann [dieselben Aufträge geben wie ein anderer Computer](3-ask-another-computer.md#what-you-can-ask), und ist der Computer aus, wartet dein Auftrag bis zu einer Stunde auf ihn. Ein Start bricht ab, wenn die Befehle des Projekts dort noch nicht akzeptiert sind: Akzeptiere sie auf dem Computer. Unter **Deine Aufträge** in den Einstellungen der App steht, was aus jedem Auftrag geworden ist.
 
-Für alles andere, etwa eine Spec schreiben oder bearbeiten, eine Mission beginnen, mergen, den Code ansehen, einen Computer hereinlassen oder entfernen oder das Konto löschen, nimm den Computer oder [kopple das Telefon mit ihm](../integrations/4-mobile-companion.md).
+Solange ein Computer eingeschaltet ist, der Aufträge von diesem Telefon annimmt, kannst du auch eine Spec schreiben oder bearbeiten, eine Mission beginnen und wählen, [auf welchem Computer](2-several-computers.md#continue-here) sie weitergeht. Einen Computer hereinlassen oder entfernen und das Konto löschen geht nur an einem Computer. Du kannst das Telefon auch [mit einem koppeln](../integrations/4-mobile-companion.md) und direkt mit ihm arbeiten.
 
 ## Benachrichtigungen einschalten {#notices}
 

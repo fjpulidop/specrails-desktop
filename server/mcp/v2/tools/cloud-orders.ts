@@ -1,4 +1,4 @@
-import type { CloudErrorCode, CloudView, ComputerView, MissionAsk, OrderRequest, OrderView } from '../../../modules/cloud-profiles/domain/contract'
+import type { CloudErrorCode, CloudView, ComputerView, MissionAsk, OrderRequest, OrderView, SentThere } from '../../../modules/cloud-profiles/domain/contract'
 import { whyNotAsked } from '../../../modules/cloud-profiles/domain/asking'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, lifeOf, type OrderKind } from '../../../modules/cloud-profiles/domain/orders'
 import type { ProjectRow } from '../../../desktop-db'
@@ -22,7 +22,7 @@ import { optionsOf } from '../core/views'
 /** What `specrails_projects(profiles)` lends: its routes, its refusals and how it finds what a call names. */
 export interface CloudTools {
   call(options: Row, args?: Row): { tool: string; args: Row }
-  send(ctx: V2CallContext, method: 'GET' | 'POST', at: string, body?: Row): Promise<{ cloud: CloudView } & Row>
+  send(ctx: V2CallContext, method: 'GET' | 'POST', at: string, body?: Row, timeoutMs?: number): Promise<{ cloud: CloudView } & Row>
   signedIn(ctx: V2CallContext): Promise<CloudView>
   no(ctx: V2CallContext, code: CloudErrorCode): unknown
   computer(ctx: V2CallContext, all: readonly ComputerView[], value: unknown): ComputerView
@@ -32,6 +32,8 @@ export interface CloudTools {
 type Args = Record<string, unknown>
 interface Asking { request: OrderRequest; computer: ComputerView; ref: Ref; what: string; /** What the person has to know besides, before they agree. */ says: string[]; /** Their yes is for this, and for nothing else. */ version: string }
 
+/** That computer looks at what is asked of it, does it and answers. */
+const THERE_TIMEOUT_MS = 150_000
 /** Fewer than what the window shows at once, unless they ask for the detail. */
 const PAGE_DEFAULT = 20
 const text = (value: unknown): string | null => typeof value === 'string' && value.trim() ? value.trim() : null
@@ -181,6 +183,22 @@ export function cloudOrders(tools: CloudTools) {
     return { request, computer, ref, says, what: orderWords(ctx, { kind, item, title }, titled), version: `o${shortHash([kind === 'mission.send' ? { ...request, seen: undefined } : request, version])}` }
   }
 
+  /** A mission that is to be on another computer: which one, and what is sent there. */
+  async function bound(ctx: V2CallContext, args: Args, op: 'start_mission' | 'send_mission'): Promise<{ computer: ComputerView; name: string; row: ProjectRow; ref?: Ref; id?: string; title: string; from?: string; says: string; engine: Row }> {
+    const t = ctx.v2.t, options = optionsOf(args), cloud = await signedIn(ctx), engine = asRecord(options.engine), says = text(options.text) ?? ''
+    if (op === 'start_mission' && !says) throw new V2ToolError('invalid_input', t('cloud.error.which', { field: 'options.text' }))
+    const of = op === 'start_mission' ? { row: ctx.v2.project(args), title: '' } : await about(ctx, args, cloud, 'mission.send'), there = 'there' in of ? of.there : null
+    const shared = cloud.projects.find(one => one.projectId === of.row.id)
+    if (!shared) throw new V2ToolError('not_found', t('cloud.error.only_here', { project: of.row.name }))
+    const computer = named(ctx, cloud.computers.filter(one => !one.here && !one.phone && one.state === 'approved' && one.id !== there?.id), options.computer), name = cloudName(computer.name, computer.id)
+    const why = whyNotAsked(computer, shared.id) ?? (computer.there?.calls ? null : 'older')
+    if (why) throw new V2ToolError('conflict', `${name}: ${t(`cloud.order.where.${why}`)}`)
+    return {
+      computer, name, row: of.row, title: of.title, says, ...('ref' in of ? { ref: of.ref, id: of.item.slice('mission/'.length) } : {}), ...(there ? { from: there.computer } : {}),
+      engine: Object.fromEntries(['provider', 'model', 'effort'].flatMap(key => text(engine[key]) ? [[key, text(engine[key])]] : [])),
+    }
+  }
+
   /** What this call showed the person: `ctx.v2` is made for each one. */
   const agreed = new WeakMap<object, string>()
   return {
@@ -189,6 +207,26 @@ export function cloudOrders(tools: CloudTools) {
       const { computer, ref, what, says, version } = await asking(ctx, args), seen = goneSince(ctx, computer.lastSeenAt).gone ?? ''
       agreed.set(ctx.v2, version)
       return { effect: [ctx.v2.t('cloud.effect.order', { computer: cloudName(computer.name, computer.id), what, seen }), ...says].join('\n'), refs: [ref], version }
+    },
+    async previewMission(ctx: V2CallContext, args: Args, op: 'start_mission' | 'send_mission'): Promise<PreviewInput> {
+      const { computer, name, row, ref, title, from, says, engine } = await bound(ctx, args, op), t = ctx.v2.t
+      const effect = op === 'start_mission'
+        ? [t('cloud.effect.start_mission', { computer: name, project: row.name }), ...(Object.keys(engine).length ? [t('cloud.effect.order_engine', { engine: inLine(Object.values(engine).join(' · '), 300) })] : []), `${t('cloud.effect.order_text')}\n${quoted(neutralize(says))}`].join('\n')
+        : t('cloud.effect.send_mission', { computer: name, mission: title ? `«${inLine(title, 200)}»` : ref! })
+      return { effect, refs: ref ? [ref] : [formatRef('project', row.slug)], version: `m${shortHash([op, computer.id, row.id, ref ?? null, from ?? null, says, engine])}` }
+    },
+    /** Begins a mission on another computer, or has it go on with one. What that computer says is the answer. */
+    async mission(ctx: V2CallContext, args: Args, op: 'start_mission' | 'send_mission'): Promise<unknown> {
+      const { computer, name, row, id, title, says, engine } = await bound(ctx, args, op), t = ctx.v2.t, agreedThere = text(optionsOf(args).agreed)
+      const sent = await send(ctx, 'POST', op === 'start_mission' ? '/missions/start' : `/missions/${enc(id!)}/send-to`, { to: computer.id, projectId: row.id, ...(op === 'start_mission' ? { text: says, ...engine } : agreedThere ? { confirm: agreedThere } : {}) }, THERE_TIMEOUT_MS) as unknown as SentThere
+      if (sent.asks) throw new V2ToolError('conflict', t('cloud.error.mission_asks', { computer: name, effect: inLine(neutralize(sent.asks.effect), 1_000) }), { next: [{ ...call({ op, computer: computer.id, agreed: sent.asks.confirm }, { ref: args.ref }), why: 'Only once the person agrees to that.' }] })
+      const mission = op === 'start_mission' ? sent.mission : id
+      if (sent.order.state !== 'done' || sent.said || !mission) {
+        const why = sent.said ? inLine(neutralize(sent.said), 500) : [orderState(ctx, sent.order), orderWhy(t, sent.order)].filter(Boolean).join('. ')
+        throw new V2ToolError('conflict', `${name}: ${why}`)
+      }
+      const at = formatRef('mission', mission)
+      return result({ mission: at, on: name }, { summary: t(`cloud.done.${op}`, { computer: name, mission: title ? `«${inLine(title, 200)}»` : at }), refs: { mission: at }, untrusted: untrusted('/summary', '/data/on') })
     },
     async order(ctx: V2CallContext, args: Args): Promise<unknown> {
       const { request, computer, ref, what, version } = await asking(ctx, args)

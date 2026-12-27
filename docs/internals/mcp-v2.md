@@ -179,6 +179,7 @@ Rules:
 | `integrations(webhooks create)`, `update` with a `url` | write, external | The URL receives the app's events |
 | `system(terminals run)`, `system(updates apply)` | destructive, irreversible | Runs a command / installs an update |
 | `projects(profiles)` share, open with an own project or a folder | write, external | Its Specs leave this computer. Opening by cloning sends nothing: no confirmation |
+| `projects(profiles)` start_mission, send_mission | write, external | On which of their computers a mission is: the person says it. What that computer asks before it does it comes back as a `conflict`, with the call that carries the yes (`options.agreed`) |
 | `projects(profiles)` continue_mission | write, external | Asked only while the mission's agent is working on the other computer, or a Spec is being built in it there: otherwise it takes nothing from anybody (`PreviewInput.nothingToAsk`). Of a computer that the cloud put out it is always asked: nobody else will know that the mission goes on here. It sends what its preview named |
 | `projects(profiles)` leave, sign_out | write, risky | Can be undone |
 | `projects(profiles)` approve, confirm, recovery_create, recovery_use | write, risky, own yes | They give a computer or a phone the keys of every profile, or move the code that does |
@@ -526,7 +527,7 @@ tokens.
   on `desktop.cloud` frames. A clone goes on in the server past the call that asked for it. A repository that the app
   cannot clone (`canClone` in `util/github-url.ts`) is refused before anything runs, with what the person does instead.
 - **From the phone** (`MOBILE_CLOUD_OPS`): `list` and `sync`, for a device with every project, and `take_over` in the
-  projects the device has. `continue_mission` too, for a device with every project, like the missions themselves. The rest is decided in front of a computer.
+  projects the device has. `continue_mission` too, and through the cloud on the computer that the call names (`on`), for a device with every project, like the missions themselves. The rest is decided in front of a computer.
 
 ## Tests
 

@@ -863,7 +863,9 @@
         "../../specs/domain/spec-progress",
         "../domain/asking",
         "../domain/contract",
+        "../domain/order-state",
         "../domain/orders",
+        "../domain/phone-calls",
         "../ports",
         "./computer-documents",
         "./documents",
@@ -876,9 +878,11 @@
         "./refusal",
         "./rests",
         "./session",
-        "./store"
+        "./store",
+        "zlib"
       ],
       "runtime/phone-calls.ts": [
+        "../domain/contract",
         "../domain/orders",
         "../domain/phone-calls",
         "zlib"
@@ -1027,6 +1031,7 @@
         "./open-profile",
         "./order-ledger",
         "./orders",
+        "./phone-calls",
         "./picture-asker",
         "./pictures",
         "./pictures-ports",
