@@ -217,7 +217,7 @@ Missions (agent conversations): create, send, ask, queue, attachments, subagents
 | `queue_edit` | write | — | Requires `ref`, `options.queueId`, `message`. Edits a queued message (refused once dispatched; what the person wrote, only they). |
 | `queue_steer` | write | — | Requires `ref`, `options.queueId`. Injects a queued message into the running turn now. |
 | `queue_remove` | write | — | Requires `ref`, `options.queueId`. Drops a queued message (what the person wrote, only they). |
-| `attach` | write | — | Requires `ref`, `options.file`. Uploads a local file (options.file path, ≤ 25 MB) or inline options.base64 (≤ 5 MB, options.file names it). Send it with send(options.attachmentIds). |
+| `attach` | write | — | Requires `ref`, `options.file`. Uploads a local file (options.file path, ≤ 25 MB) or inline options.base64 (≤ 5 MB, options.file names it). To show it in your own reply write ![what it is](attachment:<attachmentId>), or [its name](attachment:<attachmentId>) when it is not a picture; a picture of this computer needs no upload: ![what it is](<its whole path>). For a message of the person: send(options.attachmentIds). |
 | `attachments` | read | — | Requires `ref`. |
 | `detach` | destructive | irreversible | Requires `ref`, `options.attachmentId`. Deletes an attachment file. Always confirmed. |
 | `subagents` | read | — | Requires `ref`. Sub-agents of the mission's Core session; options.subagentId pages its activity (options.after seq, limit). |

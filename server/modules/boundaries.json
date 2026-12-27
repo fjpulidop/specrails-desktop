@@ -2698,6 +2698,7 @@
         "./mission-tool-detail",
         "./turn-rows",
         "./turn-work-calls",
+        "./written-path",
         "./written-pictures",
         "crypto"
       ],

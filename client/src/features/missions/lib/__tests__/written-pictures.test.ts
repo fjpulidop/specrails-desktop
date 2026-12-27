@@ -31,3 +31,14 @@ describe('the pictures of a text', () => {
     expect(['docs/sign-in.png', 'C:\\shop\\a.png', 'a#2.png', ''].map(fileNameOf)).toEqual(['sign-in.png', 'a.png', 'a#2.png', ''])
   })
 })
+
+describe('a file that is attached to the conversation', () => {
+  it('is only its words where the text links to it, and its picture where the text shows it', () => {
+    const link = { type: 'element', tagName: 'a', properties: { href: 'attachment:a-1' }, children: [{ type: 'text', value: 'The report' }] }
+    const picture = { type: 'element', tagName: 'img', properties: { src: 'attachment:b-2', alt: 'The car' } }
+    const tree = { type: 'root', children: [link, picture] }
+    rehypePictures()(tree)
+    expect(tree.children).toMatchObject([{ tagName: 'span', children: [{ value: 'The report' }] }, { tagName: 'img', properties: { dataPath: 'attachment:b-2', alt: 'The car' } }])
+    expect(fileNameOf('attachment:b-2')).toBe('')
+  })
+})

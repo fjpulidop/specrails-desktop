@@ -1,5 +1,5 @@
 /** Which pictures a text shows by the path of a file (`written-pictures.ts` finds them). It runs in a browser too: nothing of Node here. */
-import { writtenPath } from './written-path'
+import { attachedId, writtenPath } from './written-path'
 
 /** No more than these of one text. */
 const MAX_PICTURES = 20
@@ -21,6 +21,13 @@ function withoutCode(text: string): string {
     return false
   })
   return lines.join('\n').replace(CODE, ' ')
+}
+
+const ATTACHED_LINK = /(?<!\\)\]\([ \t]{0,9}<?(attachment:[\w-]{1,100})>?[ \t]{0,9}\)/g
+/** The attached files that a text gives, by a link or as a picture (`[the report](attachment:<id>)`): their ids, each once. */
+export function givenFiles(text: string): string[] {
+  if (!text.includes('](')) return []
+  return [...new Set([...withoutCode(text).matchAll(ATTACHED_LINK)].map(([, address]) => attachedId(address!)!))].slice(0, MAX_PICTURES)
 }
 
 /** The paths of the pictures that a text shows, as it says them, each once. */

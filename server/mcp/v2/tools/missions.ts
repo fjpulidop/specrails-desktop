@@ -1362,7 +1362,7 @@ export const missionsTool = defineTool({
       },
     },
     attach: {
-      tier: 'write', required: ['ref', 'options.file'], doc: 'Uploads a local file (options.file path, ≤ 25 MB) or inline options.base64 (≤ 5 MB, options.file names it). Send it with send(options.attachmentIds).',
+      tier: 'write', required: ['ref', 'options.file'], doc: 'Uploads a local file (options.file path, ≤ 25 MB) or inline options.base64 (≤ 5 MB, options.file names it). To show it in your own reply write ![what it is](attachment:<attachmentId>), or [its name](attachment:<attachmentId>) when it is not a picture; a picture of this computer needs no upload: ![what it is](<its whole path>). For a message of the person: send(options.attachmentIds).',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         const file = await readUpload(ctx, args)

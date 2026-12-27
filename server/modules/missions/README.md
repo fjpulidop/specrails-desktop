@@ -244,9 +244,11 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
 - **A picture that a text shows by the path of a file** (`docs/page.png`, not an address) is copied to the attachments of its message
   as soon as its words are whole, by the same door and with the same limits as the ones that an agent makes
   (`importAgentGeneratedImage`), with what the text says of it (`writtenAs`), by which each window finds it there: those same
-  words tell it, and its row afterwards. Only the files of the mission's folders are looked at: the worktrees of the Spec that
-  it builds, else the repositories of its project ([written-pictures.ts](runtime/written-pictures.ts)). Of any other, a window
-  says the name.
+  words tell it, and its row afterwards. A path that is not whole is of the mission's folders: the worktrees of the Spec that
+  it builds, else the repositories of its project ([written-pictures.ts](runtime/written-pictures.ts)). A whole one can be of
+  anywhere in this computer, never of another of the network. Of one that is not there, a window says the name.
+- **A file that is attached to the conversation** is shown with `![what it is](attachment:<id>)`, or given with
+  `[its name](attachment:<id>)` when it is not a picture: it goes with that reply. No other turn starts because of it.
 - **What it cost** is a row of `agent_invocations` for each turn of Core, of its own id, written in the transaction that reads
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;

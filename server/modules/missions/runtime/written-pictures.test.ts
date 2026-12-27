@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { writtenPath } from './written-path'
-import { pictureFile, writtenPictures } from './written-pictures'
+import { givenFiles, pictureFile, writtenPictures } from './written-pictures'
 
 /** The same ones that the window follows, so that both find the same pictures in the same text. */
 const cases = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../client/src/features/missions/lib/__tests__/written-picture-cases.json'), 'utf8')) as {
@@ -27,6 +27,12 @@ describe('the pictures that a text shows', () => {
   })
 })
 
+describe('the attached files that a text gives', () => {
+  it('are the ones of its links and its pictures, each once, and none that is written as code', () => {
+    expect(givenFiles('[The report](attachment:a-1), ![The car](<attachment:b-2>) and [again](attachment:a-1), not `[x](attachment:c-3)` nor [y](docs/a.png)')).toEqual(['a-1', 'b-2'])
+  })
+})
+
 describe('the file that a path says', () => {
   let home: string, shop: string, web: string
   const write = (file: string): string => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, 'x'); return file }
@@ -45,11 +51,17 @@ describe('the file that a path says', () => {
     expect(pictureFile('web/docs/b.png', [shop, web])).toBe(path.join(web, 'docs', 'b.png'))
   })
 
-  it('is not one that is somewhere else, whichever way it is said', () => {
+  it('is anywhere in this computer when the path is whole, and never in another one', () => {
+    expect(pictureFile(path.join(home, 'outside.png'), [shop])).toBe(path.join(home, 'outside.png'))
+    expect(pictureFile(path.join(home, 'gone.png'), [shop])).toBeNull()
+    for (const written of ['//computer/folder/a.png', '\\\\computer\\folder\\a.png']) expect(pictureFile(written, [shop])).toBeNull()
+  })
+
+  it('is not one of somewhere else when the path is not whole', () => {
     const outside = path.join(home, 'outside.png')
     fs.symlinkSync(outside, path.join(shop, 'link.png'))
     fs.symlinkSync(home, path.join(shop, 'up'))
-    for (const written of [outside, '../outside.png', 'docs/../../outside.png', 'outside.png', 'link.png', 'up/outside.png', 'docs/gone.png', path.join(home, 'shop-2', 'a.png')]) expect(pictureFile(written, [shop, web])).toBeNull()
+    for (const written of ['../outside.png', 'docs/../../outside.png', 'outside.png', 'link.png', 'up/outside.png', 'docs/gone.png', path.join(home, 'shop-2', 'a.png')]) expect(pictureFile(written, [shop, web])).toBeNull()
     expect(pictureFile('docs/a.png', [])).toBeNull()
   })
 
