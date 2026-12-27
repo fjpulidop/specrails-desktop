@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1806 source/build files. Nearby tests are linked where names
+Includes 1809 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -33,6 +33,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [about.ts](../../client/src/companion-cloud/about.ts) · [test](../../client/src/companion-cloud/__tests__/about.test.ts)
 - [answers.ts](../../client/src/companion-cloud/answers.ts) · [test](../../client/src/companion-cloud/__tests__/answers.test.ts)
+- [calls.ts](../../client/src/companion-cloud/calls.ts) · [test](../../client/src/companion-cloud/__tests__/calls.test.ts)
 - [cloud.ts](../../client/src/companion-cloud/cloud.ts) · [test](../../client/src/companion-cloud/__tests__/cloud.test.ts)
 - [copy.ts](../../client/src/companion-cloud/copy.ts)
 - [door.ts](../../client/src/companion-cloud/door.ts) · [test](../../client/src/companion-cloud/__tests__/door.test.ts)
@@ -1786,6 +1787,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [notice-texts.ts](../../server/modules/cloud-profiles/domain/notice-texts.ts) · [test](../../server/modules/cloud-profiles/domain/notice-texts.test.ts)
 - [order-state.ts](../../server/modules/cloud-profiles/domain/order-state.ts) · [test](../../server/modules/cloud-profiles/domain/order-state.test.ts)
 - [orders.ts](../../server/modules/cloud-profiles/domain/orders.ts) · [test](../../server/modules/cloud-profiles/domain/orders.test.ts)
+- [phone-calls.ts](../../server/modules/cloud-profiles/domain/phone-calls.ts) · [test](../../server/modules/cloud-profiles/domain/phone-calls.test.ts)
 - [pictures.ts](../../server/modules/cloud-profiles/domain/pictures.ts) · [test](../../server/modules/cloud-profiles/domain/pictures.test.ts)
 - [shapes.ts](../../server/modules/cloud-profiles/domain/shapes.ts) · [test](../../server/modules/cloud-profiles/domain/shapes.test.ts)
 
@@ -1814,6 +1816,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [order-runner.ts](../../server/modules/cloud-profiles/runtime/order-runner.ts) · [test](../../server/modules/cloud-profiles/runtime/order-runner.test.ts)
 - [order-sender.ts](../../server/modules/cloud-profiles/runtime/order-sender.ts) · [test](../../server/modules/cloud-profiles/runtime/order-sender.test.ts)
 - [orders.ts](../../server/modules/cloud-profiles/runtime/orders.ts) · [test](../../server/modules/cloud-profiles/runtime/orders.test.ts)
+- [phone-calls.ts](../../server/modules/cloud-profiles/runtime/phone-calls.ts) · [test](../../server/modules/cloud-profiles/runtime/phone-calls.test.ts)
 - [picture-asker.ts](../../server/modules/cloud-profiles/runtime/picture-asker.ts) · [test](../../server/modules/cloud-profiles/runtime/picture-asker.test.ts)
 - [pictures-ports.ts](../../server/modules/cloud-profiles/runtime/pictures-ports.ts)
 - [pictures.ts](../../server/modules/cloud-profiles/runtime/pictures.ts) · [test](../../server/modules/cloud-profiles/runtime/pictures.test.ts)

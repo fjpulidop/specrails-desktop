@@ -1124,7 +1124,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
   let whoHasEach: Promise<unknown> = registry.whenWarm()
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     const inStep = registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))

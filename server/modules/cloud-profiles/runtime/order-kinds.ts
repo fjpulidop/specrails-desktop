@@ -10,7 +10,7 @@ import { refused } from './order-runner'
 export interface OrderCall { method: 'POST' | 'PATCH'; route: string; body: object }
 /** `id`: the order's own, by which the app knows a message that it already has. */
 interface About { id: string; projectId: string; /** Being built here now. */ isBuilding: boolean; /** The card that is answered. */ card?: MissionAsk; /** The pictures that came with the message, as attachments here. */ attached?: string[] }
-type Doing = Exclude<OrderKind, 'check'>
+type Doing = Exclude<OrderKind, 'check' | 'call'>
 
 const keyOf = (item: string): string => encodeURIComponent(item.slice(item.indexOf('/') + 1))
 const spec = ({ projectId }: About, item: string): string => `/projects/${encodeURIComponent(projectId)}/tickets/${keyOf(item)}`

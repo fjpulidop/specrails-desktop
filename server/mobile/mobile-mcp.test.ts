@@ -6,7 +6,7 @@ import { initDesktopDb } from '../desktop-db'
 import type { DbInstance } from '../db'
 import { createDevice, hashToken, setAllowedProjects, _resetAclColumnCacheForTests } from './mobile-devices'
 import { createMobileRouter } from './mobile-router'
-import { MOBILE_MCP_ACTIONS, relativeCodePath, type MobileMcpCall } from './mobile-mcp'
+import { MOBILE_MCP_ACTIONS, answerPhoneFromAfar, relativeCodePath, type MobileMcpCall } from './mobile-mcp'
 import { v2Catalog } from '../mcp/v2'
 
 describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
@@ -58,6 +58,22 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
 
   it('answers 503 before the MCP manager is up', async () => {
     expect((await request(build(null)).post('/v1/mcp/specrails_specs').set('Authorization', 'Bearer tok').send({ action: 'list' })).status).toBe(503)
+  })
+
+  it('from afar it is as one that is connected directly, but only in the project that it is there for', async () => {
+    db.prepare("INSERT INTO projects (id, slug, name, path, db_path) VALUES ('p1', 'shop', 'Shop', '/tmp/shop', '/tmp/shop.db'), ('p2', 'blog', 'Blog', '/tmp/blog', '/tmp/blog.db')").run()
+    db.prepare("INSERT INTO agent_conversations (id, title, provider, pinned_project_id) VALUES ('c-shop', 't', 'claude', 'p1'), ('c-blog', 't', 'claude', 'p2')").run()
+    const does = (tool: string, body: Record<string, unknown>) => answerPhoneFromAfar({ db, call: () => fake }, 'phone-1', 'p1', tool, body)
+    expect(await does('specrails_specs', { action: 'record', project: 'p1', ref: '3', options: { op: 'agree', then: 'live' }, lang: 'es' })).toMatchObject({ status: 200, json: { ok: true } })
+    expect((await does('specrails_missions', { action: 'send', ref: 'mission:c-shop', message: 'Hi' })).status).toBe(200)
+    expect((await does('specrails_providers', { action: 'models', provider: 'claude' })).status).toBe(200)
+    expect(calls.map(({ deviceId: id }) => id)).toEqual(['cloud:phone-1', 'cloud:phone-1', 'cloud:phone-1'])
+    const refused = { status: 403, json: { error: 'project_not_allowed' } }
+    expect(await does('specrails_specs', { action: 'record', project: 'p2', ref: '3' })).toMatchObject(refused)
+    expect(await does('specrails_missions', { action: 'send', ref: 'mission:c-blog', message: 'Hi' })).toMatchObject(refused)
+    expect(await does('specrails_specs', { action: 'list' })).toMatchObject(refused)
+    expect((await does('specrails_specs', { action: 'purge', project: 'p1', ref: '3' })).status).toBe(403)
+    expect(calls).toHaveLength(3)
   })
 
   it('a device limited to some projects reaches only calls inside them', async () => {

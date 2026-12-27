@@ -48,6 +48,7 @@ On by default, and it asks nothing of the network until the person signs in: see
 | Attending to what comes, step by step | [runtime/order-runner.ts](runtime/order-runner.ts) |
 | What goes, its number, its answer and taking it back | [runtime/order-sender.ts](runtime/order-sender.ts) |
 | Which routes of the app each one is | [runtime/order-kinds.ts](runtime/order-kinds.ts) |
+| What a phone does here through the cloud, as if it were connected directly | [domain/phone-calls.ts](domain/phone-calls.ts) (pure, it runs in the phone's page too), [runtime/phone-calls.ts](runtime/phone-calls.ts); its door, `answerPhoneFromAfar` in [mobile-mcp.ts](../../mobile/mobile-mcp.ts); the phone's side, [calls.ts](../../../client/src/companion-cloud/calls.ts) |
 | What of a Spec or a mission can be answered from elsewhere | [runtime/order-asks.ts](runtime/order-asks.ts) |
 | What was asked, and whom this computer accepts | [runtime/order-ledger.ts](runtime/order-ledger.ts) (`cloud_orders`, `cloud_order_senders`) |
 | When the mailbox is looked at, and all of the above together | [runtime/orders.ts](runtime/orders.ts); what the app does for it, [cloud-profiles-orders.ts](../../cloud-profiles-orders.ts) |
@@ -419,6 +420,13 @@ another one, or a phone, until its person says so on it.**
   caller is an order (`callerOf`), so whatever is only for the person in front of the screen is refused.
   Each side writes that hash by itself, so what a Spec says of itself (`definitionOf`) is part of what they agree on: a page of the phone stays open
   for days, and one from before a field was added launches with the text that it knows (`toldBefore`). Whoever adds another field takes care of the pages of then.
+- **What a phone does is one order more (`call`)**: it carries the same MCP call that a phone connected directly makes to `POST /v1/mcp/:tool`,
+  only those in `CARRIED`, through the same door (its actions, the project of the order and no other, confirmations and tiers), and the reply brings back
+  what that call answered, with how the Spec stands after it, compressed (64 KiB; what does not fit goes without its data and says so). The person is waiting on the phone,
+  so it lives 75 s and is taken back if nobody took it, it is not told nor listed, it has a count of its own (110 an hour), and it does not wait its turn behind a
+  long order. Everything that it changed is in the cloud before the phone hears of it. A computer says that it does them (`calls: true` in its
+  document); with none that does, the phone only reads and sends the orders of the list. What a computer has is then told as being there and not as only read,
+  and while the person looks at it the page asks that computer how it stands (once every 45 s at most, when the copy moved), which knows what the copy does not carry. Whom it accepts, the letters, the ledger and "once at most" are those of every order.
 - **The thirteen steps** are written at the top of [order-runner.ts](runtime/order-runner.ts), and their order matters: nothing is
   looked at before it opened with a compared key, nothing is asked of the server before everything here agrees, and it is written down that it
   begins before anything is done. Specrails closed in the middle never does it twice: what had begun and not finished is `unknown`, unless

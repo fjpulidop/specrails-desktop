@@ -2,7 +2,8 @@
  * What the app asks (`POST /v1/mcp/:tool`, `GET /v1/capabilities`), answered as a paired Desktop answers a phone: by the
  * server's own tools, over what the desk knows.
  *
- * Only what is in `READS` reaches a tool: anything else is refused, and what the person decides goes in an order (`orders.ts`). What
+ * Only what is in `READS` reaches a tool here. What the person does goes to one of their computers, which answers it (`calls.ts`), or in an order
+ * of the list when that computer has an earlier Specrails (`orders.ts`); anything else is refused. What
  * a tool asked for and nobody here knows makes the whole answer `not_available`, unless it is a part that can be left out
  * (`APART`), which is then said.
  */
@@ -16,8 +17,10 @@ import { overviewTool } from '../../../server/mcp/v2/tools/overview'
 import { projectsTool } from '../../../server/mcp/v2/tools/projects'
 import { specsTool } from '../../../server/mcp/v2/tools/specs'
 import type { OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
+import { CARRIED, isCarried } from '../../../server/modules/cloud-profiles/domain/phone-calls'
 import { forPhone } from '../../../server/mobile/mobile-redact'
 import { toolsInThePage } from '../server-in-page/tools'
+import type { Calls } from './calls'
 import type { Desk } from './desk/desk'
 
 const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool]
@@ -45,6 +48,9 @@ const APART: ReadonlyArray<[path: RegExp, what: string]> = [
 ]
 /** Some of what waits for the person never leaves the computer where it happens. */
 const ONLY_THERE: Readonly<Record<string, string>> = Object.fromEntries(['specrails_inbox list', 'specrails_overview app'].map(call => [call, 'the missions, limits and links that wait on one of them']))
+
+/** With a computer that does what is asked from here. */
+const WITH_HANDS: Readonly<Record<string, readonly string[]>> = Object.fromEntries([...new Set([...Object.keys(READS), ...Object.keys(CARRIED)])].map(tool => [tool, [...new Set([...READS[tool] ?? [], ...CARRIED[tool] ?? []])]]))
 
 export interface Reply { status: number; json: unknown }
 type Args = Record<string, unknown>
@@ -93,8 +99,10 @@ export interface AnswersDeps {
   missing?: () => string[]
   /** What a computer can be asked for. None: the server does not carry orders. */
   orders?: () => readonly OrderKind[]
+  /** What a computer does for this phone. Without it, nothing can be done from here but by an order. */
+  calls?: Pick<Calls, 'works' | 'acts' | 'make' | 'standing'>
 }
-export function createAnswers({ desk, language, missing = () => [], orders = () => [] }: AnswersDeps) {
+export function createAnswers({ desk, language, missing = () => [], orders = () => [], calls }: AnswersDeps) {
   const { call, catalog } = toolsInThePage({ tools: TOOLS, phone: 'cloud', projects: () => desk.projects.all().map(({ row }) => row) })
 
   /** Both have to say that it only reads: the list above, and the tool itself. */
@@ -118,15 +126,35 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
     return { status: 200, json: forPhone({ ...known, warnings: warnings.length ? warnings : undefined }) }
   }
 
+  /** What another computer has is not only to be read when that one does what is asked from here. */
+  function withHands(args: Args, reply: Reply): Reply {
+    const project = desk.projects.get(String(args.project)) ?? desk.projects.all().find(({ row }) => row.slug === args.project), op = operationOf(args), json = reply.json as Args
+    if (!calls || !project || json.ok !== true) return reply
+    const t = translator(args.lang as Lang)
+    /** Its words stop saying that it is only read, and say where it is. */
+    const marks = (state: unknown, item: string, chain?: string): void => {
+      const hold = isObject(state) ? state.hold : undefined
+      if (!isObject(hold) || hold.kind !== 'elsewhere') return
+      const computer = calls.acts(project, item)
+      if (computer) Object.assign(hold, { acts: true, reason: chain ? t('core.hold.elsewhere.acts_chain', { computer, chain }) : t('core.hold.elsewhere.acts', { computer }) })
+    }
+    if (op === 'state') { const id = Number(/(\d+)$/.exec(String(args.ref))?.[1]); return { ...reply, json: calls.standing(project.row.id, id) ?? (marks(json.state, `spec/${id}`), json) } }
+    if (!isObject(json.data)) return reply
+    for (const row of [...rowsOf(json.data.records), ...rowsOf(json.data.rails)]) marks(row, `spec/${String(row.id)}`)
+    if (op === 'chains') for (const chain of rowsOf(json.data.chains)) marks(chain.state, `chain/${String(chain.id)}`, String(chain.id))
+    return reply
+  }
+
   return {
     /** Only what works here. */
     capabilities: () => ({
       protocolVersion: 5,
-      features: { source: 'cloud', missions: true, missionControl: false, missionQueue: false, missionProcesses: false, repositories: true, codeExplorer: false, missionImages: true, mcp: READS, ...(orders().length ? { orders: orders() } : {}) },
+      features: { source: 'cloud', missions: true, missionControl: false, missionQueue: false, missionProcesses: false, repositories: true, codeExplorer: false, missionImages: true, ...(calls?.works() ? { calls: true, mcp: WITH_HANDS } : { mcp: READS }), ...(orders().length ? { orders: orders() } : {}) },
     }),
     async call(tool: string, body: Args): Promise<Reply> {
       const action = typeof body.action === 'string' ? body.action : '', args = { ...body, lang: isLang(body.lang) ? body.lang : language() }
-      return isRead(tool, action, args) ? read(tool, action, args) : notAvailable(`${tool}(${action})`)
+      if (isRead(tool, action, args)) { const reply = await read(tool, action, args); return action === 'record' ? withHands(args, reply) : reply }
+      return calls?.works() && isCarried(tool, action) ? calls.make(tool, args) : notAvailable(`${tool}(${action})`)
     },
   }
 }

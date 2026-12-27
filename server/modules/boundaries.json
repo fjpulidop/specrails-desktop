@@ -672,6 +672,7 @@
         "./pictures",
         "zod"
       ],
+      "domain/phone-calls.ts": [],
       "domain/pictures.ts": [
         "./encryption",
         "zod"
@@ -871,10 +872,16 @@
         "./order-ledger",
         "./order-runner",
         "./order-sender",
+        "./phone-calls",
         "./refusal",
         "./rests",
         "./session",
         "./store"
+      ],
+      "runtime/phone-calls.ts": [
+        "../domain/orders",
+        "../domain/phone-calls",
+        "zlib"
       ],
       "runtime/picture-asker.ts": [
         "../domain/encryption",

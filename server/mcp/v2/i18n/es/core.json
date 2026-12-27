@@ -138,6 +138,8 @@
   "choice.chain.discard": "Sus Specs abiertas se descartan y la cadena desaparece; el trabajo queda en su rama.",
   "hold.elsewhere": "La tiene {{computer}}, otro ordenador: aquí solo se puede leer.{{seen}}",
   "hold.elsewhere.chain": "{{computer}}, otro ordenador, tiene toda la cadena {{chain}}: aquí solo se puede leer.{{seen}}",
+  "hold.elsewhere.acts": "Está en {{computer}}.",
+  "hold.elsewhere.acts_chain": "Toda la cadena {{chain}} está en {{computer}}.",
   "hold.elsewhere.left": "La tenía {{computer}}, que ya no está en la cuenta: solo se puede leer hasta que se siga en otro ordenador.",
   "hold.elsewhere.left_chain": "{{computer}}, que ya no está en la cuenta, tenía toda la cadena {{chain}}: solo se puede leer hasta que se siga en otro ordenador.",
   "hold.elsewhere.left_nameless": "El ordenador que la tenía ya no está en la cuenta: solo se puede leer hasta que se siga en otro ordenador.",

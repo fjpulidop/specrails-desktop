@@ -195,7 +195,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       return { tools, variables: needs?.variables ?? [], repositories: needs?.repositories ?? [], ...(unchecked ? { unchecked } : {}) }
     },
     note, changed: announce, soon: () => atOnce(),
-    takePictures: (mission, from, sent) => pictures.take(mission, from, sent),
+    takePictures: (mission, from, sent) => pictures.take(mission, from, sent), takePicture: (from, id) => pictures.takeOne(from, id),
   })
   const pictures = createPictures({ api: deps.api, session, store, files: deps.pictures, read: asItIs, mission: id => deps.missions.find(id), now: at, hurry: () => { if (!current) schedule() } })
   const picturesElsewhere = createPictureAsker({

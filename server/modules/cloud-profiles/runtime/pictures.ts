@@ -79,6 +79,14 @@ export function createPictures({ api, session, store, files, read, mission, now,
     }
   }
 
+  async function open(from: Peer, id: string): Promise<Uint8Array> {
+    const own = session.self()
+    if (!own) throw new Error('This computer is not in the account.')
+    const body = await api.picture(id)
+    if (body === null) throw new Error('A picture did not arrive.')
+    return openPicture(Buffer.from(body, 'base64'), own, from, { accountId: own.accountId, pictureId: id, what: 'sent' })
+  }
+
   return {
     /** Nobody waits for it: making them smaller takes a moment. `heard`: the mark that the mailbox has now. */
     attend(heard: string | null | undefined): void {
@@ -94,20 +102,17 @@ export function createPictures({ api, session, store, files, read, mission, now,
     },
     /** The ones that came with a message, kept as its attachments. Throws when one is not there any more, or is not a picture: then the message is not sent. */
     async take(to: string, from: Peer, sent: ReadonlyArray<{ id: string; name: string }>): Promise<string[]> {
-      const own = session.self()
-      if (!own) throw new Error('This computer is not in the account.')
+      if (!session.self()) throw new Error('This computer is not in the account.')
       const contents: Array<{ name: string; content: Uint8Array }> = []
-      for (const { id, name } of sent) {
-        const body = await api.picture(id)
-        if (body === null) throw new Error('A picture did not arrive.')
-        contents.push({ name, content: await openPicture(Buffer.from(body, 'base64'), own, from, { accountId: own.accountId, pictureId: id, what: 'sent' }) })
-      }
+      for (const { id, name } of sent) contents.push({ name, content: await open(from, id) })
       const kept: string[] = []
       for (const one of contents) kept.push(await files.keep(to, one))
       // One that cannot be said to have been taken goes by itself.
       for (const { id } of sent) void api.dropPicture(id).catch(() => undefined)
       return kept
     },
+    /** One that came with a call. */
+    async takeOne(from: Peer, id: string): Promise<Uint8Array> { const content = await open(from, id); void api.dropPicture(id).catch(() => undefined); return content },
     forget(): void { mail = undefined; askedAt = -Infinity; asked.clear() },
     idle: async (): Promise<void> => { await working },
     stop(): void { stopped = true },

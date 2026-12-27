@@ -3,6 +3,7 @@
  * each route calls the same functions as Desktop's (`server/project-router-*.ts`, `modules/…/http.ts`), over the files of
  * `files.ts`. Anything else is unknown, and says so with an error: whoever asked must not take it for something empty.
  */
+import { isUntouched } from '../../../../server/modules/specs/domain/intent-card'
 import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { DEFAULT_SPEC_RULES, NOT_KNOWN_FROM_AFAR, SpecRecordError, gapsFromAfar } from '../../../../server/modules/specs/domain/spec-record'
 import { readProjectSpecRuleOverrides, readProjectSpecRules, listSpecRecords } from '../../../../server/modules/specs/runtime/spec-record-store'
@@ -59,7 +60,7 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     return {
       record, summary: summaryOf(env, record), rules: read.rules, gaps, supervisor: railLog(env, id), ...(usage ? { usage } : {}),
       ...(onRail(record) ? { standing: told.there !== undefined ? railStandingThere(record, rail, told) : railStanding(record, rail, usage, false) } : {}),
-      delivering: !!told.there?.delivering, ...(record.state === 'intent' ? { unread: intentUnread(record) } : {}), ...(isBuilt ? { notKnown: NOT_KNOWN_FROM_AFAR } : {}), ...repositoriesToShow(project),
+      delivering: !!told.there?.delivering, ...(record.state === 'intent' ? { unread: intentUnread(record) } : {}), ...(record.state === 'saved' && record.agreed && isUntouched(record) ? { undoable: true } : {}), ...(isBuilt ? { notKnown: NOT_KNOWN_FROM_AFAR } : {}), ...repositoriesToShow(project),
     }
   }
   function trashOf({ store }: DeskProject): unknown {

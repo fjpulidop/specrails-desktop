@@ -4,7 +4,7 @@
  *
  * It keeps the keys and opens the records. The app gets words and answers, and never a key, a token or a sealed record.
  *
- * It changes nothing by itself. What the person decides leaves as an order, sealed to the one computer that does it (`orders.ts`). And the
+ * It changes nothing by itself. What the person does leaves sealed to the one computer that does it (`calls.ts`, `orders.ts`). And the
  * computers may tell this phone something while the page is closed, if the person wants it (`notices.ts`).
  */
 import { SUPPORTED_LANGS } from '../../../server/mcp/v2/core/lang'
@@ -13,6 +13,7 @@ import { ORDER_KINDS } from '../../../server/modules/cloud-profiles/domain/order
 import { CloudRefusal, CloudUnreachable, isToWait } from '../../../server/modules/cloud-profiles/ports'
 import { createAbout } from './about'
 import { createAnswers, notAvailable, type Reply } from './answers'
+import { createCalls } from './calls'
 import { createCloud, type Credentials, type ListedProfile } from './cloud'
 import { createCopy, type ProfileCopy, type Reading } from './copy'
 import { bindDesk, createDesk } from './desk/desk'
@@ -105,11 +106,11 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   const keep = await openKeep(factory, () => { isReplaced = true; void publish() })
   const cloud = createCloud({ server, now, ...(fetch ? { fetch } : {}) }), session = createSession({ keep, cloud, redirectUri: options.redirectUri, device: options.device, entering: async () => notices?.undo(), now })
   const desk = createDesk({ now }), profiles = new Map<string, OneProfile>()
-  const answers = createAnswers({ desk, language: () => language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS })
+  const answers = createAnswers({ desk, language: () => language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS, calls: { works: () => calls.works(), acts: (project, item) => calls.acts(project, item), make: (tool, args) => calls.make(tool, args), standing: (project, id) => calls.standing(project, id) } })
   /** The server has said which profiles there are. Until then none is known, which is not the same as none. */
   let listed = false, syncedAt: string | null = null, offline = false, isNewer = false, closed = false
   /** What the app knows of the projects and the computers, to tell it when it is something else. */
-  let told = { ids: new Set<string>(), projects: '[]', computers: '[]' }
+  let told = { ids: new Set<string>(), projects: '[]', computers: '[]', hands: false }
   /** Who this phone was when all of this was read. In another tab it may have left, and entered as somebody else. */
   let owner: string | undefined
   const isOwner = (): boolean => session.identity()?.device === owner
@@ -119,6 +120,14 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     sendPictures: pictures.send,
     keep, cloud, session, about: createAbout({ desk, session }), now, isReady: () => reading() === 'ready', isOffline: () => offline,
     tell: order => tell('onFrame', JSON.stringify({ type: 'cloud.order', order })), look: () => void looks.look(), soon: () => looks.plan(),
+  })
+
+  /** Whoever waits for what there is now to have been read. */
+  let readers: Array<() => void> = []
+  const calls = createCalls({
+    desk, session, orders, now, fresh: () => new Promise(resolve => { readers.push(resolve) }),
+    changed: project => tell('onFrame', JSON.stringify({ type: 'spec_record_updated', projectId: project.row.id })),
+    sendFile: async (to, file) => (await pictures.send(to, [file]))[0]!.id,
   })
 
   const notices = options.worker ? createNotices({
@@ -175,18 +184,20 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   function show(changed: Set<string>): void {
     const computers = session.known(), projectsOf = new Set([...changed].flatMap(name => parseDocumentName(name)?.cloudProjectId ?? []))
     desk.put([...profiles].filter(([, profile]) => isReady(profile)).map(([id, { name, copy }]) => ({ profile: { id, name }, copy })), projectsOf, session.identity()?.account.name ?? '', computers)
-    const projects = desk.projects.all(), next = { ids: new Set(projects.map(({ row }) => row.id)), projects: JSON.stringify(projects.map(({ row, profile }) => [row.id, row.name, profile])), computers: JSON.stringify(computers.map(({ id, name, compared }) => [id, name, compared, desk.computers.isGone(id), desk.computers.saysOf(id)])) }
+    const projects = desk.projects.all(), next = { ids: new Set(projects.map(({ row }) => row.id)), projects: JSON.stringify(projects.map(({ row, profile }) => [row.id, row.name, profile])), computers: JSON.stringify(computers.map(({ id, name, compared }) => [id, name, compared, desk.computers.isGone(id), desk.computers.saysOf(id)])), hands: calls.works() }
     // Of one that was not there nothing is open: that there is one more says it all.
     const frames = framesOf(changed, next.computers === told.computers ? [] : next.ids).filter(({ projectId }) => projectId === undefined || told.ids.has(projectId as string))
     if (next.projects !== told.projects && !frames.some(({ type }) => type === 'hub.projects')) frames.unshift({ type: 'hub.projects' })
+    // What can be done from here may be more now, or less.
+    if (next.hands !== told.hands) frames.push({ type: 'cloud.capabilities' })
     told = next
     if (reading() === 'ready') for (const frame of frames) tell('onFrame', JSON.stringify(frame))
   }
   function forgetAll(): void {
     profiles.clear(); listed = false; isNewer = false; offline = false; syncedAt = null
-    orders.forget(); pictures.forget(); news.forget()
+    orders.forget(); calls.forget(); pictures.forget(); news.forget()
     desk.put([], new Set(), '', [])
-    told = { ids: new Set(), projects: '[]', computers: '[]' }
+    told = { ids: new Set(), projects: '[]', computers: '[]', hands: false }
   }
   /** Nothing of this account stays in the browser. It is said once it is so. What it answers ends once no computer can tell this phone anything: nobody has to wait for that. */
   async function leave(why?: SignInError): Promise<{ undone: Promise<unknown> }> {
@@ -321,6 +332,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
       const isRenewed = await renew()
       // Together with what is new: once it has looked, the app takes what there is for all that came while nobody saw the page.
       if (isUpToDate && isOwner() && !cloud.isLeft()) { syncedAt = new Date(now()).toISOString(); offline = false }
+      for (const done of readers.splice(0)) done()
       if (!closed) await publish().catch(error => console.error('[cloud]', error))
       const there = isUpToDate && isRenewed ? await onScreen : undefined
       // From here on the app says all that was on the screen of the phone when it began. What came while the page was hidden is for the look that begins now.

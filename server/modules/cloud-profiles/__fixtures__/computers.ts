@@ -141,6 +141,9 @@ export interface TestHost {
   /** Why nothing can begin here. */
   wrong: Awaited<ReturnType<OrderHost['preflight']>>
   preflights: Array<{ projectId: string; item: Buildable; engine?: object }>
+  /** What phones did here from afar. */
+  phoned: Array<{ device: string; projectId: string; tool: string; args: Record<string, unknown> }>
+  onPhone?: (tool: string, args: Record<string, unknown>) => unknown
   toAccept: Array<{ hash: string; line: string }>
   accepted: string[]
   /** The missions that build a Spec alone. */
@@ -247,6 +250,8 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
       orders: {
         version: () => self.host.version,
         async call(from, method, route, body) { self.host.calls.push({ from, route: `${method} ${route}`, body }); const { status, body: said = null } = await self.host.answer?.(route, body) ?? { status: 200 }; return { status, body: said } },
+        phone: async (device, projectId, tool, args) => { self.host.phoned.push({ device, projectId, tool, args }); return { status: 200, json: await self.host.onPhone?.(tool, args) ?? { v: 2, ok: true } } },
+        slug: projectId => `${name.toLowerCase()}-${projectId}`,
         deliveryOf: () => self.host.delivery,
         preflight: async (projectId, item, engine) => { self.host.preflights.push({ projectId, item, ...(engine ? { engine } : {}) }); return self.host.wrong },
         toAccept: () => self.host.toAccept,
@@ -299,7 +304,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, pictureOf: null, seenPictures: memoryPictures(), pushed: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], toAccept: [], accepted: [], rails: [], messages: [] },
+    name, db, identity, projects, pictureOf: null, seenPictures: memoryPictures(), pushed: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], phoned: [], toAccept: [], accepted: [], rails: [], messages: [] },
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },
