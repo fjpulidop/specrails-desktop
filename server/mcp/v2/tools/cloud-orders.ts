@@ -104,7 +104,7 @@ export function cloudOrders(tools: CloudTools) {
   /** Everything a call asks for, checked against what is known here, with what the person has to be told before they agree. */
   async function asking(ctx: V2CallContext, args: Args): Promise<Asking> {
     const t = ctx.v2.t, options = optionsOf(args), kind = options.kind as OrderKind
-    if (!ORDER_KINDS.includes(kind)) throw new V2ToolError('invalid_input', t('cloud.error.order_kind', { kinds: ORDER_KINDS.join(', ') }))
+    if (!(ORDER_KINDS as readonly OrderKind[]).includes(kind)) throw new V2ToolError('invalid_input', t('cloud.error.order_kind', { kinds: ORDER_KINDS.join(', ') }))
     const cloud = await signedIn(ctx)
     if (!cloud.orders.ready) throw no(ctx, 'not_yet')
     const { row, ref, item, title, there, read } = await about(ctx, args, cloud, kind), shared = cloud.projects.find(one => one.projectId === row.id)

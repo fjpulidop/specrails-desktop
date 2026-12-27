@@ -11,8 +11,10 @@
  *  7 they are not too many
  *
  * One that had begun and not finished when Specrails closed is never carried out again: nobody knows how far it got.
+ *
+ * A `call` of a phone waits behind nothing, as the ones of a phone that is connected directly: what it says of what it saw is looked at by whoever answers it.
  */
-import { ORDER_LIMITS, isLaunch, isRead, isUrgent, readOrder, writeReply, type Order, type OrderKind, type OrderRefusalCode, type OrderReply } from '../domain/orders'
+import { ORDER_LIMITS, isLaunch, isQuiet, isUrgent, readOrder, writeReply, type Order, type OrderKind, type OrderRefusalCode, type OrderReply } from '../domain/orders'
 import { ORDER_BYTES, openOrder, sealReply } from '../domain/encryption'
 import { CloudRefusal, type CloudApi, type DeviceKeys } from '../ports'
 import type { OrderLedger, OrderRow } from './order-ledger'
@@ -77,7 +79,8 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     if (order.at > at + ORDER_LIMITS.aheadMs) return refused('clock')
     if (order.expiresAt <= at) return refused('expired')
     const last = ledger.lastTaken(sender.id, order.project, order.item)
-    if (order.seq <= last) return { ...refused('out_of_order'), seq: last }
+    // What a phone does goes one after another as the person does it, and each answer is waited for: two at once are of two different screens.
+    if (order.kind !== 'call' && order.seq <= last) return { ...refused('out_of_order'), seq: last }
     const since = ledger.acceptedSince(sender.id)
     // It may have waited a while since it was opened: whoever was removed meanwhile asks for nothing.
     if (since === null || order.at < since || !keys.compared(sender.id)) return refused('not_accepted')
@@ -85,9 +88,9 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
   }
   /** What stops something has a measure of its own: however much was asked before, the person can always stop it. */
   function areTooMany(id: string, kind: OrderKind, peer: string, at: number): boolean {
-    const isStop = isUrgent(kind), came = ledger.cameBeside(id, peer, at - (isStop ? MINUTE_MS : HOUR_MS)).filter(other => (other.kind !== null && isUrgent(other.kind)) === isStop)
+    const isStop = isUrgent(kind), sort = (of: OrderKind | null): string => of === 'call' ? 'call' : of !== null && isUrgent(of) ? 'stop' : 'other', came = ledger.cameBeside(id, peer, at - (isStop ? MINUTE_MS : HOUR_MS)).filter(other => sort(other.kind) === sort(kind))
     const total = (of: 'all' | 'taken', some = came): number => some.reduce((sum, other) => sum + other[of], 0)
-    return total('all') >= (isStop ? ORDER_LIMITS.stopsPerMinute : ORDER_LIMITS.perHour) || (isLaunch(kind) && total('taken', came.filter(other => other.kind !== null && isLaunch(other.kind))) >= ORDER_LIMITS.launchesPerHour)
+    return total('all') >= (isStop ? ORDER_LIMITS.stopsPerMinute : kind === 'call' ? ORDER_LIMITS.callsPerHour : ORDER_LIMITS.perHour) || (isLaunch(kind) && total('taken', came.filter(other => other.kind !== null && isLaunch(other.kind))) >= ORDER_LIMITS.launchesPerHour)
   }
   const isWrong = (looked: Looked): looked is Extract<Looked, { why: string }> => 'why' in looked
 
@@ -154,7 +157,7 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     const { projectId, title } = looked
     ledger.change('in', id, { state: 'running', taken: true }, now())
     asked.delete(id)
-    const told = isRead(order.kind) ? undefined : say(id, { v: 1, state: 'running' }, false)
+    const told = isQuiet(order.kind) ? undefined : say(id, { v: 1, state: 'running' }, false)
     let reply: OrderReply
     try { deps.begins(order, projectId, title, sender); reply = await deps.run(order, id, projectId, sender) } catch (error) { reply = { v: 1, state: 'failed', code: 'failed', detail: messageOf(error) } }
     await told
@@ -181,7 +184,7 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     }
     // It was carried out, or refused, and its answer was lost: the same one goes again.
     if (known && known.state !== 'waiting') { if (known.reply && known.state !== 'running') attendTo(id, say(id, known.reply, true)); return }
-    const order = readOrder(content), lane = order ? `${order.project}/${order.item}${isUrgent(order.kind) ? ' stop' : ''}` : id
+    const order = readOrder(content), lane = !order || order.kind === 'call' ? id : `${order.project}/${order.item}${isUrgent(order.kind) ? ' stop' : ''}`
     const work = async (): Promise<void> => {
       try { if (!isOver(own.id)) await (order ? carryOut(came, order, sender, own.id) : refuse(id, sender, null, refused('bad_order'))) }
       catch (error) { if (!stopped) console.error('[cloud-profiles] an order could not be attended to:', error) }

@@ -225,7 +225,7 @@ saved with the old `job.*` names are read as their `spec.*` equivalents.
 
 The gateway is a separate HTTPS listener. A paired device reaches only the
 `/v1` allow-list (`MOBILE_ALLOWLIST` in `server/mobile/mobile-router.ts`):
-`POST /v1/mcp/:tool` (MCP v2 in process, each action checked against its tier),
+`POST /v1/mcp/:tool` (MCP v2 in process, each action checked against its tier; a phone that reads the cloud makes the same calls in an order, see the [cloud-profiles module](../../server/modules/cloud-profiles/README.md)),
 `GET /v1/capabilities` and `GET /v1/projects/:pid/missions/:cid/attachments/:aid`.
 Anything else answers `404`.
 

@@ -8,7 +8,7 @@
  * signing out in one tab, another one that was still reading writes nothing.
  */
 import type { OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
-import { isRead, type OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
+import { isQuiet, type OrderKind } from '../../../server/modules/cloud-profiles/domain/orders'
 import type { Past } from '../../../server/modules/cloud-profiles/ports'
 
 const NAME = 'specrails-cloud', VERSION = 3
@@ -282,7 +282,7 @@ export async function openKeep(factory: IDBFactory = indexedDB, onNewer: () => v
       await asked(store('orders').add(order))
       const all = (await asked(store('orders').getAll() as IDBRequest<KeptOrder[]>)).sort(newestFirst)
       // What only looks is not to push out what was asked.
-      for (const looks of [true, false]) for (const old of all.filter(({ kind }) => isRead(kind) === looks).slice(ORDERS_KEPT)) if (isOver(old)) await asked(store('orders').delete(old.id))
+      for (const looks of [true, false]) for (const old of all.filter(({ kind }) => isQuiet(kind) === looks).slice(ORDERS_KEPT)) if (isOver(old)) await asked(store('orders').delete(old.id))
       return true
     }),
     /** `change` is given the order as it is then, whatever another tab did with it, and answers how it is now; null: the same. Undefined: there is none. */

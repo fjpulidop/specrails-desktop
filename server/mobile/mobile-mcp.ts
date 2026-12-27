@@ -212,7 +212,7 @@ function projectsOfCall(db: DbInstance, args: Record<string, unknown>): Set<stri
 
 export type MobileMcpCall = (deviceId: string, tool: string, args: Record<string, unknown>) => Promise<CallToolResult>
 
-interface MobileMcpDeps {
+export interface MobileMcpDeps {
   db: DbInstance
   /** Null until the MCP manager is up (it boots after the gateway). */
   call: () => MobileMcpCall | null
@@ -274,67 +274,78 @@ function sketchOf(envelope: Record<string, unknown>, body: Record<string, unknow
   return op === 'sketch' && typeof html === 'string' ? html : null
 }
 
+/** A phone that makes a call: `allowed` null, every project. */
+export interface CallingPhone { id: string; allowed: ReadonlySet<string> | null }
+const no = (status: number, error: string, detail?: string): { status: number; json: unknown } => ({ status, json: { error, ...(detail ? { detail } : {}) } })
+
+/** One call of a phone, as the door answers it: the only way in, for one that is connected directly and for one that comes through the cloud. */
+export async function answerPhone(deps: MobileMcpDeps, { id: deviceId, allowed }: CallingPhone, tool: string, body: Record<string, unknown>): Promise<{ status: number; json: unknown }> {
+  const action = typeof body.action === 'string' ? body.action : ''
+  if (!TOOL_RE.test(tool) || !MOBILE_MCP_ACTIONS[tool]?.has(action)) {
+    return no(403, 'action_not_allowed_for_companion', `${tool}(${action}) stays on Desktop.`)
+  }
+  const refusal = mobileArgumentRefusal(tool, action, body)
+  if (refusal) {
+    return no(400, 'invalid_mobile_argument', refusal)
+  }
+  if (allowed !== null && needsAllProjects(tool, action, body)) {
+    return tool === 'specrails_projects' ? no(403, 'project_not_allowed', 'The cloud profiles name every project: this device is limited to some.') : no(403, 'missions_unavailable', MISSION_ACCESS_REASON)
+  }
+  // A limited device lists projects like a full one; the answer keeps its own (below).
+  const projectList = tool === 'specrails_projects' && action === 'list'
+  // A limited device reads the inbox of its own projects (as /v1/inbox did): the list is narrowed to them.
+  if (allowed !== null && tool === 'specrails_inbox' && action === 'list' && !namesProject(body)) {
+    const existing = new Set((deps.db.prepare('SELECT id FROM projects').all() as Array<{ id: string }>).map((row) => row.id))
+    body.filter = { ...(body.filter && typeof body.filter === 'object' && !Array.isArray(body.filter) ? body.filter as Record<string, unknown> : {}), project: [...allowed].filter((id) => existing.has(id)) }
+  }
+  if (allowed !== null && !projectList && !inboxOfOwnProjects(body, tool, action, allowed)) {
+    // A device limited to some projects reaches only those: every call names
+    // its project (or a ref inside it); app-wide reads stay with full access.
+    const reached = projectsOfCall(deps.db, body)
+    // A catalog read naming no project holds nothing of a project to guard.
+    if (reached === null && !MOBILE_CATALOG_READS[tool]?.has(action)) {
+      return no(403, 'project_required', 'This device is limited to some projects: name the project.')
+    }
+    if (reached === false || (reached !== null && [...reached].some((id) => !allowed.has(id)))) {
+      return no(403, 'project_not_allowed', 'This device may not reach that project.')
+    }
+  }
+  const call = deps.call()
+  if (!call) return no(503, 'mcp_unavailable')
+  // `lang` is the phone's app language (the envelope's text is localized to it).
+  const { lang, ...rest } = body
+  const args: Record<string, unknown> = { ...rest, ...(typeof lang === 'string' && LANGS.has(lang) ? { lang } : {}) }
+  try {
+    const envelope = envelopeOf(await call(deviceId, tool, args))
+    if (projectList && allowed !== null) onlyAllowedProjects(envelope, allowed)
+    const source = tool === 'specrails_integrations' && action === 'code_read' ? sourceTextOf(envelope, body) : null
+    const sketch = tool === 'specrails_specs' && action === 'record' ? sketchOf(envelope, body) : null
+    const out = forPhone(envelope)
+    // Source text reaches the phone verbatim (the path scrubber would rewrite `/a/b` inside code); its metadata is redacted.
+    if (source !== null) (out.data as Record<string, unknown>).content = source
+    if (sketch !== null) (out.data as Record<string, unknown>).html = sketch
+    return { status: 200, json: out }
+  } catch {
+    return no(502, 'mcp_call_failed')
+  }
+}
+
+/**
+ * The same for one that comes through the cloud, which was let in on this computer as one with every project. It is there for one of them, the
+ * one that the order is about: a call that reaches any other goes no further.
+ */
+export async function answerPhoneFromAfar(deps: MobileMcpDeps, deviceId: string, projectId: string, tool: string, body: Record<string, unknown>): Promise<{ status: number; json: unknown }> {
+  const reached = projectsOfCall(deps.db, body), action = String(body.action ?? '')
+  if (reached === false || (reached === null ? !MOBILE_CATALOG_READS[tool]?.has(action) : [...reached].some(id => id !== projectId))) return no(403, 'project_not_allowed', 'This call is not about that project.')
+  return answerPhone(deps, { id: `cloud:${deviceId}`, allowed: null }, tool, body)
+}
+
 export function createMobileMcpRouter(deps: MobileMcpDeps): Router {
   const router = Router()
   router.post('/mcp/:tool', async (req: Request, res: Response) => {
-    const tool = typeof req.params.tool === 'string' ? req.params.tool : ''
-    const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}) as Record<string, unknown>
-    const action = typeof body.action === 'string' ? body.action : ''
-    if (!TOOL_RE.test(tool) || !MOBILE_MCP_ACTIONS[tool]?.has(action)) {
-      res.status(403).json({ error: 'action_not_allowed_for_companion', detail: `${tool}(${action}) stays on Desktop.` })
-      return
-    }
-    const refusal = mobileArgumentRefusal(tool, action, body)
-    if (refusal) {
-      res.status(400).json({ error: 'invalid_mobile_argument', detail: refusal })
-      return
-    }
-    const device = (req as MobileAuthedRequest).mobileDevice!
-    const allowed = getAllowedProjects(deps.db, device.id)
-    if (allowed !== null && needsAllProjects(tool, action, body)) {
-      if (tool === 'specrails_projects') res.status(403).json({ error: 'project_not_allowed', detail: 'The cloud profiles name every project: this device is limited to some.' })
-      else res.status(403).json({ error: 'missions_unavailable', detail: MISSION_ACCESS_REASON })
-      return
-    }
-    // A limited device lists projects like a full one; the answer keeps its own (below).
-    const projectList = tool === 'specrails_projects' && action === 'list'
-    // A limited device reads the inbox of its own projects (as /v1/inbox did): the list is narrowed to them.
-    if (allowed !== null && tool === 'specrails_inbox' && action === 'list' && !namesProject(body)) {
-      const existing = new Set((deps.db.prepare('SELECT id FROM projects').all() as Array<{ id: string }>).map((row) => row.id))
-      body.filter = { ...(body.filter && typeof body.filter === 'object' && !Array.isArray(body.filter) ? body.filter as Record<string, unknown> : {}), project: [...allowed].filter((id) => existing.has(id)) }
-    }
-    if (allowed !== null && !projectList && !inboxOfOwnProjects(body, tool, action, allowed)) {
-      // A device limited to some projects reaches only those: every call names
-      // its project (or a ref inside it); app-wide reads stay with full access.
-      const reached = projectsOfCall(deps.db, body)
-      // A catalog read naming no project holds nothing of a project to guard.
-      if (reached === null && !MOBILE_CATALOG_READS[tool]?.has(action)) {
-        res.status(403).json({ error: 'project_required', detail: 'This device is limited to some projects: name the project.' })
-        return
-      }
-      if (reached === false || (reached !== null && [...reached].some((id) => !allowed.has(id)))) {
-        res.status(403).json({ error: 'project_not_allowed', detail: 'This device may not reach that project.' })
-        return
-      }
-    }
-    const call = deps.call()
-    if (!call) { res.status(503).json({ error: 'mcp_unavailable' }); return }
-    // `lang` is the phone's app language (the envelope's text is localized to it).
-    const { lang, ...rest } = body
-    const args: Record<string, unknown> = { ...rest, ...(typeof lang === 'string' && LANGS.has(lang) ? { lang } : {}) }
-    try {
-      const envelope = envelopeOf(await call(device.id, tool, args))
-      if (projectList && allowed !== null) onlyAllowedProjects(envelope, allowed)
-      const source = tool === 'specrails_integrations' && action === 'code_read' ? sourceTextOf(envelope, body) : null
-      const sketch = tool === 'specrails_specs' && action === 'record' ? sketchOf(envelope, body) : null
-      const out = forPhone(envelope)
-      // Source text reaches the phone verbatim (the path scrubber would rewrite `/a/b` inside code); its metadata is redacted.
-      if (source !== null) (out.data as Record<string, unknown>).content = source
-      if (sketch !== null) (out.data as Record<string, unknown>).html = sketch
-      res.json(out)
-    } catch {
-      res.status(502).json({ error: 'mcp_call_failed' })
-    }
+    const { id } = (req as MobileAuthedRequest).mobileDevice!, body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}) as Record<string, unknown>
+    const { status, json } = await answerPhone(deps, { id, allowed: getAllowedProjects(deps.db, id) }, typeof req.params.tool === 'string' ? req.params.tool : '', body)
+    res.status(status).json(json)
   })
   return router
 }

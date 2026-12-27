@@ -38,6 +38,7 @@ import { specProgress } from './modules/harness/runtime/rail-view'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
 import { stopPlanAutoCheck } from './modules/harness/runtime/plan-auto-check-service'
 import { createPush } from './modules/cloud-profiles/adapters/push'
+import type { MobileMcpCall } from './mobile/mobile-mcp'
 import { createAppPreferences } from './modules/cloud-profiles/runtime/app-preferences'
 import { clearingCutClones, createCloneFolders } from './modules/cloud-profiles/runtime/clone-folders'
 import { createCloudApi } from './modules/cloud-profiles/runtime/cloud-api'
@@ -75,11 +76,13 @@ export interface CloudProfilesSetup {
   announce: (projectId: string, change: SpecChange) => void
   /** Since when the agent of a mission is working here (ISO), or null. */
   working: (conversationId: string) => string | null
+  /** The tools, for what a phone does here through the cloud. */
+  mcpCall: () => MobileMcpCall | null
 }
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -227,7 +230,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     equipment: createEquipment(registry),
     pictures: createPictureFiles(db, attachmentManager),
     seenPictures: createPictureCache(path.join(resolveSpecrailsHome(), '.specrails', 'pictures-elsewhere')),
-    orders: createOrderHost({ registry, db, port, version: readDesktopVersion(), envOf }),
+    orders: createOrderHost({ registry, db, port, version: readDesktopVersion(), envOf, mcpCall }),
     preferences: createAppPreferences({
       desktopDb: db,
       changed: keys => {

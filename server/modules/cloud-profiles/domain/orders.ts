@@ -2,8 +2,11 @@
  * What the person can ask another of their computers to do, from here: the closed list, the exact shape of each one, and what
  * says that they were looking at what is there.
  *
- * An order never says how: no route, no tool, no path, no id that only one computer knows, no command and no setting. The computer that
+ * An order of the list never says how: no route, no tool, no path, no id that only one computer knows, no command and no setting. The computer that
  * gets it knows what each word of the list means (`runtime/order-kinds.ts`), and takes nothing else.
+ *
+ * A `call` is apart: the person has their phone in front of that computer from afar. It carries the same call that the phone makes to a computer it is
+ * connected to directly, and goes through the same door, with what that door lets a phone do (`runtime/phone-calls.ts`).
  *
  * It runs in a browser too: nothing of Node here. Whoever has a synchronous SHA-256 puts it over the `seen…` texts; `seenHash`
  * is the same one for whoever has none.
@@ -13,7 +16,7 @@ import { PICTURE_LIMITS } from './pictures'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
 
 export const ORDER_KINDS = ['check', 'spec.start', 'spec.stop', 'spec.answer', 'spec.deliver', 'spec.discard', 'chain.launch', 'chain.hold', 'mission.send', 'mission.card', 'mission.stop'] as const
-export type OrderKind = typeof ORDER_KINDS[number]
+export type OrderKind = typeof ORDER_KINDS[number] | 'call'
 
 const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS
 export const ORDER_LIMITS = {
@@ -24,6 +27,10 @@ export const ORDER_LIMITS = {
   text: 20_000, commands: 500, findings: 200,
   /** In an hour, from one sender. What stops something is not counted, nor held back by it. */
   perHour: 60, launchesPerHour: 10,
+  /** Calls of a phone, which are counted apart: each thing the person does is one, or two. */
+  callsPerHour: 110,
+  /** Whoever makes one waits in front of the screen: a computer that does not take it soon is not there. A little over the least that the server keeps one. */
+  callLifeMs: 75_000,
   /** Of those, in a minute: more than anybody presses, and little enough not to bury what else is told here. */
   stopsPerMinute: 20,
 } as const
@@ -32,9 +39,9 @@ export const ORDER_LIMITS = {
 export const isUrgent = (kind: OrderKind): boolean => kind === 'spec.stop' || kind === 'mission.stop'
 /** It begins a build that was not under way there. */
 export const isLaunch = (kind: OrderKind): boolean => kind === 'spec.start' || kind === 'chain.launch'
-/** It only looks: nothing changes there, and nobody is told of it there. */
-export const isRead = (kind: OrderKind): boolean => kind === 'check'
-export const lifeOf = (kind: OrderKind): number => isUrgent(kind) ? ORDER_LIMITS.stopLifeMs : ORDER_LIMITS.lifeMs
+/** Nobody is told of it there, nor is it listed among what was asked: it only looks, or it is the person doing something on their phone, who sees how it goes. */
+export const isQuiet = (kind: OrderKind): boolean => kind === 'check' || kind === 'call'
+export const lifeOf = (kind: OrderKind): number => kind === 'call' ? ORDER_LIMITS.callLifeMs : isUrgent(kind) ? ORDER_LIMITS.stopLifeMs : ORDER_LIMITS.lifeMs
 
 // ── What an order says ─────────────────────────────────────────────────────────────────────
 
@@ -72,6 +79,12 @@ export const Order = z.discriminatedUnion('kind', [
   /** `answer`: which of its options, counted from 0, or that none is wanted. */
   z.strictObject({ ...all, kind: z.literal('mission.card'), item: Mission, seen: Hash, card: Named, answer: z.union([z.int().min(0).max(50), z.literal('dismiss')]) }),
   z.strictObject({ ...all, kind: z.literal('mission.stop'), item: Mission }),
+  /** `project`: about nothing in particular. `picture`: on its way already, it is the file of the call. What `args` says is seen to by the door that it goes through. */
+  z.strictObject({
+    ...all, kind: z.literal('call'), item: z.union([Spec, Chain, Mission, z.literal('project')]), tool: z.string().regex(/^specrails_[a-z_]{1,40}$/), args: z.record(z.string(), z.unknown()),
+    /** What the phone calls the project in what it names (`spec:<slug>/3`): each device has a name of its own for it. */
+    slug: z.string().min(1).max(200), picture: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional(),
+  }),
 ])
 export type Order = z.infer<typeof Order>
 export type OrderOf<K extends OrderKind> = Extract<Order, { kind: K }>
@@ -143,6 +156,8 @@ export const OrderReply = z.object({
   seq: z.int().min(0).optional(),
   comes: z.array(z.object({ spec: z.int().min(1), title: Label, chain: z.object({ id: Label, name: Label }).optional() })).max(100).optional(),
   check: OrderCheck.optional(),
+  /** What a `call` answered, compressed (`runtime/phone-calls.ts`). */
+  answer: z.base64().max(64 * 1024).optional(),
 })
 export type OrderReply = z.infer<typeof OrderReply>
 export const writeReply = (reply: OrderReply): Uint8Array => encoder.encode(JSON.stringify(OrderReply.parse(reply)))

@@ -11,7 +11,7 @@ import { saysOf, type WhyNotAsked } from '../../../server/modules/cloud-profiles
 import { ORDER_BYTES, PICTURE_BYTES, openReply, sealOrder } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { LEAST_MS, afterHearing, asOfHere, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change, type OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
 import { PICTURE_LIMITS } from '../../../server/modules/cloud-profiles/domain/pictures'
-import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply } from '../../../server/modules/cloud-profiles/domain/orders'
+import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isQuiet, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply, type OrderSays } from '../../../server/modules/cloud-profiles/domain/orders'
 import { CloudRefusal, CloudUnreachable, isToWait, isUnanswered } from '../../../server/modules/cloud-profiles/ports'
 import { isItem, keyOf, type About, type Before, type Can, type Thing } from './about'
 import type { Reply } from './answers'
@@ -45,7 +45,7 @@ const Asked = z.object({
 type Asked = z.infer<typeof Asked>
 
 /** Nothing was asked. */
-class No extends Error { constructor(readonly status: number, readonly code: string) { super(code) } }
+export class No extends Error { constructor(readonly status: number, readonly code: string) { super(code) } }
 const changed = (): No => new No(409, 'changed'), badOrder = (): No => new No(400, 'bad_order'), notHere = (): No => new No(409, 'not_available')
 const WHY: Record<WhyNotAsked, string> = { notCompared: 'not_compared', older: 'not_accepted', notAccepting: 'not_accepted', noProject: 'project_closed' }
 const isSameSet = (some: readonly string[], others: readonly string[]): boolean => some.every(one => others.includes(one)) && others.every(one => some.includes(one))
@@ -76,6 +76,13 @@ export interface OrdersDeps {
   now: () => number
 }
 interface SentPicture { id: string; name: string }
+interface Ended { state: OrderState; reply: OrderReply | null }
+/** What nobody took is taken back a moment before it would lapse: the server keeps it no longer either. */
+const CALL_WAITS_MS = ORDER_LIMITS.callLifeMs - 5_000
+/** What somebody took ends when it ends: an answer that takes longer than this is not coming. */
+const CALL_ENDS_MS = 10 * MINUTE_MS
+/** Somebody is in front of the screen until it comes. */
+const CALL_MS = 1_500
 export function createOrders({ sendPictures, keep, cloud, session, about, isReady, isOffline, tell, look, soon, now }: OrdersDeps) {
   /** The last thing that its computer said of each one, by its number. Null: the server has it no more, or says that there will be none. */
   let said = new Map<string, { n: number; reply: OrderReply | null }>()
@@ -88,6 +95,8 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
   /** As they were the last time somebody looked. */
   let last: readonly KeptOrder[] = []
   const leaving = new Map<string, Promise<boolean>>()
+  /** Whoever made a call waits for how it ends. */
+  const waited = new Map<string, (how: Ended) => void>()
 
   const isOpen = ({ state }: Pick<KeptOrder, 'state'>): boolean => OPEN.includes(state)
   /** Somebody may still say something of it that is not known. */
@@ -112,7 +121,7 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
         const mark = JSON.stringify([order.state, order.code, order.replies, !!wordsOf(order)])
         if (known.get(order.id) === mark) continue
         known.set(order.id, mark)
-        if (!isFirst) tell(shown(order))
+        if (!isFirst && !isQuiet(order.kind)) tell(shown(order))
       }
     })
   }
@@ -130,8 +139,9 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     if (after && moved.change && session.identity()?.device === device) {
       const { reply } = moved.change
       if (reply !== undefined) said.set(id, { n: after.replies, reply })
-      if (hasEnded(after) && !isRead(after.kind)) answeredAt = now()
+      if (hasEnded(after) && !isQuiet(after.kind)) answeredAt = now()
     }
+    if (after && !isOpen(after)) { waited.get(id)?.({ state: after.state, reply: wordsOf(after) }); waited.delete(id) }
     return after
   }
 
@@ -159,7 +169,7 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     return true
   }
 
-  const beforeOf = async ({ project: { row }, item }: Thing): Promise<Before[]> => (await rows()).filter(order => order.project === row.id && order.item === item && !isRead(order.kind)).map(order => ({ kind: order.kind, ...offered.get(order.id), isOpen: isOpen(order), isDone: order.state === 'done' }))
+  const beforeOf = async ({ project: { row }, item }: Thing): Promise<Before[]> => (await rows()).filter(order => order.project === row.id && order.item === item && !isQuiet(order.kind)).map(order => ({ kind: order.kind, ...offered.get(order.id), isOpen: isOpen(order), isDone: order.state === 'done' }))
   /** What the person was offered, if it still stands and they answer that. */
   async function offerOf(thing: Thing, asked: Asked): Promise<Can> {
     const { kind, to, seen, from, change, card } = asked, key = keyOf({ kind, ...(change ? { change: { id: change } } : {}), ...(card ? { card } : {}) } as Can)
@@ -180,10 +190,16 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     if (!thing) throw new No(404, 'not_there')
     const why = computer ? about.whyNot(computer, thing.project) : 'notCompared'
     if (why) throw new No(409, WHY[why])
-    const can = isRead(kind) ? null : await offerOf(thing, asked), own = session.self(), peer = session.peer(to)
+    const can = isQuiet(kind) ? null : await offerOf(thing, asked), says = saysOf({ ...asked, pictures: pictures.map(({ id, name }) => ({ id, name })) }, { to, holder: thing.holder })
+    const written = await seal(to, says, thing.project)
+    if (can) offered.set(written.order.id, { key: keyOf(can), rev: about.revOf(thing) })
+    return written
+  }
+  async function seal(to: string, says: OrderSays, project: Thing['project']): Promise<{ device: string; order: KeptOrder }> {
+    const own = session.self(), peer = session.peer(to), { kind, item } = says
     if (!own) throw notHere()
     if (!peer) throw new No(409, WHY.notCompared)
-    const { device } = session.identity()!, id = crypto.randomUUID(), says = saysOf({ ...asked, pictures: pictures.map(({ id, name }) => ({ id, name })) }, { to, holder: thing.holder }), place = { profile: thing.project.profile.id, project: thing.project.row.id }
+    const { device } = session.identity()!, id = crypto.randomUUID(), place = { profile: project.profile.id, project: project.row.id }
     const seq = await keep.number(device, number => nextSeq(number, now()))
     if (seq === undefined) throw notHere()
     const sealing = orderOf(says, place, seq, now())
@@ -193,7 +209,6 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     const body = base64Of(await sealOrder(content, own, peer, { accountId: own.accountId, orderId: id }))
     const order: KeptOrder = { id, to, kind, ...place, item, seq, at: sealing.at, expiresAt: sealing.expiresAt, state: 'sending', replies: 0, body, changedAt: sealing.at }
     if (!await keep.addOrder(device, order, one => !isAwaited(one))) throw notHere()
-    if (can) offered.set(id, { key: keyOf(can), rev: about.revOf(thing) })
     return { device, order }
   }
   /** They go before the message that names them: without them it would say something else. */
@@ -226,6 +241,30 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
       throw changed()
     }
     return after(order.id)
+  }
+  /** Sends what the person does and waits for its answer. Of what nobody took it says that it was cancelled, and then it was not done. */
+  async function call({ to, project, ...says }: { to: string; project: Thing['project'] } & Omit<OrderSays & { kind: 'call' }, 'kind'>): Promise<Ended> {
+    if (isOffline() || session.carries() !== 'now') { look(); throw new No(0, 'offline') }
+    const { device, order } = await inTurn(() => seal(to, { kind: 'call', ...says } as OrderSays, project)), { id } = order
+    let late: ReturnType<typeof setTimeout> | undefined
+    const ends = new Promise<Ended>(resolve => { waited.set(id, resolve) })
+    try {
+      try { await post(device, order) } catch (error) {
+        await keep.dropOrder(device, id)
+        if (!(error instanceof CloudRefusal)) throw new No(0, 'offline')
+        throw error.status === 429 ? new No(429, isToWait(error) ? 'slow_down' : 'too_many_orders') : error.status === 404 ? notHere() : badOrder()
+      }
+      last = await rows()
+      soon()
+      const nobody = new Promise<'nobody'>(resolve => { late = setTimeout(() => resolve('nobody'), CALL_WAITS_MS) })
+      const how = await Promise.race([ends, nobody])
+      if (how !== 'nobody') return how
+      // It may have been taken in this very moment: then it is waited for.
+      await cancel(id).catch(() => undefined)
+      const { state } = (await rows()).find(order => order.id === id) ?? { state: 'cancelled' as const }
+      if (state !== 'running') return await Promise.race([ends, Promise.resolve<Ended>({ state: state === 'waiting' || state === 'sending' ? 'unknown' : state, reply: null })])
+      return await Promise.race([ends, new Promise<Ended>(resolve => { late = setTimeout(() => resolve({ state: 'unknown', reply: null }), CALL_ENDS_MS) })])
+    } finally { clearTimeout(late); waited.delete(id) }
   }
   async function after(id: string): Promise<OrderShown> {
     await news()
@@ -342,17 +381,17 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
       if (!isItem(item)) throw badOrder()
       const thing = about.find(project, item)
       if (!thing) throw new No(404, 'not_there')
-      const recent = (order: KeptOrder): boolean => order.project === project && order.item === item && !isRead(order.kind) && (isOpen(order) || now() - order.changedAt < TOLD_MS)
+      const recent = (order: KeptOrder): boolean => order.project === project && order.item === item && !isQuiet(order.kind) && (isOpen(order) || now() - order.changedAt < TOLD_MS)
       return { ...await about.about(thing, await beforeOf(thing)), orders: (await rows()).filter(recent).map(shown) }
     }
-    if (method === 'GET' && !act) return what ? { order: await one(what) } : { orders: (await rows()).filter(({ kind }) => !isRead(kind)).slice(0, 50).map(shown) }
+    if (method === 'GET' && !act) return what ? { order: await one(what) } : { orders: (await rows()).filter(({ kind }) => !isQuiet(kind)).slice(0, 50).map(shown) }
     if (method === 'POST' && !what) return { order: await send(body) }
     if (method === 'POST' && act) return { order: await cancel(what!) }
     throw notHere()
   }
 
   return {
-    attend, lapse, news,
+    attend, lapse, news, call,
     /** What the app asks of all this, by its call. */
     async answer(asked: string, query: URLSearchParams, body: unknown): Promise<Reply> {
       try { return { status: 200, json: await route(asked, query, body) } } catch (error) {
@@ -364,11 +403,12 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     /** How long until the next look, at most. Null: nobody waits for one, or the last one failed. */
     pace(): number | null {
       if (!isHeard) return null
+      if (waited.size) return CALL_MS
       if (Math.abs(now() - answeredAt) < ARRIVES_MS) return CLOSELY_MS
       return last.some(({ state }) => state === 'waiting' || state === 'running') ? AWAITED_MS : null
     },
     /** This phone is somebody else, or nobody. */
-    forget(): void { said = new Map(); offered = new Map(); told = null; since = 0; isHeard = false; answeredAt = -Infinity; last = [] },
+    forget(): void { for (const end of waited.values()) end({ state: 'unknown', reply: null }); waited.clear(); said = new Map(); offered = new Map(); told = null; since = 0; isHeard = false; answeredAt = -Infinity; last = [] },
   }
 }
 export type Orders = ReturnType<typeof createOrders>

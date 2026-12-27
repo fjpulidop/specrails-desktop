@@ -10,6 +10,7 @@ import { createInternalApi } from './internal-api'
 import { getProjectRepositories } from './project-repositories'
 import { acceptShownCommands, builderEngine } from './project-router-tickets-build'
 import type { ProjectRegistry } from './project-registry'
+import { answerPhoneFromAfar, type MobileMcpCall } from './mobile/mobile-mcp'
 import { getDetectionSnapshot } from './provider-detection'
 import { isProviderUsable } from './provider-selection'
 import { getAdapter, hasAdapter } from './providers'
@@ -33,11 +34,13 @@ export interface OrderHostDeps {
   port: number
   version: string
   envOf(projectId: string): BuildEnv | null
+  /** The tools, for a phone. Null until they are up. */
+  mcpCall(): MobileMcpCall | null
   git?: typeof defaultGitRunner
   detection?: typeof getDetectionSnapshot
 }
 
-export function createOrderHost({ registry, db, port, version, envOf, git = defaultGitRunner, detection = getDetectionSnapshot }: OrderHostDeps): OrderHost {
+export function createOrderHost({ registry, db, port, version, envOf, mcpCall, git = defaultGitRunner, detection = getDetectionSnapshot }: OrderHostDeps): OrderHost {
   function need(projectId: string): { context: NonNullable<ReturnType<ProjectRegistry['getContext']>>; env: BuildEnv } {
     const context = registry.getContext(projectId), env = envOf(projectId)
     if (!context || !env) throw new Error('The project is not loaded.')
@@ -56,6 +59,8 @@ export function createOrderHost({ registry, db, port, version, envOf, git = defa
   return {
     version: () => version,
     call: async (from, method, route, body) => createInternalApi({ port, caller: { kind: 'order', device: from } }).call(method, route, body),
+    phone: (device, projectId, tool, args) => answerPhoneFromAfar({ db, call: mcpCall }, device, projectId, tool, args),
+    slug: projectId => need(projectId).context.project.slug,
     deliveryOf: (projectId, spec) => endOfJob(`${specJobs(projectId, spec)}deliver`),
     async preflight(projectId, item, engine) {
       const { context } = need(projectId), spent = context.dailyBudgetRejection?.()

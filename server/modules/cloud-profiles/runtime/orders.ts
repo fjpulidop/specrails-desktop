@@ -9,7 +9,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecAsks } from '../../specs/domain/spec-progress'
 import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
 import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking'
-import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isRead, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
+import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isQuiet, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
 import { hasNoNetwork, isToWait, type CloudApi, type MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
@@ -19,12 +19,13 @@ import type { OrderLedger, OrderRow } from './order-ledger'
 import { createOrderRunner, refused, type Looked, type OrderSender } from './order-runner'
 import { createOrderSender } from './order-sender'
 import { CloudError, MoreComes } from './refusal'
+import { carryCall, type PhoneCallPorts } from './phone-calls'
 import type { Rests } from './rests'
 import type { CloudSession } from './session'
 import type { CloudStore, StoredProject } from './store'
 
 /** What the app does for what is asked of this computer. */
-export interface OrderHost {
+export interface OrderHost extends PhoneCallPorts {
   /** Of Specrails. */
   version(): string
   /** One of the app's own routes, for that computer or phone of the person, by its id: its name is what the cloud says, and may be none. Throws when nobody answers, which says nothing of what was done. */
@@ -72,6 +73,8 @@ export interface OrdersDeps {
   missing(project: StoredProject): Promise<OrderCheck['missing']>
   /** The ones that came with a message, kept as attachments of its mission. */
   takePictures(mission: string, from: OrderSender, pictures: ReadonlyArray<{ id: string; name: string }>): Promise<string[]>
+  /** The one that came with a call. */
+  takePicture(from: OrderSender, id: string): Promise<Uint8Array>
   note(notice: CloudNotice): void
   changed(): void
   /** The mailbox is to be looked at before what was planned. */
@@ -112,7 +115,8 @@ export function createOrders(deps: OrdersDeps) {
   function isAsSeen(order: Order, project: Open): boolean {
     const local = order.item as LocalName
     switch (order.kind) {
-      case 'check': case 'mission.stop': return true
+      // What a phone saw when it makes a call is in the call, and whoever answers it looks at it.
+      case 'check': case 'mission.stop': case 'call': return true
       case 'spec.stop': return asksOf(project, local).build === order.seen
       case 'spec.answer': return asksOf(project, local).changes?.find(({ id }) => id === order.change)?.seen === order.seen
       case 'spec.deliver': return asksOf(project, local).delivery?.seen === order.seen
@@ -125,6 +129,7 @@ export function createOrders(deps: OrdersDeps) {
   function look(order: Order): Looked {
     const project = openProject(order), local = order.item as LocalName
     if (!project) return { why: 'project_closed', again: false }
+    if (order.item === 'project') return { projectId: project.projectId, title: '' }
     const content = read(project, local), title = short(titleIn(content) ?? ''), looked = { projectId: project.projectId, title }
     if (order.kind === 'check') return looked
     const no = (why: OrderRefusalCode, again = true): Looked => ({ why, again, title })
@@ -171,6 +176,12 @@ export function createOrders(deps: OrdersDeps) {
   async function run(order: Order, id: string, projectId: string, sender: OrderSender): Promise<OrderReply> {
     const project = openProject(order)!, local = order.item as LocalName
     if (order.kind === 'check') return check(order, project)
+    if (order.kind === 'call') {
+      try {
+        const picture = order.picture ? await deps.takePicture(sender, order.picture) : undefined
+        return await carryCall(order, projectId, sender.id, host, { ...(picture ? { picture } : {}), inStep: () => deps.inStep(order.profile, order.project) })
+      } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
+    }
     if (order.kind === 'spec.start' || order.kind === 'chain.launch') {
       const item = itemOf(local)!, seen = acceptedThere(order, sender)
       if (seen.length) host.accept(projectId, item, seen)
@@ -206,7 +217,7 @@ export function createOrders(deps: OrdersDeps) {
     bring: order => deps.inStep(order.profile, order.project), isBehind: order => deps.isBehind(order.profile),
     recall: ({ kind, item, id }) => (kind === 'mission.send' || kind === 'mission.card') && item && host.hasMessage(item.slice('mission/'.length), id) ? DONE : null,
     begins: (order, projectId, title, sender) => {
-      if (!isRead(order.kind)) deps.note({ code: 'order', at: new Date(now()).toISOString(), projectId, computer: sender.name, ...(sender.kind === 'phone' ? { phone: true as const } : {}), kind: order.kind, about: order.item, title })
+      if (!isQuiet(order.kind)) deps.note({ code: 'order', at: new Date(now()).toISOString(), projectId, computer: sender.name, ...(sender.kind === 'phone' ? { phone: true as const } : {}), kind: order.kind, about: order.item, title })
     },
   })
   const sender = createOrderSender({ api, keys: session, ledger, settings: deps.settings, now, changed: deps.changed })
@@ -225,7 +236,7 @@ export function createOrders(deps: OrdersDeps) {
     needOrders()
     const { to, kind, item } = request, linked = store.projectOf(request.projectId), local = item as LocalName
     if (!linked?.projectId) throw new CloudError('not_found')
-    if (!ORDER_KINDS.includes(kind) || !/^(?:spec|chain|mission)\/[A-Za-z0-9-]+$/.test(item) || (kind !== 'check' && kind.split('.')[0] !== item.split('/')[0])) throw new CloudError('bad_request', 'This cannot be asked of another computer.')
+    if (!(ORDER_KINDS as readonly OrderKind[]).includes(kind) || !/^(?:spec|chain|mission)\/[A-Za-z0-9-]+$/.test(item) || (kind !== 'check' && kind.split('.')[0] !== item.split('/')[0])) throw new CloudError('bad_request', 'This cannot be asked of another computer.')
     if (session.compared(to)?.kind !== 'computer') throw new CloudError('not_compared')
     if (!there(to)) throw new CloudError('earlier_version')
     const project: Open = { ...linked, projectId: linked.projectId }
@@ -308,7 +319,7 @@ export function createOrders(deps: OrdersDeps) {
   /** How long until the next look, at most. Null: nobody waits for one. */
   function rhythm(): number | null {
     if (!session.offers('orders')) return null
-    if (ledger.sentSince(now() - ARRIVES_MS).some(({ state, kind }) => state === 'done' && kind !== null && !isRead(kind))) return CLOSELY_MS
+    if (ledger.sentSince(now() - ARRIVES_MS).some(({ state, kind }) => state === 'done' && kind !== null && !isQuiet(kind))) return CLOSELY_MS
     // Whoever has just written in a mission of this computer is probably still in front of it there.
     if (ledger.cameSince(now() - CLOSELY_FOR_MS)) return CLOSELY_MS
     const last = Math.max(0, ...ledger.open('out').map(({ createdAt }) => createdAt))
