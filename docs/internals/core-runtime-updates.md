@@ -37,7 +37,7 @@ rewritten at startup, so a Core update takes effect on the next start.
 
 ## The bundled Core
 
-The release bundle pins Core 7.2.0 in `desktop-release.yml` and
+The release bundle pins Core 7.2.1 in `desktop-release.yml` and
 `scripts/assemble-bundled-core.lock.json`. Move every pin together with
 `node scripts/bump-bundled-core.mjs <version>`: it updates the lock's
 specrails-core entry, `CORE_BUNDLE_VERSION`, the paired Core commit of CI and of
@@ -59,8 +59,8 @@ dependency leaks into its tarball to `<dir>/_pnpm/<entry>`, rewriting the
 relative imports that cross it, so every staged path stays inside the MSI limit
 (`MAX_STAGED_RELATIVE_PATH`, 120 characters).
 
-The paired CI checkout uses the immutable Core 7.2.0 release commit
-`dacbf77206ed85950676573f5117890b3d11acea`, the commit tagged `v7.2.0`.
+The paired CI checkout uses the immutable Core 7.2.1 release commit
+`a455f95d23a93794ec5300c54b435cacad032afd`, the commit tagged `v7.2.1`.
 
 Every release build checks the Core it just staged before packing it
 (`scripts/check-bundled-core-contract.mjs`): its integration contract must be the
