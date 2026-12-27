@@ -455,7 +455,7 @@ describe('switched on', () => {
     expect((await request(here.http).get('/api/projects/shop/tickets/1/history')).body.changes[0]).toMatchObject({ actor: 'person', via: 'order' })
     expect(here.cloud.view().recent).toContainEqual(expect.objectContaining({ code: 'order', computer: 'PC', kind: 'spec.discard', about: 'spec/1' }))
     // It says which Specrails it is, and to whom it listens.
-    expect(pc.cloud.view().computers.find(({ id }) => id === mine)!.there).toEqual({ app: expect.stringMatching(/^\d+\./), accepts: true, projects: [expect.any(String)] })
+    expect(pc.cloud.view().computers.find(({ id }) => id === mine)!.there).toEqual({ app: expect.stringMatching(/^\d+\./), accepts: true, projects: [expect.any(String)], calls: true })
     expect(pc.cloud.versionOf(mine)).toMatch(/^\d+\./)
   })
   it('asks another computer nothing that the person has already said here: a choice that they wrote after, though its agent ended without a word, and a delivery on its way', async () => {

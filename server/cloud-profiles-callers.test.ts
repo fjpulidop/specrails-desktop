@@ -40,6 +40,8 @@ const DECIDED: Record<string, string> = {
   'PUT /cloud/computers/:id/orders': WINDOW,
   'POST /cloud/orders': HERE,
   'POST /cloud/orders/:id/cancel': HERE,
+  'POST /cloud/missions/start': HERE,
+  'POST /cloud/missions/:id/send-to': HERE,
   'GET /cloud/orders': ANYONE,
   'GET /cloud/orders/:id': ANYONE,
   'GET /cloud/missions/:id/asks': ANYONE,
@@ -74,7 +76,7 @@ function app() {
   return { web: express().use(express.json()).use('/api', router), routes, touched }
 }
 /** What every route takes: whether it is taken is not looked at here. */
-const BODY = { account: 'x', active: 'x', letters: 'x', name: 'x', code: 'x', folder: 'x', projectId: 'x', profileId: 'x', destination: 'x', keep: 'other', item: { spec: 1 }, accept: true, send: true, to: 'x', kind: 'x' }
+const BODY = { account: 'x', active: 'x', letters: 'x', name: 'x', code: 'x', folder: 'x', projectId: 'x', profileId: 'x', destination: 'x', keep: 'other', item: { spec: 1 }, accept: true, send: true, to: 'x', kind: 'x', text: 'x' }
 
 describe('who may ask for each thing of the cloud', () => {
   const { web, routes, touched } = app()
