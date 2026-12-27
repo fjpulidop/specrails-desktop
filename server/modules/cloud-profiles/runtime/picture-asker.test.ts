@@ -14,17 +14,19 @@ afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); bindMissionHomes(nul
 /** GIFs, which these computers give as they are. */
 const some = (fill: number) => ({ type: 'image/gif', content: new Uint8Array(20).fill(fill) })
 const has = (computer: TestComputer, name: string, fill: number): void => { computer.pictureOf = (_mission, which) => which.name === name ? some(fill) : null }
+/** Of the real clock: sealing is work of its own, which a slow computer does not finish between two ticks of the pretend one. */
+const realTimeout = globalThis.setTimeout, aMoment = (): Promise<void> => new Promise(resolve => { realTimeout(resolve, 10) })
 const projectOf = (computer: TestComputer): string => [...computer.projects.keys()][0]!
 /** While somebody waits for a picture, the others look at what there is for them. `off`: those do not. */
 async function seen(by: TestComputer, message: string, name: string, others: TestComputer[], size: 'small' | 'large' = 'small'): Promise<unknown> {
   let given: Awaited<ReturnType<TestComputer['cloud']['pictureElsewhere']>> | undefined
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
   const asking = by.cloud.pictureElsewhere(projectOf(by), M, { message, name, nth: 0 }, size).then(answer => { given = answer })
-  for (let time = 0; time < 60 && !given; time++) {
+  while (!given) {
     await vi.advanceTimersByTimeAsync(1_500)
     for (const one of others) { await one.cloud.sync(); await one.cloud.orders.idle() }
     // What is sealed takes a moment of its own.
-    await new Promise(resolve => setImmediate(resolve))
+    await aMoment()
   }
   await asking
   vi.useRealTimers()
@@ -82,7 +84,7 @@ describe('a picture that another computer has', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     const asking = pc.cloud.pictureElsewhere(projectOf(pc), M, { message: said, name: 'a.png', nth: 0 }, 'small')
     let answer: unknown; void asking.then(one => { answer = one })
-    for (let time = 0; time < 60 && !answer; time++) { await vi.advanceTimersByTimeAsync(1_500); server.data.pictures.clear(); await new Promise(resolve => setImmediate(resolve)) }
+    while (!answer) { await vi.advanceTimersByTimeAsync(1_500); server.data.pictures.clear(); await aMoment() }
     vi.useRealTimers()
     expect(answer).toEqual({ why: 'older' })
   })
@@ -102,7 +104,7 @@ describe('a picture that another computer has', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     let given: unknown[] | undefined
     void Promise.all(Array.from({ length: PICTURE_LIMITS.each }, (_, nth) => pc.cloud.pictureElsewhere(projectOf(pc), M, { message: said, name: 'a.png', nth }, 'small'))).then(all => { given = all })
-    for (let time = 0; time < 60 && !given; time++) { await vi.advanceTimersByTimeAsync(1_500); await mac.cloud.sync(); await mac.cloud.orders.idle(); await new Promise(resolve => setImmediate(resolve)) }
+    while (!given) { await vi.advanceTimersByTimeAsync(1_500); await mac.cloud.sync(); await mac.cloud.orders.idle(); await aMoment() }
     vi.useRealTimers()
     expect((given as Array<{ content: Uint8Array }>).map(({ content }) => content[0])).toEqual(Array.from({ length: PICTURE_LIMITS.each }, (_, nth) => nth + 1))
     expect(sent).toBe(1)
