@@ -155,9 +155,8 @@ describe('in-app agent: live or alone', () => {
     message({ at: later, input: { at: T0 - 5_000 } })
     message({ at: later, input: { at: later, status: 'cancelled' } })
     message({ at: later, input: { at: later, status: 'interrupted' } })
-    // The person, but in front of another computer of theirs, or of their phone: nobody showed them there what is asked here.
-    addAgentMessage(h.db, { conversationId: conversation, role: 'user', content: 'Yes, erase it.', byOrder: 'pc' })
-    h.db.prepare('UPDATE agent_messages SET created_at = ? WHERE by_order IS NOT NULL').run(at(later))
+    // The person, on their phone, before what is asked here had reached them.
+    message({ at: later, content: 'Yes, erase it.', input: { at: later, options: { byOrder: 'phone', unseen: true } } })
     // The person, but in another conversation.
     const other = createAgentConversation(h.db).id
     message({ at: later }, other)
@@ -168,6 +167,13 @@ describe('in-app agent: live or alone', () => {
     expect((await invoke({ action: 'erase', confirm: token })).envelope.error.reason).toBe('person_not_answered')
     message({ at: later, content: 'Yes, erase it.', input: { at: later } })
     expect((await invoke({ action: 'erase', confirm: token })).envelope.data).toEqual({ erased: true })
+  })
+
+  it('live: a yes that they write on their phone, with the question in front of them, is theirs as here', async () => {
+    const token = (await invoke({ action: 'erase' })).envelope.error.confirmToken
+    message({ at: T0 + 30_000, content: 'Yes, erase it.', input: { at: T0 + 30_000, options: { byOrder: 'phone' } } })
+    expect((await invoke({ action: 'erase', confirm: token })).envelope.data).toEqual({ erased: true })
+    expect(ran.erase).toBe(1)
   })
 
   it('live: what they answered is read: a question and a no are not a yes, and what is not understood is read whole once', async () => {

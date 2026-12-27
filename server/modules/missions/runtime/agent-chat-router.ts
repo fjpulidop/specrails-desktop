@@ -35,6 +35,7 @@ import {
   listDeletedAgentConversations,
   listExpiredAgentConversationIds,
   AGENT_TRASH_RETENTION_MS,
+  hasSaidAfter,
   lastSaidId,
   listAgentMessages,
   addAgentMessage,
@@ -968,8 +969,10 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     // `surface: 'mcp'`: written from the person's own MCP client (v2 send); the turn tells the agent so.
     const surface = body.surface === 'mcp' ? 'mcp' as const : undefined
     // `byOrder`: the person wrote it in front of another computer, or of a phone. The mark says it, never the body.
+    // It takes a while to come: `seen` is the last message they had there, and what the agent said since is not what they answer.
     // `byAgent`: the agent of another mission sent it (v2 send); it is never the person's yes to a confirmation, nor their words.
     const caller = callerOf(req), byOrder = caller.kind === 'order' ? caller.device : undefined, byAgent = body.byAgent === true || caller.kind === 'agent'
+    const unseen = byOrder !== undefined && typeof body.seen === 'string' && hasSaidAfter(desktopDb, conversation.id, body.seen)
     // A quick reply names the message whose question it answers.
     const questionId = typeof body.questionId === 'string' && body.questionId ? body.questionId : undefined
     // The app's (or MCP session's) language: the agent writes its intent card in it.
@@ -985,7 +988,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
     const deliveryMode = said ?? (queued && !byAgent && takesWhatIsAdded(conversation) ? 'steer' : undefined)
     // The same text sent again within seconds (a double tap, the same option
     // picked twice) is the message already admitted: answer with its queueId.
-    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, surface, byAgent, byOrder, questionId }) : null
+    const repeated = typeof manager.recentDuplicate === 'function' ? manager.recentDuplicate(conversation.id, text, { queueId, attachmentIds, contextRefs, surface, byAgent, byOrder, unseen, questionId }) : null
     if (repeated) {
       const original = getAgentInput(desktopDb, conversation.id, repeated)
       const pendingOriginal = manager.pendingMessages(conversation.id).find((item) => item.queueId === repeated)
@@ -1008,9 +1011,9 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     try {
-      // They are not present here, and the agent of another mission is not them: a build that goes on alone still does.
-      if (!byOrder && !byAgent) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
-      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(questionId ? { questionId } : {}), ...(language ? { language } : {}) }).catch((e) =>
+      // The agent of another mission is not them: a build that goes on alone still does.
+      if (!byAgent) try { deps.onPersonMessage?.(conversation.id) } catch (error) { console.warn('[agent-chat] onPersonMessage failed:', error instanceof Error ? error.message : error) }
+      void manager.sendMessage(conversation.id, text, { model, attachmentIds, queueId, contextRefs, deliveryMode, ...(interrupt ? { interrupt: true } : {}), ...(surface ? { surface } : {}), ...(byAgent ? { byAgent: true } : {}), ...(byOrder ? { byOrder } : {}), ...(unseen ? { unseen } : {}), ...(questionId ? { questionId } : {}), ...(language ? { language } : {}) }).catch((e) =>
         console.error('[agent-chat] send failed:', e),
       )
       const input = queueId ? getAgentInput(desktopDb, conversation.id, queueId) : undefined

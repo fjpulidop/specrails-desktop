@@ -129,23 +129,31 @@ describe('send', () => {
     expect(delivery()).toBeUndefined()
   })
 
-  it('keeps who sent what came from another computer: nobody is here for it, and it is no yes to what is asked here', async () => {
+  it('takes what came from a phone or another computer as said by the person, with its name, unless the agent has said something since', async () => {
     const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' }), present = vi.fn(), send = vi.spyOn(manager, 'sendMessage').mockResolvedValue()
     const say = (body: object, mark: Record<string, string> = {}) => request(app(present)).post(`/api/agent/conversations/${conversation.id}/send`).set(mark).send(body)
     expect((await say({ text: 'Go on', queueId: 'q-1' }, callerMark({ kind: 'order', device: 'pc' }))).status).toBe(202)
     expect(send).toHaveBeenLastCalledWith(conversation.id, 'Go on', expect.objectContaining({ byOrder: 'pc' }))
-    // A build that goes on alone stays alone.
-    expect(present).not.toHaveBeenCalled()
+    expect(send.mock.calls.at(-1)![2]).not.toHaveProperty('unseen')
+    // A build that goes on alone is a live one from now on.
+    expect(present).toHaveBeenCalledWith(conversation.id)
+    // It says what they had in front of them: what the agent said since is not what they answer.
+    const order = callerMark({ kind: 'order', device: 'pc' }), says = (content: string) => addAgentMessage(db, { conversationId: conversation.id, role: 'assistant', content }).id
+    const seen = says('Shall I delete it?')
+    await say({ text: 'Yes', queueId: 'q-seen', seen }, order)
+    expect(send.mock.calls.at(-1)![2]).not.toHaveProperty('unseen')
+    says('And the copies too?')
+    await say({ text: 'Yes, that', queueId: 'q-late', seen }, order)
+    expect(send.mock.calls.at(-1)![2]).toMatchObject({ byOrder: 'pc', unseen: true })
     // Only the mark says it: what the body says of itself counts for nothing.
     await say({ text: 'Another', queueId: 'q-2', byOrder: 'pc' })
     expect(send.mock.calls.at(-1)![2]).not.toHaveProperty('byOrder')
-    expect(present).toHaveBeenCalledWith(conversation.id)
     // Through the queue it keeps the name, up to the message of the mission.
     const before = Date.now() - 60_000
     enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'q-3', text: 'Yes, delete it', options: { byOrder: 'pc' } })
     expect(getAgentInput(db, conversation.id, 'q-3')?.options.byOrder).toBe('pc')
     expect(deliverAgentInput(db, conversation.id, 'q-3')).toMatchObject({ content: 'Yes, delete it', by_order: 'pc' })
-    expect(personWroteSince(db, conversation.id, before)).toBe(false)
+    expect(personWroteSince(db, conversation.id, before)).toBe(true)
     // The same words said here, seconds later, are not a repeat of those: they are the person's own.
     expect((await say({ text: 'Yes, delete it', queueId: 'q-4' })).body).not.toHaveProperty('duplicate')
     enqueueAgentInput(db, { conversationId: conversation.id, queueId: 'q-4', text: 'Yes, delete it' })

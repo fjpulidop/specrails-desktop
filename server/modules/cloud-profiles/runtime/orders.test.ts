@@ -232,7 +232,7 @@ describe('a mission that another computer has', () => {
   }
   it('gets what the person writes, once, as an order of the other computer', async () => {
     const { pc, mac, ask, carry, last } = await talking(), id = await ask({ kind: 'mission.send', item: `mission/${M}`, text: 'Go on, please', seen: last })
-    expect([ended(await carry()), pc.host.calls]).toEqual(['done', [{ from: idOf(mac), route: `POST /agent/conversations/${M}/send`, body: { text: 'Go on, please', queueId: id } }]])
+    expect([ended(await carry()), pc.host.calls]).toEqual(['done', [{ from: idOf(mac), route: `POST /agent/conversations/${M}/send`, body: { text: 'Go on, please', queueId: id, seen: last } }]])
   })
   it('is told by which computer it was written also when the cloud says no name for it: a message without that would be of the person who is here', async () => {
     const { pc, mac, ask, carry, last } = await talking(), compared = pc.session.compared

@@ -91,9 +91,14 @@ describe('the words an agent copies from the person', () => {
     expect(said('Save it')).toBe('Save it')
   })
 
+  it('are theirs also when they write them on their phone or another computer', () => {
+    send('Go on', 10, { byOrder: 'phone' })
+    expect(said('Go on')).toBe('Go on')
+  })
+
   it('do not come from anybody else', () => {
     send('Go on', 10, { byAgent: true })
-    send('Go on', 10, { byOrder: 'PC' })
+    send('Go on', 10, { byOrder: 'PC', unseen: true })
     send('Go on', 10, { contextRefs: [{ kind: AUTOMATIC_TURN_REF_KIND, id: 'turn', label: 'Specrails', token: '' }] })
     send(LIMIT_CONTINUE_PROMPT)
     // Words of the app that a press of theirs sends: they asked for that, and for nothing else that an agent makes of it.

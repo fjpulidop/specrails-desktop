@@ -453,8 +453,9 @@ A mission of a project in a [cloud profile](../cloud-profiles/README.md) is on o
   turn starts because of it. The ids wait in `desktop_settings['mission_late_messages:<id>']` until a turn that said them has
   kept its session, also when they arrive while the app closes. A message that changes or arrives again later is not said twice.
 - **What the person writes from another computer** in a mission that is here comes as an [order](../cloud-profiles/README.md#asking-another-computer),
-  through the same routes. Its message keeps where it was written (`by_order`), the agent is told so, and it is not the person being here:
-  `personWroteSince` does not count it as the yes to a held-back action, and a build alone goes on alone.
+  through the same routes. Its message keeps where it was written (`by_order`), the agent is told so, and it counts
+  as if the person had written it here: it can be the yes to a held-back action, and a build alone becomes a live one. Only what they wrote
+  before the last thing the agent said had reached them (`unseen`) is no yes, because it answers something else.
 - **`holdRestoredWaits`**: when the app starts, the network waits of the missions of a project in the cloud do not continue
   until the first round has ended, or has found out that there is no connection: another computer may have gone on with them.
 

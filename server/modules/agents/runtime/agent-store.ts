@@ -495,6 +495,12 @@ export function lastSaidId(db: DbInstance, conversationId: string): string | und
   return db.prepare("SELECT id FROM agent_messages WHERE conversation_id = ? AND role <> 'system' ORDER BY created_at DESC, rowid DESC LIMIT 1").pluck().get(conversationId) as string | undefined
 }
 
+/** Whether the agent of a conversation said something after that message, or that message is not there. */
+export function hasSaidAfter(db: DbInstance, conversationId: string, messageId: string): boolean {
+  const seen = db.prepare('SELECT created_at AS at, rowid AS row FROM agent_messages WHERE id = ? AND conversation_id = ?').get(messageId, conversationId) as { at: string; row: number } | undefined
+  return !seen || db.prepare("SELECT 1 FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' AND (created_at > ? OR (created_at = ? AND rowid > ?)) LIMIT 1").get(conversationId, seen.at, seen.at, seen.row) !== undefined
+}
+
 /** The last things the agent of a conversation said, the newest first. */
 export function lastSaidByAgent(db: DbInstance, conversationId: string, limit: number): string[] {
   return db.prepare("SELECT content FROM agent_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY created_at DESC, rowid DESC LIMIT ?").pluck().all(conversationId, limit) as string[]

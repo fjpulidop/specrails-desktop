@@ -72,14 +72,14 @@ interface Row {
  * - when it went through the input queue: delivered (not cancelled or interrupted), accepted after
  *   `sinceMs` (a message written before and delivered later does not count) and not sent by
  *   another mission's agent (`byAgent`);
- * - written in front of this computer: what came as an order (`by_order`) was written in front of another
- *   one, or of a phone, where nobody showed them what is asked here.
+ * - on a phone or another computer of theirs (`by_order`) it is the same as here, once this computer accepts
+ *   orders from it, unless the agent said something that had not reached them when they wrote it (`unseen`).
  */
 function personMessages(db: DbInstance, conversationId: string, sinceMs: number): Row[] {
   if (!Number.isFinite(sinceMs)) return []
   const since = sqliteSecond(sinceMs)
-  return messagesSince(db, conversationId, since).filter((row) => !row.source_message_id && row.remote_files === null && row.by_order === null
-    && isWritten(row) && (row.input_status === null || (row.input_created_at !== null && row.input_created_at > since)))
+  return messagesSince(db, conversationId, since).filter((row) => !row.source_message_id && row.remote_files === null
+    && isWritten(row) && !isUnseen(row) && (row.input_status === null || (row.input_created_at !== null && row.input_created_at > since)))
 }
 /** The user messages of a conversation after that second, the latest first. */
 const messagesSince = (db: DbInstance, conversationId: string, since: string): Row[] => db.prepare(`SELECT m.id, m.content, m.created_at, m.context_refs, m.turn_origin, m.source_message_id, m.remote_files, m.by_order, m.surface,
@@ -93,6 +93,8 @@ function isWritten(row: Row): boolean {
   const options = parseJson(row.input_options) as { byAgent?: unknown; contextRefs?: unknown } | null
   return row.input_status === 'delivered' && options?.byAgent !== true && !automaticRefs(options?.contextRefs)
 }
+/** Sent from a phone or another computer before what the agent said last was in front of them. */
+const isUnseen = (row: Row): boolean => (parseJson(row.input_options) as { unseen?: unknown } | null)?.unseen === true
 
 /** How much of what was written somebody who was not there is given: the first message, which says what it is about, and the latest ones. */
 const WRITTEN_CHARS = 6_000, FIRST_CHARS = 2_000

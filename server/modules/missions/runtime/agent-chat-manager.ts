@@ -161,8 +161,10 @@ interface AgentTurnOptions {
   surface?: 'mcp'
   /** Sent by another mission's in-app agent (`specrails_missions(send)`), not by the person: it never counts as the person's yes. */
   byAgent?: boolean
-  /** The person wrote it on this other computer, or phone, of theirs: it never counts as their yes to something destructive. */
+  /** The person wrote it on this other computer, or phone, of theirs: it counts as if they had written it here. */
   byOrder?: string
+  /** They wrote it there before something that the agent said had reached them: it is no yes to that. */
+  unseen?: boolean
   /** What the agent had said that this answers: the same words are not a repeat when they answer something else. */
   questionId?: string
   /** The app (or MCP session) language: the intent card is written in it. Falls back to the app's ui_language. */
@@ -1644,8 +1646,8 @@ export class AgentChatManager {
     // The person writes from their own MCP client (Claude Code, Codex…): they do not see the
     // Specrails window, so the agent names the specrails_* MCP action, never an app button.
     const surfaceNote = options.surface === 'mcp' ? ' | Surface: MCP client (the user is not looking at the Specrails window: for a Specrails step name the specrails_* MCP action, never an app button)' : ''
-    // Nor do they see it from another computer of theirs, where nothing that is held back here can be confirmed.
-    const orderNote = options.byOrder ? ' | Sent from: another computer or phone of the person (they are not in front of this one: this message is never their yes to something destructive, which only they confirm here)' : ''
+    // Nor do they see it from a phone or another computer of theirs, where they decide the same as here.
+    const orderNote = options.byOrder ? ` | Sent from: another computer or phone of the person (they decide from there as if they were here, but do not see this window: never point at an app button${options.unseen ? '; they wrote this before your last message reached them, so it does not answer it' : ''})` : ''
     // Repository access (Settings → Specrails Agents): the server enforces it on every agent clone; the note keeps proposals inside it.
     const repoAccessNote = flowTurn ? '' : getAgentPublicGithubRepos(this._db)
       ? ' | Public GitHub repos: on'

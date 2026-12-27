@@ -13,14 +13,16 @@ interface AgentInputOptions {
   surface?: 'mcp'
   /** Sent by another mission's in-app agent, not by the person (person-messages.ts never counts it as their yes). */
   byAgent?: boolean
-  /** The person wrote it on this other computer, or phone, of theirs (person-messages.ts never counts it as their yes either). */
+  /** The person wrote it on this other computer, or phone, of theirs. */
   byOrder?: string
+  /** They wrote it there before something that the agent said had reached them (person-messages.ts never counts it as their yes). */
+  unseen?: boolean
   /** What the agent had said that this answers. */
   questionId?: string
 }
 
-/** Who worded a message when it was not the person, writing here: then it is never their yes (person-messages.ts). */
-export type WordedBy = Pick<AgentInputOptions, 'surface' | 'byAgent' | 'byOrder'>
+/** Who worded a message, and where, when it was not the person writing here. */
+export type WordedBy = Pick<AgentInputOptions, 'surface' | 'byAgent' | 'byOrder' | 'unseen'>
 
 type AgentInputStatus = 'pending' | 'delivered' | 'cancelled' | 'interrupted'
 type AgentInputDeliveryStatus = Exclude<AgentInputStatus, 'pending'>
@@ -113,6 +115,7 @@ export function enqueueAgentInput(db: DbInstance, input: {
     ...(input.options?.surface === 'mcp' ? { surface: 'mcp' as const } : {}),
     ...(input.options?.byAgent === true ? { byAgent: true } : {}),
     ...(input.options?.byOrder ? { byOrder: input.options.byOrder } : {}),
+    ...(input.options?.unseen === true ? { unseen: true } : {}),
     ...(input.options?.questionId ? { questionId: input.options.questionId } : {}),
     attachmentIds: input.options?.attachmentIds ?? [], contextRefs: input.options?.contextRefs ?? [],
   }
@@ -145,10 +148,10 @@ export function findRecentDuplicateAgentInput(db: DbInstance, conversationId: st
   if (typeof input.text !== 'string' || !input.text.trim()) return undefined
   const rows = db.prepare(`SELECT * FROM agent_inputs WHERE conversation_id = ? AND text = ? AND status IN ('pending', 'delivered')
     AND created_at >= datetime('now', ?) ORDER BY rowid DESC LIMIT 5`).all(conversationId, input.text, `-${DUPLICATE_INPUT_WINDOW_SECONDS} seconds`) as RawInput[]
-  // What the person says here is not what they sent from another computer, nor what an agent or an outside assistant wrote, though it says the same: only theirs, here, can be a yes.
+  // What the person says here is not what they sent from another computer, nor what an agent or an outside assistant wrote, though it says the same: not all of them can be a yes.
   // Nor is a yes to one question the yes to the next.
   const resources = (options: (Pick<AgentInputOptions, 'attachmentIds' | 'contextRefs' | 'questionId'> & WordedBy) | undefined) =>
-    canonicalJson({ attachmentIds: options?.attachmentIds ?? [], contextRefs: options?.contextRefs ?? [], byOrder: options?.byOrder ?? null, surface: options?.surface ?? null, byAgent: options?.byAgent === true, questionId: options?.questionId ?? null })
+    canonicalJson({ attachmentIds: options?.attachmentIds ?? [], contextRefs: options?.contextRefs ?? [], byOrder: options?.byOrder ?? null, unseen: options?.unseen === true, surface: options?.surface ?? null, byAgent: options?.byAgent === true, questionId: options?.questionId ?? null })
   const wanted = resources(input.options)
   const match = rows.find((row) => resources(JSON.parse(row.options_json) as AgentInputOptions) === wanted)
   return match ? mapInput(match) : undefined
@@ -170,7 +173,7 @@ export function editPendingAgentInput(db: DbInstance, conversationId: string, qu
 }
 /** The options of a message whose words are somebody else's from now on. */
 export function wordedAgain<Options extends WordedBy>(options: Options, by: WordedBy): Options {
-  const { surface: _surface, byAgent: _byAgent, byOrder: _byOrder, ...rest } = options
+  const { surface: _surface, byAgent: _byAgent, byOrder: _byOrder, unseen: _unseen, ...rest } = options
   return { ...rest, ...by } as Options
 }
 

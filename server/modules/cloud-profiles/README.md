@@ -435,8 +435,9 @@ another one, or a phone, until its person says so on it.**
 - **Interrupting an agent** is `done` when its turn is over. One that does not answer in 25 seconds is `unknown`: it may have gone on.
 - **What it would run.** A launch brings the hashes of the commands that were accepted where it was sent, and those are accepted here with it. Anything
   else that is not accepted here refuses it (`commands`) and names it. The hashes that a phone sends are not looked at.
-- **It is never the person being here.** A message that came by order is marked (`by_order`): it goes to the agent, and it is not the yes that a
-  held-back action asks for, nor does it make a build alone a live one.
+- **It is the person, as if they were here.** A message that came by order is marked with where it was written (`by_order`) and counts as one written
+  here: it can be the yes that a held-back action asks for, and it makes a build alone a live one. It says what they had in front of them (`seen`):
+  one written before the last thing the agent said had reached them goes to the agent too, and is no yes to that.
 - **`asks`**, beside the progress of a Spec and in the document of a mission, is what can be answered from elsewhere, each with its `seen`. Earlier versions ignore it.
   An answer to something that is not as it was is refused (`changed`).
 - **Told on both sides.** Each order that was carried out is a notice here that names who sent it, and both computers keep for 90 days what was asked
