@@ -22,11 +22,17 @@ const APP_URLS_HINT = 'appUrls are the addresses this process announced. Give th
 
 const READ_LOGS_HINT = 'It has announced no address yet. Read specrails_system(background, op:"logs", id:<pid>, options:{processId}) for the listening URL or a startup failure, without asking again, then give the user the appUrls as clickable links.'
 const ENDED_HINT = 'It has already ended: its status and its last lines say why.'
+const WINDOWS_SHELL = 'On Windows a background command runs with cmd.exe: quote the path of the program, or write powershell -NoProfile -Command "..." for a PowerShell one.'
+
+/** Why this line can never run here, so that the person is not asked to approve it. `&` first is how PowerShell calls a program, and an error for cmd.exe. */
+export function unrunnableCommand(command: string, platform: NodeJS.Platform = process.platform): string | null {
+  return platform === 'win32' && /^\s*&/.test(command) ? WINDOWS_SHELL : null
+}
 
 /** What a start answers: where the app is, or why it ended, when it says so at once; else how to find out. */
 async function startAnswer(started: BackgroundProcess): Promise<Record<string, unknown>> {
   const { process, ended, lines } = await onceItSpeaks(started)
-  return { process, ...(ended ? { lines, hint: ENDED_HINT } : { hint: process.appUrls ? APP_URLS_HINT : READ_LOGS_HINT }) }
+  return { process, ...(ended ? { lines, hint: globalThis.process.platform === 'win32' ? `${ENDED_HINT} ${WINDOWS_SHELL}` : ENDED_HINT } : { hint: process.appUrls ? APP_URLS_HINT : READ_LOGS_HINT }) }
 }
 
 export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_tests', 'mobile_status'] as const
@@ -100,7 +106,7 @@ export function backgroundTool(): McpToolSpec {
     inputSchema: {
       action: actionEnum(BACKGROUND_ACTIONS),
       projectId: z.string().optional().describe('Project id (defaults to the active project)'),
-      command: z.string().optional().describe('start: shell command'),
+      command: z.string().optional().describe('start: shell command (cmd.exe on Windows, sh elsewhere)'),
       confirmed: z.boolean().optional().describe('start: must be true after explicit user confirmation for this exact command'),
       repositoryId: z.string().min(1).optional().describe('start: repository membership id; required for multi-repository projects (ignored while you build a Spec: its checkout is used)'),
       cwd: z.string().optional().describe('start: cwd inside the selected repository (inside the Spec\'s checkout while you build it); see workspacePaths in specrails_projects(get)'),
@@ -121,6 +127,8 @@ export function backgroundTool(): McpToolSpec {
           const command = args.command as string | undefined
           if (!command || !command.trim()) throw new Error('start requires a "command".')
           if (args.confirmed !== true) throw new Error('start requires confirmed:true after explicit user confirmation for this exact command.')
+          const unrunnable = unrunnableCommand(command)
+          if (unrunnable) throw new McpToolError('invalid_input', unrunnable)
           const chatId = requireFirstPartyConversation(ctx, 'background start')
           const projectCtx = requireProject(ctx, args.projectId as string | undefined)
           // While the conversation builds its Spec the app runs in that Spec's checkout (never the

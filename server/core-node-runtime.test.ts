@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { resolveCoreNodeRuntime } from './core-node-runtime'
+import { findNodeRuntime, resolveCoreNodeRuntime } from './core-node-runtime'
 
 const fixture = vi.hoisted(() => ({ bundled: null as string | null }))
 vi.mock('./path-resolver', () => ({ resolveBundledNodeExe: () => fixture.bundled }))
@@ -30,6 +30,8 @@ describe('resolveCoreNodeRuntime', () => {
       expect(resolveCoreNodeRuntime(env)).not.toBe(process.execPath)
       // No Node on PATH at all: the bare name is the last resort.
       expect(resolveCoreNodeRuntime({ PATH: '/definitely/missing' })).toBe('node')
+      expect(findNodeRuntime(env)).toBe(node)
+      expect(findNodeRuntime({ PATH: '/definitely/missing' })).toBeNull()
     } finally { fs.rmSync(dir, { recursive: true, force: true }) }
   })
   it.each(['/Applications/Specrails/runtimes/node/bin/node', 'C:\\Program Files\\Specrails\\runtimes\\node\\node.exe'])('prefers the available bundled Node executable %s', (bundled) => {

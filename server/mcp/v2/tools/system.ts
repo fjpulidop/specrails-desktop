@@ -15,7 +15,7 @@ import { shortHash } from '../core/canonical'
 import { newId } from '../../../ids'
 import { apiCall } from '../../tools/types'
 import { supportTriage } from '../../tools/support'
-import { backgroundTool, flowBackgroundException } from '../../tools/background'
+import { backgroundTool, flowBackgroundException, unrunnableCommand } from '../../tools/background'
 import { GUIDE_TOPICS, findGuideTopic } from '../guide'
 import { GUIDE_TOPICS as OPERATOR_TOPICS, findGuideTopic as findOperatorTopic } from '../../guide'
 import { buildZip } from '../../../util/zip'
@@ -652,7 +652,7 @@ export const systemTool = defineTool({
     },
     background: {
       ...byOp('background'),
-      doc: 'Background processes (dev servers, watchers) of a project. options.mission (mission ref) narrows every op to that mission\'s processes. op: list (default; options.includeFinished) | logs (id = pid, options.processId; options.lines) | kill (id = pid, options.processId) | start (in-app agent only: options.command, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd; while you build your Spec it runs in that Spec\'s checkout directly; elsewhere it answers confirmation_required and runs on a resend after the person agreed). An in-app agent sees only its own conversation\'s processes. A Spec\'s preview app is started by the agent that builds it: ask it with specrails_missions(send).',
+      doc: 'Background processes (dev servers, watchers) of a project. options.mission (mission ref) narrows every op to that mission\'s processes. op: list (default; options.includeFinished) | logs (id = pid, options.processId; options.lines) | kill (id = pid, options.processId) | start (in-app agent only: options.command, for cmd.exe on Windows and sh elsewhere, options.confirmed:true after the person approved this exact command, options.repositoryId, options.cwd; while you build your Spec it runs in that Spec\'s checkout directly; elsewhere it answers confirmation_required and runs on a resend after the person agreed). An in-app agent sees only its own conversation\'s processes. A Spec\'s preview app is started by the agent that builds it: ask it with specrails_missions(send).',
       // While it builds its own Spec a mission agent may start (confirmed) and stop that build's processes without the registry's confirmation step.
       tierException: (ctx, args) => {
         const sub = typeof args.op === 'string' ? args.op : 'list'
@@ -666,6 +666,8 @@ export const systemTool = defineTool({
           // The person's yes covers this exact command, folder and repository (the token binds the call's arguments).
           const options = optionsOf(args)
           notOffLimits(ctx, String(options.command ?? ''), null)
+          const unrunnable = unrunnableCommand(String(options.command ?? ''))
+          if (unrunnable) throw new V2ToolError('invalid_input', unrunnable)
           return { effect: ctx.v2.t('system.confirm.background_start', { command: neutralize(String(options.command ?? '')).slice(0, 200) }), version: shortHash({ c: options.command ?? null, d: options.cwd ?? null, r: options.repositoryId ?? null }) }
         }
         const { base } = projectBase(ctx, args)

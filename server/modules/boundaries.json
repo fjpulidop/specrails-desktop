@@ -2868,8 +2868,8 @@
         "./rules-store"
       ],
       "runtime/rules-store.ts": [
+        "../../../core-node-runtime",
         "../../../core-runtime",
-        "../../../path-resolver",
         "../../../workspace-resolution",
         "../domain",
         "child_process",
@@ -3421,7 +3421,7 @@
         "path"
       ],
       "runtime/background-windows-bootstrap.ts": [
-        "../../../path-resolver",
+        "../../../core-node-runtime",
         "../../../util/win-spawn",
         "../../../windows-job-supervisor",
         "./background-process-control",

@@ -22,6 +22,7 @@ vi.mock('../../tools/background', () => ({
     return args.action === 'start' ? { ok: true, process: { pid: 77, processId: 'x7', command: args.command, status: 'running' }, hint: 'Read its logs now.' } : { processes: [], total: 0 }
   } }),
   flowBackgroundException: () => v1Background.building,
+  unrunnableCommand: (command: string) => (command.startsWith('&') ? 'cmd.exe runs it' : null),
 }))
 
 import fs from 'fs'
@@ -390,6 +391,8 @@ describe('background processes of an in-app agent', () => {
     firstParty('live')
     const asked = await sys(start)
     expect(asked.envelope.error).toMatchObject({ code: 'confirmation_required', confirmToken: expect.any(String) })
+    // One that can never run here is not put to the person.
+    expect((await sys({ ...start, options: { ...start.options, command: "& 'C:/App/app.exe'" } })).envelope.error.code).toBe('invalid_input')
     expect(asked.envelope.error.preview.effect).toContain('npm run dev')
     expect(v1Background.calls).toHaveLength(0)
     firstParty('alone')

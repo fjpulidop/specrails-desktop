@@ -10,7 +10,7 @@ import { execFile } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import { resolveCoreRuntime } from '../../../core-runtime'
-import { resolveBundledNodeExe } from '../../../path-resolver'
+import { resolveCoreNodeRuntime } from '../../../core-node-runtime'
 import { resolveProjectExecution } from '../../../workspace-resolution'
 import { parseRulesInventory, RULES_FILE, type ProjectRulesInventory } from '../domain'
 
@@ -102,8 +102,7 @@ export async function runRulesInventory(project: RulesProject, runner: RulesInve
     return { ok: false, exitCode: null, output: error instanceof Error ? error.message : 'Core is unavailable' }
   }
   if (!cli) return { ok: false, exitCode: null, output: 'Core is unavailable' }
-  // In the packaged app process.execPath is the server binary, not node.
-  const node = resolveBundledNodeExe() ?? process.execPath
+  const node = resolveCoreNodeRuntime()
   const artifactRoot = rulesArtifactRoot(project)
   const engine = project.engine ? ['--provider', project.engine.provider, '--model', project.engine.model, ...(project.engine.effort ? ['--effort', project.engine.effort] : [])] : []
   const args = [cli, ...RULES_INVENTORY_ARGS, '--root', project.path, ...(path.resolve(artifactRoot) !== path.resolve(project.path) ? ['--artifact-root', artifactRoot] : []), ...engine]
