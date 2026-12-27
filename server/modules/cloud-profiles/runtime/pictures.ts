@@ -1,6 +1,6 @@
 /**
- * The pictures that the phones of the person ask this computer for, and the ones that they send with a message. Nothing of them stays in the
- * cloud. Only of a phone whose letters were compared here, and only the pictures that a mission of this computer shows it already by their name.
+ * The pictures that the phones and the other computers of the person ask this one for, and the ones that a phone sends with a message. Nothing of
+ * them stays in the cloud. Only of a device whose letters were compared here, and only the pictures that a mission shows it already by their name.
  */
 import type { CloudApi, Json, OwnedPictures, PictureFiles, StoredProjects } from './pictures-ports'
 import type { MissionDocument } from '../domain/contract'
@@ -28,37 +28,39 @@ export interface PicturesDeps extends OwnedPictures {
 export type Pictures = ReturnType<typeof createPictures>
 export function createPictures({ api, session, store, files, read, mission, now, hurry }: PicturesDeps) {
   let mail: string | null | undefined, askedAt = -Infinity, working: Promise<void> | null = null, again = false, stopped = false
-  /** When each phone asked, in the last hour. */
+  /** When each device asked, in the last hour. */
   const asked = new Map<string, number[]>()
 
-  function areTooMany(phone: string, many: number): boolean {
-    const lately = (asked.get(phone) ?? []).filter(at => at > now() - HOUR_MS)
+  function areTooMany(device: string, many: number): boolean {
+    const lately = (asked.get(device) ?? []).filter(at => at > now() - HOUR_MS)
     if (lately.length + many > PICTURE_LIMITS.perHour) return true
-    asked.set(phone, [...lately, ...Array<number>(many).fill(now())])
+    asked.set(device, [...lately, ...Array<number>(many).fill(now())])
     return false
   }
-  async function find({ profile, project: id, mission: local, size, pictures }: PictureAsk, phone: string): Promise<Picture[]> {
+  async function find({ profile, project: id, mission: local, size, pictures }: PictureAsk, device: string): Promise<Picture[]> {
     const all = (why: Extract<Picture, { why: string }>['why']): Picture[] => pictures.map(() => ({ why }))
     const project = store.project(id)
     if (!project?.projectId || project.profileId !== profile) return all('not_there')
-    if (mission(local) !== null) return all('not_here')
+    const home = mission(local)
+    if (home === undefined) return all('not_here')
     const document = read({ ...project, projectId: project.projectId }, `mission/${local}`) as unknown as MissionDocument | null | undefined, said = new Set(document?.messages.map(message => message.id))
-    if (areTooMany(phone, pictures.length)) return all('too_many')
+    if (areTooMany(device, pictures.length)) return all('too_many')
     const found: Picture[] = []
     for (const which of pictures) {
       const file = said.has(which.message) ? await files.find(local, which) : null
-      found.push(!file || !isPictureType(file.type) ? { why: 'not_there' } : await files.reduce(file, size).catch(() => null) ?? (file.content.length <= PICTURE_LIMITS.asItIs[size] ? { type: file.type, content: file.content } : { why: 'too_large' }))
+      // It was here before: what was made then is still here, and the rest is where it is now.
+      found.push(!file || !isPictureType(file.type) ? { why: home ? 'not_here' : 'not_there' } : await files.reduce(file, size).catch(() => null) ?? (file.content.length <= PICTURE_LIMITS.asItIs[size] ? { type: file.type, content: file.content } : { why: 'too_large' }))
     }
     return found
   }
   async function answer(id: string, from: string, body: string): Promise<void> {
-    const own = session.self(), phone = session.compared(from)
+    const own = session.self(), device = session.compared(from)
     if (!own) return
     // Nobody that the person compared here: it is told nothing, and what it left goes.
-    if (phone?.kind !== 'phone') return api.dropPicture(id)
+    if (!device) return api.dropPicture(id)
     const place = { accountId: own.accountId, pictureId: id }
     let ask: PictureAsk | null = null
-    try { ask = readAsk(await openPicture(Buffer.from(body, 'base64'), own, phone, { ...place, what: 'ask' })) } catch { /* it is not one */ }
+    try { ask = readAsk(await openPicture(Buffer.from(body, 'base64'), own, device, { ...place, what: 'ask' })) } catch { /* it is not one */ }
     if (!ask || ask.at > now() + PICTURE_LIMITS.aheadMs || ask.at < now() - PICTURE_LIMITS.lifeMs) return api.dropPicture(id)
     const isFirst = now() - askedAt >= CLOSELY_FOR_MS
     askedAt = now()
@@ -66,7 +68,7 @@ export function createPictures({ api, session, store, files, read, mission, now,
     const content = writePictures(await find(ask, from))
     // It took a while: who was removed meanwhile gets nothing, nor does anybody of another account.
     if (stopped || session.self()?.id !== own.id || !session.compared(from)) return
-    await api.answerPicture(id, Buffer.from(await sealPicture(content, own, phone, { ...place, what: 'answer' })).toString('base64'))
+    await api.answerPicture(id, Buffer.from(await sealPicture(content, own, device, { ...place, what: 'answer' })).toString('base64'))
   }
   async function look(heard: string | null | undefined): Promise<void> {
     const { waiting } = await api.pictures()
@@ -80,14 +82,14 @@ export function createPictures({ api, session, store, files, read, mission, now,
   return {
     /** Nobody waits for it: making them smaller takes a moment. `heard`: the mark that the mailbox has now. */
     attend(heard: string | null | undefined): void {
-      if (stopped || !session.offers('pictures') || !session.self() || !session.comparedPhones().length || (heard !== undefined && heard === mail)) return
+      if (stopped || !session.offers('pictures') || !session.self() || !session.comparedDevices().length || (heard !== undefined && heard === mail)) return
       if (working) { again = true; return }
       working = look(heard).catch(error => console.warn('[cloud-profiles] the pictures could not be looked at:', messageOf(error)))
         .finally(() => { working = null; if (again) { again = false; mail = undefined } })
     },
     /** How long until the next look, at most. Null: nobody can ask for one. */
     rhythm(): number | null {
-      if (!session.offers('pictures') || !session.comparedPhones().length) return null
+      if (!session.offers('pictures') || !session.comparedDevices().length) return null
       return again || now() - askedAt < CLOSELY_FOR_MS ? CLOSELY_MS : WAITING_MS
     },
     /** The ones that came with a message, kept as its attachments. Throws when one is not there any more, or is not a picture: then the message is not sent. */

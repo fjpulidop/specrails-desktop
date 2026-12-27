@@ -39,7 +39,10 @@
     "loadError": "Não foi possível carregar o anexo: {{error}}",
     "remove": "Remover {{name}}",
     "elsewhere": "{{name}}: este ficheiro está no computador onde foi anexado",
-    "notHere": "{{name}}: esta imagem não está aqui"
+    "notHere": "{{name}}: esta imagem não está aqui",
+    "computerOff": "{{name}}: o computador que tem esta imagem está desligado ou sem rede. Prima para tentar de novo",
+    "olderComputer": "{{name}}: atualize o Specrails no computador que tem esta imagem para a ver aqui",
+    "notBrought": "{{name}}: não foi possível trazê-la. Prima para tentar de novo"
   },
   "maximize": "Maximizar",
   "restore": "Restaurar",

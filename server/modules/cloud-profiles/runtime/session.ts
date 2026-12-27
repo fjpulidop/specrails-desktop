@@ -743,14 +743,16 @@ export function createCloudSession(deps: SessionDeps) {
     /** Deleting the account was asked for from here, and nobody has answered. */
     isDeleting: (): boolean => !!current()?.deleting,
     /** Whether the server knows how to do that, as of the last round. */
-    offers: (feature: 'orders' | 'keys' | 'phones' | 'account' | 'notices' | 'pictures'): boolean => known.features.includes(feature),
+    offers: (feature: 'orders' | 'keys' | 'phones' | 'account' | 'notices' | 'pictures' | 'shared_pictures'): boolean => known.features.includes(feature),
     /** The list of who is in the account as it came last, another one each time: with what each phone left for this computer. Null: there has been none since Specrails started, which says nothing of anybody. */
     listed: (): readonly Listed[] | null => known.listedAt === null ? null : known.devices,
     /** When it was asked for, by the clock of this computer. Null, as there. */
     listedAt: (): number | null => known.listedAt,
     /** How far ahead of the clock of the server the one of this computer is, in ms. */
     clockAhead: (): number => known.ahead,
-    /** The phones whose letters were compared here, as it is written down on this computer: known without a connection too. */
+    /** The devices whose letters were compared here, as it is written down on this computer: known without a connection too. */
+    comparedDevices: (): string[] => (current()?.compared ?? []).filter(id => deviceKeys.compared(id)),
+    comparedComputers: (): string[] => (current()?.compared ?? []).filter(id => deviceKeys.compared(id)?.kind === 'computer'),
     comparedPhones: (): string[] => (current()?.compared ?? []).filter(id => deviceKeys.compared(id)?.kind === 'phone'),
     /** Also without a network, and of one that was removed: a claim may still name it. Empty when it was never seen. */
     computerName: (id: string): string => current()?.computers[id]?.name ?? '',

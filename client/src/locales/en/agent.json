@@ -39,7 +39,10 @@
     "loadError": "Could not load attachment: {{error}}",
     "remove": "Remove {{name}}",
     "elsewhere": "{{name}}: this file is on the computer it was attached on",
-    "notHere": "{{name}}: this picture is not here"
+    "notHere": "{{name}}: this picture is not here",
+    "computerOff": "{{name}}: the computer that has this picture is off or has no network. Press to try again",
+    "olderComputer": "{{name}}: update Specrails on the computer that has this picture to see it here",
+    "notBrought": "{{name}}: it could not be brought. Press to try again"
   },
   "maximize": "Maximize",
   "restore": "Restore",

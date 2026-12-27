@@ -566,6 +566,7 @@
     "publicEntries": [
       "adapters/http.ts",
       "adapters/orders-http.ts",
+      "adapters/picture-cache.ts",
       "adapters/picture-reducer.ts",
       "adapters/push.ts",
       "domain/asking.ts",
@@ -609,6 +610,12 @@
         "../runtime/service",
         "./http",
         "express"
+      ],
+      "adapters/picture-cache.ts": [
+        "../domain/pictures",
+        "../runtime/pictures-ports",
+        "node:fs",
+        "node:path"
       ],
       "adapters/picture-reducer.ts": [
         "../domain/pictures",
@@ -869,6 +876,12 @@
         "./session",
         "./store"
       ],
+      "runtime/picture-asker.ts": [
+        "../domain/encryption",
+        "../domain/orders",
+        "../domain/pictures",
+        "../ports"
+      ],
       "runtime/pictures-ports.ts": [
         "../domain/contract",
         "../domain/pictures",
@@ -995,6 +1008,7 @@
         "../../specs/domain/spec-progress",
         "../domain/contract",
         "../domain/merge",
+        "../domain/pictures",
         "../domain/shapes",
         "../ports",
         "./clone-folders",
@@ -1006,6 +1020,7 @@
         "./open-profile",
         "./order-ledger",
         "./orders",
+        "./picture-asker",
         "./pictures",
         "./pictures-ports",
         "./refusal",
@@ -2311,7 +2326,8 @@
       "runtime/session-renewal.ts",
       "runtime/turn-news.ts",
       "runtime/turn-rows.ts",
-      "runtime/turn-transcript.ts"
+      "runtime/turn-transcript.ts",
+      "runtime/written-pictures-text.ts"
     ],
     "dependencies": {
       "domain/person-yes-words.ts": [],
@@ -2653,6 +2669,7 @@
         "./automatic-turns",
         "./mission-live",
         "./mission-plan",
+        "./written-pictures-text",
         "node:crypto",
         "node:string_decoder"
       ],
@@ -3353,6 +3370,7 @@
   "terminals": {
     "publicEntries": [
       "domain/app-resources.ts",
+      "domain/lasting-command.ts",
       "domain/mission-resources.ts",
       "domain/run-ports.ts",
       "domain/safe-command.ts",
@@ -3379,6 +3397,7 @@
         "./mission-resources"
       ],
       "domain/app-urls.ts": [],
+      "domain/lasting-command.ts": [],
       "domain/mission-resources.ts": [],
       "domain/run-ports.ts": [
         "./mission-resources"

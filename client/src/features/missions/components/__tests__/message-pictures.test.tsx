@@ -4,8 +4,8 @@ import userEvent from '@testing-library/user-event'
 import type { AgentAttachment } from '../../lib/agent-api'
 import cases from '../../lib/__tests__/written-picture-cases.json'
 
-const fetchAgentAttachmentBlob = vi.hoisted(() => vi.fn())
-vi.mock('../../lib/agent-api', async (importOriginal) => ({ ...await importOriginal<typeof import('../../lib/agent-api')>(), fetchAgentAttachmentBlob }))
+const { fetchAgentAttachmentBlob, fetchPictureElsewhere } = vi.hoisted(() => ({ fetchAgentAttachmentBlob: vi.fn(), fetchPictureElsewhere: vi.fn() }))
+vi.mock('../../lib/agent-api', async (importOriginal) => ({ ...await importOriginal<typeof import('../../lib/agent-api')>(), fetchAgentAttachmentBlob, fetchPictureElsewhere }))
 vi.mock('../../../browser/context/WebViewModalContext', () => ({ useWebViewModal: () => ({ openWebView: vi.fn(), canOpenWebView: false }) }))
 
 import { AgentMessage, MissionMarkdown } from '../AgentMessage'
@@ -16,6 +16,7 @@ const asked = () => fetchAgentAttachmentBlob.mock.calls.map(([, id]) => id)
 
 beforeEach(() => {
   fetchAgentAttachmentBlob.mockReset().mockImplementation(async (_conversation: string, id: string) => new Blob([id], { type: 'image/png' }))
+  fetchPictureElsewhere.mockReset().mockRejectedValue(new Error('not_there'))
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:picture') })
   Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
 })
@@ -61,8 +62,9 @@ describe('the pictures that a text shows', () => {
     expect(button.className).toBe(before)
   })
 
-  it('that are not there say their name, and take no more place than it', () => {
+  it('that are not there say their name, and take no more place than it', async () => {
     render(said('The one of ![The page](docs/a.png) and the one of ![](docs/b.png) are old'))
+    await waitFor(() => expect(screen.getAllByTestId('picture-not-here')).toHaveLength(2))
     expect(screen.getAllByTestId('picture-not-here').map((one) => one.textContent)).toEqual(['The page · a.pngThe page · a.png: this picture is not here', 'b.pngb.png: this picture is not here'])
     expect(fetchAgentAttachmentBlob).not.toHaveBeenCalled()
   })
@@ -119,5 +121,44 @@ describe('the pictures that the person attached', () => {
     expect(screen.getByRole('button', { name: 'Download plan.pdf' })).toBeInTheDocument()
     await user.click(button)
     expect(await screen.findByRole('dialog')).toHaveTextContent('Could not load attachment: gone')
+  })
+})
+
+describe('the pictures that are on another computer', () => {
+  const FROM_WINDOWS = 'C:/Users/Ana/World 1.png', which = { message: 'm1', name: FROM_WINDOWS, nth: 0 }
+  const shown = (streaming = false) => said(`Here: ![The world](<${FROM_WINDOWS}>)`, [], streaming)
+
+  it('are brought small, and whole when they are opened', async () => {
+    const user = userEvent.setup()
+    fetchPictureElsewhere.mockImplementation(async (_conversation: string, _which: unknown, size: string) => new Blob([size]))
+    vi.mocked(URL.createObjectURL).mockReturnValueOnce('blob:small').mockReturnValueOnce('blob:large')
+    render(shown())
+    await waitFor(() => expect(screen.getByTestId('picture-elsewhere').querySelector('img')).toHaveAttribute('src', 'blob:small'))
+    expect(fetchPictureElsewhere.mock.calls).toEqual([['c1', which, 'small']])
+    await user.click(screen.getByRole('button', { name: 'Preview The world' }))
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'World 1.png' }).querySelector('img')).toHaveAttribute('src', 'blob:large'))
+    expect(fetchPictureElsewhere).toHaveBeenLastCalledWith('c1', which, 'large')
+  })
+
+  it('say that their computer is off, and are asked for again when they are pressed', async () => {
+    const user = userEvent.setup()
+    fetchPictureElsewhere.mockRejectedValueOnce(new Error('computer_off')).mockResolvedValue(new Blob(['x']))
+    render(shown())
+    await user.click(await screen.findByRole('button', { name: /The world: the computer that has this picture is off/ }))
+    await waitFor(() => expect(screen.getByTestId('picture-elsewhere').querySelector('img')).toBeTruthy())
+  })
+
+  it('are not asked for while the message is being written', () => {
+    render(shown(true))
+    expect(screen.getByTestId('picture-not-here')).toHaveTextContent('The world')
+    expect(fetchPictureElsewhere).not.toHaveBeenCalled()
+  })
+
+  it('come too when the person attached them there, each by its place among those of its name, and other files say theirs', async () => {
+    fetchPictureElsewhere.mockResolvedValue(new Blob(['x']))
+    render(<AgentMessage role="user" conversationId="c1" messageId="m2" content="Like this" remoteFiles={['a.png', 'plan.pdf', 'a.png']} />)
+    await waitFor(() => expect(screen.getAllByTestId('picture-elsewhere').filter((one) => one.querySelector('img'))).toHaveLength(2))
+    expect(fetchPictureElsewhere.mock.calls.map(([, one]) => one)).toEqual([{ message: 'm2', name: 'a.png', nth: 0 }, { message: 'm2', name: 'a.png', nth: 1 }])
+    expect(screen.getAllByTestId('remote-file').map((one) => one.textContent)).toEqual([expect.stringContaining('plan.pdf')])
   })
 })

@@ -2,8 +2,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { redact } from '../../../mobile/mobile-redact'
 import { writtenPath } from './written-path'
 import { givenFiles, pictureFile, writtenPictures } from './written-pictures'
+import { pathForPhone, picturesForPhone } from './written-pictures-text'
 
 /** The same ones that the window follows, so that both find the same pictures in the same text. */
 const cases = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../../../../client/src/features/missions/lib/__tests__/written-picture-cases.json'), 'utf8')) as {
@@ -71,5 +73,24 @@ describe('the file that a path says', () => {
     // The agent says where it is by either of the two.
     expect(pictureFile(path.join(link, 'docs', 'a.png'), [link])).toBe(path.join(link, 'docs', 'a.png'))
     expect(pictureFile(path.join(shop, 'docs', 'a.png'), [link])).toBe(path.join(shop, 'docs', 'a.png'))
+  })
+})
+
+describe('the pictures of a text, for a phone', () => {
+  it.each(['/Users/ana/shop/a.png', 'C:\\\\Users\\\\ana\\\\a.png', 'D:/games/a.png', '~/a.png', 'file:///home/ana/a%20b.png', '/tmp/100%25 (1).png'])('%s: only its name goes, and the phone finds it by that', (address) => {
+    const [path] = writtenPictures(`![car](<${address}>)`), told = picturesForPhone(`See ![car](<${address}> "Now") here`)
+    expect(told).toMatch(/^See !\[car\]\(<pictures\/[0-9a-f]{8}\/[^/]+\.png> "Now"\) here$/)
+    expect(writtenPictures(told)).toEqual([pathForPhone(path!)])
+    // It is the same when it is prepared twice.
+    expect(picturesForPhone(told)).toBe(told)
+    expect(redact(told)).toBe(told)
+  })
+
+  it('stay as they are when they say no folder of the computer', () => {
+    for (const text of ['![a](docs/a.png)', '![a](https://example.com/a.png)', '![a](attachment:a-1)', '[a](/Users/ana/a.png)']) expect(picturesForPhone(text)).toBe(text)
+  })
+
+  it('are told apart when they have the same name', () => {
+    expect(pathForPhone('/one/a.png')).not.toBe(pathForPhone('/two/a.png'))
   })
 })

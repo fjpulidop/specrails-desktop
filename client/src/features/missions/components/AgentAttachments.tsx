@@ -2,15 +2,15 @@
  * The files of a message: what the person attached, what an agent made with its reply and the pictures that its text
  * shows. A picture has its place from the start, whether it has come or not, and pressing it shows it whole.
  */
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertCircle, Download, File, FileText, Image as ImageIcon, ImageOff, Laptop, Loader2 } from 'lucide-react'
 import { MediaLightbox } from '../../../components/AttachmentPreviewLightbox'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
 import { cn } from '../../../lib/utils'
-import { useAttachmentPicture } from '../hooks/useAttachmentPicture'
-import { fetchAgentAttachmentBlob, type AgentAttachment } from '../lib/agent-api'
+import { useAttachmentPicture, usePictureElsewhere } from '../hooks/useAttachmentPicture'
+import { fetchAgentAttachmentBlob, type AgentAttachment, type PictureElsewhere } from '../lib/agent-api'
 import { formatBytes, isImageAttachment } from '../lib/attachment-display'
 import { fileNameOf } from '../lib/written-pictures'
 
@@ -61,8 +61,39 @@ function AttachmentPicture({ conversationId, image, name = image.filename, look,
   )
 }
 
-/** The files of the message whose text is being drawn. A text that is of no message has none. */
-export const MessageFilesContext = createContext<{ conversationId?: string; attachments?: readonly AgentAttachment[] }>({})
+/** What is said of one that did not come. The rest are only not here. */
+const WHY: Record<string, string> = { computer_off: 'attachment.computerOff', older: 'attachment.olderComputer', offline: 'attachment.notBrought', too_many: 'attachment.notBrought' }
+const PICTURE_NAME = /\.(?:png|jpe?g|gif|webp)$/i
+
+/** The same picture larger, asked for when it is opened. The small one is seen until it comes. */
+function WholePictureElsewhere({ conversationId, which, small, onClose }: { conversationId: string; which: PictureElsewhere; small: string; onClose: () => void }) {
+  const { src } = usePictureElsewhere(conversationId, which, 'large')
+  return <MediaLightbox open onClose={onClose} filename={fileNameOf(which.name)} src={src ?? small} mimeType="image/*" />
+}
+
+/** A picture that is on another computer of the person: small in its place, and whole when it is pressed. */
+function PictureFromElsewhere({ conversationId, which, name = fileNameOf(which.name), look, isInLink = false, instead }: { conversationId: string; which: PictureElsewhere; name?: string; look: typeof THUMB; isInLink?: boolean; instead: ReactNode }) {
+  const { t } = useTranslation('agent')
+  const { src, error, retry } = usePictureElsewhere(conversationId, which, 'small')
+  const [isWhole, setIsWhole] = useState(false)
+  if (error !== null && !WHY[error]) return <>{instead}</>
+  const label = error === null ? t('attachment.openPreview', { name }) : t(WHY[error]!, { name })
+  const picture = src
+    ? <img src={src} alt={name} decoding="async" className={cn('block', look.picture)} />
+    : <NoPicture name={error === null ? name : label} isComing={error === null} className={look.empty} />
+  if (isInLink) return <span className={cn(FRAME, look.frame)} title={label}>{picture}</span>
+  return (
+    <>
+      <button type="button" onClick={() => { if (src) setIsWhole(true); else if (error !== null) retry() }} aria-label={label} title={error === null ? name : label} className={cn(FRAME, PRESSABLE, look.frame)} data-testid="picture-elsewhere" data-agent-interactive>
+        {picture}
+      </button>
+      {isWhole && src && <WholePictureElsewhere conversationId={conversationId} which={which} small={src} onClose={() => setIsWhole(false)} />}
+    </>
+  )
+}
+
+/** The files of the message whose text is being drawn. A text that is of no message has none. `messageId`: it is written down, so another computer may be asked for them. */
+export const MessageFilesContext = createContext<{ conversationId?: string; messageId?: string; attachments?: readonly AgentAttachment[] }>({})
 
 /**
  * A picture that a text shows (`rehypePictures`): the one of its file, which its message has from the words that show it
@@ -70,20 +101,22 @@ export const MessageFilesContext = createContext<{ conversationId?: string; atta
  */
 export function WrittenPicture({ alt = '', 'data-path': path = '', 'data-in-link': isInLink }: { alt?: string; 'data-path'?: string; 'data-in-link'?: boolean }) {
   const { t } = useTranslation('agent')
-  const { conversationId, attachments } = useContext(MessageFilesContext)
+  const { conversationId, messageId, attachments } = useContext(MessageFilesContext)
   const file = fileNameOf(path)
   const image = attachments?.find(({ writtenAs }) => writtenAs === path)
   if (conversationId && image) return <AttachmentPicture conversationId={conversationId} image={image} name={alt || file} look={WHOLE} isInLink={isInLink} />
   const name = [...new Set([alt, file])].filter(Boolean).join(' · ')
   if (!name) return null
   const label = t('attachment.notHere', { name })
-  return (
+  const notHere = (
     <span title={label} data-testid="picture-not-here" className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-dashed border-border/60 px-2 py-0.5 align-middle text-xs text-muted-foreground">
       <ImageOff className="h-3.5 w-3.5 shrink-0" aria-hidden />
       <span className="min-w-0 truncate" aria-hidden>{name}</span>
       <span className="sr-only">{label}</span>
     </span>
   )
+  if (!conversationId || !messageId || !path) return notHere
+  return <PictureFromElsewhere conversationId={conversationId} which={{ message: messageId, name: path, nth: 0 }} name={alt || file} look={WHOLE} isInLink={isInLink} instead={notHere} />
 }
 
 /** A file that is not seen here: whether to download it. */
@@ -159,7 +192,7 @@ function AgentFileDialog({ conversationId, attachment, onClose }: { conversation
 }
 
 /** What an agent made with its reply: its pictures are seen, and any other file is a chip. */
-export function AgentReplyAttachments({ conversationId, attachments = [], remoteFiles }: { conversationId?: string; attachments?: readonly AgentAttachment[]; remoteFiles?: string[] }) {
+export function AgentReplyAttachments({ conversationId, messageId, attachments = [], remoteFiles }: { conversationId?: string; messageId?: string; attachments?: readonly AgentAttachment[]; remoteFiles?: string[] }) {
   if (!conversationId) return null
   // The ones that its text shows are in the text.
   const images = attachments.filter((one) => one.writtenAs === undefined && isImageAttachment(one))
@@ -170,19 +203,33 @@ export function AgentReplyAttachments({ conversationId, attachments = [], remote
           {images.map((image) => <AttachmentPicture key={image.id} conversationId={conversationId} image={image} look={WHOLE} />)}
         </div>
       )}
-      <AgentAttachmentChips conversationId={conversationId} attachments={attachments.filter((one) => !isImageAttachment(one))} remoteFiles={remoteFiles} />
+      <AgentAttachmentChips conversationId={conversationId} messageId={messageId} attachments={attachments.filter((one) => !isImageAttachment(one))} remoteFiles={remoteFiles} />
     </>
+  )
+}
+
+function RemoteFile({ name }: { name: string }) {
+  const { t } = useTranslation('agent')
+  const label = t('attachment.elsewhere', { name })
+  return (
+    <span title={label} data-testid="remote-file" className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-lg border border-dashed border-border/60 px-2 py-1 text-xs text-muted-foreground">
+      <Laptop className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 truncate" aria-hidden>{name}</span>
+      <span className="sr-only">{label}</span>
+    </span>
   )
 }
 
 export function AgentAttachmentChips({
   conversationId,
+  messageId,
   attachments = [],
   remoteFiles = [],
 }: {
   conversationId?: string
+  messageId?: string
   attachments?: readonly AgentAttachment[]
-  /** The names of files that are only on the computer they were attached on: there is nothing to open here. */
+  /** The names of files that are only on the computer they were attached on. Its pictures are asked for. */
   remoteFiles?: string[]
 }) {
   const { t } = useTranslation('agent')
@@ -190,14 +237,19 @@ export function AgentAttachmentChips({
   if (!conversationId || attachments.length + remoteFiles.length === 0) return null
   const images = attachments.filter(isImageAttachment)
   const files = attachments.filter((one) => !isImageAttachment(one))
+  const isAsked = (name: string): boolean => messageId !== undefined && PICTURE_NAME.test(name)
+  const others = remoteFiles.map((name, index) => ({ name, index, nth: remoteFiles.slice(0, index).filter((one) => one === name).length }))
+  const pictures = others.filter(({ name }) => isAsked(name))
+  const names = others.filter(({ name }) => !isAsked(name))
   return (
     <>
-      {images.length > 0 && (
+      {images.length + pictures.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5" data-testid="agent-attached-images">
           {images.map((image) => <AttachmentPicture key={image.id} conversationId={conversationId} image={image} look={THUMB} />)}
+          {pictures.map(({ name, index, nth }) => <PictureFromElsewhere key={`${index}:${name}`} conversationId={conversationId} which={{ message: messageId!, name, nth }} look={THUMB} instead={<RemoteFile name={name} />} />)}
         </div>
       )}
-      {files.length + remoteFiles.length > 0 && (
+      {files.length + names.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5 border-t border-border/40 pt-2">
           {files.map((attachment) => (
             <button
@@ -214,16 +266,7 @@ export function AgentAttachmentChips({
               {attachment.size > 0 && <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(attachment.size)}</span>}
             </button>
           ))}
-          {remoteFiles.map((name, index) => {
-            const label = t('attachment.elsewhere', { name })
-            return (
-              <span key={`${index}:${name}`} title={label} data-testid="remote-file" className="inline-flex max-w-[12rem] items-center gap-1.5 rounded-lg border border-dashed border-border/60 px-2 py-1 text-xs text-muted-foreground">
-                <Laptop className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span className="min-w-0 flex-1 truncate" aria-hidden>{name}</span>
-                <span className="sr-only">{label}</span>
-              </span>
-            )
-          })}
+          {names.map(({ name, index }) => <RemoteFile key={`${index}:${name}`} name={name} />)}
         </div>
       )}
       {selected && <AgentFileDialog conversationId={conversationId} attachment={selected} onClose={() => setSelected(null)} />}

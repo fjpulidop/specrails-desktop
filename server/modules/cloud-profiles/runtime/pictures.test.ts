@@ -26,7 +26,7 @@ async function world(over: Partial<Pick<PicturesDeps, 'files' | 'mission' | 'rea
       picture: async id => box.get(id)?.body ?? null,
       answerPicture: async (id, reply) => { box.get(id)!.reply = reply }, dropPicture: async id => { dropped.push(id); box.delete(id) },
     },
-    session: { self: () => isIn ? { ...mac, accountId: ACCOUNT } : null, compared: id => compared.has(id) ? { ...(id === 'phone' ? phone : pc), kind: compared.get(id)!, name: id } : null, offers: feature => features.includes(feature), comparedPhones: () => [...compared].filter(([, kind]) => kind === 'phone').map(([id]) => id) },
+    session: { self: () => isIn ? { ...mac, accountId: ACCOUNT } : null, compared: id => compared.has(id) ? { ...(id === 'phone' ? phone : pc), kind: compared.get(id)!, name: id } : null, offers: feature => features.includes(feature), comparedDevices: () => [...compared.keys()] },
     store: { project: id => id === PROJECT ? { id, profileId: PROFILE, projectId: 'atlas' } : undefined },
     read: over.read ?? (() => ({ messages: [{ id: 'm1' }, { id: 'm2' }] }) as never), mission: over.mission ?? (id => id === MISSION ? null : undefined), now: () => now, files, hurry,
   })
@@ -46,7 +46,7 @@ async function world(over: Partial<Pick<PicturesDeps, 'files' | 'mission' | 'rea
 beforeEach(() => { now = 1_000_000; vi.spyOn(console, 'warn').mockImplementation(() => undefined) })
 afterEach(() => { vi.restoreAllMocks() })
 
-describe('the pictures that a phone asks for', () => {
+describe('the pictures that another device asks for', () => {
   it('come smaller, each one in its place, and what cannot come says why', async () => {
     const { ask, files } = await world()
     expect(await ask({ pictures: [which('m1'), which('m2', 'anim.gif'), which('m1', 'huge.gif'), which('m1', 'notes.txt'), which('m1', 'gone.png'), which('other', 'a.png')] })).toEqual(['image/jpeg 10', 'image/gif 50', 'too_large', 'not_there', 'not_there', 'not_there'])
@@ -59,12 +59,14 @@ describe('the pictures that a phone asks for', () => {
     expect(await ask({ mission: PROJECT })).toEqual(['not_here'])
     expect(await ask({ project: PROFILE })).toEqual(['not_there'])
     expect(await ask({ profile: PROJECT })).toEqual(['not_there'])
-    expect(await (await world({ mission: () => ({}) })).ask()).toEqual(['not_here'])
+    // Another computer has it now: what was made here is given all the same.
+    expect(await (await world({ mission: () => ({}) })).ask({ pictures: [which('m1'), which('m1', 'gone.png')] })).toEqual(['image/jpeg 10', 'not_here'])
     expect(await (await world({ read: () => undefined })).ask()).toEqual(['not_there'])
   })
-  it('are for a phone that was compared here, and for nobody else', async () => {
+  it('are for a phone or a computer that was compared here, and for nobody else', async () => {
     const { leave, attend, pc, phone, mac, box, dropped, compared, files } = await world(), stranger = { ...await device('stranger') }
-    await leave('of a computer', pc); await leave('of nobody', stranger)
+    await leave('of a computer', pc); await attend(); expect(box.get('of a computer')!.reply).toBeDefined(); box.delete('of a computer'); vi.mocked(files.find).mockClear()
+    await leave('of nobody', stranger)
     // Whoever holds the mailbox says that it is of the phone.
     await leave('made up', stranger); box.get('made up')!.from = phone.id
     await leave('old', phone, { at: now - PICTURE_LIMITS.lifeMs - 1 }); await leave('ahead', phone, { at: now + PICTURE_LIMITS.aheadMs + 1 })
@@ -72,7 +74,7 @@ describe('the pictures that a phone asks for', () => {
     await leave('mine', phone); box.set('again', { ...box.get('mine')! }); box.delete('mine')
     box.set('its own', { from: phone.id, body: null, isLarge: true })
     await attend()
-    expect(dropped.sort()).toEqual(['again', 'ahead', 'made up', 'of a computer', 'of nobody', 'old'])
+    expect(dropped.sort()).toEqual(['again', 'ahead', 'made up', 'of nobody', 'old'])
     expect([...box.keys()]).toEqual(['its own'])
     expect(files.find).not.toHaveBeenCalled()
     await leave('late', phone); (files.find as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => { compared.delete(phone.id); return null })
@@ -102,7 +104,7 @@ describe('the pictures that a phone asks for', () => {
     pictures.attend('same'); await pictures.idle(); box.delete('x'); await leave('y', phone); pictures.attend('same'); await pictures.idle()
     expect(box.get('y')!.reply).toBeUndefined()
     offers('orders'); expect(pictures.rhythm()).toBeNull()
-    offers('pictures'); compared.delete(phone.id); expect(pictures.rhythm()).toBeNull()
+    offers('pictures'); compared.clear(); expect(pictures.rhythm()).toBeNull()
   })
 })
 

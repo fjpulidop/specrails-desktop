@@ -12,6 +12,7 @@ import { cloudProfilesServer } from './feature-flags'
 import { createEquipment } from './cloud-profiles-equipment'
 import { createOrderHost } from './cloud-profiles-orders'
 import { createPictureFiles } from './cloud-profiles-pictures'
+import { createPictureCache } from './modules/cloud-profiles/adapters/picture-cache'
 import { readDesktopVersion } from './core-compat'
 import { projectHomeDir } from './install-config-path'
 import { createInternalApi } from './internal-api'
@@ -225,6 +226,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
     folders: createCloneFolders(isPathSafe),
     equipment: createEquipment(registry),
     pictures: createPictureFiles(db, attachmentManager),
+    seenPictures: createPictureCache(path.join(resolveSpecrailsHome(), '.specrails', 'pictures-elsewhere')),
     orders: createOrderHost({ registry, db, port, version: readDesktopVersion(), envOf }),
     preferences: createAppPreferences({
       desktopDb: db,

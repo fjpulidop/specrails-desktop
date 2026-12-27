@@ -1,5 +1,6 @@
 import fs from 'fs'
 import os from 'os'
+import { picturesForPhone } from '../modules/missions/runtime/written-pictures-text'
 
 // Information-minimisation for everything the gateway hands a phone. Three rules:
 //   1. Drop same-machine keys outright (filesystem paths, db handles).
@@ -17,6 +18,8 @@ import os from 'os'
 //      key allow-list (rule 1) stays as defence-in-depth. An address of the
 //      project (`/photos/pan-24.jpg`, `/api/orders`) is written the same way and
 //      is no folder of a computer: it is told by where it starts, and arrives whole.
+//   5. A picture that a text shows by a whole path keeps an address, its name with a mark (`picturesForPhone`), by
+//      which the phone finds it among the files of the message. The folders do not go.
 //
 // Applied to EVERY proxied REST JSON body and EVERY outbound WS payload.
 
@@ -37,7 +40,7 @@ const ABS_PATH_PLACEHOLDER = '[path]'
 //     paths are already collapsed by stripHome and never reach here.
 // The leading boundary keeps embedded `://` URLs and mid-word slashes intact.
 const ABS_PATH_RE =
-  /(^|[\s"'`(=:,]|file:\/\/)([A-Za-z]:[\\/][^\s"'`)]*|\\\\[^\s"'`)]+|\/[^\s"'`)/]+\/[^\s"'`)]*)/g
+  /(^|[\s"'`(<=:,]|file:\/\/)([A-Za-z]:[\\/][^\s"'`)>]*|\\\\[^\s"'`)>]+|\/[^\s"'`)>/]+\/[^\s"'`)>]*)/g
 
 /** The top folders of a computer, whichever wrote the text. The rest of this one's are read from it. */
 const TOP_FOLDERS = ['Users', 'home', 'root', 'Volumes', 'private', 'tmp', 'var', 'etc', 'opt', 'usr', 'bin', 'sbin', 'srv', 'mnt', 'proc', 'sys', 'dev', 'boot', 'Applications', 'Library', 'System', 'cores', 'nix', 'snap', 'Windows', 'ProgramData', 'Program']
@@ -61,7 +64,7 @@ function isOfTheComputer(token: string): boolean {
 // Without quotes, spaces are reliable only inside components followed by a
 // separator; leave trailing prose intact rather than guessing its endpoint.
 const QUOTED_WINDOWS_PATH_RE = /(["'`])((?:[A-Za-z]:[\\/]|\\\\)[^\r\n]*?)\1/g
-const WINDOWS_COMPONENT_PATH_RE = /(^|[\s"'`(=:,])((?:[A-Za-z]:[\\/]|\\\\)(?:[^\\/\r\n"'`()<>|:;,!?]*[\\/])*[^\s\\/"'`()<>|:;,!?]*)/g
+const WINDOWS_COMPONENT_PATH_RE = /(^|[\s"'`(<=:,])((?:[A-Za-z]:[\\/]|\\\\)(?:[^\\/\r\n"'`()<>|:;,!?]*[\\/])*[^\s\\/"'`()<>|:;,!?]*)/g
 
 // `<anything>/.specrails/projects/<slug>/workspace/` or
 // `<anything>/.specrails/projects/<slug>/worktrees/<id>/<ticket>/`, starting at a
@@ -121,7 +124,7 @@ export function scrubAbsolutePaths(s: string): string {
 }
 
 function scrubString(s: string): string {
-  return scrubAbsolutePaths(relativizeProjectPaths(stripHome(s)))
+  return scrubAbsolutePaths(relativizeProjectPaths(stripHome(picturesForPhone(s))))
 }
 
 interface RedactOptions {

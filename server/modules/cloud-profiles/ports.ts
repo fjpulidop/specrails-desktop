@@ -85,9 +85,11 @@ export interface CloudApi {
   answerOrder(id: string, body: string | null, final: boolean): Promise<void>
   /** False: the other computer had taken it. */
   cancelOrder(id: string): Promise<boolean>
-  /** Everything that a phone left for this computer. `body: null`: one of its own pictures, which a message of it names. */
+  /** This computer asks another one for some. */
+  askPictures(ask: { id: string; to: string; body: string; expiresInMs: number }): Promise<void>
+  /** Everything that was left for this computer. `body: null`: one of its own pictures, which a message of it names. */
   pictures(): Promise<{ waiting: Array<{ id: string; from: string; body: string | null }> }>
-  /** What it left. Null: it was answered already. */
+  /** What was left for this computer: null, it was answered already. Of what it asked itself, the answer: null, it waits. */
   picture(id: string): Promise<string | null>
   answerPicture(id: string, body: string): Promise<void>
   dropPicture(id: string): Promise<void>

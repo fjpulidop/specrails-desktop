@@ -87,6 +87,7 @@ describe('mobile-redact', () => {
     it('scrubs Windows drive and UNC paths', () => {
       expect(scrubAbsolutePaths('C:\\Users\\bob\\repo')).toBe('[path]')
       expect(scrubAbsolutePaths('D:/code/project')).toBe('[path]')
+      expect(scrubAbsolutePaths('[a](<C:\\Users\\bob\\a.md>)')).toBe('[a](<[path]>)')
       expect(scrubAbsolutePaths('\\\\server\\share\\x')).toBe('[path]')
     })
 

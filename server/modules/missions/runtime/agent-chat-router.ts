@@ -78,6 +78,8 @@ interface AgentRouterDeps {
   sessionSummary?: Pick<SessionSummaryDeps, 'createGenerator' | 'cwd'>
   /** Test seam for `@file` (defaults to the code explorer's bounded listing). */
   fileSearch?: ReturnType<typeof createMissionFileSearch>
+  /** A picture of a message that is on another computer of the person. `why`: one word for why it cannot be seen. */
+  pictureElsewhere?: (projectId: string, conversationId: string, which: { message: string; name: string; nth: number }, size: 'small' | 'large') => Promise<{ type: string; content: Uint8Array } | { why: string }>
   /** Somebody wrote in a conversation (the app, the phone or their own MCP client), as opposed to a turn Specrails started itself. Never a reason to fail the send. */
   onPersonMessage?: (conversationId: string) => void
   /** When the person last decided, by another way than writing here, what its agent may have asked them (ISO). */
@@ -905,6 +907,21 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       else res.destroy()
     })
     stream.pipe(res)
+  })
+
+  // One that the message only names: the computer where it was made is asked for it.
+  router.get('/conversations/:id/pictures-elsewhere', async (req: Request, res: Response) => {
+    const id = String(req.params.id), { message, name, nth, size } = req.query, projectId = getAgentConversation(desktopDb, id)?.pinned_project_id
+    const place = nth === undefined ? 0 : Number(nth)
+    if (typeof message !== 'string' || !message || message.length > 200 || typeof name !== 'string' || !name || name.length > 4096 || !Number.isInteger(place) || place < 0 || place > 1000) {
+      res.status(400).json({ error: 'message and name say which picture' })
+      return
+    }
+    const picture = projectId && deps.pictureElsewhere ? await deps.pictureElsewhere(projectId, id, { message, name, nth: place }, size === 'large' ? 'large' : 'small') : { why: 'not_there' }
+    if ('why' in picture) { res.status(404).json({ error: picture.why }); return }
+    res.setHeader('Content-Type', picture.type)
+    res.setHeader('X-Content-Type-Options', 'nosniff')
+    res.end(Buffer.from(picture.content))
   })
 
   router.delete('/conversations/:id/attachments/:attachmentId', async (req: Request, res: Response) => {

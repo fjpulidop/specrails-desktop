@@ -39,7 +39,10 @@
     "loadError": "Anhang konnte nicht geladen werden: {{error}}",
     "remove": "{{name}} entfernen",
     "elsewhere": "{{name}}: Diese Datei ist auf dem Computer, auf dem sie angehängt wurde",
-    "notHere": "{{name}}: Dieses Bild ist hier nicht vorhanden"
+    "notHere": "{{name}}: Dieses Bild ist hier nicht vorhanden",
+    "computerOff": "{{name}}: Der Computer mit diesem Bild ist aus oder offline. Zum erneuten Versuch drücken",
+    "olderComputer": "{{name}}: Aktualisiere Specrails auf dem Computer mit diesem Bild, um es hier zu sehen",
+    "notBrought": "{{name}}: Es konnte nicht geholt werden. Zum erneuten Versuch drücken"
   },
   "maximize": "Maximieren",
   "restore": "Wiederherstellen",

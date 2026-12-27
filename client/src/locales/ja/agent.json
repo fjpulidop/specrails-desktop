@@ -39,7 +39,10 @@
     "loadError": "添付ファイルを読み込めませんでした：{{error}}",
     "remove": "{{name}} を削除",
     "elsewhere": "{{name}}：このファイルは、添付したコンピューターにあります",
-    "notHere": "{{name}}：この画像はここにありません"
+    "notHere": "{{name}}：この画像はここにありません",
+    "computerOff": "{{name}}：この画像のあるコンピューターは電源が切れているかオフラインです。押すと再試行します",
+    "olderComputer": "{{name}}：ここで見るには、この画像のあるコンピューターの Specrails を更新してください",
+    "notBrought": "{{name}}：取得できませんでした。押すと再試行します"
   },
   "maximize": "最大化",
   "restore": "復元",

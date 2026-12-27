@@ -485,17 +485,21 @@ the cloud never sees it: it only carries what each phone leaves.
 - **What the server can tell** without being told: that document changes with the first one of a day, and when one goes another way than the last, so it can guess when that was. It does not change with each one.
 - **It is only a notice.** It orders nothing and marks nothing as seen, nothing waits for it, and whatever goes wrong is logged and stays there.
 
-## The pictures of a mission, for a phone
+## The pictures of a mission, for the other devices
 
-They are not in the profile: they stay on the computer that has the mission. A phone asks that computer for them
+They are not in the profile: each stays on the computer where it was made. A phone or another computer asks for them
 (`domain/pictures.ts` says what an ask and an answer are), and the cloud keeps each ask, answer and sent picture sealed
 for one of the two, for minutes, never in its daily copy.
 
-- `runtime/pictures.ts` looks every 15 seconds, or every 3 while a phone is asking, and answers with each picture or why
+- `runtime/pictures.ts` looks every 15 seconds, or every 3 while somebody is asking, and answers with each picture or why
   it is not there. It asks for no permission of its own: whoever reads the profile reads the mission already, and only a
-  phone that was compared with this computer is answered. A phone has a limit of pictures an hour.
+  device that was compared with this computer is answered, and each has a limit of pictures an hour.
+- `runtime/picture-asker.ts` asks, on a computer and on the phone: first the computer that has the mission, then the
+  others for what is missing, since a mission may have gone from one to another. Between computers it needs a cloud with
+  `shared_pictures`. What came is kept (`adapters/picture-cache.ts`, up to 200 MB) until the mission is deleted or the
+  person leaves the account. The window asks at `GET /api/agent/conversations/:id/pictures-elsewhere`.
 - `server/cloud-profiles-pictures.ts` finds each one by its message, its name and its place, never by a path that the
-  phone says: only files that are attached to that mission are read.
+  other says: only files that are attached to that mission are read.
 - `adapters/picture-reducer.ts` makes them smaller in a thread of its own, and leaves out what a photo says of itself
   (its place, its camera). It has a limit of size before it opens one.
 - Pictures that go with a message of a phone are named in its order (`mission.send`), which is what gives permission to
@@ -510,7 +514,7 @@ which one is missing: only their names are ever in `MissingView`.
 
 Of an Intent: the pictures it was defined with (only what they are called), and when it arrived here.
 
-Of a mission: the files attached to it (only what they are called; a phone asks for the pictures, above), the session of its agent and what that
+Of a mission: the files attached to it (only what they are called; the pictures are asked for, above), the session of its agent and what that
 remembers, its turns, the detail of what each one cost, its sub-agents, and what is waiting to be sent. What a
 message names of the project is told by the shared names; what it names of another project is only its label.
 

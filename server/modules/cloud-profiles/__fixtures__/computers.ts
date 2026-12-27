@@ -20,6 +20,8 @@ import type { RepositoryFolder } from '../runtime/open-profile'
 import { createCloudProfiles, type CloudProfiles, type CloudProfilesDeps, type RepositoryPairs } from '../runtime/service'
 import { createRests } from '../runtime/rests'
 import { createCloudSession, type CloudSession } from '../runtime/session'
+import type { WhichPicture } from '../domain/pictures'
+import type { PictureCache, PictureFile } from '../runtime/pictures-ports'
 import type { FakeCloud } from './fake-cloud'
 import { ProjectMissions, missionsOf, type Missions } from './missions'
 
@@ -177,6 +179,9 @@ export interface TestComputer {
   equipment: { [Part in keyof Equipment]: Awaited<ReturnType<Equipment[Part]>> }
   missions: Missions
   host: TestHost
+  /** The files of its missions. */
+  pictureOf: ((mission: string, which: WhichPicture) => PictureFile | null) | null
+  seenPictures: PictureCache
   /** What left for the companies that deliver the notices of the phones, in order. */
   pushed: PushMessage[]
   /** What they answer. Without it: taken. */
@@ -219,7 +224,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     const api = createCloudApi({ server: () => server.url, token: () => identity.read()?.token ?? null, rests: createRests(() => Date.now() + self.clock), fetch: (async (input: string, init?: RequestInit) => { await self.before?.(`${init?.method ?? 'GET'} ${new URL(input).pathname}`); return server.fetch(input, init) }) as typeof fetch })
     const session = createCloudSession({ api, identity, server: () => server.url, device: () => ({ name, platform: 'test' }), now: () => Date.now() + self.clock, changed: () => { service?.changed() } })
     self.session = session
-    const service: CloudProfiles = createCloudProfiles({ pictures: { find: async () => null, reduce: async () => null, keep: async () => 'kept' },
+    const service: CloudProfiles = createCloudProfiles({ pictures: { find: async (mission, which) => self.pictureOf?.(mission, which) ?? null, reduce: async () => null, keep: async () => 'kept' }, seenPictures: self.seenPictures,
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
       notices: { push: async message => { self.pushed.push(message); return await self.delivers?.(message) ?? { status: 201, retryAfter: null } }, server: () => server.url, isMuted: projectId => self.muted.includes(projectId) },
@@ -294,7 +299,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, pushed: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], toAccept: [], accepted: [], rails: [], messages: [] },
+    name, db, identity, projects, pictureOf: null, seenPictures: memoryPictures(), pushed: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], toAccept: [], accepted: [], rails: [], messages: [] },
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },
@@ -302,6 +307,13 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
   self.missions.building = id => [...projects].some(([projectId, project]) => [...project.documents].some(([name, content]) => { const { mission, record } = content as { mission?: string; record?: JsonObject }; return name.startsWith('spec/') && mission === id && record?.state === 'building' && self.cloud.ownership(projectId).builds({ spec: Number(name.slice(5)) }) }))
   self.cloud = start()
   return self
+}
+function memoryPictures(): PictureCache {
+  const all = new Map<string, Awaited<ReturnType<PictureCache['read']>>>()
+  return {
+    read: async (mission, key) => all.get(`${mission}/${key}`) ?? null, write: async (mission, key, picture) => { all.set(`${mission}/${key}`, picture) },
+    clear: mission => { for (const key of all.keys()) if (mission === undefined || key.startsWith(`${mission}/`)) all.delete(key) },
+  }
 }
 /** The person compares the letters on both screens and says yes on both. */
 export async function letIn(approver: TestComputer, newcomer: TestComputer): Promise<void> {

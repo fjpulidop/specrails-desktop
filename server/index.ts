@@ -1198,8 +1198,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const projectId = getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id, env = projectId ? harnessEnv(projectId) : null
       return env ? decidedIn(env, conversationId) : undefined
     },
+    pictureElsewhere: async (projectId, id, which, size) => await _cloudProfiles?.pictureElsewhere(projectId, id, which, size) ?? { why: 'not_there' },
     onStopped: (id) => getTerminalManager().endMission(id),
     onPermanentlyDeleted: (id) => {
+      _cloudProfiles?.forgetPictures(id)
       missionDeletedForGood(registry.desktopDb, id)
       for (const context of registry.listContexts()) {
         try { deleteMissionResourceHistory(context, id) } catch (error) {
