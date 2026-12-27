@@ -247,8 +247,8 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   words tell it, and its row afterwards. A path that is not whole is of the mission's folders: the worktrees of the Spec that
   it builds, else the repositories of its project ([written-pictures.ts](runtime/written-pictures.ts)). A whole one can be of
   anywhere in this computer, never of another of the network. Of one that is not there, a window says the name.
-- **A file that is attached to the conversation** is shown with `![what it is](attachment:<id>)`, or given with
-  `[its name](attachment:<id>)` when it is not a picture: it goes with that reply. No other turn starts because of it.
+- **A file that is attached to the conversation** is said by its id, with the address `attachment:<id>`: as a picture it is
+  shown, and as a link, when it is not one, it is given. It goes with that reply, and no other turn starts because of it.
 - **What it cost** is a row of `agent_invocations` for each turn of Core, of its own id, written in the transaction that reads
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;
