@@ -7,7 +7,7 @@ const M = '11111111-1111-4111-8111-111111111111', THERE = { id: '22222222-2222-4
 describe('what a phone does from afar', () => {
   it('is only what a phone that is connected directly may do', () => {
     for (const [tool, actions] of Object.entries(CARRIED)) for (const action of actions) expect(MOBILE_MCP_ACTIONS[tool]?.has(action), `${tool} ${action}`).toBe(true)
-    expect([isCarried('specrails_specs', 'record'), isCarried('specrails_specs', 'purge'), isCarried('toString', 'x')]).toEqual([true, false, false])
+    expect([isCarried('specrails_specs', { action: 'record' }), isCarried('specrails_specs', { action: 'purge' }), isCarried('toString', { action: 'x' })]).toEqual([true, false, false])
   })
   it.each([
     [{ ref: '17' }, 'spec/17'], [{ ref: 'spec:shop/3' }, 'spec/3'], [{ ref: 'spec:3' }, 'spec/3'], [{ ref: `mission:${M}` }, `mission/${M}`], [{ options: { chain: 'K2', op: 'agree_chain' } }, 'chain/K2'],

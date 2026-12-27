@@ -109,7 +109,7 @@ export type NoticeEnd = 'taken' | 'gone' | 'refused' | 'unreachable' | 'no_pass'
 /** What this computer tells a phone while its app is closed. `on`: the phone takes them from here. `sends`: the switch of this computer. `test`: of the last one, that the person asked for it. */
 export interface NoticesView { on: boolean; sends: boolean; last?: { at: string; how: NoticeEnd; test: boolean } }
 /** `phone`: it reads, and builds nothing. `letters`: of one that waits to be let in. `compare`: of another one that is in, also when they were `compared` here: the other one may ask for them. */
-export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; phone?: true; letters?: string; compared?: true; compare?: string; /** What it says of itself. Absent: it has an older version. `projects`: the ones open there, by their id in the cloud. */ there?: { app: string; accepts: boolean; projects: string[] }; /** Of a phone that was compared here, once the cloud carries notices. */ notices?: NoticesView }
+export interface ComputerView { id: string; name: string; platform: string; state: 'pending' | 'approved'; here: boolean; lastSeenAt: string; phone?: true; letters?: string; compared?: true; compare?: string; /** What it says of itself. Absent: it has an older version. `projects`: the ones open there, by their id in the cloud. */ there?: { app: string; accepts: boolean; projects: string[]; /** A mission can begin there from here, or be sent there. */ calls?: true }; /** Of a phone that was compared here, once the cloud carries notices. */ notices?: NoticesView }
 export type OrderKind = 'check' | 'spec.start' | 'spec.stop' | 'spec.answer' | 'spec.deliver' | 'spec.discard' | 'chain.launch' | 'chain.hold' | 'mission.send' | 'mission.card' | 'mission.stop'
 /** What a computer has to build something with, as it says it itself. `usual`: what it would build with if nothing is said. */
 export interface OrderCheck {
@@ -120,6 +120,8 @@ export interface OrderCheck {
   places: { total: number; taken: number }
 }
 /** What was asked between this computer and another one, or a phone. `kind` null: this version does not know what it was. `item`: `spec/15`, `chain/K1`, `mission/<id>`. */
+/** How a mission that was to begin on another computer, or to go on there, went. `said`: that computer did not do it. `asks`: it wants a yes first. */
+export interface SentThere { order: OrderView; mission?: string; said?: string; asks?: { confirm: string; effect: string } }
 export interface OrderView {
   id: string
   direction: 'in' | 'out'

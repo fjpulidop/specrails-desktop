@@ -23,9 +23,11 @@ async function world({ calls = true as boolean, held = [] as string[] } = {}): P
   return { account, phone, clock, write: (name, content) => account.write(profile, name, content) }
 }
 const packed = (answer: object): string => gzipSync(JSON.stringify(answer)).toString('base64')
+const answered = new Set<string>()
 /** The computer takes the one that waits and answers it. What it was asked. */
 async function answers({ account, phone }: World, answer: object, before?: () => Promise<void>): Promise<OrderOf<'call'>> {
-  const id = await vi.waitFor(() => { const mail = [...account.mail.values()].at(-1); if (!mail) throw new Error('nothing was asked'); return mail.id })
+  const id = await vi.waitFor(() => { const mail = [...account.mail.values()].at(-1); if (!mail || answered.has(mail.id)) throw new Error('nothing was asked'); return mail.id })
+  answered.add(id)
   const asked = await account.opened(id) as unknown as OrderOf<'call'>
   await before?.()
   await account.answer(id, { v: 1, state: 'done', answer: packed(answer) })
@@ -141,6 +143,28 @@ describe('what a computer has', () => {
     const all = await world(), create = all.phone.tool('missions', { action: 'create', project: ATLAS, provider: 'claude' })
     expect((await answers(all, { status: 200, json: { v: 2, ok: true, data: { ref: 'mission:x' } } })).item).toBe('project')
     expect((await create).json).toMatchObject({ data: { ref: 'mission:x' } })
+  })
+  it('is the one that the person chose, for a new mission, for its models and to go on with one that another has', async () => {
+    const all = await world(), { account, phone, write } = all
+    await phone.door.confirm(LAPTOP, await account.between(LAPTOP))
+    await write(`computer/${LAPTOP}`, { app: '4.3.0', accepts: [account.phone().id], projects: [ATLAS] })
+    await phone.door.refresh()
+    const places = async (): Promise<unknown> => ((await phone.ask('GET', `/v1/orders/places?project=${ATLAS}`)).json as { places: Array<{ id: string; app: string | null }> }).places.map(({ id, app }) => [id, app])
+    // One that does not do what a phone asks cannot be chosen.
+    expect(await places()).toEqual([[STUDIO, '4.3.0'], [LAPTOP, null]])
+    expect((await phone.tool('missions', { action: 'create', project: ATLAS, provider: 'claude', on: LAPTOP })).status).toBe(409)
+    await write(`computer/${LAPTOP}`, { app: '4.3.0', accepts: [account.phone().id], projects: [ATLAS], calls: true })
+    await phone.door.refresh()
+    const move = { action: 'profiles', project: ATLAS, ref: `mission:${LOGIN_MISSION}`, options: { op: 'continue_mission' } }
+    for (const [tool, args] of [['missions', { action: 'create', project: ATLAS, provider: 'claude' }], ['providers', { action: 'models', provider: 'claude' }], ['projects', move]] as const) {
+      const asking = phone.tool(tool, { ...args, on: LAPTOP }), asked = await answers(all, { status: 200, json: { v: 2, ok: true } })
+      expect([(await asking).status, asked.item, asked.args]).toEqual([200, 'project', { ...args, lang: 'en' }])
+    }
+    expect([...account.mail.values()].map(({ to }) => to)).toEqual([LAPTOP, LAPTOP, LAPTOP])
+    // What it said of its models is known by now. And nobody goes on with a mission without having been chosen, nor asks for more of the profiles.
+    expect((await phone.tool('providers', { action: 'models', provider: 'claude', on: LAPTOP })).status).toBe(200)
+    expect([(await phone.tool('projects', move)).status, (await phone.tool('projects', { ...move, options: { op: 'sync' }, on: LAPTOP })).status]).toEqual([409, 409])
+    expect(account.mail.size).toBe(3)
   })
   it('gets the file of a call apart, for it does not fit in one', async () => {
     const all = await world(), content = Buffer.from('a picture').toString('base64')

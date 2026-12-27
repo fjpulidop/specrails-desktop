@@ -24,6 +24,8 @@ Poi scegli **Che cosa manca su questo computer**, nel menu del profilo, in **Imp
 
 Un solo computer alla volta costruisce una Spec o scrive in una missione. Per proseguirla su questo, aprila e scegli **Continua qui**. L’altro computer si ferma appena lo sa.
 
+Per scegliere tu il computer, apri il menu con il suo nome nel riquadro in cui scrivi. In una missione nuova dice dove inizia; in una aperta, scegliere un altro computer la porta lì. L’altro deve essere acceso e [accettare richieste](3-ask-another-computer.md) da questo. Sul telefono lo stesso menu è a sinistra del progetto e, in una missione aperta, compare toccandone il titolo. I file allegati su questo computer non seguono una missione che inizia su un altro.
+
 - **Una Spec** che era in costruzione aspetta qui, ferma, finché non la avvii. Parte da ciò che era già stato consegnato o, se non c’era nulla, dal branch del progetto. Il lavoro non consegnato resta sull’altro computer.
 - **Una Spec di una catena** arriva con tutta la catena, che aspetta finché non la lanci di nuovo.
 - **Una missione** prosegue dai suoi messaggi. L’agente di qui sa ciò che è stato detto, non ciò che l’altro ricordava in più, e le modifiche non inviate al repository restano lì.

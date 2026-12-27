@@ -24,6 +24,8 @@ Depois escolha **O que falta neste computador**, no menu do perfil, em **Defini�
 
 Só um computador de cada vez constrói uma Spec ou escreve numa missão. Para continuar com ela neste, abra-a e escolha **Continuar aqui**. O outro computador detém-se assim que souber.
 
+Para escolher o computador, abra o menu com o nome dele na caixa onde escreve. Numa missão nova diz onde ela começa; numa aberta, escolher outro computador leva-a para lá. O outro tem de estar ligado e [aceitar pedidos](3-ask-another-computer.md) deste. No telemóvel, o mesmo menu está à esquerda do projeto e, numa missão aberta, aparece ao tocar no título. Os ficheiros anexados neste computador não vão com uma missão que começa noutro.
+
 - **Uma Spec** que estava a ser construída espera aqui, parada, até a iniciar. Parte do que já estava entregue ou, se não havia nada, do branch do projeto. O trabalho por entregar fica no outro computador.
 - **Uma Spec de uma cadeia** vem com a cadeia inteira, que espera até a lançar de novo.
 - **Uma missão** continua a partir das suas mensagens. O agente daqui sabe o que foi dito, não o que o outro recordava além disso, e as alterações que não foram enviadas para o repositório ficam lá.

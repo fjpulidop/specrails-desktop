@@ -149,15 +149,24 @@ export function createAbout({ desk, session }: AboutDeps) {
     return !!known(computer) && (!chain || chain.state === 'done' || computer === holder)
   }
 
+  /** Never by when each was last seen, which changes all the time: a list that moves makes the person choose another one. */
+  const inOrder = (computers: KnownComputer[], isUsable: (computer: KnownComputer) => boolean): KnownComputer[] =>
+    [...computers].sort((a, b) => Number(isUsable(b)) - Number(isUsable(a)) || Number(isThere(b)) - Number(isThere(a)) || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1))
+
   return {
+    /** The computers where a mission of that project can begin, or go on. One that does not do what a phone asks is as one that says nothing. Null: there is no such project. */
+    async places(projectId: string): Promise<Place[] | null> {
+      const project = desk.projects.get(projectId), does = ({ id }: KnownComputer): boolean => desk.computers.saysOf(id)?.calls === true
+      if (!project) return null
+      return inOrder(await session.computers(), computer => does(computer) && whyNot(computer, project) === null).map(computer => ({ ...placeOf(computer, project), ...(does(computer) ? {} : { app: null }) }))
+    },
     find, canOf, goesTo, whyNot, known,
     revOf: ({ held }: Thing): string => revOf(held),
     async about(thing: Thing, before: readonly Before[]): Promise<{ item: string; title: string; at: Place | null; can: Can[]; places?: Place[] }> {
       const { project, item, title, holder } = thing, can = await canOf(thing, before)
       // The letters take a while: they are asked for once it is known that something is shown.
-      const computers = await session.computers(), at = computers.find(({ id }) => id === holder), isUsable = (computer: KnownComputer): boolean => whyNot(computer, project) === null
-      // Never by when each was last seen, which changes all the time: a list that moves makes the person choose another one.
-      const places = can.some(({ kind }) => isLaunch(kind)) ? computers.filter(({ id }) => goesTo(thing, id)).sort((a, b) => Number(isUsable(b)) - Number(isUsable(a)) || Number(isThere(b)) - Number(isThere(a)) || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1)).map(computer => placeOf(computer, project)) : undefined
+      const computers = await session.computers(), at = computers.find(({ id }) => id === holder)
+      const places = can.some(({ kind }) => isLaunch(kind)) ? inOrder(computers.filter(({ id }) => goesTo(thing, id)), computer => whyNot(computer, project) === null).map(computer => placeOf(computer, project)) : undefined
       return { item, title, at: at ? placeOf(at, project) : null, can, ...(places ? { places } : {}) }
     },
   }

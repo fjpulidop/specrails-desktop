@@ -13,7 +13,7 @@ import type { DbInstance } from '../../../db'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type NoticeEnd, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
+import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type SentThere, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type NoticeEnd, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { wrongIn } from '../domain/shapes'
 import { CloudRefusal, CloudUnreachable, hasNoNetwork, isToWait, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil, type SendPush } from '../ports'
@@ -23,6 +23,7 @@ import { createComputerDocuments } from './computer-documents'
 import { localOf, messageOf } from './documents'
 import { createNotices } from './notices'
 import { createOrderLedger } from './order-ledger'
+import { sentThere } from './phone-calls'
 import { createPictures } from './pictures'
 import type { PictureCache, PictureFiles } from './pictures-ports'
 import { createPictureAsker, NotSeen, whyNotSeen, type Seen, type WhyNotSeen } from './picture-asker'
@@ -833,6 +834,13 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
 
   const isShared = (projectId: string): boolean => isIn() && store.projectOf(projectId) !== undefined
 
+  /** What changed there comes before the person is told. It is done all the same when it does not. */
+  async function broughtUp(projectId: string, sent: SentThere): Promise<SentThere> {
+    const project = store.projectOf(projectId)
+    if (project && sent.order.state === 'done') await inStep(project.profileId, project.id).catch(() => undefined)
+    return sent
+  }
+
   return {
     view,
     computers,
@@ -1075,6 +1083,19 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (isPutOut()) return []
       return mission && project ? comesWith(project, mission) : []
     },
+    /** A mission that begins on another computer, with what the person wrote here. It is here too by the time this is answered, if it could come. */
+    startThere: ({ to, projectId, text, ...engine }: { to: string; projectId: string; text: string; provider?: string; model?: string; effort?: string }): Promise<SentThere> => done(async () => {
+      needIn()
+      return broughtUp(projectId, sentThere(await orders.carry(to, projectId, 'specrails_missions', { action: 'create', message: text, ...engine, options: { waitMs: 0 } })))
+    }),
+    /** Another computer goes on with a mission: with all that was said in it here until now. */
+    sendThere: (id: string, { to, projectId, confirm }: { to: string; projectId: string; confirm?: string }): Promise<SentThere> => done(async () => {
+      needIn()
+      const project = store.projectOf(projectId)
+      if (!project || deps.missions.find(id) === undefined) throw new CloudError('not_found')
+      await inStep(project.profileId, project.id)
+      return broughtUp(projectId, sentThere(await orders.carry(to, projectId, 'specrails_projects', { action: 'profiles', ref: `mission:${id}`, options: { op: 'continue_mission' }, ...(confirm ? { confirm } : {}) })))
+    }),
     /** Another computer is working in that mission, or building a Spec in it, as far as it is seen: of one that is gone nobody waits for the end. */
     isMissionLive(id: string): boolean {
       const mission = deps.missions.find(id), project = mission?.projectId && isShared(mission.projectId) ? store.projectOf(mission.projectId) : undefined

@@ -24,6 +24,8 @@ Después elige **Lo que falta en este ordenador**, en el menú del perfil, en **
 
 Solo un ordenador a la vez construye una Spec o escribe en una misión. Para seguir con ella en este, ábrela y elige **Seguir aquí**. El otro ordenador para en cuanto se entera.
 
+Para elegir tú el ordenador, abre el menú con su nombre en el cuadro donde escribes. En una misión nueva dice dónde empieza; en una abierta, elegir otro ordenador la lleva allí. El otro tiene que estar encendido y [aceptar órdenes](3-ask-another-computer.md) de este. En el móvil, el mismo menú está a la izquierda del proyecto, y en una misión abierta aparece al tocar su título. Los archivos que adjuntas en este ordenador no van con una misión que empieza en otro.
+
 - **Una Spec** que se estaba construyendo espera aquí, parada, hasta que la pongas en marcha. Parte de lo que ya se había entregado o, si no se entregó nada, de la rama del proyecto. El trabajo sin entregar se queda en el otro ordenador.
 - **Una Spec de una cadena** viene con toda la cadena, que espera hasta que vuelvas a lanzarla.
 - **Una misión** sigue a partir de sus mensajes. El agente de aquí sabe lo que se dijo, pero no lo demás que recordaba el otro, y los cambios que no se han subido al repositorio se quedan allí.

@@ -25,6 +25,8 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
   a chain or a mission, of whom, and what was asked), `POST /v1/orders`, `GET /v1/orders`, `GET /v1/orders/<id>` and
   `POST /v1/orders/<id>/cancel`. Each time one moves there is a frame `cloud.order`. What can be asked is announced in
   `features.orders`, and a refusal is `{ error }` with one word. A `check` only looks: it has its answer by its id and is in no list.
+- A call of a tool may name the computer that does it, with `on: <its id>` beside its arguments; without it, it is the one that has the thing.
+  `GET /v1/orders/places?project=` gives the ones where a mission can be. A mission goes to one with `specrails_projects` `continue_mission` and `on`.
 - The notices only exist if `open` is given `worker`, the path of the script that shows them, next to the page. Then `State.notices` says whether they can be
   had here (`can`), what the person wants, what is wrong (`problem`), how each compared computer stands and the two examples, in the language of the page. It is
   not there until the server has said whether it knows of them. `setNotices(change)` is called **straight from the tap** when it turns them on: a browser only

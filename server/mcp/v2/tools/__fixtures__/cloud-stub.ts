@@ -118,6 +118,7 @@ export function createCloudStub(CloudError: new (code: CloudErrorCode, detail?: 
       missing: async (...args: unknown[]) => { stub.calls.push(['missing', ...args]); return stub.missing },
       share: change('share', SHOP), open: change('open', 'p2'), leave: change('leave', undefined), remove: change('remove', undefined),
       resolve: change('resolve', undefined), takeOver: change('takeOver', undefined), continueMission: change('continueMission', undefined), comesWithMission: () => stub.comes,
+      startThere: change('startThere', { order: orderView({ state: 'done' }), mission: 'new-one' }), sendThere: change('sendThere', { order: orderView({ state: 'done' }) }),
       orders: {
         send: async (request: OrderRequest) => { await change('order', undefined)(request); const order = orderView({ kind: request.kind, item: request.item }); stub.orders = [order, ...stub.orders]; return order },
         cancel: async (id: string) => { await change('cancelOrder', undefined)(id); return { ...stub.orders.find((item) => item.id === id)!, state: 'cancelled' } },

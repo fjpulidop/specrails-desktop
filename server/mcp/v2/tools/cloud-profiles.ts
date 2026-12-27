@@ -69,6 +69,8 @@ const OPS: Record<string, Policy> = {
   take_over: GONE,
   // Nothing of it is lost, so it asks only when something is being done in it there (`preview`).
   continue_mission: { tier: 'write', confirm: 'external', person: true },
+  // The person says on which of their computers a mission is.
+  start_mission: { tier: 'write', confirm: 'external', person: true, here: true }, send_mission: { tier: 'write', confirm: 'external', person: true, here: true },
   // Another computer does it with nobody asked again there: here it is only ever the person's own yes, whatever is asked.
   order: { tier: 'write', confirm: 'external', person: true, own: true, here: true }, cancel_order: { ...WRITE, person: true, here: true }, orders: READ,
 }
@@ -686,6 +688,7 @@ async function preview(ctx: V2CallContext, args: Args): Promise<PreviewInput> {
     return said(op, { profile: cloudName(which.name, which.id), count: which.sync.unopened?.known ?? 0 }, which.id)
   }
   if (op === 'order') return orders.preview(ctx, args)
+  if (op === 'start_mission' || op === 'send_mission') return orders.previewMission(ctx, args, op)
   if (op === 'recovery_use') {
     await notInYet(ctx)
     // A file with no code is said before anybody is asked.
@@ -766,6 +769,7 @@ async function run(ctx: V2CallContext, args: Args): Promise<unknown> {
   }
   if (op === 'orders') return orders.list(ctx, args)
   if (op === 'order') return orders.order(ctx, args)
+  if (op === 'start_mission' || op === 'send_mission') return orders.mission(ctx, args, op)
   if (op === 'cancel_order') return orders.cancel(ctx, args)
   if (LETTERS.includes(op)) {
     const who = await peer(ctx, args, op), { id, name, phone } = who, letters = lettersOf(ctx, args, op, who)
@@ -960,6 +964,7 @@ export const profilesAction: V2ActionDef = {
     + 'open_all (options.profile, options.folder: absolute path where each one that is cloned gets its folder; every project of the profile not open here, one after another: list says how it goes in openingProfile, and again it goes on with what is left); close_opening (stops after the one being opened); missing (options.profile, options.recheck; what this computer lacks for its projects: programs, agents, names of variables without a value, repositories); '
     + 'leave (project: local here, the others keep it); remove (project or options.cloudProject: out of the cloud for every computer); '
     + 'resolve (options.conflict, options.keep in-force | other: the person chooses; onlyRead: only in-force, which closes it); take_over (ref of a Spec or a chain another computer is building: that one stops); continue_mission (ref of a mission another computer has: it goes on here, in a new agent session made from what was said; asked first only when its agent is working there or a Spec is being built in it, which comes too); '
+    + 'start_mission (project, options.computer, options.text: what the person wants, options.engine {provider, model, effort}: begins a mission on another computer of the person) and send_mission (ref of a mission, options.computer: that computer goes on with it; options.agreed only as a refusal gave it): how the person chooses on which computer a mission is; '
     + 'order (asks another computer of the person for something, options.computer: the one that has it, or the one that is to begin it; it does only what the person lets it do from this one, which they turn on in its own window). options.kind: check (ref of a Spec or chain; what is missing there to build it, its agents and models, its places), '
     + 'spec.start and chain.launch (ref, options.engine {provider, model, effort}: of that computer, as check says; built there with nobody present), spec.stop, spec.discard, chain.hold, spec.answer (options.amendment, options.accept true | false), spec.deliver (options.accept true only when the person lets the blocking findings through), mission.send (ref of the mission, options.text), mission.card (options.card, options.answer: position or dismiss), mission.stop; '
     + 'orders (what was asked and how it ended, the newest first; options.before: the next page; options.order: one, with what a check found; comes: each Spec that would come with the one asked for; and from which computers and phones this one accepts orders, which only the person changes, in the window of this computer); cancel_order (options.order, until it starts); '

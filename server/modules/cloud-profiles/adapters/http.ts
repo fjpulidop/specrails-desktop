@@ -104,6 +104,10 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   })
   route('post', '/takeover', 'anyone', (cloud, body) => cloud.takeOver(text(body.projectId, 'projectId'), buildable(body.item)))
   route('get', '/missions/:id/continue', 'anyone', (cloud, _query, id) => ({ comes: cloud.comesWithMission(id) }))
+  // The work goes to another computer, and what it spends counts there: it is the person who sends it.
+  const maybe = (body: Record<string, unknown>, ...names: string[]): Record<string, string> => Object.fromEntries(names.flatMap(name => body[name] === undefined || body[name] === null ? [] : [[name, text(body[name], name)]]))
+  route('post', '/missions/start', 'here', (cloud, body) => cloud.startThere({ to: text(body.to, 'to'), projectId: text(body.projectId, 'projectId'), text: text(body.text, 'text'), ...maybe(body, 'provider', 'model', 'effort') }))
+  route('post', '/missions/:id/send-to', 'here', (cloud, body, id) => cloud.sendThere(id, { to: text(body.to, 'to'), projectId: text(body.projectId, 'projectId'), ...maybe(body, 'confirm') }))
   route('post', '/missions/:id/continue', 'person', (cloud, body, id) => cloud.continueMission(id, toldToCome(body.told)))
 }
 /** Whoever says nothing told the person nothing: what would be lost is then refused. */

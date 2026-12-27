@@ -299,13 +299,15 @@ export interface ComputerView { id: string; name: string; platform: string; stat
   compared?: true
   compare?: string
   /** What it says of itself, only to be shown: its version, whether it accepts orders from this one, and the projects (their ids in the cloud) it has open. Absent: it says nothing, as one with an older version. */
-  there?: { app: string; accepts: boolean; projects: string[] }
+  there?: { app: string; accepts: boolean; projects: string[]; /** A mission can begin there from here, or be sent there. Absent: its version does not. */ calls?: true }
   /**
    * Of a phone whose letters were compared here, once the cloud carries notices. `on`: the phone lets this computer tell it things while its app is
    * closed. `sends`: and the person lets this computer do it. `last`: how the last one went; `test`: it was a test.
    */
   notices?: { on: boolean; sends: boolean; last?: { at: string; how: NoticeEnd; test: boolean } }
 }
+/** How a mission that was to begin on another computer, or to go on there, went. `said`: that computer did not do it, in its own words. */
+export interface SentThere { order: OrderView; /** The one that began there. */ mission?: string; said?: string; /** It asks first: what would stop. The same call with `confirm` is the yes. */ asks?: { confirm: string; effect: string } }
 /** What was asked between this computer and another one, or a phone. */
 export interface OrderView {
   id: string
@@ -484,6 +486,8 @@ export interface ToldToCome { spec: number; chain?: string }
  * | `POST /orders` | `OrderRequest` | `{ order: OrderView }`, once it has left or without a connection |
  * | `GET /orders/:id` | | `{ order: OrderView }` |
  * | `POST /orders/:id/cancel` | | `{ order: OrderView }`: `running` when that computer had taken it already |
+ * | `POST /missions/start` | `{ to, projectId, text, provider?, model?, effort? }` | `SentThere`: a mission that begins on another computer with that message. It waits for that computer, a minute and a bit at most: what it does not take in that time is not done |
+ * | `POST /missions/:id/send-to` | `{ to, projectId, confirm? }` | `SentThere`: that computer goes on with the mission, wherever it is now |
  * | `GET /missions/:id/asks` | | `{ asks: MissionAsk[], last: string or null }`: of a mission that another computer has, what it asks the person and the last thing that was said in it, as this one knows it |
  * | `POST /profiles/:id/open` | `{ folder }` | at once: `CloudView.opening` says how it goes. A project this computer already has is linked, not cloned, when there is no doubt that it is that one |
  * | `POST /profiles/:id/open/plan` | `{ folder }` | `{ plan: OpeningPlan }`: what that would do, without doing it |

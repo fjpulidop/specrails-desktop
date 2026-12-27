@@ -447,6 +447,15 @@
     "leftAlone": "No se estaba construyendo aquí cuando este proyecto pasó a estar solo en este ordenador. Iníciala para construirla aquí."
   },
   "mission": {
+    "choose": {
+      "label": "Ordenador: {{computer}}",
+      "chosen": "Elegido",
+      "started": "La misión ha empezado en {{computer}}.",
+      "moved": "La misión está ahora en {{computer}}.",
+      "moveTitle": "¿Seguir con esta misión en {{computer}}?",
+      "move": "Seguir allí",
+      "filesStay": "Los archivos adjuntos se quedan en este ordenador. Quítalos o empieza la misión aquí."
+    },
     "other": "otro ordenador",
     "that": "Ese ordenador",
     "on": "En {{computer}}",

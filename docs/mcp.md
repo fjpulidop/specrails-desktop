@@ -84,7 +84,8 @@ put it in a cloud profile; its Specs, chains, missions and settings then stay in
 between your computers, end-to-end encrypted. `specrails_projects(profiles)`
 does with `options.op` everything Settings ▸ Profiles does: `list` (the
 default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
-`leave`, `remove`, `resolve`, `take_over`, `continue_mission`, `order`,
+`leave`, `remove`, `resolve`, `take_over`, `continue_mission`,
+`start_mission`, `send_mission`, `order`,
 `orders`, `cancel_order`, `sign_in`,
 `sign_out`, `confirm`, `approve`, `compare`, `rename_computer`, `remove_computer`,
 `phone_notices`, `test_notice`,
@@ -120,6 +121,9 @@ default), `sync`, `use`, `create`, `rename`, `delete`, `share`, `open`,
   working on the other, and nothing comes that you were not told of. While the
   other is at work in it, it cannot be archived, unless that computer has not been
   seen for a while.
+- **You choose the computer.** `start_mission` begins a mission on another of your
+  computers with `options.computer` and `options.text`, and `send_mission` has
+  another one go on with a mission. That one must accept orders from this one.
 - **Asking another computer** for something (`order`: build, stop, answer,
   deliver or discard a Spec, launch or hold a chain, write in a mission) is done
   there, and only if you turned on, in the window of that computer, that it

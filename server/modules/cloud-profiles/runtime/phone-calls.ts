@@ -3,7 +3,8 @@
  * called here, and back with what the phone calls it.
  */
 import { gzipSync } from 'zlib'
-import { isCallRead, itemOfCall, renamed, type CallAnswer, type ProjectNames } from '../domain/phone-calls'
+import { isCallRead, isMove, itemOfCall, renamed, type CallAnswer, type ProjectNames } from '../domain/phone-calls'
+import type { OrderView, SentThere } from '../domain/contract'
 import type { OrderOf, OrderReply } from '../domain/orders'
 
 export interface PhoneCallPorts {
@@ -27,9 +28,18 @@ export function answerThatFits({ after, ...answer }: CallAnswer): string {
 }
 
 const asObject = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
-export async function carryCall(order: OrderOf<'call'>, projectId: string, sender: string, ports: PhoneCallPorts, { picture, inStep }: { /** The file that came with it. */ picture?: Uint8Array; /** What it changed reaches the cloud before the phone is told, which looks at once. */ inStep: () => Promise<void> }): Promise<OrderReply> {
+/** What a computer answered to whoever sent it a mission. */
+export function sentThere({ order, answer }: { order: OrderView; answer?: CallAnswer }): SentThere {
+  const { ok, summary, data, error } = asObject(answer?.json), { code, message, preview, confirmToken } = asObject(error), ref = asObject(data).ref
+  if (!answer || ok === true) return { order, ...(typeof ref === 'string' && ref.startsWith('mission:') ? { mission: ref.slice('mission:'.length) } : {}) }
+  const said = String(message ?? summary ?? code ?? answer.status).slice(0, 500)
+  return typeof confirmToken === 'string' ? { order, asks: { confirm: confirmToken, effect: String(asObject(preview).effect ?? said).slice(0, 2_000) } } : { order, said }
+}
+export async function carryCall(order: OrderOf<'call'>, projectId: string, sender: string, ports: PhoneCallPorts, { picture, inStep }: { /** The file that came with it. */ picture?: Uint8Array; /** What it changed reaches the cloud, and what is there comes, before the phone is told, which looks at once. */ inStep: () => Promise<void> }): Promise<OrderReply> {
   const { tool, slug } = order, there: ProjectNames = { id: order.project, slug }, here: ProjectNames = { id: projectId, slug: ports.slug(projectId) }
   const said = renamed(order.args, there, here), args = picture ? { ...said, options: { ...asObject(said.options), base64: Buffer.from(picture).toString('base64') } } : said
+  // It may have begun a moment ago on the other one: what is gone on with is what there is now.
+  if (isMove(args)) await inStep().catch(() => undefined)
   const { status, json } = await ports.phone(sender, projectId, tool, args)
   let after: unknown
   if (!isCallRead(args)) {

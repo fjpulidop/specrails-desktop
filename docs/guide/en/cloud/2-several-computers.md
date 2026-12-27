@@ -24,6 +24,8 @@ Then choose **What is missing on this computer**, in the profile's menu in **Set
 
 Only one computer at a time builds a Spec or writes in a mission. To go on with it on this one, open it and choose **Continue here**. The other computer stops as soon as it finds out.
 
+To choose the computer yourself, open the menu with its name in the box where you write. In a new mission it says where the mission begins; in one that is open, picking another computer takes it there. The other computer has to be on and to [accept orders](3-ask-another-computer.md) from this one. On the phone, the same menu is to the left of the project, and in an open mission you find it by tapping its title. Files you attach on this computer do not go with a mission that begins on another.
+
 - **A Spec** that was being built waits here, stopped, until you start it. It begins from what was already delivered or, if nothing was, from the project's branch. Work that was not delivered stays on the other computer.
 - **A Spec of a chain** comes with the whole chain, which waits until you launch it again.
 - **A mission** goes on from its messages. The agent here knows what was said, not what else the other one remembered, and changes that were not pushed to the repository stay there.

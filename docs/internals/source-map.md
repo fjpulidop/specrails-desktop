@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1809 source/build files. Nearby tests are linked where names
+Includes 1810 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -364,6 +364,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [InsideList.tsx](../../client/src/features/cloud-profiles/components/InsideList.tsx)
 - [Letters.tsx](../../client/src/features/cloud-profiles/components/Letters.tsx)
 - [MissingHere.tsx](../../client/src/features/cloud-profiles/components/MissingHere.tsx)
+- [MissionComputer.tsx](../../client/src/features/cloud-profiles/components/MissionComputer.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/MissionComputer.test.tsx)
 - [MissionElsewhere.tsx](../../client/src/features/cloud-profiles/components/MissionElsewhere.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/MissionElsewhere.test.tsx)
 - [MissionOrders.tsx](../../client/src/features/cloud-profiles/components/MissionOrders.tsx) · [test](../../client/src/features/cloud-profiles/components/__tests__/MissionOrders.test.tsx)
 - [NameDialog.tsx](../../client/src/features/cloud-profiles/components/NameDialog.tsx)

@@ -7,7 +7,7 @@
  */
 import { whyNotAsked } from '../../../server/modules/cloud-profiles/domain/asking'
 import { PICTURE_BYTES } from '../../../server/modules/cloud-profiles/domain/encryption'
-import { LONGEST_ANSWER, isCallRead, isCarried, itemOfCall, readCallAnswer, type CallAnswer } from '../../../server/modules/cloud-profiles/domain/phone-calls'
+import { LONGEST_ANSWER, isCallRead, isCarried, isMove, itemOfCall, readCallAnswer, type CallAnswer } from '../../../server/modules/cloud-profiles/domain/phone-calls'
 import type { Reply } from './answers'
 import type { Desk } from './desk/desk'
 import type { DeskProject } from './desk/projects'
@@ -25,6 +25,8 @@ const HELD_MS = 45_000
 const MEANWHILE_MS = 2 * 60_000
 /** Heard of a moment ago: it would take it now. */
 const THERE_MS = 10 * 60_000
+/** The models of a computer hardly change: they are asked again once an hour, and whoever chooses one does not wait. */
+const MODELS_MS = 60 * 60_000
 
 export interface CallsDeps {
   desk: Desk
@@ -43,6 +45,8 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
   const stands = new Map<string, { rev: string; at: number; json: unknown }>()
   const asking = new Map<string, Promise<void>>()
   const askedAt = new Map<string, number>()
+  /** The models that each computer said. */
+  const models = new Map<string, { at: number; answer: Promise<CallAnswer> }>()
 
   const takes = ({ id, compared }: KnownComputer, project: DeskProject): boolean => {
     const said = desk.computers.saysOf(id), me = session.identity()?.device
@@ -53,9 +57,11 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
     const [kind, key = ''] = item.split('/')
     return kind === 'mission' ? project.missions.get(key)?.content.home ?? null : kind === 'spec' ? desk.computers.holderOf(project, { spec: Number(key) }) : kind === 'chain' ? desk.computers.holderOf(project, { chain: key }) : null
   }
-  /** Whoever has it does it. What nobody has is done where it is being talked about, or else on the computer that was heard of last. */
-  function whereTo(project: DeskProject, item: string): KnownComputer | undefined {
-    const can = takers(project), holder = holderOf(project, item)
+  /** The one that the person chose (`on`), or whoever has it. What nobody has is done where it is being talked about, or else on the computer that was heard of last. */
+  function whereTo(project: DeskProject, item: string, on?: unknown): KnownComputer | undefined {
+    const can = takers(project)
+    if (typeof on === 'string') return can.find(({ id }) => id === on)
+    const holder = holderOf(project, item)
     if (holder) return can.find(({ id }) => id === holder)
     const said = item.startsWith('spec/') ? project.specs.get(Number(item.slice('spec/'.length)))?.content.mission : undefined, home = typeof said === 'string' ? project.missions.get(said)?.content.home : undefined
     const isHome = ({ id, lastSeenAt }: KnownComputer): boolean => id === home && now() - Date.parse(lastSeenAt) < THERE_MS
@@ -76,9 +82,18 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
     stands.set(keyOf(project, item), { rev: revOf(desk.projects.get(project.row.id) ?? project, item), at: now(), json })
   }
 
-  async function make(tool: string, args: Args, project: DeskProject, item: string): Promise<CallAnswer> {
-    const computer = whereTo(project, item)
+  async function make(tool: string, { on, ...args }: Args, project: DeskProject, item: string): Promise<CallAnswer> {
+    const computer = isMove(args) && typeof on !== 'string' ? undefined : whereTo(project, item, on)
     if (session.carries() === 'never' || !computer) throw new No(409, 'not_available')
+    if (args.action !== 'models') return ask(computer, tool, args, project, item)
+    const key = JSON.stringify([computer.id, args]), known = models.get(key)
+    if (known && now() - known.at < MODELS_MS) return known.answer
+    const answer = ask(computer, tool, args, project, item), said = { at: now(), answer }, drop = (): void => { if (models.get(key) === said) models.delete(key) }
+    models.set(key, said)
+    answer.then(({ status, json }) => { if (status !== 200 || asObject(json).ok !== true) drop() }, drop)
+    return answer
+  }
+  async function ask(computer: KnownComputer, tool: string, args: Args, project: DeskProject, item: string): Promise<CallAnswer> {
     const options = asObject(args.options), { base64, ...others } = options
     let said = args, picture: string | undefined
     if (args.action === 'attach' && typeof base64 === 'string') {
@@ -106,7 +121,7 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
     async make(tool: string, args: Args): Promise<Reply> {
       const item = itemOfCall(args), project = projectOf(args, item)
       try {
-        if (!project || !isCarried(tool, String(args.action))) throw new No(409, 'not_available')
+        if (!project || !isCarried(tool, args)) throw new No(409, 'not_available')
         const { status, json } = await make(tool, args, project, item)
         return { status, json }
       } catch (error) {
@@ -136,7 +151,7 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
       stands.delete(key)
       return undefined
     },
-    forget(): void { stands.clear(); askedAt.clear() },
+    forget(): void { models.clear(); stands.clear(); askedAt.clear() },
   }
 }
 export type Calls = ReturnType<typeof createCalls>

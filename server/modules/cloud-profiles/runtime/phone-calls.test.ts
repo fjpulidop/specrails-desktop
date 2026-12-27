@@ -69,11 +69,42 @@ describe('a call of a phone', () => {
     for (let time = 0; time < 3; time++) expect((await does(call({ item: 'project', args: { action: 'create', project: atlas.cloudId, title: `N${time}` } })))?.state).toBe('done')
     expect(pc.host.phoned.map(({ args }) => args.title)).toEqual(['N0', 'N1', 'N2'])
   })
+  it('goes on here with a mission that has just begun on another one: what is there comes first', async () => {
+    let synced = false
+    atlas.onMac.edit(15, ({ record }) => { record.problem = 'Written on the Mac a moment ago' }); await atlas.mac.cloud.sync()
+    pc.host.onPhone = () => { synced = atlas.onPc.spec(15).record.problem === 'Written on the Mac a moment ago'; return { v: 2, ok: true } }
+    expect((await does(call({ item: 'project', tool: 'specrails_projects', args: { action: 'profiles', project: atlas.cloudId, ref: 'mission:one', options: { op: 'continue_mission' } } })))?.state).toBe('done')
+    expect(synced).toBe(true)
+  })
   it('of a phone that is not accepted does nothing', async () => {
     pc.cloud.orders.accept(mobile.id, false)
     expect([await does(call()), pc.host.phoned]).toMatchObject([{ state: 'refused' }, []])
   })
   it('lives little: whoever makes it is waiting', () => expect(ORDER_LIMITS.callLifeMs).toBeLessThan(90_000))
+})
+
+describe('a mission that is sent to another computer', () => {
+  const taken = async <Sent,>(sending: Promise<Sent>): Promise<Sent> => {
+    let ended = false
+    void sending.then(() => { ended = true }, () => { ended = true })
+    while (!ended) { await pc.cloud.sync(); await pc.cloud.orders.idle(); await atlas.mac.cloud.sync() }
+    return sending
+  }
+  beforeEach(async () => { pc.clock -= 1_000; pc.cloud.orders.accept(idOf(atlas.mac), true); pc.clock += 1_000; await settle(pc, atlas.mac) })
+  it('begins there with what was written here', async () => {
+    pc.host.onPhone = () => ({ v: 2, ok: true, data: { ref: 'mission:new-one' } })
+    expect(await taken(atlas.mac.cloud.startThere({ to: idOf(pc), projectId: 'atlas', text: 'Dark theme', provider: 'codex' }))).toMatchObject({ order: { state: 'done' }, mission: 'new-one' })
+    expect(pc.host.phoned).toMatchObject([{ device: idOf(atlas.mac), projectId: atlas.pcProject, tool: 'specrails_missions', args: { action: 'create', message: 'Dark theme', provider: 'codex', project: atlas.pcProject, options: { waitMs: 0 } } }])
+  })
+  it('tells what that computer asks or refuses, and what it did not do when it does not take orders from here', async () => {
+    pc.host.onPhone = () => ({ v: 2, ok: false, error: { code: 'confirmation_required', message: 'Ask', confirmToken: 't1', preview: { effect: 'Its agent stops' } } })
+    const start = (): ReturnType<TestComputer['cloud']['startThere']> => taken(atlas.mac.cloud.startThere({ to: idOf(pc), projectId: 'atlas', text: 'x' }))
+    expect((await start()).asks).toEqual({ confirm: 't1', effect: 'Its agent stops' })
+    pc.host.onPhone = () => ({ v: 2, ok: false, error: { code: 'conflict', message: 'That agent is not there' } })
+    expect((await start()).said).toBe('That agent is not there')
+    pc.cloud.orders.accept(idOf(atlas.mac), false)
+    expect((await start()).order).toMatchObject({ state: 'refused', code: 'not_accepted' })
+  })
 })
 
 describe('an answer that is too long', () => {

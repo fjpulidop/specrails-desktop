@@ -3,6 +3,7 @@
  * comes and is carried out here (`order-runner.ts`), and when the mailbox of this computer is looked at. An order is about
  * a project that both have open, and each one says what it saw of it from the same documents.
  */
+import { gunzipSync } from 'zlib'
 import { commandHashes } from '../../accepted-commands/domain/command-hash'
 import type { ChainEngine } from '../../specs/domain/spec-chain'
 import type { Buildable } from '../../specs/domain/spec-ownership'
@@ -10,6 +11,8 @@ import type { SpecAsks } from '../../specs/domain/spec-progress'
 import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
 import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isQuiet, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
+import { hasEnded } from '../domain/order-state'
+import { LONGEST_ANSWER, readCallAnswer, renamed, type CallAnswer } from '../domain/phone-calls'
 import { hasNoNetwork, isToWait, type CloudApi, type MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
@@ -92,6 +95,8 @@ const ACCEPTING_MS = 15_000
 /** What it is called among what is left alone (`rests.ts`). */
 const MAILBOX = 'mailbox'
 const PAGE = 100
+/** A call lives less than this, with the time that its answer takes. */
+const CARRIES_MS = ORDER_LIMITS.callLifeMs + 45_000
 const short = (text: string, most = 200): string => text.slice(0, most)
 
 export type Orders = ReturnType<typeof createOrders>
@@ -262,8 +267,26 @@ export function createOrders(deps: OrdersDeps) {
     }
   }
   const view = (): OrdersView => ({ ready: session.offers('orders'), from: ledger.senders(), sent: ledger.sentSince(now() - SHOWN_MS).map(viewOf) })
+  /**
+   * A call of the person to another of their computers, as their phone makes it: it goes through the same door there. Whoever makes it waits, and
+   * nothing is left for later: what is not taken in a moment runs out. `answer`: what it said, with what this computer calls the project.
+   */
+  async function carry(to: string, projectId: string, tool: string, args: Record<string, unknown>): Promise<{ order: OrderView; answer?: CallAnswer }> {
+    needOrders()
+    const linked = store.projectOf(projectId), said = there(to)
+    if (!linked?.projectId) throw new CloudError('not_found')
+    if (session.compared(to)?.kind !== 'computer') throw new CloudError('not_compared')
+    if (!said?.calls) throw new CloudError('earlier_version')
+    const slug = host.slug(projectId), { id } = await sender.send(to, { kind: 'call', item: 'project', tool, slug, args: { ...args, project: linked.id } }, { profile: linked.profileId, project: linked.id }, '')
+    const until = Date.now() + CARRIES_MS
+    let row = ledger.find('out', id)!
+    deps.soon()
+    while (!hasEnded(row) && Date.now() < until) { await new Promise(resolve => setTimeout(resolve, 200)); row = ledger.find('out', id)! }
+    const packed = row.state === 'done' ? row.reply?.answer : undefined, answer = packed ? readCallAnswer(gunzipSync(Buffer.from(packed, 'base64'), { maxOutputLength: LONGEST_ANSWER }).toString('utf8')) : null
+    return { order: viewOf(row), ...(answer ? { answer: renamed(answer, { id: linked.id, slug }, { id: projectId, slug }) } : {}) }
+  }
   /** What a computer of the account says of itself. */
-  function there(id: string): ComputerView['there'] { const said = deps.computers.of(id), here = session.deviceId(); return said ? { app: said.app, accepts: !!here && said.accepts.includes(here), projects: said.projects } : undefined }
+  function there(id: string): ComputerView['there'] { const said = deps.computers.of(id), here = session.deviceId(); return said ? { app: said.app, accepts: !!here && said.accepts.includes(here), projects: said.projects, ...(said.calls && { calls: true as const }) } : undefined }
 
   // ── The mailbox ──────────────────────────────────────────────────────────────────────────
 
@@ -327,7 +350,7 @@ export function createOrders(deps: OrdersDeps) {
   }
 
   return {
-    attend, rhythm, view, there, send,
+    attend, rhythm, view, there, send, carry,
     async cancel(id: string): Promise<OrderView> { needOrders(); const row = await sender.cancel(id); return viewOf(row) },
     one(id: string): OrderView { const row = ledger.find('out', id) ?? ledger.find('in', id); if (!row) throw new CloudError('not_found'); return viewOf(row) },
     /** `size`: how many of them, up to a whole page. */
