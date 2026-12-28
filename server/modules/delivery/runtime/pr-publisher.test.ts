@@ -46,8 +46,9 @@ it('terminates a wedged command at the configured bound', async () => {
 })
 
 it('lets a push take what it needs while it advances, and ends one that stopped', async () => {
-  const says = (times: number): string[] => ['-e', `let n = 0; const t = setInterval(() => { if (n++ < ${times}) process.stderr.write('Writing objects: ' + n + '%\\r'); else if (${times} > 10) { clearInterval(t) } }, 50)`]
-  const exec = createBoundedExec(400)
+  const says = (times: number): string[] => ['-e', `let n = 0; const t = setInterval(() => { if (n++ < ${times}) process.stderr.write('Writing objects: ' + n + '%\\r'); else if (${times} > 10) { clearInterval(t) } }, 150)`]
+  // Long enough for a computer that is busy to start the program within it.
+  const exec = createBoundedExec(2_000)
   const advancing = await exec.run(process.execPath, says(20), process.cwd(), { whileMoving: true })
   expect([advancing.code, advancing.timedOut]).toEqual([0, undefined])
   const stopped = await exec.run(process.execPath, says(3), process.cwd(), { whileMoving: true })

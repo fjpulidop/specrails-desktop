@@ -28,7 +28,7 @@ describe('a turn that does not run in Core', () => {
     const messages = listAgentMessages(db, mission)
     expect(messages.map(({ id, core_turn_id }) => [id, core_turn_id])).toEqual([0, 1, 2].map((index) => [pieceIdOf({ conversationId: mission, turnId: 'attempt-1', coreSessionId: null }, index), 'attempt-1']))
     // Its calls are nowhere to be read again.
-    expect(JSON.parse(messages[1]!.content)).toMatchObject({ failed: 1 })
+    expect(JSON.parse(messages[1]!.content)).toMatchObject({ failed: 0, erred: 1 })
     expect(JSON.parse(messages[1]!.content)).not.toHaveProperty('session')
     expect(told.filter(({ type }) => type === 'agent_message')).toHaveLength(3)
   })

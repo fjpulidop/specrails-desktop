@@ -76,7 +76,7 @@ export const TurnWorkLine = memo(function TurnWorkLine({ id, conversationId, wor
   const mayGrow = isLive && work.endedAt === null
   const [isShown, setIsShown] = useState(() => mayGrow && beginsShown)
   const isRunning = isLive && work.running > 0
-  const { did, asked, failed, time } = workWords(work, t, isRunning)
+  const { did, asked, failed, erred, time } = workWords(work, t, isRunning)
   const running = isRunning ? seen.filter(({ output }) => output === undefined) : []
   const newest = running[running.length - 1]
   const canShow = work.canOpen === true || seen.length > 0
@@ -93,8 +93,9 @@ export const TurnWorkLine = memo(function TurnWorkLine({ id, conversationId, wor
           ))}
         </span>
       )}
-      {asked && <span className="shrink-0">{did.length > 0 && ' · '}{asked}</span>}
-      {failed && <span className="shrink-0 text-destructive">{(did.length > 0 || asked) && ' · '}{failed}</span>}
+      {erred && <span className="shrink-0">{did.length > 0 && ' · '}{erred}</span>}
+      {asked && <span className="shrink-0">{(did.length > 0 || erred) && ' · '}{asked}</span>}
+      {failed && <span className="shrink-0 text-destructive">{(did.length > 0 || erred || asked) && ' · '}{failed}</span>}
       {newest && <RunningCall key={newest.id} call={newest} more={work.running - 1} isFirst={did.length === 0} />}
       {isRunning && !newest && did.length === 0 && <span>{t('activity.tool.working')}</span>}
       {time && work === whole && <span className="shrink-0 tabular-nums"> · {time}</span>}

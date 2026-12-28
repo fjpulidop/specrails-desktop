@@ -21,17 +21,17 @@ describe('the rows of a turn', () => {
 
   it('tell what was done in the order it was first done, the first in capital, and how long it took', () => {
     const words = workWords(work({
-      endedAt: '2026-12-25T10:00:34.400Z', calls: 7, failed: 1, asked: 1,
+      endedAt: '2026-12-25T10:00:34.400Z', calls: 7, failed: 1, erred: 2, asked: 1,
       did: [{ do: 'read', n: 4 }, { do: 'edit', n: 1, added: 12, removed: 0 }],
     }), t)
     expect(words).toEqual({
       did: [{ text: 'Read 4 files' }, { text: 'edited 1 file', added: 12 }],
-      asked: '1 asked for your OK', failed: '1 failed', time: '34s',
+      asked: '1 asked for your OK', failed: '1 failed', erred: '2 commands ended in an error', time: '34s',
     })
   })
 
   it('say nothing of a time under a second, of nothing done while it runs, nor of a kind that is not known', () => {
-    expect(workWords(work({ endedAt: '2026-12-25T10:00:00.900Z', did: [{ do: 'run', n: 1 }] }), t)).toEqual({ did: [{ text: 'Ran 1 command' }], asked: null, failed: null, time: null })
+    expect(workWords(work({ endedAt: '2026-12-25T10:00:00.900Z', did: [{ do: 'run', n: 1 }] }), t)).toEqual({ did: [{ text: 'Ran 1 command' }], asked: null, failed: null, erred: null, time: null })
     expect(workWords(work({ endedAt: null, running: 1 }), t, true).did).toEqual([])
     expect(workWords(work({ did: [{ do: 'fly' as 'tool', n: 2 }] }), t).did).toEqual([{ text: 'Used 2 tools' }])
   })

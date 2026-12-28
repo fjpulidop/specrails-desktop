@@ -1,4 +1,5 @@
 import fs from 'fs'
+import { bothEnds } from '../../../util/both-ends'
 import { asRecord, clip } from '../core/text'
 import { turnCostFromLedger } from '../core/forecast'
 import path from 'path'
@@ -64,6 +65,8 @@ const DEFAULT_MESSAGES = 20
 /** Of each call of a piece of work, when `message` opens it. */
 const CALL_INPUT_CHARS = 1_000
 const CALL_OUTPUT_CHARS = 2_000
+/** All the calls of one answer, out of the 12 000 of `message`. */
+const CALLS_TOKENS = 10_000
 const MESSAGES_BUDGET_SUMMARY = 800
 const MESSAGES_BUDGET_DETAIL = 5_000
 // A turn often takes 20–45 s: waiting the full window settles most of them in one call.
@@ -368,7 +371,7 @@ const saidCount = ({ messages }: MissionRead): number => messages.filter(({ role
 /** `read 4, run 3, edit 2 (+12 -3), 1 failed`. */
 function workWords(work: Row): string {
   const did = rows(work.did).map(({ do: kind, n, added, removed }) => `${kind} ${n}${added || removed ? ` (+${added ?? 0} -${removed ?? 0})` : ''}`)
-  return [...did, ...(work.failed ? [`${work.failed} failed`] : []), ...(work.asked ? [`${work.asked} waited for permission`] : []), ...(work.running ? [`${work.running} without an end`] : [])].join(', ')
+  return [...did, ...(work.failed ? [`${work.failed} failed`] : []), ...(work.erred ? [`${work.erred} commands ended with an error`] : []), ...(work.asked ? [`${work.asked} waited for permission`] : []), ...(work.running ? [`${work.running} without an end`] : [])].join(', ')
 }
 
 const brief = (card: MissionCard): Row => ({ id: card.id, kind: card.kind, ...(card.decisions ? { decisions: card.decisions } : {}), ...(card.decided ? { decided: card.decided } : {}) })
@@ -872,22 +875,25 @@ async function mobileMission(ctx: V2CallContext, args: Row): Promise<unknown> {
 }
 
 /** A `turn-work` row opened: its calls, as many as fit, read again from the agent's own journal. */
-async function workOf(ctx: V2CallContext, { id, ref, message }: { id: string; ref: Ref; message: MissionMessage }): Promise<unknown> {
+async function workOf(ctx: V2CallContext, { id, ref, message, from }: { id: string; ref: Ref; message: MissionMessage; from: number }): Promise<unknown> {
   const all = rows(record(await apiCall(ctx, 'GET', `${AGENT}/${enc(id)}/work/${enc(message.id)}`)).calls)
   const calls: Row[] = []
-  let room = FULL_MESSAGE_CHARS
-  for (const call of all) {
+  // Under what one answer may take: what the size guard cuts at the end, `next` would skip.
+  let room = Math.min(CALLS_TOKENS, (ctx.sessionState?.responseCapTokens ?? Infinity) * 0.8), chars = 0
+  for (const call of all.slice(from)) {
     const view: Row = {
       tool: call.tool, at: minute(call.at), ...(call.isError ? { failed: true } : {}),
       ...(call.input ? { input: neutralize(clip(String(call.detail ?? call.input), CALL_INPUT_CHARS)) } : {}),
-      ...(call.output ? { output: neutralize(clip(String(call.output), CALL_OUTPUT_CHARS)) } : {}),
+      ...(call.output ? { output: neutralize(bothEnds(String(call.output), CALL_OUTPUT_CHARS, call.isError === true)) } : {}),
     }
-    room -= JSON.stringify(view).length
-    if (room < 0) break
+    room -= approxTokens(JSON.stringify(view))
+    // The first one always goes, or asking for the rest would never end.
+    if (room < 0 && calls.length) break
     calls.push(view)
+    chars += JSON.stringify(view).length
   }
-  return result({ mission: ref, ...messageView(ctx.v2.t, message), calls, ...(calls.length < all.length ? { truncated: true, total: all.length } : {}) }, {
-    summary: ctx.v2.t('missions.summary.message', { mission: ref, chars: FULL_MESSAGE_CHARS - Math.max(0, room) }), refs: { mission: ref }, untrusted: untrusted('/data/calls/*/input', '/data/calls/*/output'),
+  return result({ mission: ref, ...messageView(ctx.v2.t, message), calls, ...(calls.length < all.length ? { total: all.length } : {}), ...(from + calls.length < all.length ? { truncated: true, next: from + calls.length } : {}) }, {
+    summary: ctx.v2.t('missions.summary.message', { mission: ref, chars }), refs: { mission: ref }, untrusted: untrusted('/data/calls/*/input', '/data/calls/*/output'),
   })
 }
 
@@ -1105,7 +1111,7 @@ export const missionsTool = defineTool({
     },
     message: {
       ...read, maxTokens: 12_000,
-      doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters; files: the names of its files and pictures. The id of the last thing a turn said gives all of its reply; the id of a turn-work row gives its calls: tool, input, output.',
+      doc: 'One message of the mission whole (options.message=<id> from get messages, where long ones are truncated; default the last reply), up to 40 000 characters; files: the names of its files and pictures. The id of the last thing a turn said gives all of its reply; the id of a turn-work row gives its calls: tool, input, output (how it began and how it ended); when they do not all fit, options.from=<next> gives the ones that follow.',
       handler: async (ctx, args) => {
         const { id, ref } = missionId(ctx, args)
         const read = await readMission(ctx, id)
@@ -1113,7 +1119,7 @@ export const missionsTool = defineTool({
         // The id of the last thing a turn said is the one of its reply, as `lastReply` gives it.
         const message = wanted ? [...asTurns(read.messages), ...read.messages].find((item) => item.id === wanted) : lastReplyOf(read)
         if (!message) throw new V2ToolError('not_found', ctx.v2.t('missions.error.no_messages', { mission: ref }))
-        if (message.role === 'system' && message.content.startsWith('{"kind":"turn-work"')) return workOf(ctx, { id, ref, message })
+        if (message.role === 'system' && message.content.startsWith('{"kind":"turn-work"')) return workOf(ctx, { id, ref, message, from: Math.max(0, Math.trunc(Number(optionsOf(args).from)) || 0) })
         const text = clip(message.content, FULL_MESSAGE_CHARS)
         // A whole reply has the files of everything that its turn said.
         const said = read.messages.includes(message) ? [message] : read.messages.filter(({ core_turn_id }) => core_turn_id === message.core_turn_id)

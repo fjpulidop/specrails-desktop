@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { onlyAsks, readAs, readOrder, type Reading, type YesTo } from './person-yes'
+import { asksToStop, onlyAsks, readAs, readOrder, type Reading, type YesTo } from './person-yes'
 
 /** What people answer to "shall I save it and have it built?" and to "shall I deliver it?", in the languages of the app and a few more. */
 const YES: Record<'agree' | 'deliver', string[]> = {
@@ -270,6 +270,14 @@ describe('a question in what the person writes', () => {
 
   it('may be a way of asking for something', () => {
     for (const message of ['¿Y si lo ponemos en azul?', '¿Puedes ponerlo en azul?', '¿Por qué no lo ponemos en azul?', 'Can you make it blue?', 'what if we use blue?', '¿No sería mejor azul?', 'Quita la hora. ¿Qué más hay?', '能不能改成蓝色？', 'もっと大きくできますか？', 'Kannst du es blau machen?', 'Puoi farlo blu?', 'Ponlo en azul', 'Deshazlo', '']) expect(onlyAsks(message), message).toBe(false)
+  })
+})
+
+describe('what they wrote to have the work stopped', () => {
+  it('says so plainly, in any language, and a no or a question about it is not that', () => {
+    const wrong = (messages: string[], expected: boolean): string[] => messages.filter(message => asksToStop(message) !== expected)
+    expect(wrong(['stop', 'Stop.', 'Stop, I changed my mind', 'para', 'Para.', 'párate', 'cancela', 'arrête', 'stopp', 'fermati', '停', 'やめて', 'can you stop?'], true)).toEqual([])
+    expect(wrong(["don't stop", 'go on', 'sí', 'why did it stop?', '¿Cuánto falta?', 'no pares', 'para el jueves quiero otra cosa', ''], false)).toEqual([])
   })
 })
 

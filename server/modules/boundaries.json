@@ -1818,6 +1818,7 @@
         "./spec-workspace"
       ],
       "runtime/change-measure.ts": [
+        "../../../util/git-invocation",
         "child_process",
         "fs",
         "os",
@@ -2132,6 +2133,7 @@
       ],
       "runtime/review-service.ts": [
         "../../../providers",
+        "../../../util/git-invocation",
         "../../agent-sessions",
         "../../browser/runtime/page-driver",
         "../../specs/domain/spec-history",
@@ -2680,6 +2682,7 @@
         "./core-session-runner"
       ],
       "runtime/mission-tool-detail.ts": [
+        "../../../util/both-ends",
         "../../agent-sessions"
       ],
       "runtime/mission-tool-policy.ts": [

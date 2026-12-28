@@ -38,7 +38,7 @@ import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
 import type { DbInstance } from './db'
 import { railCapacity } from './rail-places'
-import { aboutAmending, missionsOf, theirWords, whyNotTheirYes } from './person-words'
+import { aboutAmending, missionsOf, onlyIfTheyStop, theirWords, whyNotTheirYes } from './person-words'
 import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
@@ -638,17 +638,24 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'deliver') }
   })
 
-  // POST /:projectId/tickets/:id/build/stop { reason, rule? }: a rail ends without a delivery because it needs what only a person has:
+  // POST /:projectId/tickets/:id/build/stop { reason, rule?, words? }: with the person there, only when they ask for it. A rail ends without a delivery because it needs what only a person has:
   // a key or an account (`personOnly`), or the person's leave to go past the machine rule (`machine`) or the bar (`keepTheBar`).
   router.post('/:projectId/tickets/:id/build/stop', (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
       const env = envOf(req)
-      if ((loadSpec(env, id).record.mode ?? 'live') !== 'alone') throw new SpecRecordError('invalid-state', 'The person is here: ask them instead of stopping.')
-      const asked = (req.body as { rule?: unknown } | undefined)?.rule
+      const { rule: asked, words, reason } = (req.body ?? {}) as { rule?: unknown; words?: unknown; reason?: unknown }
+      if ((loadSpec(env, id).record.mode ?? 'live') !== 'alone') {
+        onlyIfTheyStop(registry.desktopDb, req, words)
+        // The turn of its agent goes on: it has to tell them.
+        const stopped = stopByHand(changeAuthor(req), env, ctx(req).project.id, id, () => {}, { rule: 'person', reason: text(reason) })
+        announce(req, stopped)
+        res.json({ stopped: true, stop: stopped.record.stop })
+        return
+      }
       const rule = asked === 'machine' || asked === 'keepTheBar' ? asked : 'personOnly'
-      const change = stop(changeAuthor(req), env, id, { rule, reason: text((req.body as { reason?: unknown } | undefined)?.reason) })
+      const change = stop(changeAuthor(req), env, id, { rule, reason: text(reason) })
       announce(req, change)
       res.json({ stopped: true, stop: change.record.stop })
     } catch (error) { fail(res, error, 'stop') }

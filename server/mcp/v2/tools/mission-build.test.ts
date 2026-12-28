@@ -1,5 +1,6 @@
+import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
-import { amendmentsOf, commandWords, decisionsOf, deliveryOf, proofCommand, proofsOf, type Refuse } from './mission-build'
+import { amendmentsOf, commandWords, decisionsOf, deliveryOf, proofCommand, proofsOf, type Refuse, together } from './mission-build'
 
 // What the agent that builds a Spec sends is read however it wrote it: it never fights the form of a call.
 
@@ -40,9 +41,32 @@ describe('the proofs of a call', () => {
     expect(() => proofs({ proofs: 'npm test' })).toThrow(/^proofs is a list/)
     expect(() => proofs({ proofs: ['npm test'] })).toThrow(/^Each entry of proofs says which criteria it shows/)
     expect(() => proofs({ proofs: [{ command: 'npm test' }] })).toThrow(/^A proof says which criterion it proves/)
-    // The second one would take the place of the first without a word.
-    expect(() => proofs({ proofs: [{ criterion: 'C1', command: 'npm test' }, { criterion: 'C1', command: 'npm run lint' }] })).toThrow(/^C1 comes with two commands.*one && the other/)
-    expect(() => proofs({ proofs: [{ criterion: 'C1', artifact: 'a.png' }, { criterion: 'C1', artifact: 'b.png' }] })).toThrow(/^C1 comes with two files/)
+  })
+
+  it.skipIf(process.platform === 'win32')('may be several commands of one criterion, which all have to pass', () => {
+    const line = (...given: unknown[]) => proofs({ proofs: given.map(command => ({ criterion: 'C1', ...(typeof command === 'string' ? { command } : command as object) })) })
+    const shell = (args: string) => [{ criterionId: 'C1', kind: 'test', command: { repositoryId: 'app', command: 'sh', args: ['-c', args] } }]
+    expect(line('npm test', 'npm run lint', 'npm test')).toEqual(shell('(npm test) && (npm run lint)'))
+    expect(line('a | b', "node -e 'x y'", 'c # why')).toEqual(shell("(a | b) && (node -e 'x y') && (c '#' why\n)"))
+    expect(line({ command: 'npm test', cwd: 'web' }, 'make')).toEqual(shell('(cd web && npm test) && (make)'))
+    expect(line({ command: 'a', cwd: 'web' }, { command: 'b', cwd: 'web' })[0]!.command).toEqual({ repositoryId: 'app', command: 'sh', args: ['-c', '(a) && (b)'], cwd: 'web' })
+    const run = (...given: string[]) => { const { command, args } = line(...given)[0]!.command!; return spawnSync(command, args!).status }
+    expect([run('true', 'echo "it\'s (ok)" | cat # fine', 'true'), run('exit 3', 'true'), run('true', 'false'), run('false; true', 'true')]).toEqual([0, 3, 1, 0])
+  })
+
+  it('may be several commands on Windows too, in the words of its shell', () => {
+    const app = { repositoryId: 'app' }
+    expect(together([{ ...app, command: 'npm', args: ['test', '--', 'a b'] }, { ...app, command: 'cmd', args: ['/d', '/s', '/c', 'type x | find "y"'], cwd: 'my web' }], 'win32'))
+      .toEqual({ ...app, command: 'cmd', args: ['/d', '/s', '/c', '(npm test -- "a b") && (pushd "my web" && type x | find "y" && popd)'] })
+  })
+
+  it('may be several files of one criterion: the first is the proof and its note names the rest', () => {
+    expect(proofs({ proofs: [{ criterion: 'C1', artifact: 'a.png', note: 'Before.' }, { criterion: 'C1', artifact: 'b.png' }, { criterion: 'C1', artifact: 'c.png', note: 'After.' }] }))
+      .toEqual([{ criterionId: 'C1', kind: 'evidence', artifact: 'a.png', note: 'Before.; After.; Also: b.png, c.png' }])
+  })
+
+  it('of one criterion cannot run in two repositories', () => {
+    expect(() => proofsOf({ proofs: [{ criterion: 'C1', command: 'npm test', repository: 'app' }, { criterion: 'C1', command: 'npm test', repository: 'api' }] }, [app, api], refuse)).toThrow(/^C1 comes with commands of several repositories/)
   })
 
   it('are put together when a criterion comes in parts', () => {

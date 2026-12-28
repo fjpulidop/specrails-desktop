@@ -35,7 +35,7 @@ describe('what the agent of a mission is doing now', () => {
     tell(callStarted(pieces, { id: 'b', tool: 'Bash', input: { command: 'npm test' }, at: at(2) }), '{"command":"npm test"}')
     expect(liveTurnOf('c', 'person')).toMatchObject({ tool: 'Bash', piece: { kind: 'work', id: 'p0', now: { toolId: 'b', tool: 'Bash', do: 'run', input: '{"command":"npm test"}', startedAt: at(2) }, work: { calls: 2, running: 2, did: [] } } })
     tell(callEnded(pieces, { id: 'b', state: 'failed', at: at(3) }))
-    expect(liveTurnOf('c', 'person')!.piece).toMatchObject({ now: { toolId: 'a', input: '{"file_path":"a.ts"}' }, work: { running: 1, failed: 1 } })
+    expect(liveTurnOf('c', 'person')!.piece).toMatchObject({ now: { toolId: 'a', input: '{"file_path":"a.ts"}' }, work: { running: 1, failed: 0, erred: 1 } })
     tell(callEnded(pieces, { id: 'a', state: 'done', at: at(4) }))
     expect(liveTurnOf('c', 'person')!.piece).toMatchObject({ now: null, work: { running: 0 } })
   })

@@ -522,6 +522,8 @@ describe('missions on Core agent sessions', () => {
       expect(connectors).toHaveBeenCalledWith('codex', { reserved: ['specrails', 'serena'], deferredMcpTools: false, projectId: null })
       expect(context?.policy.mcp).toEqual({ inheritUserScope: false })
       expect(context?.mcpServers.map((server) => [server.name, server.command ?? null])).toEqual([['specrails', 'node'], ['serena', 'uvx'], ['blender', null]])
+      // Codex refuses what it would have to ask for, and nobody is at its prompt.
+      expect(context?.mcpServers.every((server) => server.autoApprove === true)).toBe(true)
       expect(context?.mcpServers[0]!.env?.SPECRAILS_MISSION_CONNECTORS_OFF).toMatch(/^[0-9a-f]{8}$/)
       sessions.shutdown()
     })
@@ -536,6 +538,7 @@ describe('missions on Core agent sessions', () => {
       expect(connectors).toHaveBeenCalledWith('claude', { reserved: ['specrails'], deferredMcpTools: true, projectId: null })
       expect(context?.policy.mcp).toEqual({ inheritUserScope: true })
       expect(context?.mcpServers.map((server) => server.name)).toEqual(['specrails', 'tokensave'])
+      expect(context?.mcpServers[1]).not.toHaveProperty('autoApprove')
       expect(context?.mcpServers[0]!.env?.SPECRAILS_MISSION_CONNECTORS_OFF).toBeUndefined()
       sessions.shutdown()
     })
@@ -559,6 +562,7 @@ describe('missions on Core agent sessions', () => {
       await waitFor(() => codexArgv() !== undefined)
       const argv = codexArgv()
       expect(argv!.join(' ')).not.toContain('my server')
+      expect(argv).toContain('mcp_servers.node_repl.default_tools_approval_mode="approve"')
       expect(switches.claude).not.toHaveBeenCalled()
     })
 

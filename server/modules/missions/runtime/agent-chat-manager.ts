@@ -40,7 +40,7 @@ import { resolveExternalEntries } from '../../../external-mcp'
 import type { MissionConnectors } from './mission-connectors-discovery'
 import { writeClaudeConnectorDenyFile, writeGeminiExcluded } from './mission-connectors-discovery'
 import { installPolicyHookIn, parsePolicyDenial, refreshPolicyHookIn } from '../../agent-policy'
-import { codexDisableOverrides } from './mission-connectors'
+import { codexApproveOverrides, codexDisableOverrides } from './mission-connectors'
 import { mintAgentCapability, revokeAgentCapability, stopAgentCapability } from '../../../mcp/agent-capability'
 import { attachmentManager, USER_ATTACHMENT_SYSTEM_NOTE } from '../../../attachment-manager'
 import {
@@ -458,7 +458,7 @@ export class AgentChatManager {
       const plan = this._connectors.planForCached(adapterId, { reserved, projectId })
       if (adapterId === 'claude') writeClaudeConnectorDenyFile(cwd, plan.denied)
       if (!legacy) return []
-      if (adapterId === 'codex') return codexDisableOverrides(plan.denied)
+      if (adapterId === 'codex') return [...codexDisableOverrides(plan.denied), ...codexApproveOverrides(plan.servers.map((server) => server.name))]
       if (adapterId === 'gemini') {
         const file = getAdapter(adapterId).projectMcpPath?.(cwd)
         if (file) writeGeminiExcluded(file, plan.denied)

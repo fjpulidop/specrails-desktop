@@ -464,12 +464,26 @@ export function connectorsMarker(denied: readonly string[]): string | null {
   return hash.toString(16).padStart(8, '0')
 }
 
-/** `-c` overrides that switch Codex servers off on a legacy (non-Core) turn. Names Codex cannot address bare are skipped. */
+/**
+ * Codex asks before a tool of an MCP server, and a mission has nobody at its prompt (`approvalPolicy: never`): it refuses the
+ * call. The servers of a turn are the ones the person connected and left on, and every other provider calls them as they are,
+ * so for Codex they are approved too. What the person set for one tool in their own configuration still counts.
+ */
+export function useWithoutAsking(adapterId: string, servers: Array<{ autoApprove?: boolean }>): void {
+  if (adapterId === 'codex') for (const server of servers) server.autoApprove = true
+}
+
 /** The project's choice as `connectorTurnPlan`'s `only` (null = the app-wide list applies). */
 export function projectConnectorAllowList(setting: { mode: 'app' } | { mode: 'only'; names: readonly string[] } | null | undefined): readonly string[] | null {
   return setting?.mode === 'only' ? setting.names : null
 }
 
+/** The same turn's servers that stay on, called without a prompt that nobody would answer (`useWithoutAsking`). */
+export function codexApproveOverrides(names: readonly string[]): string[] {
+  return names.filter((name) => /^[A-Za-z0-9_-]+$/.test(name)).flatMap((name) => ['-c', `mcp_servers.${name}.default_tools_approval_mode="approve"`])
+}
+
+/** `-c` overrides that switch Codex servers off on a legacy (non-Core) turn. Names Codex cannot address bare are skipped. */
 export function codexDisableOverrides(denied: readonly string[]): string[] {
   return denied.filter((name) => /^[A-Za-z0-9_-]+$/.test(name)).flatMap((name) => ['-c', `mcp_servers.${name}.enabled=false`])
 }

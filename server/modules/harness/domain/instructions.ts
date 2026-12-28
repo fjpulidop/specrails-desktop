@@ -25,7 +25,7 @@ What each action takes goes inside input (plan takes title, steps and now beside
 - prove: { proofs }, as above, for the ones you want registered before the end.
 - decide: { text, reason }, and when they apply replaces: ["D3"], beforePublishing: true, criteria: ["C1"], outsideSpec: true.
 - amend: { change: "added" | "changed" | "retired", criterion, text, reason }, or several at once, { amendments: [{ change, criterion, text }], reason }; and words when the person asked for it: what they wrote, copied.
-- verify: nothing, or { only: ["C1"] }. spec: nothing. stop: { reason }.
+- verify: nothing, or { only: ["C1"] }. spec: nothing. stop: { reason }, and words when the person asks you to stop: what they wrote, copied.
 A call that is rejected says why: put that right and call again. Only an answer that says Specrails failed is a failure of Specrails.
 
 As you go:

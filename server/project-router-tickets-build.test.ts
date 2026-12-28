@@ -679,12 +679,32 @@ describe('building a Spec', () => {
     } finally { setHarnessConversationFacts(null) }
   })
 
+  it('lets the agent stop with the person there only when they ask for it', async () => {
+    const mission = createAgentConversation(desktopDb, { provider: 'codex', model: 'gpt-6-luna' }).id, id = await savedSpec(), abort = vi.fn()
+    setAgentChatManager({ isBusy: () => true, abort, startAutomaticTurn: vi.fn() } as unknown as AgentChatManager)
+    try {
+      const say = (content: string) => addAgentMessage(desktopDb, { conversationId: mission, role: 'user', content })
+      const stopIt = (body: object = {}) => request(app).post(`${api}/tickets/${id}/build/stop`).set(callerMark({ kind: 'agent', mission })).send({ reason: 'They asked for it.', ...body })
+      for (const [message, words] of [['stop', undefined], ['Déjalo aquí por hoy, mañana seguimos', 'Déjalo aquí por hoy, mañana seguimos']] as const) {
+        await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: mission })
+        say('Go on with it')
+        expect((await stopIt()).body).toMatchObject({ error: 'person-only', detail: expect.stringContaining('The person is here') })
+        say('¿Cuánto falta?')
+        expect((await stopIt({ words: '¿Cuánto falta?' })).body.error).toBe('person-only')
+        say(message)
+        expect((await stopIt({ words })).body).toMatchObject({ stopped: true, stop: { rule: 'person', reason: 'They asked for it.' } })
+        expect(loadSpec(envNow(), id).record.state).toBe('stopped')
+      }
+      // Its turn goes on: it has to tell them.
+      expect(abort).not.toHaveBeenCalled()
+    } finally { setAgentChatManager(null) }
+  })
+
   it('lets a rail stop only when nobody is there to ask', async () => {
     const id = await savedSpec()
     await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' })
-    const refused = await request(app).post(`${api}/tickets/${id}/build/stop`).send({ reason: 'No key.' })
-    expect(refused.status).toBe(409)
-    expect(refused.body.detail).toContain('The person is here')
+    const refused = await request(app).post(`${api}/tickets/${id}/build/stop`).set(callerMark({ kind: 'agent', mission: 'conv-1' })).send({ reason: 'No key.' })
+    expect(refused.body.error).toBe('person-only')
     expect(stopMock).not.toHaveBeenCalled()
     await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone' })
     stopMock.mockImplementationOnce((by: Parameters<typeof changeSpec>[0], env: Parameters<typeof changeSpec>[1], specId: number, input: { rule: 'personOnly'; reason: string }) => changeSpec(by, env, specId, (record, at) => stopBuilding(record, input, at)))

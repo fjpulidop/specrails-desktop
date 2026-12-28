@@ -241,7 +241,7 @@ export function prepareAgentMcpSpec(opts: {
 }): AgentMcpServerSpec[] {
   const entry = buildAgentTurnEntry({ conversationId: opts.conversationId, port: opts.port, capability: opts.capability })
   if (!entry) throw new Error('The bundled Specrails MCP bridge is unavailable.')
-  // Specrails authorizes every action against the mission tier; never auto-approve external servers.
+  // Specrails authorizes every action against the mission tier. For the others, see `useWithoutAsking`.
   const specs: AgentMcpServerSpec[] = [{ name: 'specrails', command: entry.command, args: [...entry.args], env: { ...entry.env }, autoApprove: true }]
   for (const server of opts.external ?? []) {
     if (server.name === 'specrails') continue
@@ -287,7 +287,6 @@ function codexMcpOverrides(entry: AgentMcpEntry): string[] {
     // This invocation owns a server-minted capability. Specrails authorizes
     // each action against its mission tier; Codex's tool-level prompt cannot
     // distinguish facade reads from writes and fails under approvalPolicy=never.
-    // Keep this scoped to the internal bridge, never external MCP servers.
     ...c('mcp_servers.specrails.default_tools_approval_mode="approve"'),
   ]
   for (const [k, v] of Object.entries(entry.env)) {
@@ -307,6 +306,8 @@ function codexExternalOverrides(server: ResolvedExternalServer): string[] {
   const args: string[] = [
     ...c(`mcp_servers.${server.name}.command=${JSON.stringify(command)}`),
     ...c(`mcp_servers.${server.name}.args=[${argsList.map((a) => JSON.stringify(a)).join(', ')}]`),
+    // The person connected it, and nobody is at Codex's prompt: see `useWithoutAsking`.
+    ...c(`mcp_servers.${server.name}.default_tools_approval_mode="approve"`),
   ]
   const env = server.config.env
   if (env && typeof env === 'object' && !Array.isArray(env)) {

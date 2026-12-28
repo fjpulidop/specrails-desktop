@@ -14,7 +14,7 @@ import { MissionSessionProjector, type MissionSessionProjectorDeps, type Project
 import { missionSessionBoundary } from './mission-tool-policy'
 import { workSpanOf } from './turn-transcript'
 import { readWorkCalls, type WorkCall } from './turn-work-calls'
-import { connectorsMarker, type ConnectorTurnPlan } from './mission-connectors'
+import { useWithoutAsking, connectorsMarker, type ConnectorTurnPlan } from './mission-connectors'
 import type { IntentTurn } from './flow-turn-context'
 
 /** Why an Intent session turn cannot run on Core sessions (there is no legacy Intent path). */
@@ -294,6 +294,7 @@ export class MissionCoreSessions {
     // Core driver enforces that while MCP tools stay callable. User-scope MCP stays inherited.
     const delegation = client.initialize?.capabilities?.delegation === 1
     const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers, conversation.pinned_project_id ?? null)
+    useWithoutAsking(adapter.id, mcpServers)
     const policy: SessionPolicyInput = {
       subagents: this.subagentPolicy(conversation),
       ...missionSessionBoundary(adapter, drivers.find((driver) => driver.id === adapter.id)),
@@ -381,6 +382,7 @@ export class MissionCoreSessions {
     const subagents = this.subagentPolicy(conversation)
     // The project's own MCP server choice (agentMcpServers) applies to its Intent sessions too.
     const inheritUserScope = await this.applyConnectors(adapter.id, drivers, mcpServers, conversation.pinned_project_id ?? null)
+    useWithoutAsking(adapter.id, mcpServers)
     const policy: SessionPolicyInput = {
       subagents,
       ...turn.flow.policy,

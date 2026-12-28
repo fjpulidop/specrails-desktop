@@ -1191,6 +1191,8 @@
       "tools_other": "used {{count}} tools",
       "asked_one": "{{count}} asked for your OK",
       "asked_other": "{{count}} asked for your OK",
+      "erred_one": "{{count}} command ended in an error",
+      "erred_other": "{{count}} commands ended in an error",
       "failed_one": "{{count}} failed",
       "failed_other": "{{count}} failed"
     },
