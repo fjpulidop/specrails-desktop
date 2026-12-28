@@ -213,7 +213,43 @@ export async function publishDraftPr(exec: Exec, input: PublishDraftPrInput): Pr
   const pushed = await pushBranch(exec, { repoDir, branch, baseBranch, remote, sourceSha: input.sourceSha })
   if (pushed.state === 'local-only') return pushed
 
-  // 2. Open a DRAFT PR. Failure (no gh / not authed / perms) → pushed, never throw.
+  return openDraftPr(exec, input)
+}
+
+/** Why a pull request was not opened: the tool is not on this computer, nobody is signed in to it, or something else, which GitHub says. */
+export type NotOpenedWhy = 'no-tool' | 'signed-out' | 'refused'
+export function whyNotOpened(reason: string | undefined): { why: NotOpenedWhy; detail?: string } {
+  const said = (reason ?? '').trim()
+  if (/\bENOENT\b|command not found|not recognized as an internal/i.test(said)) return { why: 'no-tool' }
+  if (/gh auth login|not logged in|not authenticated|authentication|bad credentials|HTTP 401|GH_TOKEN/i.test(said)) return { why: 'signed-out' }
+  return { why: 'refused', ...(said ? { detail: said.slice(0, 300) } : {}) }
+}
+
+/**
+ * Opens the pull request of a delivery that is on its remote already, and nothing else: nothing is pushed.
+ * One that the person opened by hand is taken, also when it is merged by now, as long as what it merged is
+ * what was delivered (`commits`).
+ */
+export async function openDeliveredPr(exec: Exec, input: Omit<PublishDraftPrInput, 'remote' | 'sourceSha'> & { commits: readonly string[] }): Promise<PrPublishResult> {
+  const opened = await openDraftPr(exec, input)
+  if (opened.state === 'pr-created') return opened
+  const merged = await findMergedPr(exec, input)
+  return merged ? { state: 'pr-created', branch: input.branch, prUrl: merged } : opened
+}
+
+async function findMergedPr(exec: Exec, { repoDir, branch, baseBranch, commits }: Pick<PublishDraftPrInput, 'repoDir' | 'branch' | 'baseBranch'> & { commits: readonly string[] }): Promise<string | null> {
+  const lookup = await exec.run('gh', ['pr', 'list', '--state', 'merged', '--head', branch, '--base', baseBranch, '--json', 'url,headRefOid'], repoDir)
+  if (lookup.code !== 0) return null
+  try {
+    const all = JSON.parse(lookup.stdout) as Array<{ url?: unknown; headRefOid?: unknown }>
+    const url = all.find(({ headRefOid }) => commits.includes(String(headRefOid)))?.url
+    return typeof url === 'string' && parsePrUrl(url) === url ? url : null
+  } catch { return null }
+}
+
+/** Failure (no gh, not signed in, no permission) → `pushed` with the reason, never throws. */
+async function openDraftPr(exec: Exec, input: PublishDraftPrInput): Promise<PrPublishResult> {
+  const { repoDir, branch, baseBranch } = input
   const pr = await exec.run(
     'gh',
     ['pr', 'create', '--draft', '--base', baseBranch, '--head', branch, '--title', input.title, '--body', input.body],

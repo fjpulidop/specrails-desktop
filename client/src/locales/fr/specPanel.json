@@ -841,6 +841,17 @@
     "readyDetail": "Ses vérifications passent et GitHub l’accepte. Specrails la fusionne dans l’état exact où elles ont réussi ; un brouillon est d’abord marqué prêt.",
     "readyDetailHere": "Ce dépôt n’a pas de dépôt distant : la fusion se fait ici, sur cet ordinateur. Ce que vous n’avez pas commité reste tel quel.",
     "waiting": "{{prs}} ne peut pas encore être fusionnée",
+    "unopened": "La pull request de {{branches}} n’a pas pu être ouverte",
+    "unopenedDetail": "Le travail est déjà sur GitHub. Réessayer ouvre seulement la pull request, ou prend celle que vous avez ouverte à la main.",
+    "notOpened": {
+      "no-tool": "L’outil de GitHub (gh) n’est pas installé sur l’ordinateur qui l’a livrée.",
+      "signed-out": "L’outil de GitHub (gh) n’est pas connecté sur l’ordinateur qui l’a livrée : lancez-y gh auth login.",
+      "refused": "GitHub a répondu : {{detail}}",
+      "unknown": "La raison n’a pas été notée."
+    },
+    "open": "Réessayer",
+    "opening": "Ouverture…",
+    "opened": "Pull request de {{branches}} ouverte.",
     "reason": {
       "checks-pending": "Ses vérifications sont encore en cours.",
       "checks-failing": "Une de ses vérifications échoue.",

@@ -19,6 +19,8 @@ export type DeliveryAnswer = {
 } & ({
   delivered: true
   pullRequests?: Published[]
+  /** Pushed, and why no pull request was opened. */
+  notOpened?: Array<{ branch: string; why: 'no-tool' | 'signed-out' | 'refused'; detail?: string }>
   summary?: string
   withOpenFindings?: boolean
   unreviewedChanges?: boolean
@@ -42,6 +44,7 @@ export type DeliveryAnswer = {
   forPerson?: boolean
 })
 
+const NOT_OPENED = { 'no-tool': 'The GitHub CLI (gh) is not installed on this computer', 'signed-out': 'Nobody is signed in to the GitHub CLI on this computer (gh auth login)', refused: 'GitHub said' } as const
 const wasDelivered = (answer: Extract<DeliveryAnswer, { delivered: true }>): string => {
   const { pullRequests = [], remarks = [], planLeft = [], toFillIn = [], later = [] } = answer
   const urls = pullRequests.map(item => item.prUrl).filter(Boolean), local = pullRequests.filter(item => item.local).map(item => item.branch)
@@ -50,7 +53,7 @@ const wasDelivered = (answer: Extract<DeliveryAnswer, { delivered: true }>): str
   return [
     `Delivered${urls.length ? `: ${urls.join(', ')}` : ''}.`,
     local.length ? `No remote to publish to: the work is committed on ${local.join(', ')}.` : '',
-    pushedOnly.length ? `${pushedOnly.join(', ')} was pushed, but no pull request was opened: tell the person the branch is ready for one, never that one was opened.` : '',
+    pushedOnly.length ? `${pushedOnly.join(', ')} was pushed, but no pull request was opened: tell the person the branch is ready for one, never that one was opened.${(answer.notOpened ?? []).map(({ why, detail }) => ` ${NOT_OPENED[why]}${detail ? `: ${detail}` : '.'}`).join('')} They have it opened from the Spec, without delivering again.` : '',
     answer.withOpenFindings ? 'It went out with review findings that still block, in sight of the person.' : '',
     remarks.length ? 'The review left remarks that do not block: say each to the person in one line.' : '',
     toFillIn.length ? 'What only they can give is still empty (toFillIn): say it to them, with where it goes. It has to be there before anybody else sees this.' : '',

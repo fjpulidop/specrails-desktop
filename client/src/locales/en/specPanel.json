@@ -841,6 +841,17 @@
     "readyDetail": "Its checks pass and GitHub lets it in. Specrails merges it exactly as they passed; a draft is marked ready first.",
     "readyDetailHere": "This repository has no remote, so it goes in here, on this computer. What you have not committed stays as it is.",
     "waiting": "{{prs}} cannot be merged yet",
+    "unopened": "The pull request of {{branches}} could not be opened",
+    "unopenedDetail": "The work is on GitHub already. Trying again only opens the pull request, or takes the one you opened by hand.",
+    "notOpened": {
+      "no-tool": "The GitHub CLI (gh) is not installed on the computer that delivered it.",
+      "signed-out": "Nobody is signed in to the GitHub CLI on the computer that delivered it: run gh auth login there.",
+      "refused": "GitHub answered: {{detail}}",
+      "unknown": "It was not noted why."
+    },
+    "open": "Try again",
+    "opening": "Opening…",
+    "opened": "Pull request of {{branches}} opened.",
     "reason": {
       "checks-pending": "Its checks are still running.",
       "checks-failing": "One of its checks fails.",

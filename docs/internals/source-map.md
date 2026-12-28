@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1810 source/build files. Nearby tests are linked where names
+Includes 1811 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -2040,6 +2040,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [unchanged-code.ts](../../server/modules/harness/runtime/unchanged-code.ts) · [test](../../server/modules/harness/runtime/unchanged-code.test.ts)
 - [undo-service.ts](../../server/modules/harness/runtime/undo-service.ts) · [test](../../server/modules/harness/runtime/undo-service.test.ts)
 - [unheard-delivery.ts](../../server/modules/harness/runtime/unheard-delivery.ts) · [test](../../server/modules/harness/runtime/unheard-delivery.test.ts)
+- [unopened-pull-requests.ts](../../server/modules/harness/runtime/unopened-pull-requests.ts)
 
 ## server/modules/inbox
 

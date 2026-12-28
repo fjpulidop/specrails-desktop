@@ -198,6 +198,9 @@ export const specApi = {
   /** The person asks the Spec's agent to put right what holds the merge back (a conflict, failing checks, a branch behind). */
   resolve: async (projectId: string, id: number) => (await call<{ merge: MergeView }>(projectId, `${ticket(id)}/build/resolve`, 'POST', {})).merge,
   resolveChain: async (projectId: string, chainId: string) => (await call<{ merge: MergeView }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/resolve`, 'POST', {})).merge,
+  /** The person has the pull request of the delivery opened, when it could not be. It answers the merge as it stands then. */
+  openPullRequest: (projectId: string, id: number) => call<WorkAnswer<{ merge: MergeView }>>(projectId, `${ticket(id)}/build/pull-request`, 'POST', {}),
+  openChainPullRequest: (projectId: string, chainId: string) => call<WorkAnswer<{ merge: MergeView }>>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/pull-request`, 'POST', {}),
   chainMergeState: async (projectId: string, chainId: string) => (await call<{ merge: MergeView }>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/merge`)).merge,
   mergeChain: (projectId: string, chainId: string) => call<WorkAnswer<MergeAnswer>>(projectId, `/spec-chains/${encodeURIComponent(chainId)}/merge`, 'POST', {}),
 }

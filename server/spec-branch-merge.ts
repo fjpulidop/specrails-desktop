@@ -9,6 +9,7 @@ import { defaultGitRunner, type GitRunner } from './worktree-manager'
 import { isBranchIn, mergeBranch, readBranchMerge, type DeliveredBranch } from './modules/delivery/runtime/branch-merge/branch-merge'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { stayedBranches, type MergePorts, type StayedBranch } from './modules/harness/runtime/spec-merge'
+import { defaultExec, openDeliveredPr } from './modules/delivery/runtime/pr-publisher'
 import type { SpecRecord } from './modules/specs/domain/spec-record'
 
 async function locate(project: RepositoryProject, git: GitRunner, { repositoryId, branch, base, commits }: StayedBranch): Promise<DeliveredBranch> {
@@ -24,6 +25,14 @@ export function branchMergePorts(project: RepositoryProject, git: GitRunner = de
       try { return await readBranchMerge(git, await locate(project, git, stayed)) } catch { return { repositoryId: stayed.repositoryId, repository: '', branch: stayed.branch, base: stayed.base ?? '', state: 'unknown', headSha: null, files: [] } }
     },
     merge: async stayed => mergeBranch(git, await locate(project, git, stayed)),
+  }
+}
+
+/** Opens the pull request of a branch that a delivery left on the remote of a repository of the project. */
+export function openPort(project: RepositoryProject, git: GitRunner = defaultGitRunner, exec = defaultExec): NonNullable<MergePorts['open']> {
+  return async part => {
+    const { path, branch, base, commits } = await locate(project, git, part)
+    return openDeliveredPr(exec, { repoDir: path, branch, baseBranch: base, commits, title: part.title, body: part.body })
   }
 }
 

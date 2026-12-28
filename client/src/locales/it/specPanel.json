@@ -841,6 +841,17 @@
     "readyDetail": "I controlli passano e GitHub la accetta. Specrails la unisce così come sono passati; una bozza viene prima segnata come pronta.",
     "readyDetailHere": "Questo repository non ha un remoto, quindi si unisce qui, su questo computer. Quello che hai senza commit resta com’è.",
     "waiting": "{{prs}} non si può ancora unire",
+    "unopened": "Non è stato possibile aprire la pull request di {{branches}}",
+    "unopenedDetail": "Il lavoro è già su GitHub. Riprovare apre solo la pull request, o usa quella che hai aperto a mano.",
+    "notOpened": {
+      "no-tool": "Lo strumento di GitHub (gh) non è installato sul computer che l’ha consegnata.",
+      "signed-out": "Lo strumento di GitHub (gh) non ha una sessione aperta sul computer che l’ha consegnata: esegui lì gh auth login.",
+      "refused": "GitHub ha risposto: {{detail}}",
+      "unknown": "Il motivo non è stato annotato."
+    },
+    "open": "Riprova",
+    "opening": "Apertura…",
+    "opened": "Pull request di {{branches}} aperta.",
     "reason": {
       "checks-pending": "I suoi controlli sono ancora in corso.",
       "checks-failing": "Uno dei suoi controlli fallisce.",

@@ -492,10 +492,12 @@ export function limitUsed(usage: Pick<SpecUsage, 'workedMs' | 'spentUsd'> | unde
 }
 
 /** The pull requests of a delivery, and the branches it stayed on in the repositories with no remote. */
-export function deliveryLinks(delivery: SpecDelivery | undefined): { pullRequests: string[]; localBranches: string[] } {
-  if (!delivery) return { pullRequests: [], localBranches: [] }
+export function deliveryLinks(delivery: SpecDelivery | undefined): { pullRequests: string[]; localBranches: string[]; isUnopened: boolean } {
+  if (!delivery) return { pullRequests: [], localBranches: [], isUnopened: false }
   const pullRequests = [...new Set([delivery.prUrl, ...(delivery.pullRequests ?? []).map((item) => item.prUrl)].filter((url): url is string => !!url))]
-  return { pullRequests, localBranches: [...new Set((delivery.pullRequests ?? []).filter((item) => item.local).map((item) => item.branch))] }
+  return { pullRequests, localBranches: [...new Set((delivery.pullRequests ?? []).filter((item) => item.local).map((item) => item.branch))],
+    // Pushed, and its pull request could not be opened.
+    isUnopened: (delivery.pullRequests ?? []).some((item) => !item.prUrl && !item.local) }
 }
 
 /** Whether a pull request Specrails opened can be merged now, as GitHub says. */
@@ -503,7 +505,7 @@ export type PrMergeState = 'ready' | 'checks-pending' | 'checks-failing' | 'conf
 /** The same of a branch that stayed on this computer, because its repository has no remote, as Git says. */
 export type BranchMergeState = 'ready' | 'conflict' | 'undelivered' | 'uncommitted' | 'busy' | 'merged' | 'gone' | 'unknown'
 /** Why a delivery cannot be merged yet, or why there is nothing to merge here. */
-export type MergeReason = PrMergeState | BranchMergeState | 'not-delivered' | 'no-pull-request' | 'in-chain' | 'chain-not-done'
+export type MergeReason = PrMergeState | BranchMergeState | 'not-delivered' | 'no-pull-request' | 'in-chain' | 'chain-not-done' | 'not-opened'
 /** What a Spec, or a chain, delivered, and whether the person can merge it now. */
 export interface MergeView {
   /** ready: every open pull request, and every branch that stayed here, can be merged now. waiting: one cannot yet. merged: all are in. none: nothing to merge here. */
@@ -512,6 +514,8 @@ export interface MergeView {
   pullRequests: Array<{ url: string; number: number | null; state: PrMergeState; draft: boolean; headSha: string | null; base: string | null; failing?: string[] }>
   /** `files`: what holds it back, when it is some files. `command`: what the person can type instead. */
   branches?: Array<{ repositoryId: string; repository: string; branch: string; base: string; state: BranchMergeState; headSha: string | null; files: string[]; command?: string }>
+  /** Pushed, with no pull request because it could not be opened (`reason` not-opened): why, when it is known. */
+  unopened?: Array<{ repositoryId: string; branch: string; why?: 'no-tool' | 'signed-out' | 'refused'; detail?: string }>
   chain?: string
   /** The Spec whose agent can put right what holds it back (`reason` conflict, checks-failing or behind). */
   resolver?: number

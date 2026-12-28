@@ -841,6 +841,17 @@
     "readyDetail": "As verificações passam e o GitHub aceita-o. O Specrails integra-o tal como passaram; um rascunho é marcado como pronto antes.",
     "readyDetailHere": "Este repositório não tem remoto, por isso integra-se aqui, neste computador. O que tiver sem commit fica como está.",
     "waiting": "{{prs}} ainda não pode ser integrado",
+    "unopened": "Não foi possível abrir o pull request de {{branches}}",
+    "unopenedDetail": "O trabalho já está no GitHub. Tentar novamente só abre o pull request, ou usa o que tenha aberto à mão.",
+    "notOpened": {
+      "no-tool": "A ferramenta do GitHub (gh) não está instalada no computador que a entregou.",
+      "signed-out": "A ferramenta do GitHub (gh) não tem sessão iniciada no computador que a entregou: execute lá gh auth login.",
+      "refused": "O GitHub respondeu: {{detail}}",
+      "unknown": "O motivo não ficou anotado."
+    },
+    "open": "Tentar novamente",
+    "opening": "A abrir…",
+    "opened": "Pull request de {{branches}} aberto.",
     "reason": {
       "checks-pending": "As verificações ainda estão a decorrer.",
       "checks-failing": "Uma das verificações falha.",

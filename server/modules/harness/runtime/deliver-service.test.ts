@@ -23,6 +23,7 @@ import { writeSpecWorkspace } from './spec-workspace'
 import type { VerificationRequest, VerificationResult } from '../domain/verification'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
+import { unopenedParts } from './unopened-pull-requests'
 
 let root: string, env: BuildEnv, content: string, failing: boolean
 let reviews: Array<Pick<ReviewInput, 'findings' | 'closed'> & { summary?: string }>
@@ -72,6 +73,14 @@ afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 const blocking = { blocking: true, about: 'proof' as const, ref: 'C1', text: 'The test never clicks the button.', file: 'src/export.test.ts' }
 
 describe('delivering a Spec', () => {
+  it('goes out when its pull request cannot be opened, and says why to its agent and to the person', async () => {
+    const id = building(), publish = vi.fn(async () => ({ state: 'pushed' as const, reason: 'To get started with GitHub CLI, please run:  gh auth login' }))
+    const outcome = await deliver(PERSON, env, id, deps({ publish }))
+    expect(outcome).toMatchObject({ delivered: true, pullRequests: [{ repositoryId: 'app', branch: 'spec/1-export' }], notOpened: [{ branch: 'spec/1-export', why: 'signed-out' }] })
+    expect(deliverySummary(deliveryAnswer(outcome))).toContain('Nobody is signed in to the GitHub CLI on this computer (gh auth login).')
+    expect(unopenedParts(env, loadSpec(env, id).record)).toEqual([{ repositoryId: 'app', branch: 'spec/1-export', why: 'signed-out' }])
+  })
+
   it('stops at the first thing that is missing, in order, and says exactly what', async () => {
     const bare = building('live', false)
     const d = deps()

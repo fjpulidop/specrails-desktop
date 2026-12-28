@@ -841,6 +841,17 @@
     "readyDetail": "チェックが通り、GitHub がマージを受け付けています。Specrails はチェックが通った状態のままマージします（下書きは先に準備完了にします）。",
     "readyDetailHere": "このリポジトリにはリモートがないため、このコンピューターでマージします。コミットしていない変更はそのまま残ります。",
     "waiting": "{{prs}} はまだマージできません",
+    "unopened": "{{branches}} のプルリクエストを開けませんでした",
+    "unopenedDetail": "作業はすでに GitHub にあります。再試行ではプルリクエストを開くだけです。手動で開いたものがあればそれを使います。",
+    "notOpened": {
+      "no-tool": "納品したコンピューターに GitHub のツール（gh）がインストールされていません。",
+      "signed-out": "納品したコンピューターで GitHub のツール（gh）にサインインしていません。そこで gh auth login を実行してください。",
+      "refused": "GitHub の応答：{{detail}}",
+      "unknown": "理由は記録されていません。"
+    },
+    "open": "再試行",
+    "opening": "開いています…",
+    "opened": "{{branches}} のプルリクエストを開きました。",
     "reason": {
       "checks-pending": "チェックがまだ実行中です。",
       "checks-failing": "チェックのひとつが失敗しています。",

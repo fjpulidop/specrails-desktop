@@ -841,6 +841,17 @@
     "readyDetail": "检查已通过,GitHub 允许合并。Specrails 会按检查通过时的状态合并；草稿会先标记为就绪。",
     "readyDetailHere": "此仓库没有远程仓库，因此就在这台电脑上合并。你尚未提交的内容保持原样。",
     "waiting": "{{prs}} 暂时还不能合并",
+    "unopened": "无法打开 {{branches}} 的拉取请求",
+    "unopenedDetail": "工作已经在 GitHub 上。重试只会打开拉取请求，或采用你手动打开的那个。",
+    "notOpened": {
+      "no-tool": "交付它的电脑上没有安装 GitHub 命令行工具（gh）。",
+      "signed-out": "交付它的电脑上 GitHub 命令行工具（gh）未登录：请在那里运行 gh auth login。",
+      "refused": "GitHub 回复：{{detail}}",
+      "unknown": "没有记录原因。"
+    },
+    "open": "重试",
+    "opening": "正在打开…",
+    "opened": "{{branches}} 的拉取请求已打开。",
     "reason": {
       "checks-pending": "检查仍在进行中。",
       "checks-failing": "有一项检查失败。",
