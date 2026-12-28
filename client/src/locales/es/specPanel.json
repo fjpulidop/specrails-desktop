@@ -684,6 +684,7 @@
     "archive": {
       "completed": "Completada",
       "cancelled": "Cancelada",
+      "byYou": "La cancelaste tú",
       "merged": "Pull request fusionada",
       "mergedHere": "Fusionada",
       "emptyTitle": "Todavía no hay nada archivado",

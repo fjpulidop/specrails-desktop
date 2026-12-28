@@ -684,6 +684,7 @@
     "archive": {
       "completed": "已完成",
       "cancelled": "已取消",
+      "byYou": "由你取消",
       "merged": "拉取请求已合并",
       "mergedHere": "已合并",
       "emptyTitle": "还没有归档内容",

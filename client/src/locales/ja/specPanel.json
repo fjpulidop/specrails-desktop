@@ -684,6 +684,7 @@
     "archive": {
       "completed": "完了",
       "cancelled": "キャンセル",
+      "byYou": "あなたがキャンセルしました",
       "merged": "プルリクエストはマージ済み",
       "mergedHere": "マージ済み",
       "emptyTitle": "アーカイブはまだありません",

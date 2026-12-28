@@ -70,7 +70,7 @@ describe('the rails of a project', () => {
       fireEvent.click(screen.getByTestId('spec-rails-tab-archived'))
       const [merged, dropped, alone] = screen.getAllByTestId('archived-rail')
       for (const words of ['Completed', 'Milestone 1', '2/2', 'Pull request merged']) expect(merged).toHaveTextContent(words)
-      expect(dropped).toHaveTextContent('Cancelled')
+      for (const words of ['Cancelled', '0/2', 'You cancelled it']) expect(dropped).toHaveTextContent(words)
       expect(dropped).not.toHaveTextContent('merged')
       expect(screen.queryByTestId('archived-rail-spec')).toBeNull()
       fireEvent.click(merged!.querySelector('button')!)

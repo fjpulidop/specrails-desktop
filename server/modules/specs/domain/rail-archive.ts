@@ -24,7 +24,7 @@ export interface ArchivedRail {
 }
 
 function archivedRail(what: Pick<ArchivedRail, 'kind' | 'id' | 'name' | 'outcome'> & { at?: string }, records: readonly SpecRecord[]): ArchivedRail {
-  const closed = records.filter(({ state }) => state === 'closed'), prUrl = closed.map(({ delivery }) => delivery?.prUrl).filter(Boolean).pop()
+  const closed = records.filter(({ state }) => state === 'closed'), prUrl = closed.map(({ delivery }) => delivery?.prUrl ?? delivery?.pullRequests?.find(({ prUrl: url }) => url)?.prUrl).filter(Boolean).pop()
   return {
     kind: what.kind, id: what.id, name: what.name, outcome: what.outcome,
     at: what.at ?? records.map(({ updatedAt }) => updatedAt).sort().pop() ?? '',

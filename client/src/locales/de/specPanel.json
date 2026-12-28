@@ -684,6 +684,7 @@
     "archive": {
       "completed": "Abgeschlossen",
       "cancelled": "Abgebrochen",
+      "byYou": "Von dir abgebrochen",
       "merged": "Pull Request gemergt",
       "mergedHere": "Gemergt",
       "emptyTitle": "Noch nichts archiviert",

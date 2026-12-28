@@ -37,6 +37,7 @@ function Row({ rail, onOpenSpec }: { rail: ArchivedRail; onOpenSpec?: (specId: n
           </span>
           <span className="flex min-w-0 flex-wrap gap-x-3 text-caption text-muted-foreground">
             {day && <time dateTime={rail.at} title={absoluteTime(rail.at)} className="num shrink-0">{shortDay(day, { withTime: true })}</time>}
+            {rail.outcome === 'cancelled' && <span>{t('rails.archive.byYou')}</span>}
             {rail.merged && <span>{t(rail.prUrl ? 'rails.archive.merged' : 'rails.archive.mergedHere')}</span>}
           </span>
         </button>
