@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1814 source/build files. Nearby tests are linked where names
+Includes 1818 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -815,10 +815,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## client/src/features/rails/components
 
+- [ArchivedRails.tsx](../../client/src/features/rails/components/ArchivedRails.tsx)
 - [SpecRailsList.tsx](../../client/src/features/rails/components/SpecRailsList.tsx) · [test](../../client/src/features/rails/components/__tests__/SpecRailsList.test.tsx)
 
 ## client/src/features/rails/hooks
 
+- [useArchivedRails.ts](../../client/src/features/rails/hooks/useArchivedRails.ts)
 - [useSpecRails.ts](../../client/src/features/rails/hooks/useSpecRails.ts)
 
 ## client/src/features/settings/components
@@ -2026,6 +2028,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [plan-settled.ts](../../server/modules/harness/runtime/plan-settled.ts) · [test](../../server/modules/harness/runtime/plan-settled.test.ts)
 - [presses.ts](../../server/modules/harness/runtime/presses.ts)
 - [pure-model.ts](../../server/modules/harness/runtime/pure-model.ts) · [test](../../server/modules/harness/runtime/pure-model.test.ts)
+- [rail-archive.ts](../../server/modules/harness/runtime/rail-archive.ts)
 - [rail-ports.ts](../../server/modules/harness/runtime/rail-ports.ts) · [test](../../server/modules/harness/runtime/rail-ports.test.ts)
 - [rail-supervisor.ts](../../server/modules/harness/runtime/rail-supervisor.ts) · [test](../../server/modules/harness/runtime/rail-supervisor.test.ts)
 - [rail-view.ts](../../server/modules/harness/runtime/rail-view.ts) · [test](../../server/modules/harness/runtime/rail-view.test.ts)
@@ -2219,6 +2222,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [intent-card.ts](../../server/modules/specs/domain/intent-card.ts) · [test](../../server/modules/specs/domain/intent-card.test.ts)
 - [intent.ts](../../server/modules/specs/domain/intent.ts) · [test](../../server/modules/specs/domain/intent.test.ts)
 - [non-goals.ts](../../server/modules/specs/domain/non-goals.ts) · [test](../../server/modules/specs/domain/non-goals.test.ts)
+- [rail-archive.ts](../../server/modules/specs/domain/rail-archive.ts)
 - [spec-chain.ts](../../server/modules/specs/domain/spec-chain.ts) · [test](../../server/modules/specs/domain/spec-chain.test.ts)
 - [spec-delivery.ts](../../server/modules/specs/domain/spec-delivery.ts) · [test](../../server/modules/specs/domain/spec-delivery.test.ts)
 - [spec-history.ts](../../server/modules/specs/domain/spec-history.ts) · [test](../../server/modules/specs/domain/spec-history.test.ts)
