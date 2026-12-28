@@ -101,7 +101,7 @@ describe('missions', () => {
   it('are the ones of the project, with who has each', async () => {
     const { ask } = all(), { data } = ok(await ask('missions', { action: 'list', project: 'atlas', options: { view: 'mobile' } }))
     expect(data.items.map(({ id, title, elsewhere, isStreaming }) => [id, title, elsewhere, isStreaming])).toEqual([
-      [RESET_MISSION, 'Password reset', { name: 'Studio', workingSince: at(-5) }, true], [expect.any(String), 'Accounts plan', { name: 'Studio' }, false], [LOGIN_MISSION, 'Login page', { name: 'Laptop' }, false],
+      [RESET_MISSION, 'Password reset', { name: 'Studio', computerId: STUDIO, workingSince: at(-5) }, true], [expect.any(String), 'Accounts plan', { name: 'Studio', computerId: STUDIO }, false], [LOGIN_MISSION, 'Login page', { name: 'Laptop', computerId: LAPTOP }, false],
     ])
     expect(ok(await ask('missions', { action: 'list', project: 'atlas', filter: { archived: true } })).data.items).toMatchObject([{ ref: `mission:${OLD_MISSION}` }])
   })
