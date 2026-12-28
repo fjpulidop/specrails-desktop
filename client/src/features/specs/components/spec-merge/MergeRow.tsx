@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Check, Copy, GitMerge, Loader2, Wrench } from 'lucide-react'
+import { Check, Copy, GitMerge, Loader2, RotateCw, Wrench } from 'lucide-react'
 import { ConfirmDialog } from '../../../../components/ui/confirm-dialog'
 import { RunStateGlyph } from '../../../../components/ui/run-state/run-state-glyph'
 import { cn } from '../../../../lib/utils'
@@ -91,6 +91,9 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
   const closed = view.reason === 'closed'
   // Its address came with the record, and it is of no repository of the project: nothing is done to it from here.
   const foreign = view.reason === 'foreign'
+  // It is on its remote and its pull request could not be opened: only that step is tried again.
+  const unopened = view.reason === 'not-opened', reasonOf = view.unopened?.find((part) => part.why)
+  const branches = [...new Set((view.unopened ?? []).map((part) => part.branch))].join(', ')
   // What its agent can put right: the button asks it to, and says so while it is at it.
   const resolving = view.resolving
   const resolvable = !ready && !resolving && view.resolver !== undefined && RESOLVE_REASONS.includes(view.reason ?? '')
@@ -110,7 +113,15 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
     })
   }
 
-  const detail = ready ? [...(open.length ? [t('merge.readyDetail')] : []), ...(here.length ? [t('merge.readyDetailHere')] : [])].join(' ')
+  const openPullRequest = (): void => {
+    void run('open', async () => {
+      const { merge: next } = await untilDone(() => 'spec' in target ? specApi.openPullRequest(projectId, target.spec) : specApi.openChainPullRequest(projectId, target.chain))
+      set(next)
+      if (next.reason !== 'not-opened') toast.success(t('merge.opened', { branches }))
+    })
+  }
+
+  const detail = unopened ? `${t(`merge.notOpened.${reasonOf?.why ?? 'unknown'}`, { detail: reasonOf?.detail ?? '' })} ${t('merge.unopenedDetail')}` : ready ? [...(open.length ? [t('merge.readyDetail')] : []), ...(here.length ? [t('merge.readyDetailHere')] : [])].join(' ')
     : closed ? t('merge.closedDetail') : foreign ? t('merge.foreignDetail')
     : held ? `${here.length > 1 ? `${held.repository}: ` : ''}${t(`merge.reasonHere.${held.state}`, { base: held.base, files: fileNames(held.files) })}`
     : t(`merge.reason.${view.reason ?? 'unknown'}`, { base })
@@ -127,8 +138,8 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
       className={cn('flex flex-wrap items-start gap-x-3 gap-y-2 rounded-card border border-border bg-muted/40 px-3 py-2.5', className)}>
       <RunStateGlyph state={ready ? 'review' : resolving ? 'working' : view.reason === 'checks-pending' || view.reason === 'checking' ? 'queued' : 'blocked'} size="sm" className="mt-0.5" />
       <div className="min-w-[12rem] flex-1 text-body text-foreground">
-        {chainName && <p className="mb-0.5 text-caption text-muted-foreground" data-testid="spec-merge-chain">{t(open.length ? 'merge.withChain' : 'merge.withChainHere', { name: chainName })}</p>}
-        <p className="font-medium">{ready ? t('merge.ready', { prs: names, base }) : closed ? t('merge.closed', { prs: names }) : foreign ? t('merge.foreign', { prs: names }) : t('merge.waiting', { prs: names })}</p>
+        {chainName && <p className="mb-0.5 text-caption text-muted-foreground" data-testid="spec-merge-chain">{t(open.length || unopened ? 'merge.withChain' : 'merge.withChainHere', { name: chainName })}</p>}
+        <p className="font-medium">{unopened ? t('merge.unopened', { branches }) : ready ? t('merge.ready', { prs: names, base }) : closed ? t('merge.closed', { prs: names }) : foreign ? t('merge.foreign', { prs: names }) : t('merge.waiting', { prs: names })}</p>
         <div className="text-muted-foreground">
           <p className="mt-0.5 break-words" data-testid="spec-merge-detail">{detail}</p>
           {/* What a Spec has empty is asked of the person right above this row; what the others of its chain have, only here. */}
@@ -139,6 +150,10 @@ export function MergeRow({ projectId, target, refreshKey, onMerged, chainName, c
       {closed || foreign ? null : resolving ? (
         <RunPrimaryButton primary={{ id: 'resolving', label: t(`merge.resolving.${resolving.reason}`), kind: 'local' }} disabled onClick={() => undefined} data-testid="spec-merge-action" data-action="resolving" className={PRIMARY_ACTION}>
           <Loader2 className="h-3 w-3 animate-spin" aria-hidden />{t(`merge.resolving.${resolving.reason}`)}
+        </RunPrimaryButton>
+      ) : unopened ? (
+        <RunPrimaryButton primary={{ id: 'open', label: t('merge.open'), kind: 'outward' }} disabled={busy !== null} data-testid="spec-merge-action" data-action="open" onClick={openPullRequest} className={PRIMARY_ACTION}>
+          {busy === 'open' ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : <RotateCw className="h-3.5 w-3.5" aria-hidden />}{busy === 'open' ? t('merge.opening') : t('merge.open')}
         </RunPrimaryButton>
       ) : resolvable ? (
         <RunPrimaryButton primary={{ id: 'resolve', label: t(`merge.resolve.${view.reason}`), kind: 'local' }} disabled={busy !== null} data-testid="spec-merge-action" data-action="resolve" onClick={resolve} className={PRIMARY_ACTION}>

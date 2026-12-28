@@ -47,7 +47,7 @@ import { readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
 import { defaultExec, publishDraftPr, pushBranch } from './modules/delivery/runtime/pr-publisher'
 import { prMergePorts } from './modules/delivery/runtime/pr-merge/pr-merge'
 import { pullRequestRepositories } from './modules/delivery/runtime/pr-repository'
-import { mergeSpec, resolveSpec, specMergeView, type MergeResult, type ResolvePorts } from './modules/harness/runtime/spec-merge'
+import { mergeSpec, openSpecPullRequest, resolveSpec, specMergeView, type MergeResult, type ResolvePorts } from './modules/harness/runtime/spec-merge'
 import { PROVIDER_DEFAULT_MODEL } from './modules/specs/runtime/spec-models'
 import { verificationForAgent, type CheckCommand } from './modules/harness/domain/verification'
 import { LIVE_START_TEXT } from './modules/harness/domain/instructions'
@@ -64,7 +64,7 @@ import { readWithoutCommits } from './project-git'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
 import { resolveIntegrationBranch } from './integration-branch'
-import { branchMergePorts } from './spec-branch-merge'
+import { branchMergePorts, openPort } from './spec-branch-merge'
 import { isProviderUsable } from './provider-selection'
 import { withRepoLock } from './repo-lock'
 import { freeBranchName, setAsideUncommitted } from './spec-chain-host'
@@ -255,6 +255,7 @@ export function mergePortsFor(project: RepositoryProject, desktopDb: DbInstance)
   return {
     ...prMergePorts(defaultExec, project.path, pullRequestsOf(project)),
     branches: branchMergePorts(project),
+    open: openPort(project),
     busy: conversationId => getAgentChatManager()?.isBusy(conversationId) ?? false,
     away: conversationId => unreachable(getAgentConversation(desktopDb, conversationId)) !== null,
     say: tellMission,
@@ -695,6 +696,19 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       answerMerge(res, answer.value, change => announce(req, change))
     } catch (error) { fail(res, error, 'merge') }
+  })
+
+  // POST /:projectId/tickets/:id/build/pull-request: the person has the pull request of the delivery opened, when it could not be. Nothing is delivered again. It answers the merge as it stands then.
+  router.post('/:projectId/tickets/:id/build/pull-request', async (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), ports = mergePortsFor(ctx(req).project, registry.desktopDb)
+      const answer = await startOrJoin(jobKey(req, id, 'pull-request'), () => openSpecPullRequest(env, id, ports), waitOf(req, (req.body as { waitMs?: unknown } | undefined)?.waitMs))
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
+      for (const change of answer.value.changes) announce(req, change)
+      res.json({ merge: answer.value.view })
+    } catch (error) { fail(res, error, 'open the pull request of') }
   })
 
   // POST /:projectId/tickets/:id/build/resolve: the person asks the Spec's agent to put right what holds the merge back

@@ -150,8 +150,10 @@ describe('limits, verification and delivery', () => {
   })
 
   it('lists the pull requests of a delivery once each, and the branches that stayed local', () => {
-    expect(deliveryLinks(undefined)).toEqual({ pullRequests: [], localBranches: [] })
+    expect(deliveryLinks(undefined)).toEqual({ pullRequests: [], localBranches: [], isUnopened: false })
+    // It is on its remote, and has neither: its pull request could not be opened.
+    expect(deliveryLinks({ deliveredAt: '', commits: [], pullRequests: [{ repositoryId: 'app', branch: 'spec/x' }] })).toEqual({ pullRequests: [], localBranches: [], isUnopened: true })
     expect(deliveryLinks({ deliveredAt: '', commits: [], prUrl: 'https://example.test/pr/1', pullRequests: [{ repositoryId: 'app', branch: 'spec/x', prUrl: 'https://example.test/pr/1' }, { repositoryId: 'api', branch: 'spec/x', prUrl: 'https://example.test/pr/2' }, { repositoryId: 'docs', branch: 'spec/x', local: true }] }))
-      .toEqual({ pullRequests: ['https://example.test/pr/1', 'https://example.test/pr/2'], localBranches: ['spec/x'] })
+      .toEqual({ pullRequests: ['https://example.test/pr/1', 'https://example.test/pr/2'], localBranches: ['spec/x'], isUnopened: false })
   })
 })

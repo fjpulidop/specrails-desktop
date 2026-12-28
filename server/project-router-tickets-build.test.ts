@@ -1030,6 +1030,18 @@ describe('a pull request whose address came with the record', () => {
   const refused = { error: 'foreign-pull-request', details: [THEIRS] }
   beforeEach(() => { ghMock.mockClear(); execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:Acme/App.git'], { cwd: tmpDir }) })
 
+  it('is opened when it could not be, without delivering again, once somebody is signed in', async () => {
+    const id = await delivered(OURS)
+    writeSpecRecord(projectHomeDir('proj'), { ...readSpecRecord(projectHomeDir('proj'), id)!, delivery: { branch: 'spec/1-export', deliveredAt: NOW, commits: ['a'.repeat(40)], pullRequests: [{ repositoryId: 'primary-proj-1', branch: 'spec/1-export' }] } })
+    ghMock.mockImplementation(async () => ({ code: 4, stdout: '', stderr: 'To get started with GitHub CLI, please run:  gh auth login' }))
+    const open = () => request(app).post(`${api}/tickets/${id}/build/pull-request`).send({})
+    expect((await open()).body.merge).toMatchObject({ state: 'waiting', reason: 'not-opened', unopened: [{ branch: 'spec/1-export', why: 'signed-out' }] })
+    ghMock.mockImplementation(async args => args[1] === 'create' ? { code: 0, stdout: OURS, stderr: '' } : args[1] === 'list' ? { code: 0, stdout: '[]', stderr: '' }
+      : { code: 0, stdout: JSON.stringify({ number: 28, state: 'OPEN', isDraft: true, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', headRefOid: 'a'.repeat(40), baseRefName: 'main', statusCheckRollup: [] }), stderr: '' })
+    expect((await open()).body.merge).toMatchObject({ pullRequests: [{ url: OURS }] })
+    expect(readSpecRecord(projectHomeDir('proj'), id)).toMatchObject({ state: 'delivered', delivery: { prUrl: OURS, deliveredAt: NOW } })
+  })
+
   it('is read and merged when it is of a repository of the project', async () => {
     const id = await delivered(OURS)
     ghMock.mockImplementation(async () => ({ code: 0, stdout: JSON.stringify({ number: 28, state: 'OPEN', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'BLOCKED', headRefOid: 'a'.repeat(40), baseRefName: 'main', statusCheckRollup: [] }), stderr: '' }))

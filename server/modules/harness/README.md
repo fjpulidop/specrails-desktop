@@ -66,6 +66,9 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   work goes out as a draft with them in sight; with the person present, it is theirs
   to decide. Also `stop` (a rail ends without a delivery, with its reason) and
   `takeBackDelivery`.
+- [runtime/unopened-pull-requests.ts](runtime/unopened-pull-requests.ts): a delivery that reached its
+  remote and whose pull request could not be opened: why, kept beside the Spec, so that the person has
+  only that step done again; and the one pull request of a chain, written in each of its Specs.
 - [runtime/spec-merge.ts](runtime/spec-merge.ts): merging what a Spec, or a chain, delivered,
   when the person asks: whether each pull request can be merged now, or each branch where the
   repository has no remote, and what its agent can be asked to put right first. What is merged is

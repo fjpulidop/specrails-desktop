@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PR_COMMAND_TIMEOUT_MS, createBoundedExec, publishDraftPr, parsePrUrl, pushBranch, type Exec, type ExecResult } from './pr-publisher'
+import { PR_COMMAND_TIMEOUT_MS, createBoundedExec, openDeliveredPr, publishDraftPr, parsePrUrl, pushBranch, whyNotOpened, type Exec, type ExecResult } from './pr-publisher'
 
 function fakeExec(handlers: {
   push?: ExecResult
@@ -141,6 +141,27 @@ describe('publishDraftPr degradation ladder', () => {
     const { exec, calls } = fakeExec({ pr: { code: 0, stdout: 'https://github.com/o/r/pull/9', stderr: '' } })
     await publishDraftPr(exec, { ...input, remote: 'upstream' })
     expect(calls[0].args).toEqual(['push', '-u', 'upstream', 'sr/p/ticket-1'])
+  })
+})
+
+describe('opening the pull request of what is on its remote already', () => {
+  const delivered = { ...input, commits: ['sha-1', 'sha-2'] }
+  it('opens it and pushes nothing', async () => {
+    const { exec, calls } = fakeExec({ pr: { code: 0, stdout: 'https://github.com/o/r/pull/9\n', stderr: '' } })
+    expect(await openDeliveredPr(exec, delivered)).toMatchObject({ state: 'pr-created', prUrl: 'https://github.com/o/r/pull/9' })
+    expect(calls.some(({ cmd, args }) => cmd === 'git' && args[0] === 'push')).toBe(false)
+  })
+  it('takes one that the person opened and merged by hand, when it is what was delivered', async () => {
+    const merged = (headRefOid: string): Exec => ({ run: async (_cmd, args) => args.includes('merged') ? { code: 0, stdout: JSON.stringify([{ url: 'https://github.com/o/r/pull/4', headRefOid }]), stderr: '' }
+      : args[1] === 'list' ? { code: 0, stdout: '[]', stderr: '' } : { code: 1, stdout: '', stderr: 'No commits between main and feat' } })
+    expect(await openDeliveredPr(merged('sha-2'), delivered)).toMatchObject({ prUrl: 'https://github.com/o/r/pull/4' })
+    expect(await openDeliveredPr(merged('another'), delivered)).toMatchObject({ state: 'pushed', reason: expect.stringContaining('No commits between') })
+  })
+  it('tells a missing tool, nobody signed in and what GitHub refused apart', () => {
+    expect(whyNotOpened('spawn gh ENOENT')).toEqual({ why: 'no-tool' })
+    expect(whyNotOpened('To get started with GitHub CLI, please run:  gh auth login')).toEqual({ why: 'signed-out' })
+    expect(whyNotOpened('GraphQL: No commits between main and feat')).toEqual({ why: 'refused', detail: 'GraphQL: No commits between main and feat' })
+    expect(whyNotOpened(undefined)).toEqual({ why: 'refused' })
   })
 })
 

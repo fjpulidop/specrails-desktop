@@ -25,6 +25,10 @@ import { RAIL_TEXTS } from '../domain/supervisor'
 import { deliveredLater, deliveredPullRequests, fresh, LOG_LIMIT, readRailState, workedHere, writeRailState } from './rail-supervisor'
 import { checkoutsInUse } from './spec-workspace'
 import { SPECRAILS } from '../../specs/domain/spec-history'
+import { deliveryTitle } from '../../specs/domain/spec-delivery'
+import { whyNotOpened } from '../../delivery/runtime/pr-publisher'
+import { readDeliverySummary, sharedDelivery } from './chain-build'
+import { keepNotOpened, noteOpened, sharedPullRequests, shareOpened, unopenedParts, type UnopenedPart } from './unopened-pull-requests'
 
 /** What stayed on a branch of this computer. `base`: where it goes, when what it was built in says so. */
 export type StayedBranch = Pick<DeliveredBranch, 'repositoryId' | 'branch' | 'commits'> & Partial<Pick<DeliveredBranch, 'base'>>
@@ -33,6 +37,8 @@ export interface MergePorts {
   merge(prUrl: string, headSha: string): Promise<PrMergeOutcome>
   /** The same for what stayed on a branch, in the repositories of the project that have no remote. */
   branches?: { read(stayed: StayedBranch): Promise<BranchMergeability>; merge(stayed: StayedBranch): Promise<BranchMergeOutcome> }
+  /** Opens the pull request of what is on its remote already; one that is open, or was merged as it was delivered, is taken. */
+  open?(part: StayedBranch & { title: string; body: string }): Promise<{ prUrl?: string; reason?: string }>
   /** Whether a conversation has a turn running: an agent asked to put its pull request right is at it while it does. */
   busy?(conversationId: string): boolean
   /** Whether nobody can be asked in a conversation: another of the person's computers has it, or it was archived or deleted. */
@@ -52,8 +58,10 @@ export type MergeAbsence = 'not-delivered' | 'no-pull-request' | 'in-chain' | 'c
 export interface MergeView {
   /** ready: every open pull request, and every branch that stayed here, can be merged now. waiting: one cannot yet (`reason`). merged: all are in. none: nothing to merge here (`reason`). */
   state: 'ready' | 'waiting' | 'merged' | 'none'
-  reason?: PrMergeState | BranchMergeState | MergeAbsence
+  reason?: PrMergeState | BranchMergeState | MergeAbsence | 'not-opened'
   pullRequests: PrMergeability[]
+  /** What is on its remote with no pull request, because it could not be opened: it holds the merge back (`not-opened`) until it is. */
+  unopened?: UnopenedPart[]
   /** What stayed on a branch of this computer, because its repository has no remote. Absent: nothing did. */
   branches?: BranchMergeability[]
   /** The chain a Spec of a chain is merged with. */
@@ -82,12 +90,15 @@ export function combineMerge(pullRequests: PrMergeability[], branches: BranchMer
 const none = (reason: MergeAbsence, extra: Partial<MergeView> = {}): MergeView => ({ state: 'none', reason, pullRequests: [], ...extra })
 /** What some Specs delivered, or nothing when there is nothing to merge in it. */
 async function readDelivered(env: BuildEnv, records: SpecRecord[], ports: MergePorts): Promise<MergeView | undefined> {
-  const urls = [...new Set(records.flatMap(deliveredPullRequests))]
+  const urls = [...new Set(records.flatMap(record => [...deliveredPullRequests(record), ...sharedPullRequests(env, record)]))]
+  const unopened = [...new Map(records.flatMap(record => unopenedParts(env, record)).map(part => [nameOf(part), part])).values()]
   // Several Specs of a chain leave it on one branch: the last one knows how far it goes. One that another computer built is on a branch of that one.
   const stayed = ports.branches ? [...new Map(records.filter(record => workedHere(env, record)).flatMap(record => stayedBranches(env, record)).map(item => [nameOf(item), item])).values()] : []
-  if (!urls.length && !stayed.length) return undefined
+  if (!urls.length && !stayed.length && !unopened.length) return undefined
   const left = records.flatMap(record => toFillIn(record).map(({ id, text }) => ({ spec: record.id, id, text })))
-  return { ...combineMerge(await Promise.all(urls.map(url => ports.read(url))), await Promise.all(stayed.map(item => ports.branches!.read(item)))), ...(left.length ? { toFillIn: left } : {}) }
+  const view = combineMerge(await Promise.all(urls.map(url => ports.read(url))), await Promise.all(stayed.map(item => ports.branches!.read(item))))
+  const held: Partial<MergeView> = unopened.length ? { unopened, ...(view.reason === 'foreign' || view.reason === 'closed' ? {} : { state: 'waiting', reason: 'not-opened' }) } : {}
+  return { ...view, ...held, ...(left.length ? { toFillIn: left } : {}) }
 }
 
 /** Whether a Spec's delivery can be merged now, and if not, why. */
@@ -189,6 +200,36 @@ async function mergeView(env: BuildEnv, item: Buildable, view: MergeView, ports:
   return { view: { ...rest, state, ...(reason ? { reason } : {}) }, merged, queued, changes, ...(refused ? { refused } : {}) }
 }
 
+/** The person has the pull request of a delivery opened, when it could not be: that step only. It answers the merge as it stands then. */
+export async function openSpecPullRequest(env: BuildEnv, id: number, ports: MergePorts): Promise<OpenResult> {
+  const view = () => specMergeView(env, id, ports)
+  return openUnopened(env, { spec: id }, [loadSpec(env, id).record], view, ports)
+}
+/** The same for a chain: one for all its Specs. */
+export async function openChainPullRequest(env: BuildEnv, chainId: string, ports: MergePorts): Promise<OpenResult> {
+  const view = () => chainMergeView(env, chainId, ports)
+  return openUnopened(env, { chain: chainId }, chainRecords(env, loadChain(env, chainId)).map(entry => entry.record).filter(record => record.state === 'delivered'), view, ports)
+}
+export interface OpenResult { view: MergeView; /** The Specs that say now which pull request theirs is. */ changes: SpecChange[] }
+
+async function openUnopened(env: BuildEnv, item: Buildable, records: SpecRecord[], read: () => Promise<MergeView>, ports: MergePorts): Promise<OpenResult> {
+  refuseElsewhere(env.ownership, item)
+  const before = await read(), changes: SpecChange[] = []
+  if (!before.unopened?.length || !ports.open) return { view: before, changes }
+  for (const part of before.unopened) {
+    const { repositoryId, branch } = part
+    const those = records.filter(record => unopenedParts(env, record).some(other => nameOf(other) === nameOf(part))).sort((a, b) => deliveredLater(a, b) ? 1 : -1), last = those.at(-1)!
+    const own = readDeliverySummary(env, last.id) ?? last.outcome, shared = sharedDelivery(env, last)
+    const base = checkoutsInUse(env.projectHome, last.id)?.repositories.find(checkout => checkout.id === repositoryId)?.baseBranch
+    await env.ownership?.confirm(item)
+    const { prUrl, reason } = await ports.open({ repositoryId, branch, commits: those.flatMap(record => record.delivery?.commits ?? []), ...(base ? { base } : {}), title: shared?.title ?? deliveryTitle(last), body: shared?.body(own) ?? own })
+      .catch((error: Error) => ({ prUrl: undefined, reason: error.message }))
+    if (prUrl) changes.push(...noteOpened(env, those.map(({ id }) => id), { repositoryId, branch }, prUrl))
+    else for (const { id } of those) keepNotOpened(env, id, { repositoryId, branch }, whyNotOpened(reason))
+  }
+  return { view: await read(), changes }
+}
+
 export interface ResolvePorts extends MergePorts {
   /** A turn in the agent's conversation (queued behind one that runs); the same key is delivered once. */
   say(conversationId: string, text: string, key: string): void
@@ -240,9 +281,10 @@ const nameOf = ({ repositoryId, branch }: Pick<StayedBranch, 'repositoryId' | 'b
 /** Close every delivered Spec of the project whose pull requests, by their address, and branches, by `nameOf`, are all in `isIn`. */
 export function closeMergedBy(env: BuildEnv, isIn: ReadonlySet<string>): SpecChange[] {
   if (!isIn.size) return []
+  shareOpened(env)
   const changes: SpecChange[] = []
   for (const record of listSpecRecords(env.projectHome) as SpecRecord[]) {
-    if (record.state !== 'delivered' || env.ownership?.elsewhere({ spec: record.id })) continue
+    if (record.state !== 'delivered' || env.ownership?.elsewhere({ spec: record.id }) || unopenedParts(env, record).length) continue
     const parts = [...deliveredPullRequests(record), ...stayedBranches(env, record).map(nameOf)]
     if (!parts.length || !parts.every(part => isIn.has(part))) continue
     const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)

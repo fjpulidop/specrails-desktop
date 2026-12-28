@@ -1,3 +1,4 @@
+import { translator } from '../core/lang'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.fn()
@@ -319,6 +320,18 @@ describe('specrails_specs(record)', () => {
     await action.handler(ctx(), { options: { op: 'resolve', chain: 'K1' } })
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/resolve', {})
     await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'resolve' } })).rejects.toMatchObject({ code: 'unauthorized' })
+  })
+
+  it('has a pull request that could not be opened opened again, for the person and nobody else', async () => {
+    const merge = { state: 'waiting', reason: 'not-opened', pullRequests: [], unopened: [{ repositoryId: 'app', branch: 'feat/7', why: 'signed-out' }] }, words = ctx({ v2: { t: translator('en'), project: () => row } })
+    expect([action.tier({ ref: 'spec:proj/7', options: { op: 'open_pr' } }), (action as unknown as { confirm: (args: Record<string, unknown>) => unknown }).confirm({ options: { op: 'open_pr' } })]).toEqual(['write', null])
+    api.mockResolvedValue({ merge })
+    for (const op of ['merge_state', 'open_pr']) expect(await action.handler(words, { ref: 'spec:proj/7', options: { op } })).toMatchObject({ summary: expect.stringMatching(/The pull request of feat\/7 could not be opened: nobody is signed in .* gh auth login there\.$/) })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/tickets/7/build/pull-request', {})
+    api.mockResolvedValue({ merge: { state: 'ready', pullRequests: [{ url: 'https://github.com/acme/app/pull/28', state: 'ready' }] } })
+    expect(await action.handler(words, { options: { op: 'open_pr', chain: 'K1' } })).toMatchObject({ summary: 'K1: pull request opened (https://github.com/acme/app/pull/28).' })
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'POST', '/projects/p1/spec-chains/K1/pull-request', {})
+    await expect(action.handler(ctx({ firstPartyAgent: true }), { ref: 'spec:proj/7', options: { op: 'open_pr' } })).rejects.toMatchObject({ code: 'unauthorized' })
   })
 
   it('gives one summary per Spec of the project, or only the Spec a mission is about, to anyone who asks', async () => {

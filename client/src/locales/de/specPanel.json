@@ -841,6 +841,17 @@
     "readyDetail": "Die Prüfungen sind bestanden und GitHub lässt ihn zu. Specrails mergt genau den Stand, der sie bestanden hat; ein Entwurf wird vorher als bereit markiert.",
     "readyDetailHere": "Dieses Repository hat kein Remote, also wird hier gemergt, auf diesem Computer. Was du nicht committet hast, bleibt, wie es ist.",
     "waiting": "{{prs}} kann noch nicht gemergt werden",
+    "unopened": "Der Pull Request von {{branches}} konnte nicht geöffnet werden",
+    "unopenedDetail": "Die Arbeit ist schon auf GitHub. Ein neuer Versuch öffnet nur den Pull Request oder übernimmt den, den du von Hand geöffnet hast.",
+    "notOpened": {
+      "no-tool": "Das GitHub-Werkzeug (gh) ist auf dem Computer, der sie geliefert hat, nicht installiert.",
+      "signed-out": "Das GitHub-Werkzeug (gh) ist auf dem Computer, der sie geliefert hat, nicht angemeldet: Führe dort gh auth login aus.",
+      "refused": "GitHub antwortete: {{detail}}",
+      "unknown": "Der Grund wurde nicht festgehalten."
+    },
+    "open": "Erneut versuchen",
+    "opening": "Wird geöffnet…",
+    "opened": "Pull Request von {{branches}} geöffnet.",
     "reason": {
       "checks-pending": "Die Prüfungen laufen noch.",
       "checks-failing": "Eine der Prüfungen schlägt fehl.",

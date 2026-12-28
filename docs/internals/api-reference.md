@@ -412,6 +412,7 @@ not there, and the same can be done later.
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
 | GET/POST | `/tickets/:id/build/merge` | Whether what it delivered can be merged now, and merging it. `merge`: `state` (`ready`, `waiting`, `merged`, `none`), `reason`, `pullRequests`, and `branches` for a repository with no remote: `{ repositoryId, repository, branch, base, state, headSha, files, command? }`, `state` being `ready`, `merged`, `conflict`, `undelivered` (commits made after the delivery), `uncommitted`, `busy`, `gone` or `unknown`. The POST merges the pull requests at the head whose checks passed, and each branch as it was delivered; it answers `merged`, `queued` and `closed` too. 409 `not-mergeable`, with the reason in `details` |
+| POST | `/tickets/:id/build/pull-request` | The person has the pull request of a delivery opened, when it could not be (`merge` then has `reason: 'not-opened'` and `unopened`: `[{ repositoryId, branch, why?, detail? }]`, `why` being `no-tool`, `signed-out` or `refused`). Nothing is pushed or delivered again; one that is open already, or was merged as delivered, is taken. Answers `{ merge }` |
 | POST | `/tickets/:id/build/resolve` | The person asks its agent to put right what holds the merge back |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds, the other Intents it is defining (`beside`) and the plan that went from it to another mission (`plan`); `null` when it has none |
 | GET | `/conversations/:conversationId/agreements` | What the person can be saying yes to in it: `{ yes: [{ spec \| chain, title }], undo? }`, `undo` being what they agreed to last |
@@ -425,7 +426,7 @@ not there, and the same can be done later.
 | POST | `/spec-chains/:chainId/undo` | The whole plan as it was, or nothing. `{ waiting: true }` and `keptIn`, as for a Spec |
 | POST | `/spec-chains/:chainId/launch` / `hold` | Start or hold a chain |
 | POST | `/spec-chains/:chainId/discard` | Give it up in one act: the Spec being built stops, its Specs not closed are discarded and the chain is forgotten |
-| GET/POST | `/spec-chains/:chainId/merge`, POST `/spec-chains/:chainId/resolve` | The same as for a Spec, once every Spec of the chain has finished |
+| GET/POST | `/spec-chains/:chainId/merge`, POST `/spec-chains/:chainId/resolve`, POST `/spec-chains/:chainId/pull-request` | The same as for a Spec, once every Spec of the chain has finished |
 | GET | `/conversations/:conversationId/plan` | The chain a mission planned, or `null` |
 
 Long calls (`verify`, `review`, `deliver`, `proofs`) wait a bounded time (45 s,

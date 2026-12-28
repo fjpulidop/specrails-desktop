@@ -590,6 +590,20 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
       expect(within(row).queryByTestId('spec-merge-action')).not.toBeInTheDocument()
     })
 
+    it('says why its pull request could not be opened, also of a delivery that noted no reason, and has only that done again', async () => {
+      const held = (why?: string) => ({ state: 'waiting', reason: 'not-opened', pullRequests: [], unopened: [{ repositoryId: 'app', branch: 'feat/7', ...(why ? { why } : {}) }] })
+      const record = delivered({ delivery: { deliveredAt: '', commits: ['c'], pullRequests: [{ repositoryId: 'app', branch: 'feat/7' }] } })
+      let tries = 0
+      const { calls } = await panel(record, (call) => call.path === '/tickets/7/build/merge' ? { body: { merge: held() } }
+        : call.path === '/tickets/7/build/pull-request' ? { body: { merge: ++tries === 1 ? held('signed-out') : { state: 'ready', pullRequests: [pr('ready')] } } } : undefined)
+      const row = await screen.findByTestId('spec-merge')
+      expect(row).toHaveTextContent('The pull request of feat/7 could not be opened')
+      expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('It was not noted why.')
+      fireEvent.click(within(row).getByRole('button', { name: 'Try again' }))
+      await waitFor(() => expect(calls.filter((call) => call.path === '/tickets/7/build/pull-request')).toHaveLength(1))
+      expect(calls.some((call) => call.path.endsWith('/deliver'))).toBe(false)
+    })
+
     it('says a pull request closed without being merged is final, and offers nothing to merge', async () => {
       await panel(delivered(), (call) => call.method === 'GET' && call.path === '/tickets/7/build/merge' ? { body: { merge: { state: 'waiting', reason: 'closed', pullRequests: [pr('closed')] } } } : undefined)
       const row = await screen.findByTestId('spec-merge')

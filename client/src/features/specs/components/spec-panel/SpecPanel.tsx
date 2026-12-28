@@ -112,7 +112,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const untouched = record.state === 'intent' || record.state === 'saved'
   const inConversation = !!conversationId && record.conversationId === conversationId
   const mode = record.mode ?? 'live', starting = record.state === 'saved' ? standing.summary.starting : undefined
-  const links = deliveryLinks(record.delivery), isSomewhere = links.pullRequests.length > 0 || links.localBranches.length > 0
+  const links = deliveryLinks(record.delivery), isSomewhere = links.pullRequests.length > 0 || links.localBranches.length > 0 || links.isUnopened
   // The row that merges it names its branch already.
   const isInRow = record.state === 'delivered' && isSomewhere && !elsewhere && (!inChain || inChain.chain.standing === 'done')
   // With several repositories, it says which ones: they usually share the branch's name.

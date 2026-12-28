@@ -21,6 +21,7 @@ import { RAIL_TEXTS, superviseRail, type CiState, type RailAction, type RailFact
 import { coreWorkspace, type BuildEnv } from './build-service'
 import { checkoutsInUse, readSpecWorkspace, readStoredVerification } from './spec-workspace'
 import { SPECRAILS } from '../../specs/domain/spec-history'
+import { shareOpened, unopenedParts } from './unopened-pull-requests'
 
 type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
 /** `checks`: what those of its pull request said when it ended without them passing. Still running, how they end is written later (`noteLateChecks`). */
@@ -314,8 +315,10 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pull
   const settled: Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }> = []
   for (const { projectId, env } of ports.projects()) {
     const looked = lookedAfter(env)
+    for (const change of shareOpened(env)) ports.changed(projectId, change)
     for (const record of listSpecRecords(env.projectHome)) {
-      if (record.state !== 'delivered' || !buildsHere(env, { spec: record.id })) continue
+      // One that still has a part with no pull request is not in, whatever became of the others.
+      if (record.state !== 'delivered' || !buildsHere(env, { spec: record.id }) || unopenedParts(env, record).length) continue
       const urls = deliveredPullRequests(record), stayed = record.delivery?.pullRequests?.some(({ local }) => local)
       if (!(urls.length || stayed) || !looked(record)) continue
       const states: string[] = stayed ? await ports.branches?.(projectId, record).catch(() => ['unknown']) ?? ['unknown'] : []

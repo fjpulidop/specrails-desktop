@@ -2,7 +2,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { acceptCriteria, applyReaderPass, markDelivered, saveSpec, SpecRecordError, type SpecDecision } from '../../specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, closeSpec, markDelivered, saveSpec, SpecRecordError, type SpecDecision } from '../../specs/domain/spec-record'
 import { specRecordDir } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
 import type { BranchMergeability, BranchMergeOutcome, BranchMergeState } from '../../delivery/runtime/branch-merge/branch-merge'
@@ -11,7 +11,7 @@ import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { createChain, launchChainByPerson } from './chain-service'
 import { presentIntent } from './intent-service'
-import { chainMergeView, closeMergedBy, combineMerge, mergeChain, mergeSpec, resolveChain, resolveSpec, specMergeView, type MergePorts, type ResolvePorts } from './spec-merge'
+import { chainMergeView, closeMergedBy, combineMerge, mergeChain, mergeSpec, openChainPullRequest, openSpecPullRequest, resolveChain, resolveSpec, specMergeView, type MergePorts, type ResolvePorts } from './spec-merge'
 import { readRailState } from './rail-supervisor'
 import { writeSpecWorkspace } from './spec-workspace'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -252,6 +252,66 @@ describe('what stayed on a branch of this computer', () => {
     ownership.away.set(`#${id}`, 'MacBook'); ownership.delivered.add(`#${id}`); env.ownership = ownership
     expect(await specMergeView(env, id, ports)).toEqual({ state: 'none', reason: 'no-pull-request', pullRequests: [], elsewhere: 'MacBook' })
     await expect(mergeSpec(env, id, ports)).rejects.toMatchObject({ code: 'delivered-elsewhere', details: ['MacBook'] })
+  })
+})
+
+describe('a pull request that could not be opened', () => {
+  const push = (id: number, branch: string, at: string, commit = `sha-${id}`): void => {
+    changeSpec(PERSON, env, id, record => markDelivered(record, { branch, commit, candidateHash: 'c', pullRequests: [{ repositoryId: 'app', branch }] } as never, at))
+  }
+  const opening = (answer: () => { prUrl?: string; reason?: string }) => {
+    const gh = github({ [PR(1)]: 'ready' }), asked: Array<Record<string, unknown>> = []
+    return { gh, asked, ports: { ...gh.ports, open: async part => { asked.push({ ...part }); return answer() } } as MergePorts }
+  }
+
+  it('holds the merge back, says why once it is known, and is opened without delivering again', async () => {
+    const id = spec('Pushed'); push(id, 'feat/1', '2026-12-20T10:00:00.000Z')
+    let reason: string | undefined = 'To get started with GitHub CLI, please run:  gh auth login'
+    const { ports, asked } = opening(() => reason ? { reason } : { prUrl: PR(1) })
+    // Delivered by a version that did not keep the reason.
+    expect(await specMergeView(env, id, ports)).toMatchObject({ state: 'waiting', reason: 'not-opened', unopened: [{ repositoryId: 'app', branch: 'feat/1' }] })
+    await expect(mergeSpec(env, id, ports)).rejects.toMatchObject({ code: 'not-mergeable' })
+    expect((await openSpecPullRequest(env, id, ports)).view).toMatchObject({ reason: 'not-opened', unopened: [{ branch: 'feat/1', why: 'signed-out' }] })
+    reason = undefined
+    const { view, changes } = await openSpecPullRequest(env, id, ports)
+    expect(view).toMatchObject({ state: 'ready', pullRequests: [{ url: PR(1) }] }); expect(view.unopened).toBeUndefined()
+    expect(changes.map(change => change.record.delivery)).toMatchObject([{ prUrl: PR(1), deliveredAt: '2026-12-20T10:00:00.000Z', pullRequests: [{ repositoryId: 'app', branch: 'feat/1', prUrl: PR(1) }] }])
+    expect(asked[0]).toMatchObject({ repositoryId: 'app', branch: 'feat/1', title: 'Pushed' })
+    // There is nothing left to open.
+    await openSpecPullRequest(env, id, ports); expect(asked).toHaveLength(2)
+  })
+
+  it('is one for a chain, under its name, and every Spec of it says which', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'Shop', specs: [first, second] }); launchChainByPerson(PERSON, env, 'K1')
+    push(first, 'feat/1-2', '2026-12-20T10:00:00.000Z'); finishRail(first); push(second, 'feat/1-2', '2026-12-20T11:00:00.000Z'); finishRail(second)
+    const { ports, asked } = opening(() => ({ prUrl: PR(1) }))
+    expect(await chainMergeView(env, 'K1', ports)).toMatchObject({ reason: 'not-opened', unopened: [{ branch: 'feat/1-2' }] })
+    expect((await openChainPullRequest(env, 'K1', ports)).changes.map(change => change.record.id)).toEqual([first, second])
+    expect(asked).toMatchObject([{ title: 'Shop', body: expect.stringMatching(/Second/) }])
+    await mergeChain(env, 'K1', ports)
+    expect([loadSpec(env, first).record.state, loadSpec(env, second).record.state]).toEqual(['closed', 'closed'])
+  })
+
+  it('of an earlier Spec of a chain is the one a later Spec opened from the same branch, also when that one closed by itself', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'Shop', specs: [first, second] }); launchChainByPerson(PERSON, env, 'K1')
+    push(first, 'feat/1-2', '2026-12-20T10:00:00.000Z'); finishRail(first)
+    changeSpec(PERSON, env, second, record => markDelivered(record, { branch: 'feat/1-2', prUrl: PR(1), commit: 'c', candidateHash: 'c', pullRequests: [{ repositoryId: 'app', branch: 'feat/1-2', prUrl: PR(1) }] } as never, '2026-12-20T11:00:00.000Z')); finishRail(second)
+    const { ports } = opening(() => ({}))
+    expect(await chainMergeView(env, 'K1', ports)).toMatchObject({ state: 'ready', pullRequests: [{ url: PR(1) }] })
+    changeSpec(PERSON, env, second, (record, at) => closeSpec(record, at))
+    expect(closeMergedBy(env, new Set([PR(1)])).map(change => change.record.id)).toEqual([first])
+    expect(loadSpec(env, first).record.delivery?.prUrl).toBe(PR(1))
+  })
+
+  it('does not lend one that was opened before its own work was delivered', async () => {
+    const first = spec('First'), second = spec('Second')
+    createChain(env, { name: 'Shop', specs: [first, second] }); launchChainByPerson(PERSON, env, 'K1')
+    changeSpec(PERSON, env, first, record => markDelivered(record, { branch: 'feat/1-2', prUrl: PR(1), commit: 'c', candidateHash: 'c', pullRequests: [{ repositoryId: 'app', branch: 'feat/1-2', prUrl: PR(1) }] } as never, '2026-12-20T10:00:00.000Z'))
+    push(second, 'feat/1-2', '2026-12-20T11:00:00.000Z')
+    expect(closeMergedBy(env, new Set([PR(1)])).map(change => change.record.id)).toEqual([first])
+    expect(loadSpec(env, second).record.state).toBe('delivered')
   })
 })
 

@@ -841,6 +841,17 @@
     "readyDetail": "Sus comprobaciones pasan y GitHub la deja entrar. Specrails la fusiona tal como pasaron; si es un borrador, antes la marca como lista.",
     "readyDetailHere": "Este repositorio no tiene remoto, así que entra aquí, en este ordenador. Lo que tengas sin commit se queda como está.",
     "waiting": "{{prs}} todavía no se puede fusionar",
+    "unopened": "No se pudo abrir la pull request de {{branches}}",
+    "unopenedDetail": "El trabajo ya está en GitHub. Reintentar solo abre la pull request, o usa la que hayas abierto a mano.",
+    "notOpened": {
+      "no-tool": "La herramienta de GitHub (gh) no está instalada en el ordenador que la entregó.",
+      "signed-out": "La herramienta de GitHub (gh) no tiene la sesión iniciada en el ordenador que la entregó: ejecuta allí gh auth login.",
+      "refused": "GitHub respondió: {{detail}}",
+      "unknown": "No quedó anotado por qué."
+    },
+    "open": "Reintentar",
+    "opening": "Abriendo…",
+    "opened": "Pull request de {{branches}} abierta.",
     "reason": {
       "checks-pending": "Sus comprobaciones siguen en marcha.",
       "checks-failing": "Alguna de sus comprobaciones falla.",

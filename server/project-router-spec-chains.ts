@@ -17,7 +17,7 @@ import { commandsToAccept } from './modules/harness/runtime/launch-commands'
 import { withTurn } from './modules/harness/runtime/start-build'
 import { acceptShownCommands, answerMerge, envOfRequest, mergePortsFor } from './project-router-tickets-build'
 import { stopFirst } from './project-router-tickets-shared'
-import { chainMergeView, mergeChain, resolveChain } from './modules/harness/runtime/spec-merge'
+import { chainMergeView, mergeChain, openChainPullRequest, resolveChain } from './modules/harness/runtime/spec-merge'
 import { DEFAULT_WAIT_MS, chainJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
 import type { LocalTicket, SpecChainUpdatedMessage, SpecRecordUpdatedMessage, TicketUpdatedMessage } from './types'
 import { bodyOf, type ProjectRoutesDeps } from './project-router-helpers'
@@ -140,6 +140,17 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
       answerMerge(res, answer.value, change => announceSpec(req, change))
       announce(req, loadChain(env, id))
     } catch (error) { fail(res, error, 'merge') }
+  })
+  // POST /:projectId/spec-chains/:chainId/pull-request: the pull request its Specs share is opened, when it could not be.
+  router.post('/:projectId/spec-chains/:chainId/pull-request', async (req: Request, res: Response) => {
+    try {
+      const env = envOf(req), id = chainId(req), ports = mergePortsFor(ctx(req).project, registry.desktopDb)
+      const wait = bodyOf(req).waitMs
+      const answer = await startOrJoin(`${chainJobs(ctx(req).project.id, id)}pull-request`, () => openChainPullRequest(env, id, ports), typeof wait === 'number' && Number.isFinite(wait) && wait >= 0 ? wait : DEFAULT_WAIT_MS)
+      if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
+      for (const change of answer.value.changes) announceSpec(req, change)
+      res.json({ merge: answer.value.view })
+    } catch (error) { fail(res, error, 'open the pull request of') }
   })
   // POST /:projectId/spec-chains/:chainId/resolve: the agent of the Spec that delivered last puts the shared pull request right.
   router.post('/:projectId/spec-chains/:chainId/resolve', async (req: Request, res: Response) => {

@@ -26,6 +26,8 @@ import { coreWorkspace, keepGiven, proofsNotAccepted, prove, verifiedCommands, v
 import { HarnessFailure } from './harness-failure'
 import { asItWasAt, isSameContent, leaveApart, seeContent, type BuilderActs, type ContentSeen } from './left-apart'
 import { readRailState } from './rail-supervisor'
+import { whyNotOpened } from '../../delivery/runtime/pr-publisher'
+import { keepNotOpened, type NotOpened } from './unopened-pull-requests'
 import { baseMovedSinceReview, criteriaSinceReview, hasReadLast, isUntold, leftByReadAhead, readAheadTold, reviewBeside, reviewSpec, type ReviewDeps } from './review-service'
 import { checkoutsInUse, readStoredVerification, storeVerification, type SpecWorkspace } from './spec-workspace'
 import type { ChangeAuthor } from '../../specs/domain/spec-history'
@@ -72,7 +74,7 @@ export interface SharedDelivery {
 
 type DeliverStep = 'amendments' | 'proofs' | 'verification' | 'review' | 'confirmation' | 'delivery'
 export type DeliverOutcome = { /** Written in the checkouts by nobody who builds it, and left out of the work (see left-apart). */ apart?: string[]; /** What stays empty until the person fills it in. */ toFillIn?: SpecDecision[] } & (
-  | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean; /** What the review left open that does not block. */ remarks: ReviewFinding[] }
+  | { delivered: true; change: SpecChange; pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>; /** Pushed, and why no pull request was opened. */ notOpened?: Array<NotOpened & { branch: string }>; summary: string; withOpenFindings: boolean; unreviewedChanges: boolean; /** What the review left open that does not block. */ remarks: ReviewFinding[] }
   | { delivered: false; step: DeliverStep; reason: string; why?: NotDelivered; refs?: string[]; /** The proofs it was given that were not registered. */ refusals?: ProofRefusal[]; verification?: VerificationResult; findings?: ReviewFinding[]; /** What the reviewer said when something it had already asked for is still open: the finding stays as it was written. */ stillOpen?: string; /** What the review left open that does not block. */ remarks?: ReviewFinding[]; /** The person is present and it is theirs to decide. */ forPerson?: true })
 
 const LEFT_QUICK = 'The reviewer approves the work, and left what takes a minute to put right.'
@@ -279,7 +281,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   const shared = deps.shared?.(record)
   const body = shared ? shared.body(summary) : summary
   const pullRequests: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> = []
-  const commits: string[] = []
+  const commits: string[] = [], notOpened: Array<NotOpened & { branch: string }> = []
   for (const checkout of workspace.repositories) {
     options.signal?.throwIfAborted()
     const committed = await deps.commit(checkout, `${title}\n\nSpec ${record.id}`)
@@ -304,6 +306,11 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
       const published = await deps.publish(checkout, shared?.title ?? title, body)
       if (published.state === 'local-only') throw new HarnessFailure(`The branch of ${checkout.name} could not be pushed: ${published.reason ?? 'unknown reason'}`)
       pullRequests.push({ repositoryId: checkout.id, branch: checkout.branch, ...(published.prUrl ? { prUrl: published.prUrl } : {}) })
+      if (!published.prUrl) {
+        const reason = whyNotOpened(published.reason)
+        notOpened.push({ branch: checkout.branch, ...reason })
+        keepNotOpened(env, id, { repositoryId: checkout.id, branch: checkout.branch }, reason)
+      }
     }
   }
   const primary = pullRequests[0]!
@@ -311,7 +318,7 @@ async function goThrough(author: ChangeAuthor, env: BuildEnv, id: number, deps: 
   const change = changeSpec(author, env, id, (current, at) => commits.length ? commits.reduce((next, commit) => markDelivered(next, { ...delivery, commit }, at), current) : markDelivered(current, delivery, at))
   deps.keepSummary?.(summary)
   env.ownership?.publish()
-  return { delivered: true, change, pullRequests, summary, withOpenFindings, unreviewedChanges, remarks: remarksOf(change.record), toFillIn: toFillIn(change.record) }
+  return { delivered: true, change, pullRequests, ...(notOpened.length ? { notOpened } : {}), summary, withOpenFindings, unreviewedChanges, remarks: remarksOf(change.record), toFillIn: toFillIn(change.record) }
 }
 
 /** A rail ends without a delivery, saying which rule stopped it and why. The work stays in its checkout. */

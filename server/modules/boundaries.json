@@ -1867,6 +1867,7 @@
         "./rest-service"
       ],
       "runtime/deliver-service.ts": [
+        "../../delivery/runtime/pr-publisher",
         "../../specs/domain/spec-delivery",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
@@ -1879,7 +1880,8 @@
         "./left-apart",
         "./rail-supervisor",
         "./review-service",
-        "./spec-workspace"
+        "./spec-workspace",
+        "./unopened-pull-requests"
       ],
       "runtime/delivered-branch.ts": [
         "./spec-workspace"
@@ -2092,6 +2094,7 @@
         "../domain/supervisor",
         "./build-service",
         "./spec-workspace",
+        "./unopened-pull-requests",
         "crypto",
         "fs",
         "path"
@@ -2160,6 +2163,8 @@
       "runtime/spec-merge.ts": [
         "../../delivery/runtime/branch-merge/branch-merge",
         "../../delivery/runtime/pr-merge/pr-merge",
+        "../../delivery/runtime/pr-publisher",
+        "../../specs/domain/spec-delivery",
         "../../specs/domain/spec-history",
         "../../specs/domain/spec-ownership",
         "../../specs/domain/spec-record",
@@ -2167,9 +2172,11 @@
         "../../specs/runtime/spec-records",
         "../domain/supervisor",
         "./build-service",
+        "./chain-build",
         "./chain-service",
         "./rail-supervisor",
-        "./spec-workspace"
+        "./spec-workspace",
+        "./unopened-pull-requests"
       ],
       "runtime/spec-workspace.ts": [
         "../../../worktree-overlay",
@@ -2239,7 +2246,18 @@
         "./taken-back",
         "path"
       ],
-      "runtime/unheard-delivery.ts": []
+      "runtime/unheard-delivery.ts": [],
+      "runtime/unopened-pull-requests.ts": [
+        "../../delivery/runtime/pr-publisher",
+        "../../specs/domain/spec-chain",
+        "../../specs/domain/spec-history",
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "./build-service",
+        "fs",
+        "path"
+      ]
     }
   },
   "inbox": {

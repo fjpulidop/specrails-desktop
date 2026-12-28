@@ -171,7 +171,7 @@ const DELIVERY_FILE = 'delivery.md'
 export function storeDeliverySummary(env: BuildEnv, id: number, summary: string): void {
   try { fs.writeFileSync(path.join(specRecordDir(env.projectHome, id), DELIVERY_FILE), summary, { mode: 0o600 }) } catch { /* the pull request then carries only the latest part */ }
 }
-function readDeliverySummary(env: BuildEnv, id: number): string | undefined {
+export function readDeliverySummary(env: BuildEnv, id: number): string | undefined {
   try { return fs.readFileSync(path.join(specRecordDir(env.projectHome, id), DELIVERY_FILE), 'utf8') } catch { return undefined }
 }
 

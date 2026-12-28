@@ -1160,6 +1160,15 @@ export function markDelivered(record: SpecRecord, delivery: Omit<SpecDelivery, '
   const { stop: _stop, ...base } = record
   return touch(base, now, { state: 'delivered', delivery: { ...record.delivery, ...rest, deliveredAt: now, commits } })
 }
+/** The pull request of one repository of a delivery, opened after it. What was delivered, and when, stays as it was. */
+export function pullRequestOpened(record: SpecRecord, { repositoryId, branch, prUrl }: { repositoryId: string; branch: string; prUrl: string }, now: string): SpecRecord {
+  const { delivery } = record
+  if (record.state !== 'delivered' || !delivery) return record
+  const isIt = (item: { repositoryId: string; branch: string; prUrl?: string; local?: true }): boolean => item.repositoryId === repositoryId && item.branch === branch && !item.prUrl && !item.local
+  if (!delivery.pullRequests?.some(isIt)) return record
+  const pullRequests = delivery.pullRequests.map(item => isIt(item) ? { ...item, prUrl } : item), primary = pullRequests[0]?.prUrl
+  return touch(record, now, { delivery: { ...delivery, ...(primary ? { prUrl: primary } : {}), pullRequests } })
+}
 /**
  * The person takes a delivery back (its pull request is closed). The work stays where
  * it is and the Spec waits, stopped, to be taken up again.
