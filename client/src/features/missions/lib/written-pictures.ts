@@ -20,7 +20,11 @@ function nameOnTheInternet(address: string): string {
 export function rehypePictures() {
   const look = (node: HastNode, isInLink: boolean): void => {
     node.children = node.children?.map((child) => {
-      if (child.tagName === 'a' && attachedId(String(child.properties?.href ?? ''))) return { type: 'element', tagName: 'span', children: child.children }
+      if (child.tagName === 'a' && attachedId(String(child.properties?.href ?? ''))) {
+        look(child, false)
+        // What draws it reads the properties of every element, also of one that has none.
+        return { type: 'element', tagName: 'span', properties: {}, children: child.children }
+      }
       if (child.tagName !== 'img') {
         look(child, isInLink || child.tagName === 'a')
         return child

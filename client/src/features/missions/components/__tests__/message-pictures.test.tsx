@@ -69,6 +69,14 @@ describe('the pictures that a text shows', () => {
     expect(fetchAgentAttachmentBlob).not.toHaveBeenCalled()
   })
 
+  it.each([[false], [true]])('beside a link to an attached file, which is only its words (being written: %s)', async (streaming) => {
+    const { container } = render(said('![The car](attachment:a-1)\n\nThe wheel [in the sun](attachment:b-2) and [![The shade](attachment:c-3)](attachment:c-3).', [], streaming))
+    await waitFor(() => expect(container).toHaveTextContent('The wheel in the sun and'))
+    expect(screen.queryByRole('link')).toBeNull()
+    // Neither does the page ask for the picture that was inside a link.
+    expect(container.querySelector('img')).toBeNull()
+  })
+
   it('of the internet are a link that nobody has followed', () => {
     const { container } = render(said('![Logo](https://example.com/logo.png)'))
     expect(screen.getByRole('link', { name: 'Logo' })).toHaveAttribute('href', 'https://example.com/logo.png')
