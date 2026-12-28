@@ -1191,6 +1191,8 @@
       "tools_other": "ツールを {{count}} 回使用",
       "asked_one": "{{count}} 件が許可を要求",
       "asked_other": "{{count}} 件が許可を要求",
+      "erred_one": "{{count}} 件のコマンドがエラー",
+      "erred_other": "{{count}} 件のコマンドがエラー",
       "failed_one": "{{count}} 件失敗",
       "failed_other": "{{count}} 件失敗"
     },

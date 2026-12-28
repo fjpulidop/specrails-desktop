@@ -26,7 +26,10 @@ export interface TurnWork {
   endedAt: string | null
   calls: number
   running: number
+  /** Tools that could not do what they were asked. */
   failed: number
+  /** Commands that ran and ended with an error, as a test that does not pass yet: the everyday of the work, and no fault of a tool. Rows of before count them in `failed`. */
+  erred?: number
   asked: number
   /** What is over, by kind, in the order it was first done. `n`: files for `read` and `edit`, calls for the rest. */
   did: Array<{ do: WorkKind; n: number; added?: number; removed?: number }>
@@ -144,7 +147,7 @@ export function touchedBy(tool: string, input: unknown): Pick<TurnCall, 'files' 
 const countsOf = (calls: readonly TurnCall[]) => ({
   calls: calls.length,
   running: calls.filter(({ endedAt }) => endedAt === null).length,
-  failed: calls.filter(({ state }) => state === 'failed').length,
+  failed: calls.filter((call) => call.state === 'failed' && call.do !== 'run').length,
 })
 
 /** `endedAt`: when its line was closed; null while more calls may come. */
@@ -160,6 +163,7 @@ export function workOf(turnId: string, { startedAt, calls }: { startedAt: string
     return { do: kind, n, ...(added ? { added } : {}), ...(removed ? { removed } : {}) }
   })
   const agents = seen.filter((call) => call.do === 'agent')
+  const erred = seen.filter((call) => call.state === 'failed' && call.do === 'run').length
   // Its time is that of its calls, not of what came after them.
   const last = over.reduce((end, call) => call.endedAt! > end ? call.endedAt! : end, startedAt)
   return {
@@ -169,6 +173,7 @@ export function workOf(turnId: string, { startedAt, calls }: { startedAt: string
     startedAt,
     endedAt: endedAt === null ? null : seen.length > over.length ? endedAt : last,
     ...countsOf(seen),
+    ...(erred ? { erred } : {}),
     asked: over.filter(({ state }) => state === 'asked').length,
     did,
     ...(agents.length ? { agents: countsOf(agents) } : {}),

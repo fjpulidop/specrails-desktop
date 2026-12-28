@@ -16,7 +16,7 @@ import { execFile } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
 import { windowsSpawnEnv } from './util/win-spawn'
-import { gitInvocationEnv, gitSubcommand } from './util/git-invocation'
+import { gitInvocationEnv, longPaths, gitSubcommand } from './util/git-invocation'
 import { annotateIndexLockFailure, waitForIndexLockRelease } from './util/git-index-lock'
 
 export interface GitResult {
@@ -48,7 +48,7 @@ function spawnGit(args: string[], cwd: string): Promise<GitResult> {
     // to start under a pkg-stripped Windows sidecar env. No-op on POSIX. Reads
     // skip Git's optional index locks (util/git-invocation.ts).
     const env = gitInvocationEnv(windowsSpawnEnv(), args)
-    execFile('git', args, {
+    execFile('git', [...longPaths(), ...args], {
       cwd,
       env,
       timeout: GIT_RUNNER_TIMEOUT_MS,

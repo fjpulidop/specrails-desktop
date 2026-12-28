@@ -45,7 +45,7 @@ export const SPEC_DESCRIPTION = INTENT_DESCRIPTION + AGREE_DESCRIPTION
   + 'decide (input: {text, reason, criteria?, outsideSpec?, replaces?, beforePublishing?, words?}, or {decisions: [...]}) records what you settled and the Spec did not say; outsideSpec true marks a repair outside what the Spec asked for, done because it stood in the way; replaces names the earlier decisions it takes the place of (the person\'s own only with their words); beforePublishing true says that something only the person can give (an address, a price, a legal text) stays empty until they fill it in. '
   + 'amend (input: {change: added | changed | retired, criterion?, text?, kind?, shown?, reason, replaces?, words?}, or several at once in amendments) changes the criteria: with the person present it waits for their answer, and applies at once when words is all they wrote asking for it, copied; alone it applies at once. '
   + 'verify (input: {only?: [criterion or check key]}) runs the checks and the proofs without delivering; deliver does not need it. Every failure comes classified as new (yours), preexisting (it already failed), flaky or environment, and content that already passed is not verified again. Run single tests in your own shell. '
-  + 'stop (input: {reason, rule?}) is for when you work alone and need something only a person has: it ends the work without a delivery and says why. rule: machine or keepTheBar when going on would break that rule, else personOnly. '
+  + 'stop (input: {reason, rule?, words?}) ends the work without a delivery and says why: when the person asks you to stop (words: all they wrote, copied), or when you work alone and need something only a person has. rule, alone: machine or keepTheBar when going on would break that rule, else personOnly. '
 
 const SPECRAILS_FAILURE = 'This is a failure of Specrails, not of your work. Try once more; if it fails again, tell the person and stop. Do not work around it.'
 
@@ -88,7 +88,7 @@ function field(args: Record<string, unknown>): Record<string, unknown> {
 /** How each action is sent: shown whenever a call cannot be read. */
 const HOW: Record<string, string> = {
   ...HOW_TO_AGREE, ...HOW_TO_BUILD,
-  stop: "specrails_mission({ action: 'stop', input: { reason: 'what only a person can give, and why nothing else is left to do' } })",
+  stop: "specrails_mission({ action: 'stop', input: { reason: 'what only a person can give, and why nothing else is left to do' } }) (when the person asks you to stop: words: all they wrote, copied)",
 }
 /** The form of a call could not be read: the agent's to put right, never a failure of Specrails. */
 function badForm(action: string, problem: string, input: Record<string, unknown>): never {
@@ -198,7 +198,7 @@ export async function specAction(ctx: McpToolContext, args: Record<string, unkno
       const reason = first(input, ['reason', 'why', 'text'])
       if (!reason) badForm('stop', 'Stopping needs its reason.', input)
       const rule = first(input, ['rule'])
-      const body = await ask(ctx, 'POST', `${build}/stop`, { reason, ...(rule === 'machine' || rule === 'keepTheBar' || rule === 'personOnly' ? { rule } : {}) })
+      const body = await ask(ctx, 'POST', `${build}/stop`, { reason, ...(rule === 'machine' || rule === 'keepTheBar' || rule === 'personOnly' ? { rule } : {}), ...(str(input.words) ? { words: str(input.words) } : {}) })
       return toolResponse({ stopped: true, stop: body.stop }, { summary: 'Stopped, with your reason written in the Spec. The work stays in its checkout for the person to take up. End your turn.' })
     }
   }

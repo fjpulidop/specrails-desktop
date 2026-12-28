@@ -8,6 +8,7 @@
  * nothing is written until the verification says that everything passed. The full one can
  * be read before that, while whoever built the work tries it (`reviewAhead`).
  */
+import { longPaths } from '../../../util/git-invocation'
 import { execFileSync } from 'child_process'
 import { randomUUID } from 'crypto'
 import fs from 'fs'
@@ -84,7 +85,7 @@ export function criteriaSinceReview(env: BuildEnv, id: number, record: SpecRecor
 export const hasReadLast = (env: BuildEnv, id: number, record: Pick<SpecRecord, 'reviews'>, trees: Record<string, string>): boolean => { const read = readRound(env, id, record.reviews.length)?.trees; return !!read && Object.entries(trees).every(([repository, tree]) => read[repository] === tree) }
 
 function defaultDiff(repoPath: string, baseSha: string, tree: string, around?: Around, paths: readonly string[] = []): string {
-  const git = (...args: string[]): string => execFileSync('git', ['-c', 'core.quotepath=false', ...args], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
+  const git = (...args: string[]): string => execFileSync('git', [...longPaths(), '-c', 'core.quotepath=false', ...args], { cwd: repoPath, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] })
   const diff = (given: readonly string[], of: readonly string[]): string => git('diff', '--no-color', ...given, baseSha, tree, '--', ...of)
   if (around !== 'files') return diff(around ? ['--function-context'] : [], paths)
   // One that is new is whole in its diff already.

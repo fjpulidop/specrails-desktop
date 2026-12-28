@@ -8,7 +8,7 @@ import { callerOf } from './caller'
 import type { DbInstance } from './db'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import { getAgentChatManager } from './modules/missions/runtime/agent-chat-registry'
-import { onlyAsks, readAs, readOrder, type NotYes, type YesTo } from './modules/missions/domain/person-yes'
+import { asksToStop, onlyAsks, readAs, readOrder, type NotYes, type YesTo } from './modules/missions/domain/person-yes'
 import { answersFrom, isSaidTheSame, lastTheyWrote, outsiderSaid, personSaid, quotedFrom, saidInPart, wholeMessage } from './modules/missions/runtime/person-messages'
 import { refuse, type Said, type SpecRecord } from './modules/specs/domain/spec-record'
 import { chainOfSpec, type SpecChain } from './modules/specs/domain/spec-chain'
@@ -161,6 +161,19 @@ export function typedOnCard(env: Pick<SpecRecordsEnv, 'projectHome'>, record: Sp
     ...record.openQuestions.flatMap(({ answer, settledBy }) => answer && settledBy === 'person' ? [{ text: answer, at: record.updatedAt }] : []),
     ...record.decisions.flatMap(({ turned }) => turned ? [{ text: turned.text, at: turned.at }] : [])]
   return typed.find(({ text }) => quotedFrom(text, words) !== null) ?? null
+}
+
+/**
+ * The agent of a mission stops what it builds with the person there: only because they ask for it in the last thing they wrote.
+ * A plain "stop" is enough. Said another way, it brings `words`, all they wrote, and is believed unless they only ask
+ * something: the work stays in its checkout, and they can go on with it.
+ */
+export function onlyIfTheyStop(desktopDb: DbInstance, req: Pick<Request, 'headers'>, words: unknown): void {
+  if (callerOf(req).kind !== 'agent') return
+  const last = lastTheyWrote(desktopDb, answeringThem(desktopDb, req))
+  if (last && asksToStop(last.text)) return
+  if (last && typeof words === 'string' && words.trim() && quotedFrom(last.text, words) !== null && !onlyAsks(last.text)) return
+  refuse('person-only', 'The person is here: ask them instead of stopping. If they have just asked you to stop, call again with words: all they wrote in their last message, copied.')
 }
 
 /**

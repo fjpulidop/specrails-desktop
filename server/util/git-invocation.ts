@@ -134,6 +134,12 @@ export function isGitCommand(command: string): boolean {
 }
 
 /**
+ * Git for Windows gives up on a path of more than 260 characters unless it is told not to, and one such file in a checkout (a
+ * skill of the person's own, a package) made the whole `git add -A` of a delivery fail. Goes before the subcommand.
+ */
+export const longPaths = (platform: NodeJS.Platform = process.platform): string[] => platform === 'win32' ? ['-c', 'core.longpaths=true'] : []
+
+/**
  * The environment for spawning `git <args>`: the caller's base env unchanged
  * for a write, plus `GIT_OPTIONAL_LOCKS=0` for a read. `base` undefined means
  * "inherit process.env" (what child_process does with no env); the returned

@@ -17,6 +17,8 @@ export interface TurnWork {
   calls: number
   running: number
   failed: number
+  /** Commands that ended with an error. They are part of the work, not a failure of it. */
+  erred?: number
   asked: number
   /** What is over, by kind, in the order it was first done. `n`: files for `read` and `edit`, calls for the rest. */
   did: Array<{ do: WorkKind; n: number; added?: number; removed?: number }>
@@ -79,6 +81,7 @@ export interface WorkWords {
   did: Array<{ text: string; added?: number; removed?: number }>
   asked: string | null
   failed: string | null
+  erred: string | null
   time: string | null
 }
 
@@ -97,14 +100,15 @@ export function workWords(work: TurnWork, t: Translate, isRunning = false): Work
     did,
     asked: work.asked ? t('toolRow.summary.asked', { count: work.asked }) : null,
     failed: work.failed ? t('toolRow.summary.failed', { count: work.failed }) : null,
+    erred: work.erred ? t('toolRow.summary.erred', { count: work.erred }) : null,
     time: elapsedWords(work.startedAt, work.endedAt),
   }
 }
 
 /** The whole line as text: `Read 4 files · edited 2 files +12 −3 · 1 failed · 34s`. */
 export function workText(work: TurnWork, t: Translate): string {
-  const { did, asked, failed, time } = workWords(work, t)
-  return [...did.map(({ text, added, removed }) => [text, added && `+${added}`, removed && `−${removed}`].filter(Boolean).join(' ')), asked, failed, time].filter(Boolean).join(' · ')
+  const { did, asked, failed, erred, time } = workWords(work, t)
+  return [...did.map(({ text, added, removed }) => [text, added && `+${added}`, removed && `−${removed}`].filter(Boolean).join(' ')), erred, asked, failed, time].filter(Boolean).join(' · ')
 }
 
 /** Why it ended, in the person's language. */

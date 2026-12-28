@@ -11,11 +11,12 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { longPaths } from '../../../util/git-invocation'
 
 const CHANGED_FILES_LIMIT = 400
 
 function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}): string {
-  return execFileSync('git', ['-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  return execFileSync('git', [...longPaths(), '-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
 }
 const lines = (text: string): string[] => text.split('\n').map(line => line.trim()).filter(Boolean)
 

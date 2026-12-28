@@ -568,16 +568,25 @@ describe('specrails_missions: send and wait', () => {
     expect((await missions({ action: 'message', ref: `mission:${id}`, options: { message: work } })).envelope.error).toBeTruthy()
     workCalls.set(work!, [
       { id: 'a', tool: 'Read', input: '{"file_path":"cart.js"}', output: 'export const total', at: '2026-12-25T10:00:00.000Z', doneAt: '2026-12-25T10:00:01.000Z' },
-      { id: 'b', tool: 'Bash', input: '{"command":"npm te', detail: '{"command":"npm test"}', output: 'x'.repeat(9_000), isError: true, at: '2026-12-25T10:00:02.000Z' },
+      { id: 'b', tool: 'Bash', input: '{"command":"npm te', detail: '{"command":"npm test"}', output: `begin${'x'.repeat(9_000)}the end`, isError: true, at: '2026-12-25T10:00:02.000Z' },
       ...Array.from({ length: 30 }, (_, at) => ({ id: `c${at}`, tool: 'Read', input: '{}', output: 'y'.repeat(4_000), at: '2026-12-25T10:00:03.000Z' })),
     ])
     const { envelope } = await missions({ action: 'message', ref: `mission:${id}`, options: { message: work } })
     expect(envelope.data).toMatchObject({ id: work, card: 'turn-work', did: 'read 4, edit 2 (+12 -3), 1 failed', truncated: true, total: 32 })
     expect(envelope.data.calls.slice(0, 2)).toEqual([
       { tool: 'Read', at: '2026-12-25T10:00Z', input: '{"file_path":"cart.js"}', output: 'export const total' },
-      { tool: 'Bash', at: '2026-12-25T10:00Z', failed: true, input: '{"command":"npm test"}', output: expect.stringMatching(/^x{1000}/) },
+      { tool: 'Bash', at: '2026-12-25T10:00Z', failed: true, input: '{"command":"npm test"}', output: expect.stringMatching(/^begin[^]*characters left out[^]*x{1000}the end$/) },
     ])
     expect(JSON.stringify(envelope.data).length).toBeLessThan(45_000)
+    // The ones that did not fit follow.
+    let seen = envelope.data.calls.length
+    for (let next = envelope.data.next; next !== undefined;) {
+      expect(next).toBe(seen)
+      const page = (await missions({ action: 'message', ref: `mission:${id}`, options: { message: work, from: next } })).envelope.data
+      seen += page.calls.length
+      next = page.next
+    }
+    expect(seen).toBe(32)
     expectUntrusted(envelope, '/data/calls/0/output')
   })
 

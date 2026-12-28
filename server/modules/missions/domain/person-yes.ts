@@ -327,6 +327,11 @@ export function onlyAsks(message: string): boolean {
   return clauses.some(wantsToKnow) && clauses.every(clause => wantsToKnow(clause) || (clause.asked ? !has(clause, 'could', 'no', 'stop', 'yet', 'change') : isWhole(clause) && !has(clause, 'stop', 'yet', 'change', ...ANY_ORDER)))
 }
 
+/** They have the work stopped: "stop", "páralo", "can you stop?". Not "don't stop", nor a question about it. */
+export function asksToStop(message: string): boolean {
+  return !onlyAsks(message) && clausesOf(message).some(clause => isPlain(clause, 'stop') && !has(clause, 'no') && (!clause.asked || has(clause, 'could')))
+}
+
 /**
  * What a message says when it is to ask for something these words have no name for: to throw a Spec away, to close it, or
  * what they were asked in the conversation. A question does not ask for it, nor does one with a "no" or a "not yet" in it.

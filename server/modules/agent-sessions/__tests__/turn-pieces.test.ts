@@ -14,7 +14,7 @@ type Move =
   | ['read']
   | ['end', string, boolean?]
 
-const lineOf = ({ did, failed, asked, running }: TurnWork): string => `[${did.map(({ do: kind, n, added, removed }) => `${kind} ${n}${added ? ` +${added}` : ''}${removed ? ` -${removed}` : ''}`).join(', ')}${failed ? ` failed ${failed}` : ''}${asked ? ` asked ${asked}` : ''}${running ? ` running ${running}` : ''}]`
+const lineOf = ({ did, failed, erred, asked, running }: TurnWork): string => `[${did.map(({ do: kind, n, added, removed }) => `${kind} ${n}${added ? ` +${added}` : ''}${removed ? ` -${removed}` : ''}`).join(', ')}${failed ? ` failed ${failed}` : ''}${erred ? ` erred ${erred}` : ''}${asked ? ` asked ${asked}` : ''}${running ? ` running ${running}` : ''}]`
 
 /** The rows of the conversation as they end up: a call that ends late writes its own again. */
 function rowsOf(changes: readonly PieceChange[]): string[] {
@@ -54,7 +54,7 @@ describe('a turn as the pieces it is made of', () => {
   const cases: Array<[string, Move[], string[]]> = [
     ['one answer', [['say', 'Hello'], ['say', ' there.'], ['end', 'Hello there.']], ['Hello there.']],
     ['text, work, text: three pieces', [['say', 'I will look.'], ['call', '1', 'Read', { file_path: '/a' }], ['back', '1'], ['say', '\n\nIt is there.'], ['end', 'It is there.']], ['I will look.', '[read 1]', 'It is there.']],
-    ['calls that follow one another are one line, files counted once', [['call', '1', 'Read', { file_path: '/a' }], ['call', '2', 'Read', { file_path: '/a' }], ['back', '1'], ['back', '2'], ['call', '3', 'Bash', { command: 'ls' }], ['back', '3', 'failed'], ['say', 'Done.'], ['end', 'Done.']], ['[read 1, run 1 failed 1]', 'Done.']],
+    ['calls that follow one another are one line, files counted once', [['call', '1', 'Read', { file_path: '/a' }], ['call', '2', 'Read', { file_path: '/a' }], ['back', '1'], ['back', '2'], ['call', '3', 'Bash', { command: 'ls' }], ['back', '3', 'failed'], ['say', 'Done.'], ['end', 'Done.']], ['[read 1, run 1 erred 1]', 'Done.']],
     ['a note that introduces a call was said; a thought was not', [['think', 'Hm, prices or notes?'], ['say', 'Prices first.'], ['think', 'Reading the prices.'], ['call', '1', 'Read', { file_path: '/p' }], ['back', '1'], ['think', 'All good.'], ['say', 'All fine.'], ['end', 'All fine.']], ['Prices first.', 'Reading the prices.', '[read 1]', 'All fine.']],
     ['of two thoughts, only the one right before the call', [['think', 'Hm.'], ['think', 'Reading.'], ['call', '1', 'Read'], ['back', '1'], ['end', '']], ['Reading.', '[read 1]']],
     ['a note cut before it was finished is not shown', [['think', 'This part of the response was interrupted before it finished.'], ['call', '1', 'Read'], ['back', '1'], ['end', '']], ['[read 1]']],

@@ -1191,6 +1191,8 @@
       "tools_other": "usati {{count}} strumenti",
       "asked_one": "{{count}} ha chiesto il tuo consenso",
       "asked_other": "{{count}} hanno chiesto il tuo consenso",
+      "erred_one": "{{count}} comando terminato con errore",
+      "erred_other": "{{count}} comandi terminati con errore",
       "failed_one": "{{count}} non riuscito",
       "failed_other": "{{count}} non riusciti"
     },

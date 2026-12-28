@@ -56,6 +56,26 @@ export function commandWords(line: string, platform: NodeJS.Platform = process.p
 const NEEDS_SHELL = /[|&;<>`]|\$[({A-Za-z_]/
 const inShell = (line: string): string[] => NEEDS_SHELL.test(line) ? (process.platform === 'win32' ? ['cmd', '/d', '/s', '/c', line] : ['sh', '-c', line]) : commandWords(line)
 
+type ProofLine = NonNullable<ProofInput['command']>
+/** One word as a shell reads it back. */
+const quoted = (word: string, platform: NodeJS.Platform): string => platform === 'win32' ? (/[\s&|<>^"()]/.test(word) || !word ? `"${word.replace(/"/g, '\\"')}"` : word) : /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, `'\\''`)}'`
+const lineOf = ({ command, args = [] }: ProofLine, platform: NodeJS.Platform): string => {
+  const isShell = platform === 'win32' ? command === 'cmd' && args.length === 4 && args[2] === '/c' : command === 'sh' && args.length === 2 && args[0] === '-c'
+  return isShell ? args.at(-1)! : [command, ...args].map(word => quoted(word, platform)).join(' ')
+}
+/** Several commands as one, which passes when all of them do, each from its own folder. */
+export function together(commands: readonly ProofLine[], platform: NodeJS.Platform = process.platform): ProofLine {
+  const [head] = commands, isOneFolder = commands.every(({ cwd }) => cwd === head!.cwd)
+  const parts = commands.map(one => {
+    // A remark at the end of a line would take the bracket with it.
+    const line = lineOf(one, platform), end = platform !== 'win32' && line.includes('#') ? '\n' : ''
+    if (isOneFolder || !one.cwd) return `(${line}${end})`
+    return platform === 'win32' ? `(pushd ${quoted(one.cwd, platform)} && ${line} && popd)` : `(cd ${quoted(one.cwd, platform)} && ${line}${end})`
+  }).join(' && ')
+  const [command, ...args] = platform === 'win32' ? ['cmd', '/d', '/s', '/c', parts] : ['sh', '-c', parts]
+  return { repositoryId: head!.repositoryId, command: command!, args, ...(isOneFolder && head!.cwd ? { cwd: head!.cwd } : {}) }
+}
+
 /** The command of a proof, however the agent wrote it, as the executable and its arguments in one repository of the Spec. `input`: what it came in, which may name the repository. */
 export function proofCommand(given: unknown, input: Row, repositories: readonly Checkout[], refuse: Refuse): NonNullable<ProofInput['command']> | undefined {
   if (given === undefined || given === null || given === '') return undefined
@@ -111,19 +131,21 @@ function proofOf(entry: Row, around: Row, repositories: readonly Checkout[], ref
 
 /**
  * A criterion has one proof, and several entries may each bring a part of it (another test of the same command, a file
- * beside the test): they are put together. Two commands, or two files, are not one: the second would take the place of the first.
+ * beside the test): they are put together. Several commands are run one after another, and all have to pass; of several
+ * files the first is the proof and its note names the others.
  */
 function onePerCriterion(proofs: readonly ProofInput[], refuse: Refuse): ProofInput[] {
-  const joined = new Map<string, ProofInput>()
-  for (const proof of proofs) {
-    const { criterionId } = proof, before = joined.get(criterionId)
-    if (!before) { joined.set(criterionId, proof); continue }
-    if (before.command && proof.command && JSON.stringify(before.command) !== JSON.stringify(proof.command)) refuse(`${criterionId} comes with two commands, and a criterion has one proof: put them in one line, one && the other.`)
-    if (before.artifact && proof.artifact && before.artifact !== proof.artifact) refuse(`${criterionId} comes with two files, and a criterion has one proof: name the other in its note.`)
-    const kind = (['test', 'evidence', 'note'] as const).find(item => item === before.kind || item === proof.kind)!, note = [...new Set([before.note, proof.note].filter(Boolean))].join('; ')
-    joined.set(criterionId, { ...before, ...proof, kind, ...(note ? { note } : {}) })
-  }
-  return [...joined.values()]
+  const parts = new Map<string, ProofInput[]>()
+  for (const proof of proofs) parts.set(proof.criterionId, [...parts.get(proof.criterionId) ?? [], proof])
+  return [...parts].map(([criterionId, given]) => {
+    if (given.length === 1) return given[0]!
+    const commands = [...new Map(given.flatMap(({ command }) => command ? [[JSON.stringify(command), command] as const] : [])).values()]
+    if (new Set(commands.map(({ repositoryId }) => repositoryId)).size > 1) refuse(`${criterionId} comes with commands of several repositories, and a proof runs in one: leave the one that shows it best, and name the other in its note.`)
+    const [artifact, ...others] = [...new Set(given.flatMap(({ artifact }) => artifact ? [artifact] : []))]
+    const kind = (['test', 'evidence', 'note'] as const).find(item => given.some(proof => proof.kind === item))!
+    const note = [...new Set([...given.map(proof => proof.note).filter(Boolean), ...(others.length ? [`Also: ${others.join(', ')}`] : [])])].join('; ')
+    return { criterionId, kind, ...(commands.length ? { command: commands.length > 1 ? together(commands) : commands[0]! } : {}), ...(artifact ? { artifact } : {}), ...(note ? { note } : {}) }
+  })
 }
 
 /** The proofs of a call: `proofs`, an entry for each command or file, or one alone in the input itself. */

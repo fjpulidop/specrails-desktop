@@ -45,6 +45,34 @@ it('terminates a wedged command at the configured bound', async () => {
   expect(Date.now() - startedAt).toBeLessThan(2_000)
 })
 
+it('lets a push take what it needs while it advances, and ends one that stopped', async () => {
+  const says = (times: number): string[] => ['-e', `let n = 0; const t = setInterval(() => { if (n++ < ${times}) process.stderr.write('Writing objects: ' + n + '%\\r'); else if (${times} > 10) { clearInterval(t) } }, 150)`]
+  // Long enough for a computer that is busy to start the program within it.
+  const exec = createBoundedExec(2_000)
+  const advancing = await exec.run(process.execPath, says(20), process.cwd(), { whileMoving: true })
+  expect([advancing.code, advancing.timedOut]).toEqual([0, undefined])
+  const stopped = await exec.run(process.execPath, says(3), process.cwd(), { whileMoving: true })
+  expect([stopped.code === 0, stopped.timedOut]).toEqual([false, true])
+  const anyOther = await exec.run(process.execPath, says(20), process.cwd())
+  expect(anyOther.timedOut).toBe(true)
+})
+
+it.each([
+  ['the error, not a warning before it', 'WARNING: gh: this git version cannot mark the expiring token as non-cacheable\nfatal: unable to access the remote\n', 'fatal: unable to access the remote'],
+  ['what the remote refused', 'Writing objects:  50% (1/2)\rWriting objects: 100% (2/2), done.\nremote: error: File big.bin is 120.00 MB; this exceeds the limit\nTo https://example.test/a.git\n ! [remote rejected] a -> a (pre-receive hook declined)\nerror: failed to push some refs\n', 'remote: error: File big.bin is 120.00 MB; this exceeds the limit'],
+  ['which branch', 'To https://example.test/a.git\n ! [rejected] a -> a (fetch first)\nerror: failed to push some refs\nhint: Updates were rejected\n', '! [rejected] a -> a (fetch first)'],
+  ['a warning when there is nothing else', 'WARNING: only this\n', 'WARNING: only this'],
+])('says of a push that failed %s', async (_what, stderr, reason) => {
+  const { exec } = fakeExec({ push: { code: 1, stdout: '', stderr } })
+  expect(await pushBranch(exec, input)).toMatchObject({ state: 'local-only', reason })
+})
+
+it('says that a push stopped, and does not take it for a missing sign-in', async () => {
+  const { exec, calls } = fakeExec({ push: { code: 1, stdout: '', stderr: "git: 'credential-x' is not a git command\nWriting objects:  40% (2/5)\r", timedOut: true } })
+  expect((await pushBranch(exec, input) as { reason: string }).reason).toContain('it stopped advancing')
+  expect(calls).toHaveLength(1)
+})
+
 describe('parsePrUrl', () => {
   it('extracts a github pull URL', () => {
     expect(parsePrUrl('Creating pull request...\nhttps://github.com/o/r/pull/42\n')).toBe('https://github.com/o/r/pull/42')

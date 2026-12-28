@@ -1191,6 +1191,8 @@
       "tools_other": "使用了 {{count}} 次工具",
       "asked_one": "{{count}} 次请求你的许可",
       "asked_other": "{{count}} 次请求你的许可",
+      "erred_one": "{{count}} 个命令出错",
+      "erred_other": "{{count}} 个命令出错",
       "failed_one": "{{count}} 次失败",
       "failed_other": "{{count}} 次失败"
     },
