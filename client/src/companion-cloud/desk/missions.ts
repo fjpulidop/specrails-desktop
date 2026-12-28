@@ -67,6 +67,8 @@ export function createMissions(projects: Projects, computers: Computers, now: ()
     ofProject: (projectId: string): AgentConversation[] => { const project = projects.get(projectId); return project ? [...project.missions].map(([id, paper]) => conversationOf(project, id, paper)).filter(({ archivedAt }) => !archivedAt).sort(newestFirst) : [] },
     /** An agent works in them now, on a computer that has been seen a moment ago. */
     working: (): string[] => everyOne().flatMap(({ conversation: { id, elsewhere } }) => elsewhere?.workingSince && !elsewhere.gone ? [id] : []),
+    /** What each computer that worked in it says that it used. */
+    usageOf(id: string): { home: string; usage: NonNullable<MissionDocument['usage']> } | undefined { const found = projects.ofMission(id); return found && { home: found.paper.content.home, usage: found.paper.content.usage ?? {} } },
     /** With its messages, which are opened now. */
     async messages(id: string): Promise<AgentMessage[] | undefined> {
       const found = projects.ofMission(id)

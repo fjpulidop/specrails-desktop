@@ -4,7 +4,8 @@ import { READS } from '../answers'
 import { ORDER_KINDS } from '../../../../server/modules/cloud-profiles/domain/orders'
 import { createAccount, PROFILE_ID } from './account'
 import { createBrowser } from './browser'
-import { ATLAS, atlas, brisa, LOGIN_MISSION, NOW, STUDIO } from './documents'
+import { documentName } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { agentsOf, ATLAS, atlas, brisa, LAPTOP, LOGIN_MISSION, NOW, plansOf, STUDIO } from './documents'
 import { letIn, openPhone, readingPhone, type Phone } from './phone'
 
 // The tools that are not in this page need it to be listed.
@@ -29,7 +30,9 @@ describe('a door whose tools only read', () => {
     vi.useFakeTimers({ now: NOW, toFake: ['Date'] })
     // Nothing that was opened is left where any script of the page can read it later.
     for (const name of ['localStorage', 'sessionStorage']) vi.stubGlobal(name, new Proxy({}, { get: storage, set: storage, has: storage, ownKeys: storage }))
-    const read = await readingPhone({ ...atlas(), ...brisa() })
+    const documents = atlas(), login = documentName(ATLAS, `mission/${LOGIN_MISSION}` as never)
+    documents[login] = { ...documents[login] as object, usage: { [LAPTOP]: { workedMs: 1, spentUsd: 0.5, turns: 1, agents: agentsOf(30) } } }
+    const read = await readingPhone({ ...documents, ...brisa(), [`computer/${LAPTOP}`]: { app: '5.0.0', accepts: [], projects: [ATLAS], plans: plansOf(41) } })
     phone = read.phone as typeof phone; requests = read.account.requests
   })
   afterAll(() => { expect(storage).not.toHaveBeenCalled(); vi.unstubAllGlobals(); vi.useRealTimers() })
@@ -57,7 +60,7 @@ describe('a door whose tools only read', () => {
     const { status, json } = await phone.ask('GET', '/v1/capabilities')
     expect({ status, json }).toEqual({ status: 200, json: { protocolVersion: 5, features: {
       source: 'cloud', missions: true, missionControl: false, missionQueue: false, missionProcesses: false, repositories: true, codeExplorer: false, missionImages: true, mcp: {
-        specrails_overview: ['app', 'project'], specrails_inbox: ['list', 'open'], specrails_projects: ['list', 'get', 'repositories'], specrails_specs: ['list', 'get', 'search', 'trash', 'record'], specrails_missions: ['list', 'get', 'search'], specrails_insights: ['spend'],
+        specrails_overview: ['app', 'project'], specrails_inbox: ['list', 'open'], specrails_projects: ['list', 'get', 'repositories'], specrails_specs: ['list', 'get', 'search', 'trash', 'record'], specrails_missions: ['list', 'get', 'search', 'usage'], specrails_insights: ['spend', 'usage', 'quota'],
       },
       // Everything that controls a paired Desktop stays out: what can be asked has its own calls.
       orders: [...ORDER_KINDS],

@@ -4,6 +4,7 @@
  * `files.ts`. Anything else is unknown, and says so with an error: whoever asked must not take it for something empty.
  */
 import { isUntouched } from '../../../../server/modules/specs/domain/intent-card'
+import { agentsFromAfar, metersFromAfar, type PlansSaid } from '../../../../server/modules/cloud-profiles/domain/plans'
 import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { DEFAULT_SPEC_RULES, NOT_KNOWN_FROM_AFAR, SpecRecordError, gapsFromAfar } from '../../../../server/modules/specs/domain/spec-record'
 import { readProjectSpecRuleOverrides, readProjectSpecRules, listSpecRecords } from '../../../../server/modules/specs/runtime/spec-record-store'
@@ -30,7 +31,8 @@ export interface Answer { status: number; body: unknown }
 /** Nobody here knows it: the route is not one of these, or of this only a computer has the answer. */
 export class NotKnownHere extends Error { constructor(readonly what: string) { super(`${what} is only known on a computer`); this.name = 'NotKnownHere' } }
 type Query = Record<string, string | undefined>
-type Handler = (params: string[], query: Query) => unknown
+/** `on`: the computer whose plans are asked for. */
+type Handler = (params: string[], query: Query, on?: string) => unknown
 
 const refused = (status: number, error: string, more: object = {}): Answer => ({ status, body: { error, ...more } })
 class Refused extends Error { constructor(readonly answer: Answer) { super(String(answer.status)) } }
@@ -73,6 +75,16 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     // Its session is on the computer that has it: what that one says of it is in `conversation.elsewhere`.
     return { conversation, messages, pendingMessages: [], live: { isStreaming: false }, session: null, supervisor: null, limitContinueAt: null, planReminder: null }
   }
+  /** What its agents used, as the computer that has it says it, or else the one that did most of it. */
+  function usageOf(id: string): unknown {
+    const said = missions.usageOf(id)
+    if (!said) throw new Refused(refused(404, 'Unknown conversation'))
+    const [by, { agents = null } = {}] = Object.entries(said.usage).filter(([, { agents }]) => agents).sort(([one, a], [other, b]) => Number(other === said.home) - Number(one === said.home) || b.turns - a.turns)[0] ?? []
+    const usage = by ? agentsFromAfar(id, agents, computers.saysOf(by)?.plans ?? null) : null
+    if (!usage) throw new NotKnownHere('what the mission used')
+    return usage
+  }
+  function plansOf(on: string | undefined): PlansSaid { const plans = on ? computers.saysOf(on)?.plans : undefined; if (!plans) throw new NotKnownHere('the plans'); return plans }
   const planOf = (project: DeskProject, mission: string): unknown => { const env = envOf(project), chain = chainOfConversation(env, mission); return { chain: chain ? chainView(env, chain) : null } }
   function recordOf(project: DeskProject, id: number): unknown {
     const env = envOf(project), read = loadSpec(env, id), record: SpecRecord = shownIntent(env, read.record)
@@ -102,6 +114,9 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     ['/agent/active-turns', () => ({ turns: missions.working().map(conversationId => ({ conversationId })), sessions: [] })],
     ['/agent/conversations', (_none, { archiveScope }) => ({ conversations: missions.list(archiveScope === 'archived' || archiveScope === 'all' ? archiveScope : 'active') })],
     ['/agent/conversations/([^/]+)', ([id]) => missionOf(id!)],
+    ['/agent/conversations/([^/]+)/usage', ([id]) => usageOf(id!)],
+    ['/subscription-usage', (_none, _query, on) => metersFromAfar(plansOf(on), { seenAt: computers.seenAt(on!), isThere: !computers.isGone(on!) }, now())],
+    ['/provider-quota', (_none, _query, on) => ({ providers: plansOf(on).limits })],
     ['/agent/search', (_none, { q, limit }) => missions.search(q ?? '', Math.max(1, Math.min(50, Math.floor(Number(limit)) || 20)))],
     [`${P}/tickets`, ([id], query) => ticketList(readStore(projectOf(id!).store), query)],
     [`${P}/tickets/trash`, ([id]) => trashOf(projectOf(id!))],
@@ -121,12 +136,12 @@ export function createRoutes({ projects, computers, missions, spend, account, no
   ] as Array<[string, Handler]>).map(([path, handler]) => [new RegExp(`^${path}$`), handler])
 
   /** Throws `NotKnownHere` for what is not known, also when it is asked to change something. */
-  async function answer(method: string, address: string): Promise<Answer> {
+  async function answer(method: string, address: string, on?: string): Promise<Answer> {
     const [path = '', search = ''] = address.split('?')
     for (const [pattern, handler] of method === 'GET' ? routes : []) {
       const match = pattern.exec(path)
       if (!match) continue
-      try { return { status: 200, body: await handler(match.slice(1).map(decodeURIComponent), Object.fromEntries(new URLSearchParams(search))) } } catch (error) {
+      try { return { status: 200, body: await handler(match.slice(1).map(decodeURIComponent), Object.fromEntries(new URLSearchParams(search)), on) } } catch (error) {
         if (error instanceof Refused) return error.answer
         // As the routes of Desktop say it.
         if (error instanceof SpecRecordError) return refused(error.code.startsWith('unknown') ? 404 : 409, error.code, { detail: error.message, ...(error.details ? { details: error.details } : {}) })

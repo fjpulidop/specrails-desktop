@@ -115,7 +115,7 @@ describe('a mission whose computer is not seen any more', () => {
     const { data, state } = await missions({ action: 'get', ref })
     expect([data.elsewhere, state.status, state.hold.reason]).toEqual([{ computer: 'Tower' }, 'succeeded', expect.stringMatching(/^This mission is on Tower/)])
     const phone = await missions({ action: 'get', ref, options: { view: 'mobile', cards: 'all' } })
-    expect(phone.data.conversation.elsewhere).toEqual({ name: 'Tower' })
+    expect(phone.data.conversation.elsewhere).toEqual({ name: 'Tower', computerId: BEA })
   })
   it('is asked about all the same before going on with it, with when that computer was last seen', async () => {
     seen('2026-12-20T08:00:00.000Z')

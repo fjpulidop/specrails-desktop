@@ -24,6 +24,7 @@ import { localOf, messageOf } from './documents'
 import { createNotices } from './notices'
 import { createOrderLedger } from './order-ledger'
 import { sentThere } from './phone-calls'
+import { createPlans, type PlanPorts } from './plans'
 import { createPictures } from './pictures'
 import type { PictureCache, PictureFiles } from './pictures-ports'
 import { createPictureAsker, NotSeen, whyNotSeen, type Seen, type WhyNotSeen } from './picture-asker'
@@ -86,6 +87,8 @@ export interface CloudProfilesDeps {
   seenPictures: PictureCache
   /** What leaves for the phones of the person while their app is closed. `server`: the cloud of this computer. `isMuted`: a project they want to hear nothing of. */
   notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean }
+  /** What is left of the plans that the agents run on here. */
+  plans?: PlanPorts
   /** Somebody is looking: changes are looked for more often. */
   watched(): boolean
   changed(view: CloudView): void
@@ -100,6 +103,8 @@ const IDLE_INTERVAL_MS = 60_000
 /** Two people-facing screens are waiting for each other: the letters, the approval. Not for ever: a computer may be forgotten there. */
 const PAIRING_INTERVAL_MS = 3_000, PAIRING_MS = 10 * 60_000
 const SOON_MS = 300
+/** The app of a phone asks the cloud every few seconds while it is open. */
+const LOOKED_MS = 5 * 60_000
 /** How often who is in the account is asked again. What is in the profiles is asked at every round. */
 const REFRESH_MS = 60_000
 /** A computer that another one has just let in is not known here until it says so. Only when it lasts there is something to tell. */
@@ -183,7 +188,10 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     computer: profileId => said.own(profileId),
   })
   const ledger = createOrderLedger(deps.db)
-  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving, notices: () => notices.said() })
+  const plans = deps.plans && createPlans(deps.plans, at)
+  /** A phone of the person has the app open. */
+  const isLooked = (): boolean => session.view().computers.some(({ phone, lastSeenAt }) => phone === true && at() - Date.parse(lastSeenAt) < LOOKED_MS)
+  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving, notices: () => notices.said(), ...(plans && { plans: before => plans.say(before, isLooked()) }) })
   const orders = createOrders({
     api: deps.api, session, store, ledger, rests, computers: said, settings, host: deps.orders, now: at, isOurs, isAway: () => away,
     read: asItIs,

@@ -48,7 +48,7 @@ function conversationView(value: unknown) {
   const usage = record(record(value).contextUsage)
   const contextUsage = Object.keys(usage).length ? pick(usage, ['usedTokens', 'windowTokens', 'percent', 'compacted', 'measuredAt']) : null
   const { elsewhere } = record(value), isGone = record(elsewhere).gone === true
-  return { ...pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'reasoning_effort', 'created_at', 'updated_at']), ...(contextUsage ? { contextUsage } : {}), ...(elsewhere ? { elsewhere: pick(elsewhere, ['name', ...(isGone ? [] : ['workingSince']), 'coming']) } : {}) }
+  return { ...pick(value, ['id', 'title', 'provider', 'model', 'pinned_project_id', 'reasoning_effort', 'created_at', 'updated_at']), ...(contextUsage ? { contextUsage } : {}), ...(elsewhere ? { elsewhere: pick(elsewhere, ['name', 'computerId', ...(isGone ? [] : ['workingSince']), 'coming']) } : {}) }
 }
 
 /** A user turn the SERVER wrote (Desktop shows it as a muted chip, never a

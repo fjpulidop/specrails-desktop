@@ -33,6 +33,20 @@ const chain = launchChain(newChain('K1', { name: 'Accounts', specs: [6, 7], conv
 
 export const spendOf = (computer: string, usd: number, day = '2026-03-02', provider = 'claude'): JsonObject => ({ computer, ledgers: { [`${computer}-ledger`]: { last: 'x', rows: [{ day, category: 'implementation', provider, model: 'opus', usd, runs: 3, workedMs: 60_000, tokensIn: 10, tokensOut: 20 }] } } })
 
+/** What is left of the plans of a computer, as it says it. */
+export const plansOf = (usedPercent: number): JsonObject => ({
+  providers: [{ providerId: 'claude', availability: 'available', plan: 'max', spend: null, issue: null, observedAt: at(-200), fresh: true, billing: { billing: 'plan', plan: 'max' }, windows: [{ id: 'five_hour', label: 'session', scope: 'account', model: null, usedPercent, durationMinutes: 300, resetsAt: at(120) }] }],
+  limits: [{ providerId: 'claude', level: 'ok', usedPercent, windowId: 'five_hour', rejectedUntil: null, rejectedIndefinitely: false, windows: [], observedAt: at(-200) }],
+})
+/** What the agents of a mission used, as the computer that has it says it. */
+export function agentsOf(processedTokens: number): JsonObject {
+  const tokens = { inputTokens: 10, cacheReadTokens: 5, cacheWriteTokens: 0, outputTokens: 20 }
+  return {
+    totals: { tokens, processedTokens, allTokens: 35, costUsd: 0.5, costEstimated: false, unpricedTurns: 0 }, mainContext: { usedTokens: 10, windowTokens: 100, percent: 10, level: 'normal', model: 'opus' }, mainContextAgent: 'main', counts: { subagents: 0, running: 0, listed: 0 }, coverage: { tokens: 'complete', notes: [] }, billing: ['claude'],
+    agents: [{ id: 'main', role: 'main', parentId: null, description: null, agentType: null, planStep: null, provider: 'claude', model: 'opus', state: 'idle', tokens, processedTokens, itemized: 'full', costUsd: 0.5, costEstimated: false, context: null, toolUses: null, durationMs: null, startedAt: null }],
+  }
+}
+
 /** By its name, what each document says. */
 export function atlas(id = ATLAS): Record<string, Json> {
   const name = (local: string): string => documentName(id, local as never)

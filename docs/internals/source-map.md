@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1812 source/build files. Nearby tests are linked where names
+Includes 1814 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1790,6 +1790,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [orders.ts](../../server/modules/cloud-profiles/domain/orders.ts) · [test](../../server/modules/cloud-profiles/domain/orders.test.ts)
 - [phone-calls.ts](../../server/modules/cloud-profiles/domain/phone-calls.ts) · [test](../../server/modules/cloud-profiles/domain/phone-calls.test.ts)
 - [pictures.ts](../../server/modules/cloud-profiles/domain/pictures.ts) · [test](../../server/modules/cloud-profiles/domain/pictures.test.ts)
+- [plans.ts](../../server/modules/cloud-profiles/domain/plans.ts) · [test](../../server/modules/cloud-profiles/domain/plans.test.ts)
 - [shapes.ts](../../server/modules/cloud-profiles/domain/shapes.ts) · [test](../../server/modules/cloud-profiles/domain/shapes.test.ts)
 
 ## server/modules/cloud-profiles/runtime
@@ -1821,6 +1822,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [picture-asker.ts](../../server/modules/cloud-profiles/runtime/picture-asker.ts) · [test](../../server/modules/cloud-profiles/runtime/picture-asker.test.ts)
 - [pictures-ports.ts](../../server/modules/cloud-profiles/runtime/pictures-ports.ts)
 - [pictures.ts](../../server/modules/cloud-profiles/runtime/pictures.ts) · [test](../../server/modules/cloud-profiles/runtime/pictures.test.ts)
+- [plans.ts](../../server/modules/cloud-profiles/runtime/plans.ts)
 - [portable.ts](../../server/modules/cloud-profiles/runtime/portable.ts) · [test](../../server/modules/cloud-profiles/runtime/portable.test.ts)
 - [profile-keys.ts](../../server/modules/cloud-profiles/runtime/profile-keys.ts)
 - [project-configuration.ts](../../server/modules/cloud-profiles/runtime/project-configuration.ts)

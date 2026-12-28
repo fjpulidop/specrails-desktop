@@ -59,6 +59,7 @@ On by default, and it asks nothing of the network until the person signs in: see
 | When it is told and to whom, and what is done with each answer | [runtime/notices.ts](runtime/notices.ts); one notice on its way, sealed, [adapters/push.ts](adapters/push.ts) |
 | What a notice says, in its 8 languages | [domain/notice-texts.ts](domain/notice-texts.ts) (pure, it runs in a browser too) |
 | What each computer says of itself: its version, whom it accepts, what it has open, how its notices go | [runtime/computer-documents.ts](runtime/computer-documents.ts) |
+| What is left of its plans, and what each agent of a mission used, for the phone | [domain/plans.ts](domain/plans.ts), when they are read and said, [runtime/plans.ts](runtime/plans.ts); in the computer's document and in each mission's |
 | HTTP to the server | [runtime/cloud-api.ts](runtime/cloud-api.ts); for how long it is left alone, [runtime/rests.ts](runtime/rests.ts) |
 | Deleting the account | what is brought first and what is told, `deleteAccount` in [runtime/service.ts](runtime/service.ts); asking for it and forgetting who this computer was, in [runtime/session.ts](runtime/session.ts) |
 | `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts); what is asked of other computers, [adapters/orders-http.ts](adapters/orders-http.ts) |

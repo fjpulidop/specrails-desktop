@@ -20,7 +20,7 @@ export function createDesk({ now = Date.now }: { now?: () => number } = {}) {
   const files = createFiles(), projects = createProjects(files, now), computers = createComputers(projects, now), missions = createMissions(projects, computers, now), spend = createSpend(projects, computers, now)
   const routes = createRoutes({ projects, computers, missions, spend, account: () => account, now })
   /** By call, what it asked for and is not known here (whoever asked may have gone on without it), and what it was only told in part. */
-  const calls = new Map<number, { unknown: Set<string>; partial: Set<string> }>()
+  const calls = new Map<number, { unknown: Set<string>; partial: Set<string>; on?: string }>()
   let last = 0
   spend.bind()
 
@@ -29,10 +29,10 @@ export function createDesk({ now = Date.now }: { now?: () => number } = {}) {
     put(profiles: ReadonlyArray<{ profile: Named; copy: ProfileCopy }>, changed: ReadonlySet<string>, name: string, known: readonly KnownComputer[]): void {
       account = name; computers.put(known, profiles.flatMap(({ copy }) => copy.documents())); projects.put(profiles, changed)
     },
-    /** Runs a call of a tool with an address of its own for the app's API: several may be going on at once. */
-    async during<Value>(work: (address: number, db: DbInstance) => Promise<Value>): Promise<{ value: Value; unknown: string[]; partial: string[] }> {
+    /** `on`: the computer that is asked about, for what is of one of them. Runs a call of a tool with an address of its own for the app's API: several may be going on at once. */
+    async during<Value>(work: (address: number, db: DbInstance) => Promise<Value>, on?: string): Promise<{ value: Value; unknown: string[]; partial: string[] }> {
       const address = ++last, unknown = new Set<string>(), partial = new Set<string>()
-      calls.set(address, { unknown, partial })
+      calls.set(address, { unknown, partial, ...(on ? { on } : {}) })
       const db = {
         prepare: (sql: string) => {
           const missed = (): never => { unknown.add('the database'); throw new NotKnownHere('the database') }
@@ -44,7 +44,7 @@ export function createDesk({ now = Date.now }: { now?: () => number } = {}) {
     /** One request of the server to the app's API. */
     async api(address: number, method: string, path: string): Promise<Answer & { ok: boolean }> {
       try {
-        const { status, body } = await routes.answer(method, path), unread = (body as { unread?: unknown } | null)?.unread
+        const { status, body } = await routes.answer(method, path, calls.get(address)?.on), unread = (body as { unread?: unknown } | null)?.unread
         if (unread) calls.get(address)?.partial.add(`${unread} missions were not searched`)
         // As it would come through the network: nobody changes what the documents hold.
         return { ok: status < 400, status, body: JSON.parse(JSON.stringify(body)) as unknown }
