@@ -417,6 +417,7 @@ not there, and the same can be done later.
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds, the other Intents it is defining (`beside`) and the plan that went from it to another mission (`plan`); `null` when it has none |
 | GET | `/conversations/:conversationId/agreements` | What the person can be saying yes to in it: `{ yes: [{ spec \| chain, title }], undo? }`, `undo` being what they agreed to last |
 | GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
+| GET | `/spec-rails/archived` | What is over on the rails, the newest first: chains and Specs built alone (`kind`), `completed` or `cancelled`, with when, how many of their Specs were completed and those Specs. A cancelled chain is listed only here |
 | GET | `/spec-chains` | Chains of Specs |
 | GET/PUT/DELETE | `/spec-chains/:chainId` | Read, change, remove a chain |
 | POST | `/spec-chains` | Create a chain |

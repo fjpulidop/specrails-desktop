@@ -48,6 +48,8 @@ Uma Spec construída sozinha só para quando uma regra a para, ou quando precisa
 ## A lista de rails {#rails-list}
 
 **Rails** lista todas as Specs que o agente constrói sozinho: na metade direita do Quadro e no painel lateral de uma missão. Cada linha mostra o seu estado (**A aguardar para começar**, **A trabalhar sozinho**, **A entregar**, **A vigiar os checks**, em pausa por um limite de utilização, pela ligação ou por um limite de gasto, **Entregue** ou **Parada**), o tempo e o gasto face ao seu limite, e a última linha do supervisor. Clique numa linha para abrir a sua conversa. Uma Spec de uma cadeia aparece, em vez disso, no cartão da sua cadeia, com os mesmos dados.
+A lista tem dois separadores. **Ativos** mostra o que está em curso, espera por si ou falta integrar, e os planos ainda não lançados. **Arquivados** mostra o que foi concluído ou cancelado, do mais recente para o mais antigo: clique numa cadeia para ver as suas Specs. Tudo passa de um para o outro por si só.
+
 
 Quando um rail entrega, se detém ou pede para emendar um critério, você recebe uma notificação no computador e, enquanto o Companion estiver aberto, no telemóvel.
 

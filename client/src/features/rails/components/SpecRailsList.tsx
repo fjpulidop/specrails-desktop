@@ -2,12 +2,15 @@
 // how long it has worked, what it has spent, and the last thing the supervisor did for
 // it. A row opens the Spec's conversation: writing there is how the person steps in.
 // A Spec of a chain shown above is said in its chain's row, once, and not again here.
+// What is over, completed or cancelled, is behind its own tab (`ArchivedRails`).
 
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TrainTrack } from 'lucide-react'
 import { RailTrack } from '../../../components/brand/RailTrack'
 import { EmptyState } from '../../../components/ui/empty-state'
 import { LoadError } from '../../../components/ui/load-error'
+import { SegmentedControl } from '../../../components/ui/segmented-control'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { cn } from '../../../lib/utils'
 import { BuiltElsewhereMark } from '../../cloud-profiles/components/BuiltElsewhere'
@@ -19,8 +22,10 @@ import { ChainCard } from '../../specs/components/spec-chain/ChainCard'
 import { RailFacts } from '../../specs/components/spec-panel/RailFacts'
 import { StandingPill } from '../../specs/components/spec-panel/StandingPill'
 import { useSpecChains } from '../../specs/hooks/useSpecChains'
-import type { RailRow } from '../../specs/lib/spec-record'
+import { chainOver, type RailRow } from '../../specs/lib/spec-record'
+import { useArchivedRails } from '../hooks/useArchivedRails'
 import { useSpecRails } from '../hooks/useSpecRails'
+import { ArchivedRails } from './ArchivedRails'
 
 interface SpecRailsListProps {
   projectId: string
@@ -51,14 +56,17 @@ function Row({ rail, elsewhere, onOpen }: { rail: RailRow; elsewhere: BuildView 
   )
 }
 
+type Tab = 'active' | 'archived'
 const buildsOf = (cloud: CloudView): BuildView[] => cloud.builds
 
 export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsListProps) {
   const { t } = useTranslation('specPanel')
+  const [tab, setTab] = useState<Tab>('active')
+  const archive = useArchivedRails(projectId)
   const { rails, capacity, limitSpent, loading, error, refresh } = useSpecRails(projectId)
   // The chains of the project come first: a chain is launched here, and says which of its Specs is on a rail now.
   // One that finished stays in sight until its pull request is merged and its Specs close.
-  const chains = useSpecChains(projectId).filter((chain) => chain.state !== 'done' || chain.members.some((member) => member.state !== 'closed' && member.state !== 'discarded'))
+  const chains = useSpecChains(projectId).filter((chain) => !chainOver(chain))
   const builds = useCloud(buildsOf)
   const elsewhere = new Map(rails.map(({ id }) => [id, builtElsewhere({ builds }, projectId, { spec: id })]))
   // One that another computer builds takes no place here.
@@ -76,26 +84,38 @@ export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsLis
       </div>
     </div>
   )
-  if (chainList && !rails.length) return <div className={cn('flex min-h-0 flex-col overflow-y-auto', className)} data-testid="spec-rails-list">{chainList}</div>
-  if (loading && !rails.length) return <div className={cn('flex h-24 items-center justify-center', className)}><RailTrack running className="w-16" aria-label={t('loading')} /></div>
-  if (error && !rails.length) return <LoadError message={t('errors.unreachable')} onRetry={refresh} className={cn('m-3', className)} testId="spec-rails-error" />
-  if (!rails.length) {
-    return <EmptyState className={cn('m-3', className)} data-testid="spec-rails-empty" icon={<TrainTrack className="h-5 w-5" />} title={t('rails.empty.title')} description={t('rails.empty.description')} />
+  const list = (): ReactNode => {
+    if (chainList && !rails.length) return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{chainList}</div>
+    if (loading && !rails.length) return <div className="flex h-24 items-center justify-center"><RailTrack running className="w-16" aria-label={t('loading')} /></div>
+    if (error && !rails.length) return <LoadError message={t('errors.unreachable')} onRetry={refresh} className="m-3" testId="spec-rails-error" />
+    if (!rails.length) {
+      const words = archive.rails?.length ? 'rails.noneActive' : 'rails.empty'
+      return <EmptyState className="m-3" data-testid="spec-rails-empty" icon={<TrainTrack className="h-5 w-5" />} title={t(`${words}.title`)} description={t(`${words}.description`)} />
+    }
+    return (
+      <div className={cn('flex min-h-0 flex-1 flex-col', chainList ? 'overflow-y-auto' : '')}>
+        {limitSpent && (
+          <p role="status" className="mx-3 mb-1.5 shrink-0 rounded-control border border-accent-warning/30 bg-accent-warning/10 px-2.5 py-1.5 text-caption text-accent-warning" data-testid="spec-rails-limit-spent">
+            {t('rails.limitSpent', { detail: limitSpent })}
+          </p>
+        )}
+        {chainList}
+        <p className="num shrink-0 px-3 pb-1.5 pt-0.5 text-caption text-muted-foreground" data-testid="spec-rails-summary">{t('rails.summary', { count: here.length, working, capacity })}</p>
+        {alone.length > 0 && (
+          <ul className={cn('divide-y divide-border/50 border-y border-border/50', chainList ? 'shrink-0' : 'min-h-0 flex-1 overflow-y-auto')}>
+            {alone.map((rail) => <Row key={rail.id} rail={rail} elsewhere={elsewhere.get(rail.id) ?? null} onOpen={() => { if (rail.conversationId) requestOpenMission(rail.conversationId); else onOpenSpec?.(rail.id) }} />)}
+          </ul>
+        )}
+      </div>
+    )
   }
   return (
-    <div className={cn('flex min-h-0 flex-col', chainList ? 'overflow-y-auto' : '', className)} data-testid="spec-rails-list">
-      {limitSpent && (
-        <p role="status" className="mx-3 mb-1.5 shrink-0 rounded-control border border-accent-warning/30 bg-accent-warning/10 px-2.5 py-1.5 text-caption text-accent-warning" data-testid="spec-rails-limit-spent">
-          {t('rails.limitSpent', { detail: limitSpent })}
-        </p>
-      )}
-      {chainList}
-      <p className="num shrink-0 px-3 pb-1.5 pt-0.5 text-caption text-muted-foreground" data-testid="spec-rails-summary">{t('rails.summary', { count: here.length, working, capacity })}</p>
-      {alone.length > 0 && (
-        <ul className={cn('divide-y divide-border/50 border-y border-border/50', chainList ? 'shrink-0' : 'min-h-0 flex-1 overflow-y-auto')}>
-          {alone.map((rail) => <Row key={rail.id} rail={rail} elsewhere={elsewhere.get(rail.id) ?? null} onOpen={() => { if (rail.conversationId) requestOpenMission(rail.conversationId); else onOpenSpec?.(rail.id) }} />)}
-        </ul>
-      )}
+    <div className={cn('flex min-h-0 flex-col', className)} data-testid="spec-rails-list">
+      <SegmentedControl<Tab> stretch value={tab} onChange={setTab} label={t('rails.tabs.label')} className="mx-3 mb-2" options={[
+        { value: 'active', label: t('rails.tabs.active'), testId: 'spec-rails-tab-active', ...(loading ? {} : { count: chains.length + alone.length }) },
+        { value: 'archived', label: t('rails.tabs.archived'), testId: 'spec-rails-tab-archived', ...(archive.rails ? { count: archive.rails.length } : {}) },
+      ]} />
+      {tab === 'active' ? list() : <ArchivedRails {...archive} onOpenSpec={onOpenSpec} />}
     </div>
   )
 }

@@ -48,6 +48,8 @@ Une Spec construite seule ne s'arrête que lorsqu'une règle l'arrête, ou quand
 ## La liste des rails {#rails-list}
 
 **Rails** liste chaque Spec que l'agent construit seul : sur la moitié droite du Tableau, et dans le panneau latéral d'une mission. Chaque ligne montre son état (**En attente de démarrage**, **Travaille seul**, **Livraison en cours**, **Surveillance des checks**, en pause pour une limite d'utilisation, la connexion ou une limite de dépense, **Livrée** ou **Arrêtée**), le temps et la dépense par rapport à sa limite, et la dernière ligne du superviseur. Cliquez sur une ligne pour ouvrir sa conversation. Une Spec qui fait partie d'une chaîne apparaît plutôt sur la carte de sa chaîne, avec les mêmes informations.
+La liste a deux onglets. **Actifs** montre ce qui est en cours, vous attend ou reste à fusionner, et les plans pas encore lancés. **Archivés** montre ce qui est terminé ou annulé, le plus récent en premier : cliquez sur une chaîne pour voir ses Specs. Tout passe de l'un à l'autre tout seul.
+
 
 Quand un rail livre ou s'arrête, ou demande à amender un critère, vous recevez une notification sur le bureau, et sur votre téléphone tant que Companion est ouvert.
 

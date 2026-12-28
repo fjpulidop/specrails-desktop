@@ -224,8 +224,8 @@ export function createCloudStore(db: DbInstance) {
     owedDocuments: (profileId: string): StoredDocument[] => (db.prepare('SELECT * FROM cloud_documents WHERE profile_id = ? AND owed = 1 ORDER BY name').all(profileId) as DocumentRow[]).map(asDocument),
     /** The ones of a project that name one of its Specs by its number. */
     documentsNaming: (profileId: string, prefix: string, spec: number): StoredDocument[] => (db.prepare(`SELECT * FROM cloud_documents WHERE profile_id = ? AND substr(name, 1, ?) = ? AND applied = 1 AND content <> 'null' AND (
-      json_extract(content, '$.card.parent_epic_id') = ? OR EXISTS (SELECT 1 FROM json_each(content, '$.specs') WHERE value = ?) OR EXISTS (SELECT 1 FROM json_each(content, '$.card.prerequisites') WHERE value = ?) OR EXISTS (SELECT 1 FROM json_each(content, '$.card.orphaned_child_ids') WHERE value = ?))`)
-      .all(profileId, prefix.length, prefix, spec, spec, spec, spec) as DocumentRow[]).map(asDocument),
+      json_extract(content, '$.card.parent_epic_id') = ? OR EXISTS (SELECT 1 FROM json_each(content, '$.specs') WHERE value = ?) OR EXISTS (SELECT 1 FROM json_each(content, '$.cancelled.specs') WHERE value = ?) OR EXISTS (SELECT 1 FROM json_each(content, '$.card.prerequisites') WHERE value = ?) OR EXISTS (SELECT 1 FROM json_each(content, '$.card.orphaned_child_ids') WHERE value = ?))`)
+      .all(profileId, prefix.length, prefix, spec, spec, spec, spec, spec) as DocumentRow[]).map(asDocument),
     saveDocument(profileId: string, document: StoredDocument): void {
       db.prepare(`INSERT INTO cloud_documents (profile_id, name, record_id, rev, changed_at, content, applied, ground, owed, fresh, writes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT (profile_id, name) DO UPDATE SET record_id = excluded.record_id, rev = excluded.rev, changed_at = excluded.changed_at, content = excluded.content, applied = excluded.applied, ground = excluded.ground, owed = excluded.owed, fresh = excluded.fresh, writes = excluded.writes`)

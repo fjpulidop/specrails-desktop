@@ -676,6 +676,24 @@
     "confirmBody": "It leaves the list of what is being worked on. Its work stays where it is, and you can restore it."
   },
   "rails": {
+    "tabs": {
+      "label": "Rails to show",
+      "active": "Active",
+      "archived": "Archived"
+    },
+    "archive": {
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "byYou": "You cancelled it",
+      "merged": "Pull request merged",
+      "mergedHere": "Merged",
+      "emptyTitle": "Nothing archived yet",
+      "emptyDescription": "Chains and Specs built alone come here by themselves once they are completed or cancelled."
+    },
+    "noneActive": {
+      "title": "Nothing under way",
+      "description": "What was completed or cancelled is in Archived."
+    },
     "title": "Rails",
     "subtitle": "Specs the agent builds alone.",
     "notStarted": "Not started yet",
@@ -831,7 +849,7 @@
       "relaunch": "Launch the chain again",
       "discard": "Discard the chain",
       "discardTitle": "Discard the chain “{{name}}”?",
-      "discardBody": "Its Specs that are not closed are discarded and it leaves the rails. Their work stays on its branch, and each Spec can be restored."
+      "discardBody": "Its Specs that are not closed are discarded and it passes to Archived. Their work stays on its branch, and each Spec can be restored."
     }
   },
   "merge": {

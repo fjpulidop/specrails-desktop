@@ -676,6 +676,24 @@
     "confirmBody": "Sie verschwindet aus der Liste dessen, woran gearbeitet wird. Die Arbeit bleibt, wo sie ist, und du kannst die Spec wiederherstellen."
   },
   "rails": {
+    "tabs": {
+      "label": "Angezeigte Rails",
+      "active": "Aktiv",
+      "archived": "Archiviert"
+    },
+    "archive": {
+      "completed": "Abgeschlossen",
+      "cancelled": "Abgebrochen",
+      "byYou": "Von dir abgebrochen",
+      "merged": "Pull Request gemergt",
+      "mergedHere": "Gemergt",
+      "emptyTitle": "Noch nichts archiviert",
+      "emptyDescription": "Ketten und allein gebaute Specs kommen von selbst hierher, sobald sie abgeschlossen oder abgebrochen sind."
+    },
+    "noneActive": {
+      "title": "Nichts in Arbeit",
+      "description": "Abgeschlossenes und Abgebrochenes steht unter „Archiviert“."
+    },
     "title": "Rails",
     "subtitle": "Specs, die der Agent allein baut.",
     "notStarted": "Noch nicht gestartet",
@@ -831,7 +849,7 @@
       "relaunch": "Kette erneut starten",
       "discard": "Kette verwerfen",
       "discardTitle": "Die Kette „{{name}}“ verwerfen?",
-      "discardBody": "Ihre nicht geschlossenen Specs werden verworfen und sie verschwindet aus den Rails. Ihre Arbeit bleibt auf ihrem Branch, und jede Spec lässt sich wiederherstellen."
+      "discardBody": "Ihre nicht geschlossenen Specs werden verworfen und sie wandert zu „Archiviert“. Ihre Arbeit bleibt auf ihrem Branch, und jede Spec lässt sich wiederherstellen."
     }
   },
   "merge": {

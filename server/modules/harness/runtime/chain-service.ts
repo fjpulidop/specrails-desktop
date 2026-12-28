@@ -4,7 +4,7 @@
  *
  * Building the Specs of a chain one after another is `chain-build.ts`.
  */
-import { SpecChainError, adoptChain, atWork, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
+import { SpecChainError, adoptChain, atWork, cancelChain, chainListOrder, personStartRefusal, chainOfSpec, chainPlace, chainProgress, changeChain, holdChain, launchChain, memberFinished, newChain, type ChainInput, type ChainMember, type ChainProgress, type SpecChain } from '../../specs/domain/spec-chain'
 import { SpecRecordError, discardSpec, repositoriesToName, setRule, type AutoCheck, type AutoCheckChange, type KeptYes, type LapsedYes, type SpecMode, type SpecRecord, type SpecStop } from '../../specs/domain/spec-record'
 import { askedOnce, planView, triedAgain, unanswered, type PlanView } from '../../specs/domain/intent-card'
 import { refuseElsewhere } from '../../specs/domain/spec-ownership'
@@ -48,12 +48,12 @@ export function everyStep(env: BuildEnv, chain: Pick<SpecChain, 'id' | 'specs'>,
 /** Those whose card is on the board: what a chain has to show, to agree to and to build. One that comes back from the trash is in its place again. */
 export function chainRecords(env: BuildEnv, chain: Pick<SpecChain, 'id' | 'specs'>, here?: OnBoard): ChainEntry[] { return everyStep(env, chain, here).filter(({ member }) => !member.gone) }
 
-/** Nothing is left of a chain whose every card was deleted, until one comes back. */
-export const hasSteps = (env: BuildEnv, chain: Pick<SpecChain, 'id' | 'specs'>, here?: OnBoard): boolean => !chain.specs.length || chainRecords(env, chain, here).length > 0
+/** Nothing is left of a chain whose every card was deleted, until one comes back, nor of one that was cancelled: that one is among what is over (`archivedRails`). */
+export const hasSteps = (env: BuildEnv, chain: Pick<SpecChain, 'id' | 'specs' | 'cancelled'>, here?: OnBoard): boolean => !chain.cancelled && (!chain.specs.length || chainRecords(env, chain, here).length > 0)
 
 export function loadChain(env: BuildEnv, id: string): SpecChain {
   const chain = readSpecChain(env.projectHome, id)
-  if (!chain) throw new SpecChainError('unknown-chain', `There is no chain ${id}`)
+  if (!chain || chain.cancelled) throw new SpecChainError('unknown-chain', `There is no chain ${id}`)
   return chain
 }
 
@@ -262,7 +262,7 @@ export function holdChainByPerson(env: BuildEnv, id: string): SpecChain {
 
 /**
  * The person gives the chain up: every Spec of it not closed is discarded (their work stays on its branch) and the
- * chain is forgotten, so nothing of it is left on the rails. The one that is being built stops first (`stop`), as when it is given up by itself.
+ * chain lets go of them all, so nothing of it is left on the rails but its row among what is over. The one that is being built stops first (`stop`), as when it is given up by itself.
  */
 export function discardChain(author: ChangeAuthor, env: BuildEnv, id: string, stop: (spec: number) => void): { chain: SpecChain; changes: SpecChange[] } {
   const chain = chainToChange(env, id)
@@ -272,7 +272,8 @@ export function discardChain(author: ChangeAuthor, env: BuildEnv, id: string, st
   for (const { record } of given) if (record.state === 'building') stop(record.id)
   const changes = given
     .map(entry => changeSpec(author, env, entry.record.id, (current, at) => discardSpec(current, at)))
-  forgetChain(env, id)
+  if (chain.specs.length) saveChain(env, cancelChain(chain, now(env)))
+  else forgetChain(env, id)
   return { chain, changes }
 }
 

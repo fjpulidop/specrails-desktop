@@ -33,6 +33,7 @@ import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/har
 import { reviewAhead, reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
 import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { checkoutsInUse, readStoredVerification, workExclusions } from './modules/harness/runtime/spec-workspace'
+import { archivedRails } from './modules/harness/runtime/rail-archive'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from './modules/harness/runtime/rail-view'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
@@ -492,6 +493,11 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const spent = limitSpent(req)
       res.json({ rails: railRows(envOf(req), { facts: getHarnessConversationFacts(), delivering: id => delivering(req, id), limitSpent: () => spent }), capacity: railCapacity(registry.desktopDb), ...(spent ? { limitSpent: spent } : {}) })
     } catch (error) { fail(res, error, 'list the rails of') }
+  })
+
+  // GET /:projectId/spec-rails/archived: what is over, the newest first: chains and Specs built alone, completed or cancelled.
+  router.get('/:projectId/spec-rails/archived', (req: Request, res: Response) => {
+    try { res.json({ archived: archivedRails(envOf(req)) }) } catch (error) { fail(res, error, 'list the archived rails of') }
   })
 
   // POST /:projectId/tickets/:id/build/decisions { text, reason, criteria?, outsideSpec?, replaces?, beforePublishing?, words? }, or several: { decisions: [{ … }], words? }

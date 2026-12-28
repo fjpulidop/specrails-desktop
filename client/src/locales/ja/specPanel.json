@@ -676,6 +676,24 @@
     "confirmBody": "作業中のものの一覧から外れます。作業はそのまま残り、復元できます。"
   },
   "rails": {
+    "tabs": {
+      "label": "表示するレール",
+      "active": "進行中",
+      "archived": "アーカイブ"
+    },
+    "archive": {
+      "completed": "完了",
+      "cancelled": "キャンセル",
+      "byYou": "あなたがキャンセルしました",
+      "merged": "プルリクエストはマージ済み",
+      "mergedHere": "マージ済み",
+      "emptyTitle": "アーカイブはまだありません",
+      "emptyDescription": "チェーンと、エージェントだけで作られた Spec は、完了またはキャンセルされると自動的にここへ移ります。"
+    },
+    "noneActive": {
+      "title": "進行中のものはありません",
+      "description": "完了またはキャンセルしたものは「アーカイブ」にあります。"
+    },
     "title": "レール",
     "subtitle": "エージェントが単独で実装する Spec。",
     "notStarted": "未開始",
@@ -831,7 +849,7 @@
       "relaunch": "チェーンをもう一度開始",
       "discard": "チェーンを破棄",
       "discardTitle": "チェーン「{{name}}」を破棄しますか？",
-      "discardBody": "クローズされていない Spec は破棄され、レールから消えます。作業はブランチに残り、各 Spec は復元できます。"
+      "discardBody": "クローズされていない Spec は破棄され、チェーンは「アーカイブ」に移ります。作業はブランチに残り、各 Spec は復元できます。"
     }
   },
   "merge": {

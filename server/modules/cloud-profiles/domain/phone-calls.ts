@@ -27,7 +27,7 @@ export const isMove = (args: Args): boolean => args.action === 'profiles' && ins
 export const isCarried = (tool: string, args: Args): boolean => Object.hasOwn(CARRIED, tool) && CARRIED[tool]!.includes(String(args.action)) && (args.action !== 'profiles' || isMove(args))
 
 const READS: ReadonlySet<string> = new Set(['get', 'cost', 'models', 'code_tree', 'code_find', 'code_read'])
-const RECORD_READS: ReadonlySet<unknown> = new Set([undefined, '', 'state', 'sketch', 'summaries', 'rails', 'chains', 'merge_state'])
+const RECORD_READS: ReadonlySet<unknown> = new Set([undefined, '', 'state', 'sketch', 'summaries', 'rails', 'archived_rails', 'chains', 'merge_state'])
 /** Nothing changes there: nothing has to reach the cloud before it is answered. */
 export const isCallRead = (args: Args): boolean => args.action === 'record' ? RECORD_READS.has(inside(args, 'options').op) : READS.has(String(args.action))
 

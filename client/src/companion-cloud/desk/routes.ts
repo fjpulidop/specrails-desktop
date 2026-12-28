@@ -18,6 +18,7 @@ import { chainOfConversation, chainStartRefusal, chainView, chainViews, loadChai
 import { intentUnread } from '../../../../server/modules/harness/runtime/intent-service'
 import { shownIntent, specsOfMission, summaryOf } from '../../../../server/modules/harness/runtime/intent-shown'
 import { railLog, readRailState } from '../../../../server/modules/harness/runtime/rail-supervisor'
+import { archivedRails } from '../../../../server/modules/harness/runtime/rail-archive'
 import { onRail, railRows, railStanding, railStandingThere, specUsage } from '../../../../server/modules/harness/runtime/rail-view'
 import { collectInbox } from '../../../../server/modules/inbox/application'
 import { specInboxItems } from '../../../../server/modules/inbox/adapters/spec-source'
@@ -128,6 +129,7 @@ export function createRoutes({ projects, computers, missions, spend, account, no
     [`${P}/tickets/([^/]+)/build/state`, ([id, spec]) => stateOf(projectOf(id!), numberOf(spec!))],
     // How many rails may work at once, and whether a limit is spent, is of each computer.
     [`${P}/spec-rails`, ([id]) => ({ rails: railRows(envOf(projectOf(id!)), { facts: null, delivering: () => false }) })],
+    [`${P}/spec-rails/archived`, ([id]) => ({ archived: archivedRails(envOf(projectOf(id!))) })],
     [`${P}/spec-chains`, ([id]) => ({ chains: chainViews(envOf(projectOf(id!))) })],
     [`${P}/spec-chains/([^/]+)`, ([id, chain]) => { const env = envOf(projectOf(id!)); return { chain: chainView(env, loadChain(env, chain!)) } }],
     [`${P}/conversations/([^/]+)/plan`, ([id, mission]) => planOf(projectOf(id!), mission!)],

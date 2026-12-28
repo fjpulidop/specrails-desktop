@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
 import { SpecChainError, type SpecChain } from '../../specs/domain/spec-chain'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
-import { acceptCriteria, applyReaderPass, closeSpec, discardSpec, markDelivered, saveSpec, stopBuilding, SpecRecordError } from '../../specs/domain/spec-record'
+import { acceptCriteria, applyReaderPass, closeSpec, discardSpec, markDelivered, saveSpec, stopBuilding, SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
 import { readSpecChain, specRecordDir, writeSpecChain } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec, saveChain, specRules } from '../../specs/runtime/spec-records'
 import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
@@ -13,6 +13,7 @@ import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { dropKept, endKept, keepAgreement } from './kept-agreements'
 import { sharedDelivery, startChainMember, storeDeliverySummary, superviseChains, takeBackInChain, type ChainPorts, type ChainStartDeps } from './chain-build'
+import { archivedRails } from './rail-archive'
 import { adoptChainOf, chainNews, chainOf, chainOfConversation, chainStartRefusal, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
 import { presentIntent } from './intent-service'
 import { readSpecWorkspace, writeSpecWorkspace } from './spec-workspace'
@@ -71,6 +72,46 @@ describe('giving a chain up', () => {
     expect(given.changes.map(change => change.record.id)).toEqual([first, second])
     expect([first, second, third].map(id => loadSpec(env, id).record.state)).toEqual(['discarded', 'discarded', 'closed'])
     expect(await code(() => loadChain(env, 'K1'))).toBe('unknown-chain')
+    expect(chainViews(env)).toEqual([])
+    // It is among what is over, with the Specs it had, and holds none of them any more.
+    expect(archivedRails(env)).toMatchObject([{ kind: 'chain', id: 'K1', name: 'Web', outcome: 'cancelled', done: 1, total: 3, members: [{ id: first }, { id: second }, { id: third }] }])
+    expect(chainOf(env, first)).toBeUndefined()
+    changeSpec(PERSON, env, second, (record, at) => ({ ...record, state: 'saved' as const, updatedAt: at }))
+    expect(createChain(env, { name: 'Again', specs: [second] }).id).toBe('K2')
+    expect(await code(() => discardChain(PERSON, env, 'K1', () => undefined))).toBe('unknown-chain')
+  })
+  it('keeps nothing of one that is only dissolved', () => {
+    const only = spec('Only')
+    createChain(env, { name: 'Web', specs: [only] })
+    dissolveChain(env, 'K1')
+    expect(archivedRails(env)).toEqual([])
+  })
+})
+
+describe('what is over on the rails', () => {
+  const to = (id: number, over: Partial<SpecRecord>, at: string): void => { changeSpec(PERSON, env, id, record => ({ ...record, ...over, updatedAt: at })) }
+  it('has the chains whose every Spec is closed or discarded and the Specs built alone, the newest first, and nothing that is still to be merged', () => {
+    const [a, b, c, d, e, f] = ['A', 'B', 'C', 'D', 'E', 'F'].map(title => spec(title)) as [number, number, number, number, number, number]
+    createChain(env, { name: 'Merged', specs: [a, b] })
+    createChain(env, { name: 'Not merged', specs: [c] })
+    createChain(env, { name: 'Dropped one by one', specs: [d] })
+    const delivery = { deliveredAt: NOW, commits: [], prUrl: 'https://example.com/pull/1' }
+    to(a, { state: 'closed', mode: 'alone', delivery: { ...delivery, merged: true } }, '2026-12-01T10:00:00.000Z')
+    expect(archivedRails(env)).toEqual([])
+    to(b, { state: 'closed', mode: 'alone', delivery: { ...delivery, merged: true } }, '2026-12-01T11:00:00.000Z')
+    to(c, { state: 'delivered', mode: 'alone', delivery }, '2026-12-02T10:00:00.000Z')
+    to(d, { state: 'discarded' }, '2026-12-03T10:00:00.000Z')
+    to(e, { state: 'closed', mode: 'alone', delivery }, '2026-12-04T10:00:00.000Z')
+    // Built with the person present: it was never on a rail.
+    to(f, { state: 'closed', mode: 'live', delivery }, '2026-12-05T10:00:00.000Z')
+    const rows = archivedRails(env)
+    expect(rows.map(({ kind, id, outcome, done, total }) => [kind, id, outcome, done, total])).toEqual([['spec', String(e), 'completed', 1, 1], ['chain', 'K3', 'cancelled', 0, 1], ['chain', 'K1', 'completed', 2, 2]])
+    expect(rows[2]).toMatchObject({ at: '2026-12-01T11:00:00.000Z', prUrl: 'https://example.com/pull/1', merged: true })
+    // Nobody noted that this one was merged: it is not said.
+    expect(rows[0]).not.toHaveProperty('merged')
+    // Taken up again, it is active again.
+    to(d, { state: 'saved' }, '2026-12-06T10:00:00.000Z')
+    expect(archivedRails(env).map(({ id }) => id)).toEqual([String(e), 'K1'])
   })
 })
 

@@ -1629,6 +1629,7 @@
       "runtime/plan-questions.ts",
       "runtime/plan-service.ts",
       "runtime/pure-model.ts",
+      "runtime/rail-archive.ts",
       "runtime/rail-ports.ts",
       "runtime/rail-supervisor.ts",
       "runtime/rail-view.ts",
@@ -2089,6 +2090,13 @@
         "../../accounting/runtime/result-event",
         "readline",
         "tree-kill"
+      ],
+      "runtime/rail-archive.ts": [
+        "../../specs/domain/rail-archive",
+        "../../specs/runtime/spec-record-store",
+        "../../specs/runtime/spec-records",
+        "./build-service",
+        "./chain-service"
       ],
       "runtime/rail-ports.ts": [
         "../../specs/domain/spec-chain",
@@ -3073,6 +3081,7 @@
       "domain/intent-card.ts",
       "domain/intent.ts",
       "domain/non-goals.ts",
+      "domain/rail-archive.ts",
       "domain/spec-chain.ts",
       "domain/spec-delivery.ts",
       "domain/spec-history.ts",
@@ -3106,6 +3115,10 @@
       ],
       "domain/intent.ts": [],
       "domain/non-goals.ts": [],
+      "domain/rail-archive.ts": [
+        "./spec-chain",
+        "./spec-record"
+      ],
       "domain/spec-chain.ts": [
         "./spec-record"
       ],

@@ -676,6 +676,24 @@
     "confirmBody": "Elle quitte la liste de ce qui est en cours. Son travail reste où il est, et vous pouvez la restaurer."
   },
   "rails": {
+    "tabs": {
+      "label": "Rails affichés",
+      "active": "Actifs",
+      "archived": "Archivés"
+    },
+    "archive": {
+      "completed": "Terminée",
+      "cancelled": "Annulée",
+      "byYou": "Annulée par vous",
+      "merged": "Pull request fusionnée",
+      "mergedHere": "Fusionnée",
+      "emptyTitle": "Rien d’archivé pour l’instant",
+      "emptyDescription": "Les chaînes et les Specs construites seules arrivent ici d’elles-mêmes une fois terminées ou annulées."
+    },
+    "noneActive": {
+      "title": "Rien en cours",
+      "description": "Ce qui est terminé ou annulé se trouve dans Archivés."
+    },
     "title": "Rails",
     "subtitle": "Les Specs que l’agent construit seul.",
     "notStarted": "Pas encore démarré",
@@ -831,7 +849,7 @@
       "relaunch": "Relancer la chaîne",
       "discard": "Abandonner la chaîne",
       "discardTitle": "Abandonner la chaîne « {{name}} » ?",
-      "discardBody": "Ses Specs non fermées sont abandonnées et elle quitte les rails. Leur travail reste sur sa branche, et chaque Spec peut être restaurée."
+      "discardBody": "Ses Specs non fermées sont abandonnées et elle passe dans Archivés. Leur travail reste sur sa branche, et chaque Spec peut être restaurée."
     }
   },
   "merge": {

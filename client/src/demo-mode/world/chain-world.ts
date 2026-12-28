@@ -8,6 +8,7 @@ import {
   adoptChain, atWork, chainListOrder, chainOfSpec, chainPlace, chainProgress, chainStep, changeChain, finishChain, holdChain, launchChain, memberFinished, newChain, personStartRefusal,
   SpecChainError, type ChainInput, type ChainMember, type SpecChain,
 } from '../../../../server/modules/specs/domain/spec-chain'
+import { archivedChain } from '../../../../server/modules/specs/domain/rail-archive'
 import { planView } from '../../../../server/modules/specs/domain/intent-card'
 import { discardSpec, setRule, SpecRecordError, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { buildWorld, DemoRefusal, takenReason } from './build-world'
@@ -118,6 +119,8 @@ export const chainWorld = {
   intentsOf: (id: string): number[] => intentsOf(load(id)),
   views: (projectId: string) => [...chains.values()].filter(chain => homeOf(chain) === projectId).map(view).sort(chainListOrder),
   view: (id: string) => view(load(id)),
+  archived: (projectId: string) => [...chains.values()].filter(chain => homeOf(chain) === projectId).flatMap(chain => archivedChain(chain, recordsOf(chain)) ?? []),
+  holds: (specId: number): boolean => taken(specId) !== undefined,
   /** Something around the chain moved: the screens read it again. */
   touch: (id: string): void => { if (chains.has(id)) write(load(id)) },
   ofConversation(conversationId: string) {

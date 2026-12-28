@@ -45,6 +45,8 @@
   "summary.rails_one": "1 Spec di {{project}} è su un rail.",
   "summary.records": "{{count}} Spec di {{project}} hanno una scheda.",
   "summary.records_one": "1 Spec di {{project}} ha una scheda.",
+  "summary.archived_rails": "{{count}} rail archiviati in {{project}}.",
+  "summary.archived_rails_one": "1 rail archiviato in {{project}}.",
   "summary.chains": "{{count}} catene in {{project}}.",
   "summary.chains_one": "1 catena in {{project}}.",
   "summary.chain": "Catena {{chain}}: {{done}} Specs finite su {{total}}.",

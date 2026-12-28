@@ -64,7 +64,10 @@ export function createProjectRename({ project, projectHome, ticketStorePath, db,
     mutateStore(null, ticketStorePath, store => {
       store.tickets = Object.fromEntries(Object.entries(store.tickets).map(([key, ticket]) => [String(moved(Number(key))), renumber(ticket)]))
     })
-    for (const chain of listSpecChains(projectHome)) if (chain.specs.includes(from)) writeSpecChain(projectHome, { ...chain, specs: chain.specs.map(moved) })
+    for (const chain of listSpecChains(projectHome)) {
+      const { specs, cancelled } = chain
+      if (specs.includes(from) || cancelled?.specs.includes(from)) writeSpecChain(projectHome, { ...chain, specs: specs.map(moved), ...(cancelled ? { cancelled: { ...cancelled, specs: cancelled.specs.map(moved) } } : {}) })
+    }
     if (fs.existsSync(attachmentsOf(from)) && !fs.existsSync(attachmentsOf(to))) fs.renameSync(attachmentsOf(from), attachmentsOf(to))
     db.transaction(() => {
       renumberLocalId(db, from, to)

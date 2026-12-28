@@ -283,7 +283,8 @@ export const SPEC_RULE_NAMES: readonly SpecRuleName[] = ['machine', 'keepTheBar'
 
 interface SpecDelivery { branch?: string; prUrl?: string; prNumber?: number; deliveredAt: string; commits: string[]; candidateHash?: string; /** Delivered with review findings that still block: the reviews ran out. */ withOpenFindings?: boolean;
   /** Delivered with changes made after the last review, when no review was left to look at them. */ unreviewedChanges?: boolean;
-  /** One per repository of the Spec. `local`: the repository has no remote, so the work stays committed on its branch. */ pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }> }
+  /** One per repository of the Spec. `local`: the repository has no remote, so the work stays committed on its branch. */ pullRequests?: Array<{ repositoryId: string; branch: string; prUrl?: string; local?: true }>;
+  /** Seen to be in: its pull requests were merged, or its branches are part of the main one. */ merged?: true }
 /**
  * `prClosed`: its pull request was closed without being merged; the work did not go in. `missionElsewhere`, `missionArchived`:
  * nobody can go on in the mission that builds it, because another of the person's computers has it or because it is archived.
@@ -1187,9 +1188,10 @@ export function pullRequestClosed(record: SpecRecord, now: string): SpecRecord {
   const { delivery: _delivery, ...rest } = record
   return touch(rest, now, { state: 'stopped', stop: { rule: 'prClosed', reason: 'Its pull request was closed without being merged.', at: now } })
 }
-export function closeSpec(record: SpecRecord, now: string): SpecRecord {
+/** `merged`: it closes because what it delivered was seen to be merged, and not because somebody closed it. */
+export function closeSpec(record: SpecRecord, now: string, merged = false): SpecRecord {
   if (record.state !== 'delivered') refuse('invalid-state', 'Only a delivered Spec can be closed.')
-  return touch(record, now, { state: 'closed' })
+  return touch(record, now, { state: 'closed', ...(merged && record.delivery ? { delivery: { ...record.delivery, merged: true as const } } : {}) })
 }
 export function discardSpec(record: SpecRecord, now: string): SpecRecord {
   if (record.state === 'closed') refuse('invalid-state', 'A closed Spec cannot be discarded.')

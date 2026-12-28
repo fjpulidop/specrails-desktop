@@ -45,6 +45,8 @@
   "summary.rails_one": "{{project}} の Spec 1 件がレール上にあります。",
   "summary.records": "{{project}} の Spec {{count}} 件に記録があります。",
   "summary.records_one": "{{project}} の Spec 1 件に記録があります。",
+  "summary.archived_rails": "{{project}} のアーカイブ済みレールは {{count}} 件です。",
+  "summary.archived_rails_one": "{{project}} のアーカイブ済みレールは 1 件です。",
   "summary.chains": "{{project}} のチェーンは {{count}} 件です。",
   "summary.chains_one": "{{project}} のチェーンは 1 件です。",
   "summary.chain": "チェーン {{chain}}：{{total}} 件中 {{done}} 件の Spec が完了。",

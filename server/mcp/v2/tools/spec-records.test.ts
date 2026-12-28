@@ -173,6 +173,14 @@ describe('specrails_specs(record)', () => {
     }
   })
 
+  it('lists what is over on the rails for anyone who asks, with the ref of each Spec', async () => {
+    api.mockResolvedValue({ archived: [{ kind: 'chain', id: 'K1', name: 'Web', outcome: 'completed', done: 1, total: 1, members: [{ id: 7, title: 'Export', state: 'closed' }] }] })
+    expect(action.tier({ options: { op: 'archived_rails' } })).toBe('read')
+    const listed = await action.handler(ctx({ firstPartyAgent: true }), { options: { op: 'archived_rails' } }) as { data: Record<string, unknown> }
+    expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rails/archived')
+    expect(listed.data).toMatchObject({ archived: [{ id: 'K1', outcome: 'completed', members: [{ ref: 'spec:proj/7' }] }] })
+  })
+
   it('says which spending limit holds the rails while one is used up', async () => {
     const spent = "Today's spend of $20.00 has reached the project's daily limit of $20.00."
     api.mockResolvedValue({ rails: [{ id: 7, title: 'Export', standing: 'paused-limit' }], capacity: 2, limitSpent: spent })

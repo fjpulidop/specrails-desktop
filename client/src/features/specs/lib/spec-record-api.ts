@@ -5,7 +5,7 @@
 import { getApiBase } from '../../../lib/api'
 import { ApiResponseError, requestJson } from '../../../lib/api-response'
 import type { BringBackPreview, BringBackWay, HistoryView } from './spec-history'
-import type { AgreedNext, CommandElsewhere, CommandTarget, ConversationSpec, CriterionKind, KeptYes, MergeAnswer, MergeView, NotStartedWhy, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecSummary } from './spec-record'
+import type { AgreedNext, CommandElsewhere, CommandTarget, ConversationSpec, CriterionKind, KeptYes, MergeAnswer, MergeView, NotStartedWhy, ArchivedRail, RailRow, SpecChain, SpecMode, SpecQuestion, SpecRecord, SpecRuleName, SpecRules, SpecStanding, SpecSummary } from './spec-record'
 
 /** A spending limit that is used up, as the server states it (`daily_budget_exceeded`), to word it in the person's language. */
 export interface SpentLimit { scope: 'project' | 'app'; period: 'day' | 'week' | 'month'; limitUsd: number; spentUsd: number; resetsAt: string | null }
@@ -110,6 +110,8 @@ export const specApi = {
   summaries: async (projectId: string) => (await call<{ records: SpecSummary[] }>(projectId, '/spec-records')).records,
   /** `limitSpent`: a spending limit of the project or the app is used up, so the rails wait (its text). */
   rails: (projectId: string) => call<{ rails: RailRow[]; capacity: number; limitSpent?: string }>(projectId, '/spec-rails'),
+  /** What is over on the rails, chains and Specs built alone alike, the newest first. */
+  archivedRails: async (projectId: string) => (await call<{ archived: ArchivedRail[] }>(projectId, '/spec-rails/archived')).archived,
   // Chains: several saved Specs in order, launched at once.
   chains: async (projectId: string) => (await call<{ chains: SpecChain[] }>(projectId, '/spec-chains')).chains,
   /** The plan a conversation holds (several Intents in order), or null. */

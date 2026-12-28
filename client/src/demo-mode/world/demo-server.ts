@@ -5,6 +5,7 @@
  * them; a change the Spec rules refuse is answered with the same body the real routes give.
  */
 import { SpecChainError } from '../../../../server/modules/specs/domain/spec-chain'
+import { archivedSpec, isRailOver, newestFirst } from '../../../../server/modules/specs/domain/rail-archive'
 import type { AgentConversation, AgentMessage } from '../../features/missions/lib/agent-api'
 import { takesWhatIsAdded } from '../../features/missions/lib/mission-input'
 import { PROVIDER_MODELS } from '../../features/providers/lib/provider-models'
@@ -321,6 +322,7 @@ const routes: Route[] = [
   ['GET', `${ours}/search/specs`, ([id], _body, query) => ({ results: searchSpecs(tickets().filter(inProject(id!)), query.get('q') ?? '').slice(0, Number(query.get('limit')) || undefined) })],
   ['GET', `${ours}/tickets`, ([id], _body, query) => { asked = true; return ticketList(tickets().filter(inProject(id!)), query) }],
   ['GET', `${ours}/spec-records`, ([id]) => ({ records: specWorld.all().filter(inProject(id!)).map(record => summarize(record)) })],
+  ['GET', `${ours}/spec-rails/archived`, ([id]) => ({ archived: [...chainWorld.archived(id!), ...specWorld.all().filter(inProject(id!)).filter(record => isRailOver(record) && !chainWorld.holds(record.id)).map(archivedSpec)].sort(newestFirst) })],
   ['GET', `${ours}/spec-rails`, ([id]) => ({ rails: buildWorld.rails(id!), capacity: RAIL_CAPACITY })],
   ['GET', `${project}/conversations/([^/]+)/plan`, ([id]) => ({ chain: chainWorld.ofConversation(id!) })],
   ['GET', `${project}/conversations/([^/]+)/spec`, ([id]) => {
