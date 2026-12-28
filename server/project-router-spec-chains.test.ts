@@ -217,7 +217,9 @@ describe('chains of Specs', () => {
     // It was stopped as when they stop it, and all that is told is that it was given up.
     expect(readSpecRecord(projectHome, a)).toMatchObject({ state: 'discarded', stop: { rule: 'person' } })
     expect(frames('spec_record_updated').map(({ ticketId, summary }) => [ticketId, summary.state])).toEqual([[a, 'discarded'], [b, 'discarded']])
+    expect(frames('spec_chain_updated').at(-1)).toMatchObject({ chainId: 'K1', chain: null })
     expect((await request(app).get(`${api}/spec-chains`)).body.chains).toEqual([])
+    expect((await request(app).get(`${api}/spec-rails/archived`)).body.archived).toMatchObject([{ kind: 'chain', id: 'K1', name: 'M', outcome: 'cancelled', done: 0, total: 2 }])
   })
 
   it('are told again when a card of theirs is deleted or comes back, by itself or with others', async () => {

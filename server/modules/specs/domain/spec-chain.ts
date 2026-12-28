@@ -37,6 +37,11 @@ export interface SpecChain {
   updatedAt: string
   launchedAt?: string
   doneAt?: string
+  /**
+   * The person gave it up: when, and the Specs it had. It holds none since (`specs` is empty), so each is on its own as if
+   * the chain were gone; it is only kept to be shown among what is over. Its state is `done`: nothing moves it.
+   */
+  cancelled?: { at: string; specs: number[] }
 }
 
 /** What a chain needs to know of each of its Specs. */
@@ -242,6 +247,14 @@ export function reopenChain(chain: SpecChain, members: readonly ChainMember[], n
   const { launchedAt: _launchedAt, heldReason: _heldReason, heldStart: _heldStart, doneAt: _doneAt, ...rest } = chain
   return { ...rest, state: 'draft', updatedAt: now }
 }
+
+/** The person gives it up: it lets go of its Specs, and remembers which ones it had. */
+export function cancelChain(chain: SpecChain, now: string): SpecChain {
+  const { id, name, conversationId, engine, createdAt, launchedAt } = chain
+  return { id, name, specs: [], state: 'done', ...(conversationId ? { conversationId } : {}), ...(engine ? { engine } : {}), createdAt, updatedAt: now, ...(launchedAt ? { launchedAt } : {}), cancelled: { at: now, specs: chain.specs } }
+}
+/** Nothing is left of it for anybody: every Spec was closed or discarded. One delivered and not merged is still the person's to merge. */
+export const chainOver = (members: ReadonlyArray<Pick<ChainMember, 'state'>>): boolean => members.length > 0 && members.every(({ state }) => state === 'closed' || state === 'discarded')
 
 export function finishChain(chain: SpecChain, now: string): SpecChain {
   return chain.state === 'done' ? chain : { ...chain, state: 'done', doneAt: now, updatedAt: now }

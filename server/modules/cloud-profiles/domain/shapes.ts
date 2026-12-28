@@ -136,6 +136,7 @@ const spec = (key: string): Shape => object({ card: card(Number(key)) }, {
 })
 const chain = (key: string): Shape => object({ id: that(value => value === key), specs: listOf(specNumber), state: oneOf('draft', 'running', 'held', 'done'), name: short, createdAt: short, updatedAt: short }, {
   engine: object({ provider: short }, { model: short, effort: short }), heldReason: text, heldStart: object({ spec: specNumber, reason: text }, { code: short, details: texts }), launchedAt: short, doneAt: short, asking: object({ spec: specNumber, at: short }),
+  cancelled: object({ at: short, specs: listOf(specNumber) }),
 })
 
 // ── A mission ────────────────────────────────────────────────────────────────────────────

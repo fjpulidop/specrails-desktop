@@ -676,6 +676,23 @@
     "confirmBody": "Sale de la lista de lo que se está trabajando. Su trabajo sigue donde está y puedes restaurarla."
   },
   "rails": {
+    "tabs": {
+      "label": "Rails que se muestran",
+      "active": "Activos",
+      "archived": "Archivados"
+    },
+    "archive": {
+      "completed": "Completada",
+      "cancelled": "Cancelada",
+      "merged": "Pull request fusionada",
+      "mergedHere": "Fusionada",
+      "emptyTitle": "Todavía no hay nada archivado",
+      "emptyDescription": "Las cadenas y las Specs que se construyen solas pasan aquí por sí mismas al completarse o cancelarse."
+    },
+    "noneActive": {
+      "title": "No hay nada en curso",
+      "description": "Lo completado o cancelado está en Archivados."
+    },
     "title": "Rails",
     "subtitle": "Specs que el agente construye solo.",
     "notStarted": "Sin empezar",
@@ -831,7 +848,7 @@
       "relaunch": "Relanzar la cadena",
       "discard": "Descartar la cadena",
       "discardTitle": "¿Descartar la cadena «{{name}}»?",
-      "discardBody": "Sus Specs que no están cerradas se descartan y la cadena sale de los rails. Su trabajo se queda en su rama, y cada Spec se puede restaurar."
+      "discardBody": "Sus Specs que no están cerradas se descartan y la cadena pasa a Archivados. Su trabajo se queda en su rama, y cada Spec se puede restaurar."
     }
   },
   "merge": {

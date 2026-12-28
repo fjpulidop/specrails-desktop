@@ -287,7 +287,7 @@ export function closeMergedBy(env: BuildEnv, isIn: ReadonlySet<string>): SpecCha
     if (record.state !== 'delivered' || env.ownership?.elsewhere({ spec: record.id }) || unopenedParts(env, record).length) continue
     const parts = [...deliveredPullRequests(record), ...stayedBranches(env, record).map(nameOf)]
     if (!parts.length || !parts.every(part => isIn.has(part))) continue
-    const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at) : current)
+    const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state === 'delivered' ? closeSpec(current, at, true) : current)
     if (change.record.state === 'closed') changes.push(change)
   }
   return changes

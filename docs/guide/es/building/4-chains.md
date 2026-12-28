@@ -36,4 +36,4 @@ La misión donde se definió el plan dice cómo va y cuándo ha terminado: encim
 
 Cuando han terminado todas sus Specs, la tarjeta ofrece **Fusionar** para la pull request que comparten, o para su rama si el repositorio no tiene remoto, y también el panel de cada una de sus Specs: consulta [fusionar](3-verification-review-and-delivery.md#merging). Hasta entonces, una Spec entregada de la cadena dice que se fusiona con su cadena. Cuando entra, se cierran todas sus Specs.
 
-Si la pull request de la cadena se cierra sin fusionar, la cadena se para (**Parada · Pull request cerrada**): **Relanzar la cadena** vuelve a construir sus Specs, en orden, en una pull request nueva, y **Descartar la cadena** la abandona y la quita de los rails.
+Si la pull request de la cadena se cierra sin fusionar, la cadena se para (**Parada · Pull request cerrada**): **Relanzar la cadena** vuelve a construir sus Specs, en orden, en una pull request nueva, y **Descartar la cadena** la abandona y la pasa a **Archivados**.

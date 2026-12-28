@@ -2,13 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '../../../../test-utils'
 
 let wsHandler: ((msg: unknown) => void) | null = null
-vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn((_id: string, fn: (msg: unknown) => void) => { wsHandler = fn }), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
+const heard = new Map<string, (msg: unknown) => void>()
+vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn((id: string, fn: (msg: unknown) => void) => { wsHandler = fn; heard.set(id, fn) }), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 
 import { OPEN_MISSION_EVENT } from '../../../../lib/mission-events'
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { specChainsStore } from '../../../specs/lib/spec-chains-store'
 import type { BuildView } from '../../../cloud-profiles/lib/types'
-import type { RailRow, SpecChain } from '../../../specs/lib/spec-record'
+import type { ArchivedRail, RailRow, SpecChain } from '../../../specs/lib/spec-record'
 import { SpecRailsList } from '../SpecRailsList'
 
 const row = (over: Partial<RailRow> = {}): RailRow => ({ id: 7, title: 'Export customers', standing: 'working', conversationId: 'conv-7', workedMs: 125_000, spentUsd: 1.25, limit: { minutes: 240, spendUsd: null }, criteria: { total: 4, proven: 1 }, last: { at: new Date().toISOString(), code: 'continued' }, updatedAt: '', ...over })
@@ -16,12 +17,13 @@ let rails: RailRow[]
 let limitSpent: string | undefined
 let chains: SpecChain[]
 let opened: string[]
+let archived: ArchivedRail[]
 const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
 
 beforeEach(() => {
-  rails = []; chains = []; opened = []; wsHandler = null; limitSpent = undefined
+  rails = []; chains = []; archived = []; opened = []; wsHandler = null; heard.clear(); limitSpent = undefined
   specChainsStore.reset(); cloudStore.reset()
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, records: [], ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : String(input).endsWith('/spec-rails/archived') ? { archived } : { rails, capacity: 2, records: [], ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
 })
 afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen); vi.useRealTimers() })
@@ -52,6 +54,43 @@ describe('the rails of a project', () => {
     expect(rows.map((item) => item.getAttribute('data-spec-id'))).toEqual(['9'])
     expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('2 rails')
     expect(screen.getByTestId('spec-chains').compareDocumentPosition(screen.getByTestId('spec-rails-summary')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  describe('what is over', () => {
+    const over = (more: Partial<ArchivedRail>): ArchivedRail => ({ kind: 'chain', id: 'K1', name: 'Milestone 1', outcome: 'completed', at: '2026-12-28T20:30:00.000Z', done: 2, total: 2, members: [{ id: 3, title: 'Cart', state: 'closed', conversationId: 'conv-3' }, { id: 4, title: 'Totals', state: 'closed' }], ...more })
+
+    it('has a tab of its own, which counts it, and each chain unfolds into its Specs', async () => {
+      archived = [over({ prUrl: 'https://example.com/pull/1', merged: true }), over({ id: 'K2', name: 'Given up', outcome: 'cancelled', done: 0 }), over({ kind: 'spec', id: '9', name: 'Built alone', done: 1, total: 1, members: [{ id: 9, title: 'Built alone', state: 'closed', conversationId: 'conv-9' }] })]
+      const onOpenSpec = vi.fn()
+      render(<SpecRailsList projectId="p1" onOpenSpec={onOpenSpec} />)
+      await waitFor(() => expect(screen.getByTestId('spec-rails-tab-archived')).toHaveTextContent('Archived3'))
+      expect(screen.getByTestId('spec-rails-tab-active')).toHaveTextContent('Active0')
+      // Nothing under way is not the same as nothing ever launched.
+      expect(screen.getByTestId('spec-rails-empty')).toHaveTextContent('Nothing under way')
+      fireEvent.click(screen.getByTestId('spec-rails-tab-archived'))
+      const [merged, dropped, alone] = screen.getAllByTestId('archived-rail')
+      for (const words of ['Completed', 'Milestone 1', '2/2', 'Pull request merged']) expect(merged).toHaveTextContent(words)
+      expect(dropped).toHaveTextContent('Cancelled')
+      expect(dropped).not.toHaveTextContent('merged')
+      expect(screen.queryByTestId('archived-rail-spec')).toBeNull()
+      fireEvent.click(merged!.querySelector('button')!)
+      const specs = screen.getAllByTestId('archived-rail-spec')
+      expect(specs.map((item) => item.getAttribute('data-spec-id'))).toEqual(['3', '4'])
+      fireEvent.click(specs[0]!); fireEvent.click(specs[1]!)
+      expect(opened).toEqual(['conv-3'])
+      expect(onOpenSpec).toHaveBeenCalledWith(4)
+      fireEvent.click(alone!.querySelector('button')!)
+      expect(opened).toEqual(['conv-3', 'conv-9'])
+    })
+
+    it('passes from one tab to the other by itself when something ends', async () => {
+      render(<SpecRailsList projectId="p1" />)
+      fireEvent.click(await screen.findByTestId('spec-rails-tab-archived'))
+      expect(await screen.findByTestId('archived-rails-empty')).toHaveTextContent('Nothing archived yet')
+      archived = [over({})]
+      act(() => { for (const hear of heard.values()) hear({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: null }) })
+      expect(await screen.findByTestId('archived-rail')).toHaveTextContent('Milestone 1')
+    })
   })
 
   it('says who builds the ones of another computer, and does not count them among the places of this one', async () => {

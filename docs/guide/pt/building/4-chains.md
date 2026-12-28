@@ -36,4 +36,4 @@ A missão onde o plano foi definido diz como ele vai e quando termina: por cima 
 
 Quando todas as Specs tiverem terminado, o cartão oferece **Integrar** para o pull request que partilham, ou para o seu branch quando o repositório não tem remoto, tal como o painel de cada uma das suas Specs: veja [a integração](3-verification-review-and-delivery.md#merging). Até lá, uma Spec entregue da cadeia diz que é integrada com a sua cadeia. Uma vez integrado, todas as suas Specs fecham-se.
 
-Se o pull request da cadeia for fechado sem ser integrado, a cadeia para (**Parada · Pull request fechado**): **Relançar a cadeia** volta a construir as suas Specs, por ordem, num novo pull request, e **Descartar a cadeia** abandona-a e tira-a dos rails.
+Se o pull request da cadeia for fechado sem ser integrado, a cadeia para (**Parada · Pull request fechado**): **Relançar a cadeia** volta a construir as suas Specs, por ordem, num novo pull request, e **Descartar a cadeia** abandona-a e passa-a para **Arquivados**.

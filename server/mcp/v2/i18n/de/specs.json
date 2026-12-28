@@ -45,6 +45,8 @@
   "summary.rails_one": "1 Spec von {{project}} läuft auf einem Rail.",
   "summary.records": "{{count}} Specs von {{project}} haben einen Eintrag.",
   "summary.records_one": "1 Spec von {{project}} hat einen Eintrag.",
+  "summary.archived_rails": "{{count}} archivierte Rails in {{project}}.",
+  "summary.archived_rails_one": "1 archiviertes Rail in {{project}}.",
   "summary.chains": "{{count}} Ketten in {{project}}.",
   "summary.chains_one": "1 Kette in {{project}}.",
   "summary.chain": "Kette {{chain}}: {{done}} von {{total}} Specs fertig.",

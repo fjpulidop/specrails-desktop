@@ -35,7 +35,7 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
   specrails_insights: ['spend', 'usage', 'quota'],
 }
 /** Of `record`, what it reads. With no `op`, the project's rules. */
-const RECORD_READS: readonly string[] = ['', 'state', 'summaries', 'rails', 'chains']
+const RECORD_READS: readonly string[] = ['', 'state', 'summaries', 'rails', 'archived_rails', 'chains']
 
 /** What only a computer knows and an answer can do without, as long as it says so. */
 const APART: ReadonlyArray<[path: RegExp, what: string]> = [

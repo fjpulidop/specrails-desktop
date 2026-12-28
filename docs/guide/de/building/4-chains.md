@@ -36,4 +36,4 @@ Die Mission, in der der Plan definiert wurde, sagt, wie es um ihn steht und wann
 
 Sobald jede Spec fertig ist, bietet die Karte **Mergen** für den Pull Request an, den sie sich teilen, oder für ihren Branch, wenn das Repository kein Remote hat, und ebenso das Panel jeder ihrer Specs: siehe [Mergen](3-verification-review-and-delivery.md#merging). Bis dahin sagt eine gelieferte Spec der Kette, dass sie mit ihrer Kette gemergt wird. Ist er gemergt, schließen sich alle ihre Specs.
 
-Wird der Pull Request der Kette ohne Merge geschlossen, stoppt die Kette (**Gestoppt · Pull Request geschlossen**): **Kette erneut starten** baut ihre Specs der Reihe nach in einem neuen Pull Request neu, und **Kette verwerfen** gibt sie auf und nimmt sie aus den Rails.
+Wird der Pull Request der Kette ohne Merge geschlossen, stoppt die Kette (**Gestoppt · Pull Request geschlossen**): **Kette erneut starten** baut ihre Specs der Reihe nach in einem neuen Pull Request neu, und **Kette verwerfen** gibt sie auf und verschiebt sie nach **Archiviert**.

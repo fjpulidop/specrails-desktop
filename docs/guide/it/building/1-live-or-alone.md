@@ -48,6 +48,8 @@ Una Spec costruita da sola si ferma solo quando una regola la ferma, o quando le
 ## L’elenco dei rail {#rails-list}
 
 **Rails** elenca ogni Spec che l’agente costruisce da solo: nella metà destra del Board e nel pannello laterale di una missione. Ogni riga mostra il suo stato (**In attesa di iniziare**, **Al lavoro da sola**, **In consegna**, **Monitoraggio dei controlli**, in pausa per un limite di utilizzo, per la connessione o per un limite di spesa, **Consegnata** o **Fermata**), il tempo e la spesa rispetto al suo limite, e l’ultima riga del supervisore. Fai clic su una riga per aprirne la conversazione. Una Spec di una catena compare invece nella scheda della sua catena, con le stesse informazioni.
+L’elenco ha due schede. **Attivi** mostra ciò che è in corso, ti aspetta o è ancora da unire, e i piani non ancora lanciati. **Archiviati** mostra ciò che è completato o annullato, dal più recente: fai clic su una catena per vedere le sue Spec. Tutto passa da una all’altra da sé.
+
 
 Quando un rail consegna o si ferma, o chiede di emendare un criterio, ricevi una notifica sul desktop, e sul telefono mentre Companion è aperto.
 

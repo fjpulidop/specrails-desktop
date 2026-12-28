@@ -36,4 +36,4 @@ La mission où le plan a été défini dit où il en est, et quand il est termin
 
 Une fois toutes ses Specs terminées, la carte propose **Fusionner** pour la pull request qu'elles partagent, ou pour leur branche si le dépôt n'a pas de dépôt distant, tout comme le panneau de chacune de ses Specs : voir [la fusion](3-verification-review-and-delivery.md#merging). D'ici là, une Spec livrée de la chaîne indique qu'elle est fusionnée avec sa chaîne. Une fois la fusion faite, toutes ses Specs se ferment.
 
-Si la pull request de la chaîne est fermée sans être fusionnée, la chaîne s'arrête (**Arrêtée · Pull request fermée**) : **Relancer la chaîne** reconstruit ses Specs, dans l'ordre, dans une nouvelle pull request, et **Abandonner la chaîne** l'abandonne et la retire des rails.
+Si la pull request de la chaîne est fermée sans être fusionnée, la chaîne s'arrête (**Arrêtée · Pull request fermée**) : **Relancer la chaîne** reconstruit ses Specs, dans l'ordre, dans une nouvelle pull request, et **Abandonner la chaîne** l'abandonne et la place dans **Archivés**.

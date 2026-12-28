@@ -676,6 +676,23 @@
     "confirmBody": "它会从正在进行的工作列表中移除。它的工作保持原样，你可以恢复它。"
   },
   "rails": {
+    "tabs": {
+      "label": "显示的 Rail",
+      "active": "进行中",
+      "archived": "已归档"
+    },
+    "archive": {
+      "completed": "已完成",
+      "cancelled": "已取消",
+      "merged": "拉取请求已合并",
+      "mergedHere": "已合并",
+      "emptyTitle": "还没有归档内容",
+      "emptyDescription": "链和独自构建的 Spec 在完成或取消后会自动移到这里。"
+    },
+    "noneActive": {
+      "title": "没有进行中的内容",
+      "description": "已完成或已取消的内容在“已归档”中。"
+    },
     "title": "Rail",
     "subtitle": "由代理独自构建的 Spec。",
     "notStarted": "尚未开始",
@@ -831,7 +848,7 @@
       "relaunch": "重新启动链",
       "discard": "丢弃链",
       "discardTitle": "丢弃链“{{name}}”？",
-      "discardBody": "它尚未关闭的 Spec 会被丢弃，并从 Rail 中移除。工作仍保留在它的分支上，每个 Spec 都可以恢复。"
+      "discardBody": "它尚未关闭的 Spec 会被丢弃，链会移到“已归档”。工作仍保留在它的分支上，每个 Spec 都可以恢复。"
     }
   },
   "merge": {

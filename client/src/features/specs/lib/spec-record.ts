@@ -251,6 +251,22 @@ export interface RailRow extends SpecWork {
   updatedAt: string
 }
 
+/** What is over on the rails: a chain, or one Spec that was built alone. */
+export interface ArchivedRail {
+  kind: 'chain' | 'spec'
+  /** `K1`, or the number of the Spec. */
+  id: string
+  name: string
+  outcome: 'completed' | 'cancelled'
+  at: string
+  done: number
+  total: number
+  prUrl?: string
+  /** Known to be merged. Absent: nobody noted it. */
+  merged?: true
+  members: Array<{ id: number; title: string; state: SpecState; conversationId?: string }>
+}
+
 export const activeCriteria = (record: Pick<SpecRecord, 'criteria'>): SpecCriterion[] => record.criteria.filter((criterion) => !criterion.retiredBy)
 /** What the agent did to a criterion, building alone, after the person agreed to the rest: nobody has said yes to it. */
 export function sinceAgreed(record: Pick<SpecRecord, 'amendments'>, criterionId: string): 'added' | 'changed' | null {
@@ -419,6 +435,8 @@ export function chainRunState(standing: ChainStanding): RunState {
     case 'done': return 'done'
   }
 }
+/** Every Spec of it was closed or discarded: it is among the archived rails. One delivered and not merged is still active. */
+export const chainOver = (chain: Pick<SpecChain, 'members'>): boolean => chain.members.length > 0 && chain.members.every(({ state }) => state === 'closed' || state === 'discarded')
 /** Something on the chain waits for the person: it is the turn of one they have not agreed to, a Spec stopped, or Specrails held it and says why. */
 export function chainNeedsPerson(chain: Pick<SpecChain, 'standing' | 'heldReason'>): boolean {
   return chain.standing === 'asks' || chain.standing === 'stopped' || (chain.standing === 'held' && !!chain.heldReason)

@@ -676,6 +676,23 @@
     "confirmBody": "Esce dall’elenco di ciò su cui si sta lavorando. Il suo lavoro resta dov’è e puoi ripristinarla."
   },
   "rails": {
+    "tabs": {
+      "label": "Rail mostrati",
+      "active": "Attivi",
+      "archived": "Archiviati"
+    },
+    "archive": {
+      "completed": "Completata",
+      "cancelled": "Annullata",
+      "merged": "Pull request unita",
+      "mergedHere": "Unita",
+      "emptyTitle": "Ancora niente di archiviato",
+      "emptyDescription": "Le catene e le Spec costruite da sole arrivano qui da sé quando sono completate o annullate."
+    },
+    "noneActive": {
+      "title": "Niente in corso",
+      "description": "Ciò che è completato o annullato è in Archiviati."
+    },
     "title": "Rails",
     "subtitle": "Spec che l’agente costruisce da solo.",
     "notStarted": "Non ancora iniziato",
@@ -831,7 +848,7 @@
       "relaunch": "Rilancia la catena",
       "discard": "Scarta la catena",
       "discardTitle": "Scartare la catena «{{name}}»?",
-      "discardBody": "Le sue Spec non chiuse vengono scartate ed esce dai rail. Il loro lavoro resta sul suo branch, e ogni Spec si può ripristinare."
+      "discardBody": "Le sue Spec non chiuse vengono scartate e passa in Archiviati. Il loro lavoro resta sul suo branch, e ogni Spec si può ripristinare."
     }
   },
   "merge": {

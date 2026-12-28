@@ -48,6 +48,8 @@ A Spec built alone stops only when a rule stops it, or when it needs something o
 ## The rails list {#rails-list}
 
 **Rails** lists every Spec the agent builds alone: on the right half of the Board, and in a mission's side panel. Each row shows its state (**Waiting to start**, **Working alone**, **Delivering**, **Watching the checks**, paused for a usage limit, the connection or a spending limit, **Delivered** or **Stopped**), the time and spend against its limit, and the supervisor's last line. Click a row to open its conversation. A Spec of a chain shows in its chain's card instead, with the same facts.
+The list has two tabs. **Active** is what is under way, waits for you or is still to be merged, and the plans not launched yet. **Archived** is what was completed or cancelled, the newest first: click a chain to see its Specs. Each thing moves from one to the other by itself.
+
 
 When a rail delivers or stops, or asks to amend a criterion, you get a notification on the desktop, and on your phone while Companion is open.
 

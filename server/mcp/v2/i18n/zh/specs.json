@@ -45,6 +45,8 @@
   "summary.rails_one": "{{project}} 有 1 个 Spec 在 Rail 上。",
   "summary.records": "{{project}} 有 {{count}} 个 Spec 带有记录。",
   "summary.records_one": "{{project}} 有 1 个 Spec 带有记录。",
+  "summary.archived_rails": "{{project}} 中有 {{count}} 条已归档的 Rail。",
+  "summary.archived_rails_one": "{{project}} 中有 1 条已归档的 Rail。",
   "summary.chains": "{{project}} 中有 {{count}} 条链。",
   "summary.chains_one": "{{project}} 中有 1 条链。",
   "summary.chain": "链 {{chain}}：{{total}} 个 Spec 中已完成 {{done}} 个。",

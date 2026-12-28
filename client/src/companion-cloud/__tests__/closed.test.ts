@@ -16,7 +16,7 @@ const TARGETS = {
   ref: 'spec:atlas/2', refs: ['spec:atlas/2'], project: 'atlas', query: 'login', title: 'New', body: 'New', message: 'Go', until: '2026-04-01T00:00:00Z', offerId: 'open', cardId: 'x', patch: { title: 'New' }, confirm: 'token', name: 'New', path: '/tmp/x', url: 'https://example.com',
   id: 'x', provider: 'claude', model: 'opus', key: 'x', value: 'x',
 }
-const RECORD_OPS = ['', 'state', 'summaries', 'rails', 'chains', 'start', 'answer', 'deliver', 'save', 'stop', 'resume', 'review', 'amend', 'merge', 'merge_state', 'take_over', 'launch_chain', 'chain', 'history', 'set_rules', 'commands', 'anything']
+const RECORD_OPS = ['', 'state', 'summaries', 'rails', 'archived_rails', 'chains', 'start', 'answer', 'deliver', 'save', 'stop', 'resume', 'review', 'amend', 'merge', 'merge_state', 'take_over', 'launch_chain', 'chain', 'history', 'set_rules', 'commands', 'anything']
 /** What offers something to do, wherever it is. */
 function offersIn(value: unknown, at = ''): string[] {
   if (value === null || typeof value !== 'object') return []
@@ -41,7 +41,7 @@ describe('a door whose tools only read', () => {
   it('knows every tool of the server', () => { expect(calls.length).toBeGreaterThan(150) })
 
   it.each(calls.map(call => [`${call.name} ${call.action} ${call.op ?? ''}`.trim(), call] as const))('%s', async (_call, { name, action, op }) => {
-    const before = JSON.stringify([requests, phone.db.rows('records'), phone.db.rows('own'), phone.db.rows('orders')]), isRead = !!READS[name]?.includes(action) && (op === undefined || ['', 'state', 'summaries', 'rails', 'chains'].includes(op))
+    const before = JSON.stringify([requests, phone.db.rows('records'), phone.db.rows('own'), phone.db.rows('orders')]), isRead = !!READS[name]?.includes(action) && (op === undefined || ['', 'state', 'summaries', 'rails', 'archived_rails', 'chains'].includes(op))
     const ref = name === 'specrails_missions' ? `mission:${LOGIN_MISSION}` : name === 'specrails_inbox' ? 'inbox:11111111-1111-4111-8111-111111111111:stopped:4' : name === 'specrails_projects' ? 'project:atlas' : TARGETS.ref
     const args = { ...TARGETS, ref, action, options: op ? { op } : {} }
     const { status, json } = await phone.ask('POST', `/v1/mcp/${name}`, isRead ? { action, ref, project: name === 'specrails_overview' && action === 'app' ? undefined : 'atlas', query: 'login', options: args.options } : args)

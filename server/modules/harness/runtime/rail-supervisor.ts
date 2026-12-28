@@ -334,7 +334,7 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pull
       const next = states.every(state => state === 'merged') ? 'closed' as const : states.includes('closed') && !states.includes('unknown') ? 'stopped' as const : null
       // It may have moved while GitHub was asked, or be another computer's by now: only a Spec that is still delivered, here, changes.
       if (!next || !buildsHere(env, { spec: record.id })) continue
-      const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state !== 'delivered' ? current : next === 'closed' ? closeSpec(current, at) : pullRequestClosed(current, at))
+      const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state !== 'delivered' ? current : next === 'closed' ? closeSpec(current, at, true) : pullRequestClosed(current, at))
       if (change.record.state !== next) continue
       ports.changed(projectId, change)
       settled.push({ projectId, id: record.id, state: next })
