@@ -315,6 +315,13 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pull
   const settled: Array<{ projectId: string; id: number; state: 'closed' | 'stopped' }> = []
   for (const { projectId, env } of ports.projects()) {
     const looked = lookedAfter(env)
+    // The Specs of a chain share one: it is asked for once.
+    const asked = new Map<string, ReturnType<RailPorts['pullRequest']>>()
+    const stateOf = (url: string): ReturnType<RailPorts['pullRequest']> => {
+      const answer = asked.get(url) ?? ports.pullRequest(projectId, url).catch(() => 'unknown' as const)
+      asked.set(url, answer)
+      return answer
+    }
     for (const change of shareOpened(env)) ports.changed(projectId, change)
     for (const record of listSpecRecords(env.projectHome)) {
       // One that still has a part with no pull request is not in, whatever became of the others.
@@ -322,7 +329,7 @@ export async function closeMergedSpecs(ports: Pick<RailPorts, 'projects' | 'pull
       const urls = deliveredPullRequests(record), stayed = record.delivery?.pullRequests?.some(({ local }) => local)
       if (!(urls.length || stayed) || !looked(record)) continue
       const states: string[] = stayed ? await ports.branches?.(projectId, record).catch(() => ['unknown']) ?? ['unknown'] : []
-      for (const url of urls) states.push(await ports.pullRequest(projectId, url).catch(() => 'unknown'))
+      for (const url of urls) states.push(await stateOf(url))
       if (!states.length) continue
       const next = states.every(state => state === 'merged') ? 'closed' as const : states.includes('closed') && !states.includes('unknown') ? 'stopped' as const : null
       // It may have moved while GitHub was asked, or be another computer's by now: only a Spec that is still delivered, here, changes.
@@ -375,7 +382,7 @@ const CONFLICT_WATCH_MS = 7 * 24 * 60 * 60 * 1000
  * A delivered pull request that no longer merges cleanly (another one went in first) wakes the agent that
  * delivered it, once per head: on a rail it brings its branch up to date and delivers again; with the person
  * present it tells them first. The CI of what it then delivers is watched again. Specs that share a pull
- * request (a chain) wake only the one that delivered last. Looked at with the merges, far less often than the rails.
+ * request (a chain) wake only the one that delivered last. Looked at far less often than the rails.
  */
 /** Whether `record` was delivered after `other`; within the same millisecond the later Spec (a chain's next one) is. */
 export function deliveredLater(record: SpecRecord, other: SpecRecord): boolean {

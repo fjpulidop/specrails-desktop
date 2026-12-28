@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { newIntent, type SpecRecord } from '../../specs/domain/spec-record'
 import type { BuildEnv } from './build-service'
 import { createRailPorts, startRailSupervisor, type RailPortDeps } from './rail-ports'
+import * as supervisor from './rail-supervisor'
 import { resetRailState, type RailPorts } from './rail-supervisor'
 
 const env = {} as BuildEnv
@@ -134,6 +135,22 @@ describe('running the supervisor', () => {
       await settled()
       expect(looks).toEqual(['the first one, whole', 'another'])
     } finally { running.stop() }
+  })
+
+  it('looks at what was merged from the first pass, one look at a time, and no rail waits for it', async () => {
+    const answers: Array<() => void> = [], close = vi.spyOn(supervisor, 'closeMergedSpecs').mockImplementation(() => new Promise(resolve => { answers.push(() => { resolve([]) }) }))
+    const rails = vi.spyOn(supervisor, 'superviseRails').mockResolvedValue([])
+    vi.useFakeTimers()
+    const running = startRailSupervisor(createRailPorts(deps({})), 15_000)
+    try {
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect([close.mock.calls.length, rails.mock.calls.length]).toEqual([1, 1])
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect([close.mock.calls.length, rails.mock.calls.length]).toEqual([1, 5])
+      answers[0]!()
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(close).toHaveBeenCalledTimes(2)
+    } finally { running.stop(); vi.useRealTimers(); close.mockRestore(); rails.mockRestore() }
   })
 
   it('goes on after a look that fails', async () => {

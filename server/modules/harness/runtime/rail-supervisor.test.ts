@@ -566,7 +566,7 @@ describe('a rail whose limit ran out while its checks were running', () => {
     expect(codes(first).at(-1)).toBe('finished')
   })
 
-  it('is looked at with the merges', async () => {
+  it('is looked at by the supervisor, less often than the rails', async () => {
     const id = await ended('conv-1', 'sha1'), supervisor = startRailSupervisor(ports(), 1, undefined, 1)
     ciAnswer = { state: 'passing', head: 'sha1' }
     try { await vi.waitFor(() => { expect(codes(id).at(-1)).toBe('finished') }) } finally { supervisor.stop() }
@@ -704,10 +704,12 @@ describe('closing what was merged', () => {
     // Open: nothing moves.
     expect(await closeMergedSpecs(p)).toEqual([])
     closedUrls = new Set([pr])
-    // A reading that fails changes nothing either.
+    // A reading that fails changes nothing either, and it is one for the two that share it.
+    vi.mocked(p.pullRequest).mockClear()
     ;(p.pullRequest as ReturnType<typeof vi.fn>).mockImplementationOnce(async () => 'unknown')
-    expect((await closeMergedSpecs(p)).map(item => item.id)).toEqual([second])
-    expect((await closeMergedSpecs(p)).map(item => item.id)).toEqual([first])
+    expect(await closeMergedSpecs(p)).toEqual([])
+    expect(p.pullRequest).toHaveBeenCalledTimes(2)
+    expect((await closeMergedSpecs(p)).map(item => item.id).sort()).toEqual([first, second].sort())
     for (const id of [first, second]) {
       expect(loadSpec(env, id).record).toMatchObject({ state: 'stopped', stop: { rule: 'prClosed' } })
       expect(loadSpec(env, id).record.delivery).toBeUndefined()

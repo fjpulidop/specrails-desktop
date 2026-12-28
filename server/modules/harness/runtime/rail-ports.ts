@@ -127,11 +127,14 @@ export interface RailSupervisor { stop(): void; wake(): void }
 
 /**
  * Runs a pass every `intervalMs`, never two at once, and gives a rail that was just launched its
- * first turn as soon as whoever launched it is done. Every `mergedEvery` passes it also looks
- * at the pull requests of what was delivered.
+ * first turn as soon as whoever launched it is done. Every `checksEvery` passes it also looks
+ * at the checks and the conflicts of what was delivered.
+ *
+ * Whether it was merged is looked at from the first pass and every `mergedEvery`, beside the rails:
+ * GitHub takes about a second for each pull request, and no rail waits for that.
  */
-export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts): RailSupervisor {
-  let running = false, stopped = false, passes = 0
+export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), checksEvery = 20, chains?: ChainPorts, mergedEvery = 2): RailSupervisor {
+  let running = false, stopped = false, passes = 0, ticks = 0, isLookingAtMerges = false
   // A launch nobody has looked at yet: noted until a pass that begins after it.
   let launched = false
   const run = (work: () => Promise<unknown>): void => {
@@ -141,14 +144,20 @@ export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onErr
   const rails = (onlyWaiting = false): Promise<unknown> => { launched = false; return superviseRails(ports, onlyWaiting) }
   const soon = (): void => { setImmediate(() => { if (launched && !running && !stopped) run(() => rails(true)) }) }
   const wake = (): void => { launched = true; if (!running) soon() }
+  const lookAtMerges = (): void => {
+    if (isLookingAtMerges) return
+    isLookingAtMerges = true
+    void closeMergedSpecs(ports).catch(onError).finally(() => { isLookingAtMerges = false })
+  }
   const timer = setInterval(() => {
+    if (ticks++ % mergedEvery === 0) lookAtMerges()
     if (running) return
-    const lookAtMerges = ++passes % mergedEvery === 0
+    const lookAtChecks = ++passes % checksEvery === 0
     run(async () => {
       // Chains first: the Spec a chain starts in this pass is a rail the same pass gives its first turn.
       if (chains) await superviseChains(chains).catch(onError)
       await rails()
-      if (lookAtMerges) { await closeMergedSpecs(ports); await noteLateChecks(ports); await wakeConflictedDeliveries(ports) }
+      if (lookAtChecks) { await noteLateChecks(ports); await wakeConflictedDeliveries(ports) }
     })
   }, intervalMs)
   if (typeof timer.unref === 'function') timer.unref()
