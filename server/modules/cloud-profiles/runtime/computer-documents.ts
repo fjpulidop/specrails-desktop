@@ -5,6 +5,7 @@
  */
 import { compareVersions, isValidVersion } from '../../../semver-lite'
 import type { Json, PhoneNotices } from '../domain/contract'
+import { plansSaid, type PlansSaid } from '../domain/plans'
 import { noticesSaid } from '../domain/shapes'
 import type { CloudStore } from './store'
 
@@ -21,6 +22,8 @@ export interface ComputerSays {
   pictures?: true
   /** It does what a phone does when it is connected to it directly. Absent: that Specrails only does what is on the list of orders. */
   calls?: true
+  /** What is left of the plans that its agents run on. Absent: it has not read them, or that Specrails does not say it. */
+  plans?: PlansSaid
 }
 export interface ComputerDocumentsDeps {
   store: CloudStore
@@ -34,6 +37,8 @@ export interface ComputerDocumentsDeps {
   isLeaving(): boolean
   /** Of each phone whose letters were compared here, how the notices that this computer sends it go. */
   notices(): Record<string, PhoneNotices>
+  /** What is left of its plans. `before`: what it said last. */
+  plans?(before: PlansSaid | undefined): PlansSaid | undefined
 }
 /** The first Specrails that goes on when the keys change. No earlier one says which it is. */
 const KEYS_CHANGE_SINCE = '4.2.0'
@@ -42,13 +47,13 @@ export const isComputerDocument = (name: string): boolean => name.startsWith('co
 
 /** What it said last, in whichever profile, and what it has open in all of them. */
 export function lastSaid(said: ReadonlyArray<ComputerSays & { at: number }>): ComputerSays | null {
-  const [last] = [...said].sort((a, b) => b.at - a.at), notices = noticesSaid(last?.notices)
-  return last ? { app: last.app, accepts: last.accepts, projects: said.flatMap(({ projects }) => projects), ...(notices && { notices }), ...(last.pictures === true && { pictures: true as const }), ...(last.calls === true && { calls: true as const }) } : null
+  const [last] = [...said].sort((a, b) => b.at - a.at), notices = noticesSaid(last?.notices), plans = plansSaid(last?.plans)
+  return last ? { app: last.app, accepts: last.accepts, projects: said.flatMap(({ projects }) => projects), ...(notices && { notices }), ...(last.pictures === true && { pictures: true as const }), ...(last.calls === true && { calls: true as const }), ...(plans && { plans }) } : null
 }
 
 export type ComputerDocuments = ReturnType<typeof createComputerDocuments>
-export function createComputerDocuments({ store, here, isOurs, version, accepts, isWanted, isLeaving, notices }: ComputerDocumentsDeps) {
-  const says = (profileId: string): ComputerSays => ({ app: version(), accepts: [...accepts()].sort(), projects: store.projects().flatMap(({ id, profileId: profile, projectId }) => profile === profileId && projectId ? [id] : []).sort(), notices: notices(), pictures: true, calls: true })
+export function createComputerDocuments({ store, here, isOurs, version, accepts, isWanted, isLeaving, notices, plans }: ComputerDocumentsDeps) {
+  const says = (profileId: string, own: PlansSaid | undefined): ComputerSays => ({ app: version(), accepts: [...accepts()].sort(), projects: store.projects().flatMap(({ id, profileId: profile, projectId }) => profile === profileId && projectId ? [id] : []).sort(), notices: notices(), pictures: true, calls: true, ...(own && { plans: own }) })
   const of = (id: string): ComputerSays | null => lastSaid(store.profiles().flatMap(profile => { const document = store.document(profile.id, nameOf(id)); return document?.content ? [{ at: document.changedAt, ...document.content as unknown as ComputerSays }] : [] }))
   /** Null: it has never said it, as one that has a Specrails from before this. */
   const versionOf = (id: string): string | null => of(id)?.app ?? null
@@ -58,7 +63,7 @@ export function createComputerDocuments({ store, here, isOurs, version, accepts,
       const id = here(), leaving = isLeaving()
       if (!id || !isWanted()) return []
       const over = store.documents(profileId, 'computer/').filter(({ name, content }) => content !== null && isOurs(name.slice('computer/'.length)) && (leaving || name !== nameOf(id)))
-      return [...(leaving ? [] : [{ name: nameOf(id), content: says(profileId) as unknown as Json }]), ...over.map(({ name }) => ({ name, content: null }))]
+      return [...(leaving ? [] : [{ name: nameOf(id), content: says(profileId, plans?.(of(id)?.plans)) as unknown as Json }]), ...over.map(({ name }) => ({ name, content: null }))]
     },
     of,
     versionOf,

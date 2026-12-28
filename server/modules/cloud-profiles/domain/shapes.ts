@@ -147,7 +147,7 @@ const reference = object({ kind: short }, { id: text, label: text, token: text, 
 const message = object({ id: matching(/^[^\0-\x1f]{1,200}$/), role: oneOf('user', 'assistant', 'system'), content: text, at: moment }, {
   delivery: oneOf('interrupted', 'cancelled'), turnOrigin: short, turn: short, surface: short, intent: listOf(decided), refs: listOf(reference), files: texts, byOrder: short,
 })
-const used = object({ workedMs: amount, turns: count }, { spentUsd: orNull(amount) })
+const used = object({ workedMs: amount, turns: count }, { spentUsd: orNull(amount), agents: anObject })
 const mission = object({ provider: short, createdAt: moment, home: short, messages: listOf(message) }, {
   title: orNull(text), model: orNull(short), effort: short, origin: short, originClient: short, archivedAt: short, favoritedAt: short, workingSince: short, usage: mapOf(used), asks: listOf(object({ card: short, seen: short, options: texts }, { dismiss: flag })),
 })

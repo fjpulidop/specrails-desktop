@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clockText } from '../../../../server/mcp/v2/core/lang'
 import { documentName, type Json, type JsonObject } from '../../../../server/modules/cloud-profiles/domain/contract'
 import type { Reply } from '../answers'
-import { ATLAS, at, atlas, brisa, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, RESET_MISSION, spendOf, STUDIO } from './documents'
+import { agentsOf, ATLAS, at, atlas, brisa, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, plansOf, RESET_MISSION, spendOf, STUDIO } from './documents'
 import { COMPUTERS, deskOf, PROFILE, turnsIn } from './desk-of'
 
 beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['Date'] }) })
@@ -101,7 +101,7 @@ describe('missions', () => {
   it('are the ones of the project, with who has each', async () => {
     const { ask } = all(), { data } = ok(await ask('missions', { action: 'list', project: 'atlas', options: { view: 'mobile' } }))
     expect(data.items.map(({ id, title, elsewhere, isStreaming }) => [id, title, elsewhere, isStreaming])).toEqual([
-      [RESET_MISSION, 'Password reset', { name: 'Studio', workingSince: at(-5) }, true], [expect.any(String), 'Accounts plan', { name: 'Studio' }, false], [LOGIN_MISSION, 'Login page', { name: 'Laptop' }, false],
+      [RESET_MISSION, 'Password reset', { name: 'Studio', computerId: STUDIO, workingSince: at(-5) }, true], [expect.any(String), 'Accounts plan', { name: 'Studio', computerId: STUDIO }, false], [LOGIN_MISSION, 'Login page', { name: 'Laptop', computerId: LAPTOP }, false],
     ])
     expect(ok(await ask('missions', { action: 'list', project: 'atlas', filter: { archived: true } })).data.items).toMatchObject([{ ref: `mission:${OLD_MISSION}` }])
   })
@@ -241,5 +241,34 @@ describe('every answer', () => {
     const { ask } = all({}, { computers: COMPUTERS.map(computer => ({ ...computer, lastSeenAt: at(-600) })) })
     expect(ok(await ask('specs', { action: 'get', ref: 'spec:atlas/2' })).state).toMatchObject({ hold: { reason: `${ELSEWHERE} That computer was last seen: ${clockText('en', at(-600))}.` } })
     expect(ok(await ask('overview', { action: 'app' })).data).toMatchObject({ counts: { missionsRunning: 0 } })
+  })
+})
+
+describe('what is left of the plans, and what a mission used', () => {
+  const says = (id: string, projects: string[], used?: number): Record<string, Json> => ({ [`computer/${id}`]: { app: '5.0.0', accepts: [], projects, ...(used === undefined ? {} : { plans: plansOf(used) }) } as unknown as Json })
+  const percent = async (ask: ReturnType<typeof deskOf>['ask'], args: object = {}): Promise<unknown> => (ok(await ask('insights', { action: 'usage', ...args })).data as unknown as { providers: Array<{ freshness: string; observedAt: string; windows: Array<{ usedPct: number }> }> }).providers.map(({ freshness, observedAt, windows }) => [freshness, observedAt, windows[0]!.usedPct])
+
+  it('are the ones of the computer that is named, of now while it is there and as old when it is not', async () => {
+    const { ask } = all({ ...says(STUDIO, [ATLAS], 41), ...says(LAPTOP, [ATLAS], 90) })
+    expect(await percent(ask, { on: STUDIO })).toEqual([['fresh', at(0), 41]])
+    expect(await percent(ask, { on: LAPTOP })).toEqual([['stale', at(-200), 90]])
+    expect(ok(await ask('insights', { action: 'quota', on: LAPTOP })).data).toMatchObject({ providers: [{ provider: 'claude', level: 'ok', usedPct: 90 }] })
+  })
+  it('are the ones of the computer heard of last when none is named, and of one that has the project when there is one', async () => {
+    const { ask } = all({ ...says(STUDIO, [], 41), ...says(LAPTOP, [ATLAS], 90) })
+    expect([await percent(ask), await percent(ask, { project: ATLAS })]).toEqual([[['fresh', at(0), 41]], [['stale', at(-200), 90]]])
+  })
+  it('are not known with an earlier Specrails', async () => {
+    const { ask } = all(says(STUDIO, [ATLAS]))
+    for (const args of [{}, { on: STUDIO }, { on: 'nobody' }]) for (const action of ['usage', 'quota']) expect(await ask('insights', { action, ...args })).toMatchObject({ status: 409, json: { error: { code: 'not_available' } } })
+    expect(await ask('missions', { action: 'usage', ref: `mission:${RESET_MISSION}` })).toMatchObject({ json: { ok: false } })
+  })
+  it('a mission says what each of its agents used, as the computer that has it says it', async () => {
+    const name = documentName(ATLAS, `mission/${RESET_MISSION}` as never)
+    const mission = { ...atlas()[name] as JsonObject, usage: { [LAPTOP]: { workedMs: 1, spentUsd: 1, turns: 9, agents: agentsOf(99) }, [STUDIO]: { workedMs: 1, spentUsd: 1, turns: 1, agents: agentsOf(30) } } } as unknown as Json
+    const { ask } = all({ [name]: mission, ...says(STUDIO, [ATLAS], 41) })
+    const { data } = ok(await ask('missions', { action: 'get', ref: `mission:${RESET_MISSION}`, options: { view: 'mobile', cards: 'all' } }))
+    expect(data.usage).toMatchObject({ headline: 'tokens', processedTokens: 30, plan: 'Max', shares: { main: 1 }, context: { percent: 10 } })
+    expect(ok(await ask('missions', { action: 'usage', ref: `mission:${RESET_MISSION}` })).data).toMatchObject({ totals: { processedTokens: 30 }, agents: [{ id: 'main', processedTokens: 30 }] })
   })
 })

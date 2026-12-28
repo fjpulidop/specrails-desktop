@@ -54,5 +54,13 @@ describe('what a computer says of itself', () => {
     said('work', 'pc', { app: '4.1.0', accepts: [], projects: ['c-shop'] })
     expect(self.of('pc')).toEqual({ app: '4.1.0', accepts: [], projects: ['c-shop'] })
   })
+  it('says what is left of its plans, knowing what it said before, and it is read back', () => {
+    const plans = { providers: [], limits: [] }, before: unknown[] = []
+    const self = documents({ plans: last => { before.push(last); return plans } })
+    said('work', 'mac', { app: '4.1.0', accepts: [], projects: [], plans })
+    expect(self.own('work')[0]!.content).toMatchObject({ plans })
+    expect([before, self.of('mac')!.plans]).toEqual([[plans], plans])
+    expect(documents({ plans: () => undefined }).own('work')[0]!.content).not.toHaveProperty('plans')
+  })
   it('has a name of its own', () => { expect(['computer/mac', 'project/c-shop/meta', 'preferences'].map(isComputerDocument)).toEqual([true, false, false]) })
 })

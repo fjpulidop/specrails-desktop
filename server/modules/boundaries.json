@@ -572,6 +572,7 @@
       "domain/asking.ts",
       "domain/contract.ts",
       "domain/orders.ts",
+      "domain/plans.ts",
       "runtime/app-preferences.ts",
       "runtime/binding.ts",
       "runtime/clone-folders.ts",
@@ -586,6 +587,7 @@
       "runtime/order-ledger.ts",
       "runtime/orders.ts",
       "runtime/pictures-ports.ts",
+      "runtime/plans.ts",
       "runtime/project-files.ts",
       "runtime/repository-match.ts",
       "runtime/rests.ts",
@@ -677,6 +679,13 @@
         "./encryption",
         "zod"
       ],
+      "domain/plans.ts": [
+        "../../accounting/runtime/mission-usage",
+        "../../provider-quota/domain",
+        "../../subscription-usage/application",
+        "../../subscription-usage/domain",
+        "./contract"
+      ],
       "domain/shapes.ts": [
         "../../specs/domain/spec-record",
         "./contract"
@@ -724,6 +733,7 @@
       "runtime/computer-documents.ts": [
         "../../../semver-lite",
         "../domain/contract",
+        "../domain/plans",
         "../domain/shapes",
         "./store"
       ],
@@ -904,6 +914,11 @@
         "../domain/pictures",
         "./pictures-ports"
       ],
+      "runtime/plans.ts": [
+        "../../provider-quota/domain",
+        "../../subscription-usage/domain",
+        "../domain/plans"
+      ],
       "runtime/portable.ts": [
         "../domain/contract",
         "../domain/merge",
@@ -1035,6 +1050,7 @@
         "./picture-asker",
         "./pictures",
         "./pictures-ports",
+        "./plans",
         "./refusal",
         "./repository-match",
         "./rests",
@@ -3193,6 +3209,8 @@
   "subscription-usage": {
     "publicEntries": [
       "adapters/http.ts",
+      "application.ts",
+      "domain.ts",
       "runtime/composition.ts",
       "runtime/usage-service.ts"
     ],

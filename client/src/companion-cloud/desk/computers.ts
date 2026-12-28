@@ -41,6 +41,12 @@ export function createComputers(projects: Projects, now: () => number = Date.now
       says = new Map(computers.map(({ id }) => [id, lastSaid(documents.flatMap(({ name, content, changedAt }) => name === `computer/${id}` ? [{ at: changedAt, ...content as unknown as ComputerSays }] : []))]))
     },
     nameOf, hasLeft, isGone, holderOf,
+    seenAt: (id: string): number => Date.parse(known.get(id)?.lastSeenAt ?? '') || 0,
+    /** Of the ones that say how their plans are, the one that was heard of last: with a project, among the ones that have it open. */
+    withPlans(projectId?: string): string | undefined {
+      const all = [...known.values()].filter(({ id }) => says.get(id)?.plans).sort((a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt))
+      return (all.find(({ id }) => projectId && says.get(id)!.projects.includes(projectId)) ?? all[0])?.id
+    },
     ids: (): string[] => [...known.keys()],
     /** What one says of itself. Null: nothing, as one with an older version. */
     saysOf: (id: string): ComputerSays | null => says.get(id) ?? null,

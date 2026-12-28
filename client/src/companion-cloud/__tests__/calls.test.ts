@@ -46,7 +46,7 @@ describe('what can be done from the phone', () => {
   })
   it('is only read with an earlier one', async () => {
     const { account, phone } = await world({ calls: false }), said = await features(phone)
-    expect([said.calls, (said.mcp as Record<string, string[]>).specrails_missions]).toEqual([undefined, ['list', 'get', 'search']])
+    expect([said.calls, (said.mcp as Record<string, string[]>).specrails_missions]).toEqual([undefined, ['list', 'get', 'search', 'usage']])
     expect((await phone.tool('specs', agree)).status).toBe(409)
     expect(account.mail.size).toBe(0)
   })

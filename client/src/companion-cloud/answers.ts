@@ -30,8 +30,9 @@ export const READS: Readonly<Record<string, readonly string[]>> = {
   specrails_inbox: ['list', 'open'],
   specrails_projects: ['list', 'get', 'repositories'],
   specrails_specs: ['list', 'get', 'search', 'trash', 'record'],
-  specrails_missions: ['list', 'get', 'search'],
-  specrails_insights: ['spend'],
+  specrails_missions: ['list', 'get', 'search', 'usage'],
+  /** `usage` and `quota` are of one computer: the one that is said (`on`), or the one that was heard of last. */
+  specrails_insights: ['spend', 'usage', 'quota'],
 }
 /** Of `record`, what it reads. With no `op`, the project's rules. */
 const RECORD_READS: readonly string[] = ['', 'state', 'summaries', 'rails', 'chains']
@@ -111,8 +112,11 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
     return catalog.policyFor(tool, action, args)?.tier === 'read'
   }
 
-  async function read(tool: string, action: string, args: Args): Promise<Reply> {
-    const { value, unknown, partial } = await desk.during((desktopPort, desktopDb) => call(tool, args, { desktopPort, desktopDb }))
+  async function read(tool: string, action: string, { on, ...args }: Args): Promise<Reply> {
+    const isOfOne = tool === 'specrails_insights' && action !== 'spend', named = desk.projects.all().find(({ row }) => row.id === args.project || row.slug === args.project)?.row.id
+    const computer = isOfOne ? typeof on === 'string' ? on : desk.computers.withPlans(named) : undefined
+    if (isOfOne && !(computer && desk.computers.saysOf(computer)?.plans)) return notAvailable(`${tool}(${action})`)
+    const { value, unknown, partial } = await desk.during((desktopPort, desktopDb) => call(tool, args, { desktopPort, desktopDb }), computer)
     const apart = unknown.map(path => APART.find(([pattern]) => pattern.test(path))?.[1])
     if (apart.includes(undefined)) return notAvailable(`${tool}(${action})`)
     const envelope = value.structuredContent as Args, said = Array.isArray(envelope.warnings) ? envelope.warnings as unknown[] : [], failed = translator(args.lang as Lang)('insights.warning.partial', { source: '' }).trim()

@@ -57,7 +57,10 @@ import { readRemote } from './modules/cloud-profiles/runtime/repository-match'
 import { createRests } from './modules/cloud-profiles/runtime/rests'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
-import type { MissionAsk } from './modules/cloud-profiles/domain/contract'
+import type { Json, MissionAsk } from './modules/cloud-profiles/domain/contract'
+import { agentsSaid } from './modules/cloud-profiles/domain/plans'
+import type { PlanPorts } from './modules/cloud-profiles/runtime/plans'
+import { missionUsage } from './modules/accounting/runtime/mission-usage'
 import type { SpecRecord } from './modules/specs/domain/spec-record'
 import { projectCards } from './mcp/v2/projectors/mission-state'
 
@@ -78,11 +81,12 @@ export interface CloudProfilesSetup {
   working: (conversationId: string) => string | null
   /** The tools, for what a phone does here through the cloud. */
   mcpCall: () => MobileMcpCall | null
+  plans: PlanPorts
 }
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, plans }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -163,7 +167,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token, rests }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
-    db, api, session, settings, watched,
+    db, api, session, settings, watched, plans,
     profileName: id => identity.read()?.profiles[id]?.name || null,
     redirectUri: `http://127.0.0.1:${port}/api/cloud/callback`,
     changed: cloud => {
@@ -204,6 +208,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
             createMissionFiles({
               db, projectId, computers, names, working, asks: conversationId => asksOf(projectId, conversationId), lost: missions.lost, taken: missions.taken, late: missions.late,
               building: conversationId => { const env = envOf(projectId); return !!env && listSpecRecords(env.projectHome).some(({ id, state, conversationId: mission }) => mission === conversationId && state === 'building' && buildsHere(env, { spec: id })) },
+              agents: conversationId => { try { return agentsSaid(missionUsage(db, { conversationId })) as unknown as Json } catch { return null } },
               fileName: (conversationId, attachmentId) => {
                 const file = attachmentManager.getAgentMeta(conversationId, attachmentId)
                 // The text that shows a picture by its path says which it is.

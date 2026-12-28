@@ -96,7 +96,7 @@ export interface SpecDocument {
 }
 
 /** What a mission has used on one computer. */
-export interface MissionUsage { workedMs: number; /** Null: its provider does not say what it costs. */ spentUsd: number | null; turns: number }
+export interface MissionUsage { workedMs: number; /** Null: its provider does not say what it costs. */ spentUsd: number | null; turns: number; /** What each of its agents used (`AgentsSaid` in `plans.ts`), only to be shown. */ agents?: Json }
 export interface MissionMessage {
   /** The same on every computer. */
   id: string

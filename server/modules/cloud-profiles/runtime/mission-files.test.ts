@@ -268,6 +268,17 @@ describe('two computers', () => {
     expect(sides.map(one => documentOf(one))).toEqual([there(), there(), there()])
   })
 
+  it('say what each agent used of the ones somebody may still look at, and go on saying it', () => {
+    const mac = side('mac'), agents = { agents: [{ id: 'main' }] }
+    mac.missions.agents = () => agents
+    mac.missions.open(M, 'shop-mac', { updated_at: '2020-01-01 10:00:00' }); invocation(mac, 'one')
+    settle(mac)
+    expect(there().usage!.mac).not.toHaveProperty('agents')
+    mac.missions.set(M, { updated_at: '2099-01-01 10:00:00' }); settle(mac)
+    expect(there().usage!.mac).toEqual({ workedMs: 1000, spentUsd: 0.1, turns: 1, agents })
+    mac.missions.set(M, { updated_at: '2020-01-01 10:00:00' }); settle(mac)
+    expect(there().usage!.mac!.agents).toEqual(agents)
+  })
   it('keep their own part of what it has taken', () => {
     const mac = side('mac'), pc = side('pc')
     mac.missions.open(M, 'shop-mac'); invocation(mac, 'one', { spent: null })

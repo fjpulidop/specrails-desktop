@@ -37,6 +37,8 @@ export interface MissionFilesDeps {
   building(conversationId: string): boolean
   /** The cards that wait for the person in it, made only of its messages and of what was decided of them. */
   asks?(conversationId: string): MissionAsk[]
+  /** What each agent of it has used here. */
+  agents?(conversationId: string): Json
   /** What a file attached here is called. Null when it is not there any more. */
   fileName(conversationId: string, attachmentId: string): string | null
   broadcast(message: { type: 'agent_conversation_created' | 'agent_conversation_changed'; conversationId: string }): void
@@ -70,6 +72,9 @@ const STAYS: Record<string, string[]> = { 'session-handoff': ['fromSession', 'to
 
 const DOCUMENT_KEYS = ['title', 'provider', 'model', 'effort', 'createdAt', 'origin', 'originClient', 'archivedAt', 'favoritedAt', 'home', 'workingSince', 'asks', 'usage', 'messages']
 const MESSAGE_KEYS = ['id', 'role', 'content', 'at', 'delivery', 'turnOrigin', 'turn', 'surface', 'byOrder', 'intent', 'refs', 'files']
+
+/** A mission nobody has touched for longer than this is not said again only to tell what its agents used. */
+const RECENT_MS = 30 * 24 * 60 * 60_000
 
 interface Row { id: string; title: string | null; provider: string; model: string | null; effort: string | null; origin: string | null; client: string | null; archived: string | null; favorited: string | null; deleted: string | null; project: string | null; home: string | null; since: string | null; created: string; updated: string; /** Goes up with each thing that is written in it. */ changes: number }
 /** `files`: null for what was written here. `delivery`: what the app says of it, `kept` only what its own row does. */
@@ -160,14 +165,18 @@ export function createMissionFiles(deps: MissionFilesDeps): DocumentSource {
       ...(intent.length ? { intent } : {}), ...(refs.length ? { refs } : {}), ...(files.length ? { files } : {}),
     }
   }
-  function usedHere(id: string): MissionUsage | undefined {
-    const { runs, turns, worked, spent } = used.get(id) as { runs: number; turns: number; worked: number; spent: number | null }
-    return runs ? { workedMs: worked, spentUsd: spent === null ? null : Math.round(spent * 1e6) / 1e6, turns } : undefined
+  /** Its agents are told of the ones that somebody may still look at: the first time, not all there ever were go up again. */
+  const isRecent = ({ updated }: Row): boolean => now() - Date.parse(`${updated.replace(' ', 'T')}${updated.endsWith('Z') ? '' : 'Z'}`) < RECENT_MS
+  function usedHere(row: Row, before: MissionUsage | undefined): MissionUsage | undefined {
+    const { id } = row, { runs, turns, worked, spent } = used.get(id) as { runs: number; turns: number; worked: number; spent: number | null }
+    if (!runs) return undefined
+    const agents = before?.agents || isRecent(row) ? deps.agents?.(id) ?? before?.agents : undefined
+    return { workedMs: worked, spentUsd: spent === null ? null : Math.round(spent * 1e6) / 1e6, turns, ...(agents ? { agents } : {}) }
   }
   function leaving(row: Row, before: MissionDocument | undefined, here: string): MissionDocument {
     const elsewhere = isElsewhere(row), since = elsewhere ? row.since : toldWorking(row.id), told = new Map((before?.messages ?? []).map(message => [message.id, message]))
     // Each computer tells its own part. What this one told under another identity is in what it tells now.
-    const mine = usedHere(row.id) ?? before?.usage?.[here], usage = { ...Object.fromEntries(Object.entries(before?.usage ?? {}).filter(([id]) => !computers.isHere(id))), ...(mine ? { [here]: mine } : {}) }
+    const mine = usedHere(row, before?.usage?.[here]) ?? before?.usage?.[here], usage = { ...Object.fromEntries(Object.entries(before?.usage ?? {}).filter(([id]) => !computers.isHere(id))), ...(mine ? { [here]: mine } : {}) }
     // What waits there is for that computer to say. Nothing does while its agent works, nor once it is archived.
     const asks = elsewhere ? before?.asks : since || row.archived || computers.isLeaving?.() || !computers.carriesOrders?.() ? undefined : deps.asks?.(row.id)
     return {
