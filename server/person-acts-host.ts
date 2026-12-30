@@ -3,7 +3,7 @@
  * reader, its places for building alone, its missions, its windows and the git of its repositories. It holds nothing of
  * the request that asked for it, because a yes may go on long after that was answered.
  */
-import { archiveAgentConversation, getAgentConversation } from './modules/agents/runtime/agent-store'
+import { archiveAgentConversation, getAgentConversation, unarchiveAgentConversation } from './modules/agents/runtime/agent-store'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
 import { goOnWithKept, type AgreeHost } from './modules/harness/runtime/agree-service'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
@@ -96,9 +96,11 @@ export function undoPortsOf({ context, env, desktopDb }: Pick<ActingFor, 'contex
       const origin = originOf(env, id)
       return [origin, conversationId].find((mission): mission is string => isThere(mission ?? undefined) && (mission === origin || theyWroteIn(mission!)))
     },
-    putAway: conversationId => {
+    putAway: (conversationId, backTo) => {
+      const isBack = !!backTo && isThere(backTo) && !!getAgentConversation(desktopDb, backTo)?.archivedAt && !!unarchiveAgentConversation(desktopDb, backTo)
+      if (isBack) broadcast({ type: 'agent_conversation_changed', conversationId: backTo, timestamp: now() })
       if (theyWroteIn(conversationId) || !archiveAgentConversation(desktopDb, conversationId)) return
-      broadcast({ type: 'agent_conversation_changed', conversationId, timestamp: now() })
+      broadcast({ type: 'agent_conversation_changed', conversationId, ...(isBack ? { continuedIn: backTo } : {}), timestamp: now() })
     },
     // Nobody is waiting for the agent of a rail: the supervisor pushes it by itself.
     goOn: ({ id, conversationId, mode }) => { if (mode === 'live' && conversationId) tellMission(conversationId, LIVE_START_TEXT, `${liveStartKey(project.id, id)}${now()}`) },

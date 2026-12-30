@@ -133,7 +133,7 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
   const started = (conversation: string): void => { if (conversation !== conversationId) openConversation(conversation) }
 
   const consent = useCommandConsent(projectId, { spec: record.id }, refresh), cannotBuild = useCannotBuild(projectId, standing.noCommits ?? [], refresh)
-  // Agreed on the card. With them, it goes on in its conversation; alone, in one of its own, and this one stays free.
+  // Agreed on the card. With them, it goes on in its conversation; alone, in one of its own, and this one is put away when nothing else waits in it.
   const agreed = useRef((went: Started | undefined): void => { void went })
   agreed.current = (went) => { if (went?.mode === 'live' && went.conversationId) started(went.conversationId) }
   useEffect(() => agreementStore.onDone((inProject, spec, went) => { if (inProject === projectId && spec === record.id) agreed.current(went) }), [projectId, record.id])

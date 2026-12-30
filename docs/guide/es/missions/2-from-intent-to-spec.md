@@ -48,7 +48,7 @@ Un Intent puede seguir en otra misión: abre una y pídelo por su número, como 
 Una pulsación acepta la tarjeta entera y la guarda como Spec. No hay que aceptar nada de uno en uno.
 
 - **Construir ahora**: el agente la construye en esta conversación, contigo.
-- **Que se construya solo**: va a un rail, en una misión propia, y tú sigues con otra cosa. **Límites…** fija el tiempo y el dinero que puede usar como mucho.
+- **Que se construya solo**: va a un rail, en una misión propia, y tú sigues con otra cosa. La misión donde la definiste se archiva y la nueva ocupa su lugar. Se queda si tiene algo más pendiente, y vuelve si lo deshaces. **Límites…** fija el tiempo y el dinero que puede usar como mucho.
 - **Solo guardar**: para construirla otro día.
 
 También vale decirlo en la conversación: «adelante», «déjalo construyéndose». La Spec guarda las palabras con las que dijiste que sí.

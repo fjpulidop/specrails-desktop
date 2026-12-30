@@ -95,6 +95,10 @@ A mission of a project in a cloud profile is on every computer of the person, an
 it (`AgentConversation.elsewhere` says which, when it is not this one). There it is written; here it
 is read, renamed, archived, marked as favourite, deleted and forked.
 
+- **A mission that goes on in another one is put away.** What it defined is left to build alone, in a
+  conversation of its own: the server archives it (`server/continued-mission.ts`) and says where it goes on
+  (`continuedIn`), and `MissionOpenRequests` puts that one in front of whoever had it open. It stays while its
+  agent works, when the person wrote in it meanwhile, and when something else of it is pending; undoing brings it back.
 - **What arrives is not a reply.** `agent_conversation_changed` means that something of the mission
   came from another computer or that it changed hands:
   [`useSharedMissions`](context/agent-chat/useSharedMissions.ts) forgets what was kept of it and

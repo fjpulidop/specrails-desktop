@@ -441,7 +441,8 @@ export type WsMessage =
   | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentPlanReminderMessage
   | { type: 'agent_conversation_created'; conversationId: string; timestamp: string }
   /** Something of it came from another computer, or it changed hands: whoever shows it reads it again. */
-  | { type: 'agent_conversation_changed'; conversationId: string; timestamp: string }
+  /** `continuedIn`: it was put away because it goes on in that one, which takes its place in front of whoever had it open. */
+  | { type: 'agent_conversation_changed'; conversationId: string; continuedIn?: string; timestamp: string }
   | AgentQueuedMessage | AgentDequeuedMessage | AgentQueueClearedMessage | AgentSteeredMessage | AgentInputReceiptMessage
   | AgentQueueEditedMessage | AgentQueueRemovedMessage | AgentSystemRowMessage
 

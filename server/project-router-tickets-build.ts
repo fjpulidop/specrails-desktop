@@ -39,6 +39,7 @@ import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { unreachable } from './modules/harness/runtime/rail-ports'
 import type { DbInstance } from './db'
 import { railCapacity } from './rail-places'
+import { putAwayWhenDone } from './continued-mission'
 import { aboutAmending, missionsOf, onlyIfTheyStop, theirWords, whyNotTheirYes } from './person-words'
 import { specModelCallRecorder } from './spec-model-calls'
 import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
@@ -282,7 +283,7 @@ export interface BuildStarter { context: ReturnType<ProjectRoutesDeps['ctx']>; e
 /**
  * The building of a saved Spec starts, or goes on: from the launch dialog, or because the person has just agreed to it.
  * `conversationId`: the mission asked for. `engine`, only alone: the agent chosen to build it. `own`: in a conversation
- * of its own, as each Spec of a chain has, so that the mission that defined it goes on being where the person talks.
+ * of its own, as each Spec of a chain has, and the mission that defined it is put away once nothing else waits in it.
  */
 export async function startSpecBuild({ context, env, desktopDb, author, announce }: BuildStarter, id: number, { mode, conversationId: asked, engine: given, own }: { mode: SpecMode; conversationId?: string; engine?: unknown; own?: boolean }): ReturnType<typeof startBuild> {
   // A mission that is not here any more, that another computer still has once this one has the turn of the Spec, or that is archived, builds nothing here.
@@ -291,6 +292,7 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
   const isHers = (mission: { provider: string; model: string | null; reasoning_effort?: string | null }): boolean => !chosen || (chosen.provider === mission.provider && (chosen.model ?? null) === (mission.model || null) && (chosen.effort ?? null) === (mission.reasoning_effort || null))
   const canBuild = (conversationId: string, unknown = false): boolean => { const mission = getAgentConversation(desktopDb, conversationId); return mission ? !unreachable(mission) && (mode === 'live' || (isProviderUsable(mission.provider) && isHers(mission))) : unknown }
   const last = loadSpec(env, id).record.conversationId
+  let opened: string | undefined
   const engine = chosen ?? builderEngine(desktopDb, env, id, asked && canBuild(asked) ? [asked] : [last, asked], context.project)
   const started = await startBuild(author, env, id, mode, buildStartDeps(context, id, engine.provider), record => {
     if (!own) {
@@ -303,7 +305,7 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
     // mission cannot build it any more, by an agent set as that one's was.
     const conversation = createAgentConversation(desktopDb, { provider: engine.provider, model: engine.model ?? null, reasoningEffort: engine.effort ?? null, pinnedProjectId: context.project.id, title: buildingTitle(record) })
     getAgentChatManager()?.notifyConversationCreated(conversation.id)
-    return conversation.id
+    return opened = conversation.id
   }, {
     // A Spec of a chain keeps the chain's order: only its first one to be built starts by itself.
     refuse: record => {
@@ -314,6 +316,8 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
   // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.
   resetRailState(env, id)
   announce(started.change)
+  // Built without them, it goes on in the conversation that was opened for it: the mission it was defined in is over.
+  if (mode === 'alone' && opened && started.from.state === 'saved') putAwayWhenDone({ desktopDb, env, broadcast: context.broadcast }, missionsOf(env, started.from).find(mission => mission), opened)
   // The first Spec of a chain not launched: the chain runs from here on, and its next Specs follow on the same branch.
   const adopted = started.from.state === 'saved' ? adoptChainOf(env, id) : undefined
   if (adopted) {

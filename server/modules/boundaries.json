@@ -2368,6 +2368,7 @@
       "runtime/agent-tier.ts",
       "runtime/flow-turn-context.ts",
       "runtime/last-turn-failure.ts",
+      "runtime/mission-at-work.ts",
       "runtime/mission-connectors-discovery.ts",
       "runtime/mission-connectors.ts",
       "runtime/mission-context-usage.ts",
@@ -2485,11 +2486,11 @@
         "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/mission-usage",
         "../../agents/runtime/agent-store",
-        "../../agents/runtime/mission-home",
         "./agent-chat-manager",
         "./agent-input-store",
         "./agent-operator-prompt",
         "./agent-session-store",
+        "./mission-at-work",
         "./mission-elsewhere-gate",
         "./mission-file-search",
         "./mission-plan",
@@ -2580,6 +2581,11 @@
       "runtime/last-turn-failure.ts": [
         "../../../db",
         "../../../turn-failure"
+      ],
+      "runtime/mission-at-work.ts": [
+        "../../../transient-children",
+        "../../agents/runtime/mission-home",
+        "./agent-chat-manager"
       ],
       "runtime/mission-connectors-discovery.ts": [
         "../../../db",
