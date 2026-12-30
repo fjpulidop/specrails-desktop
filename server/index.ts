@@ -101,6 +101,7 @@ import { registerPowerRoutes } from './modules/power/adapters/http'
 import { startPowerManagement, type PowerManagement } from './power-wiring'
 import { specStateEffects } from './spec-state-effects'
 import { branchStandings } from './spec-branch-merge'
+import { putAwayPlanner } from './continued-mission'
 import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent, updateAgentConversation } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { refuseWrongCaller } from './caller'
@@ -1108,6 +1109,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
         openConversation: (spec) => {
           const conversation = createAgentConversation(registry.desktopDb, { provider, model: engine?.model ?? null, reasoningEffort: engine?.effort ?? null, pinnedProjectId: projectId, title: buildingTitle(spec) })
           agentChatManager.notifyConversationCreated(conversation.id)
+          putAwayPlanner({ desktopDb: registry.desktopDb, env, broadcast }, chain, spec.id, conversation.id)
           return conversation.id
         },
       })

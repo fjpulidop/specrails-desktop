@@ -48,7 +48,7 @@ Ein Intent kann in einer anderen Mission weitergehen: Öffne eine und nenne sein
 Ein Klick nimmt die ganze Karte an und speichert sie als Spec. Einzeln annehmen musst du nichts.
 
 - **Jetzt bauen**: Der Agent baut sie in diesem Gespräch, mit dir.
-- **Allein bauen lassen**: Sie kommt auf ein Rail, in eine eigene Mission, und du machst mit etwas anderem weiter. **Limits…** legt fest, wie viel Zeit und Geld der Agent höchstens verbrauchen darf.
+- **Allein bauen lassen**: Sie kommt auf ein Rail, in eine eigene Mission, und du machst mit etwas anderem weiter. Die Mission, in der du sie definiert hast, wird archiviert, und die neue tritt an ihre Stelle. Sie bleibt, wenn dort noch etwas anderes offen ist, und kommt zurück, wenn du es rückgängig machst. **Limits…** legt fest, wie viel Zeit und Geld der Agent höchstens verbrauchen darf.
 - **Nur speichern**: um sie an einem anderen Tag zu bauen.
 
 Es im Gespräch zu sagen, zählt auch: „leg los“, „lass es bauen“. Die Spec behält die Worte, mit denen du Ja gesagt hast.

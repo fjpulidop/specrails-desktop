@@ -35,8 +35,8 @@ export interface UndoPorts extends TakenBackPorts {
   idle: (conversationId: string) => Promise<void>
   /** The mission it goes back to: the one that defined it, while it is still there. */
   missionOf: (record: SpecRecord) => string | undefined
-  /** Puts away a conversation that only its build had opened. */
-  putAway: (conversationId: string) => void
+  /** Puts away a conversation that only its build had opened, and brings back the mission it had come from (`backTo`). */
+  putAway: (conversationId: string, backTo?: string) => void
   /** Its agent, whose turn was cut to look, goes on: something was done already. */
   goOn: (record: SpecRecord) => void
   changed: (change: SpecChange) => void
@@ -162,7 +162,8 @@ function dropLater(env: BuildEnv, chain: SpecChain): void { for (const { record:
 /** Nothing here says any more that it was started: neither where, nor what was measured there, nor its rail; and the conversation that was opened for it is put away. */
 function forgetStart(env: BuildEnv, { id, conversationId: builder }: SpecRecord, ports: UndoPorts): void {
   cancelJobs(specJobs(ports.projectId, id), new SpecRecordError('invalid-state', 'The start of this build was taken back.'))
-  if (builder && builder !== loadSpec(env, id).record.conversationId) ports.putAway(builder)
+  const mission = loadSpec(env, id).record.conversationId
+  if (builder && builder !== mission) ports.putAway(builder, mission ?? chainOf(env, id)?.conversationId)
   forgetSpecWorkspace(env.projectHome, id)
   forgetRailState(env, id)
 }

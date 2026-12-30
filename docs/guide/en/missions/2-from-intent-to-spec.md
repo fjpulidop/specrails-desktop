@@ -48,7 +48,7 @@ An Intent can go on in another mission: open one and ask for it by its number, s
 One press accepts the whole card and saves it as a Spec. There is nothing to accept one by one.
 
 - **Build it now**: the agent builds it in this conversation, with you.
-- **Leave it to build alone**: it goes to a rail, in a mission of its own, and you go on with something else. **Limits…** sets the most time and money it may use.
+- **Leave it to build alone**: it goes to a rail, in a mission of its own, and you go on with something else. The mission you defined it in is archived, and the new one takes its place. It stays if it has something else pending, and it comes back if you undo. **Limits…** sets the most time and money it may use.
 - **Just save it**: to build it another day.
 
 Saying it in the conversation counts too: “go ahead”, “leave it to build alone”. The Spec keeps the words you said yes with.

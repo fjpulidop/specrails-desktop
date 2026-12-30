@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1818 source/build files. Nearby tests are linked where names
+Includes 1820 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1337,6 +1337,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [cloud-profiles-pictures.ts](../../server/cloud-profiles-pictures.ts) · [test](../../server/cloud-profiles-pictures.test.ts)
 - [cloud-profiles-setup.ts](../../server/cloud-profiles-setup.ts) · [test](../../server/cloud-profiles-setup.test.ts)
 - [config.ts](../../server/config.ts) · [test](../../server/config.test.ts)
+- [continued-mission.ts](../../server/continued-mission.ts) · [test](../../server/continued-mission.test.ts)
 - [core-compat.ts](../../server/core-compat.ts) · [test](../../server/core-compat.test.ts)
 - [core-node-runtime.ts](../../server/core-node-runtime.ts) · [test](../../server/core-node-runtime.test.ts)
 - [core-package.ts](../../server/core-package.ts) · [test](../../server/core-package.test.ts)
@@ -2088,6 +2089,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [failed-turn.ts](../../server/modules/missions/runtime/failed-turn.ts) · [test](../../server/modules/missions/runtime/failed-turn.test.ts)
 - [flow-turn-context.ts](../../server/modules/missions/runtime/flow-turn-context.ts) · [test](../../server/modules/missions/runtime/flow-turn-context.test.ts)
 - [last-turn-failure.ts](../../server/modules/missions/runtime/last-turn-failure.ts) · [test](../../server/modules/missions/runtime/last-turn-failure.test.ts)
+- [mission-at-work.ts](../../server/modules/missions/runtime/mission-at-work.ts)
 - [mission-connectors-discovery.ts](../../server/modules/missions/runtime/mission-connectors-discovery.ts) · [test](../../server/modules/missions/runtime/mission-connectors-discovery.test.ts)
 - [mission-connectors.ts](../../server/modules/missions/runtime/mission-connectors.ts) · [test](../../server/modules/missions/runtime/mission-connectors.test.ts)
 - [mission-context-usage.ts](../../server/modules/missions/runtime/mission-context-usage.ts) · [test](../../server/modules/missions/runtime/mission-context-usage.test.ts)

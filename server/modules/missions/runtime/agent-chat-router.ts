@@ -46,8 +46,7 @@ import {
   MISSION_SEARCH_DEFAULT_LIMIT,
   MISSION_SEARCH_MAX_LIMIT,
 } from '../../agents/runtime/agent-store'
-import { missionLiveElsewhere } from '../../agents/runtime/mission-home'
-import { killBackgroundProcessesForChat, listBackgroundProcesses, purgeBackgroundProcessHistory } from '../../../transient-children'
+import { killBackgroundProcessesForChat, purgeBackgroundProcessHistory } from '../../../transient-children'
 import { decorateAgentInputMessages, getAgentInput, AgentInputConflictError, AgentInputLimitError, type WordedBy } from './agent-input-store'
 import { askSideQuestion, SideQuestionError, validateSideQuestionRequest, type SideQuestionDeps } from './mission-side-question'
 import { elsewhereRefusal, missionElsewhereGate } from './mission-elsewhere-gate'
@@ -55,6 +54,7 @@ import { withFiles, withOpenableWork } from './turn-transcript'
 import { SessionRenewalError, summaryLanguage, writeSessionSummary, type SessionSummaryDeps } from './mission-session-summary'
 import { missionPlanView } from './mission-plan'
 import { normalizePlanReminderPatch } from './mission-plan-reminder'
+import { isMissionLive } from './mission-at-work'
 import { createMissionFileSearch, missionFileRoots } from './mission-file-search'
 import { getProject } from '../../../desktop-db'
 import { getProjectRepositories } from '../../../project-repositories'
@@ -250,10 +250,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
       return
     }
     if (conversation.archivedAt) { res.json({ conversation }); return }
-    const session = manager.sessionState(id)
-    const liveSession = session && (session.residentPhase !== 'idle' || session.liveSubagents > 0)
-    const liveProcess = listBackgroundProcesses({ chatId: id }).some((process) => process.status === 'starting' || process.status === 'running')
-    if (manager.isBusy(id) || liveSession || liveProcess || missionLiveElsewhere(id)) {
+    if (isMissionLive(manager, id)) {
       res.status(409).json({ error: 'This mission is live. Wait for its work to finish before archiving.', code: 'MISSION_LIVE' })
       return
     }

@@ -48,7 +48,7 @@ Un Intent peut continuer dans une autre mission : ouvrez-en une et demandez-le p
 Un seul appui suffit pour accepter toute la carte et l'enregistrer comme Spec. Vous n'avez rien à accepter point par point.
 
 - **Construire maintenant** : l'agent la construit dans cette conversation, avec vous.
-- **Le laisser se construire seul** : il part sur un rail, dans une mission à lui, et vous passez à autre chose. **Limites…** fixe le temps et l'argent qu'il peut utiliser au plus.
+- **Le laisser se construire seul** : il part sur un rail, dans une mission à lui, et vous passez à autre chose. La mission où vous l'avez défini est archivée et la nouvelle prend sa place. Elle reste s'il y a autre chose en attente, et elle revient si vous annulez. **Limites…** fixe le temps et l'argent qu'il peut utiliser au plus.
 - **Enregistrer seulement** : pour la construire un autre jour.
 
 Le dire dans la conversation compte aussi : « vas-y », « laisse-le se construire ». La Spec garde les mots avec lesquels vous avez dit oui.

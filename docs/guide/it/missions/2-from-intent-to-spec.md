@@ -48,7 +48,7 @@ Un Intent può continuare in un’altra missione: aprine una e chiedilo con il s
 Basta premere una volta per accettare l’intera scheda e salvarla come Spec. Non devi accettare nulla punto per punto.
 
 - **Costruisci ora**: l’agente la costruisce in questa conversazione, con te.
-- **Lascia che si costruisca da solo**: va su un rail, in una missione tutta sua, e tu continui con altro. **Limiti…** stabilisce quanto tempo e quanto denaro può usare al massimo.
+- **Lascia che si costruisca da solo**: va su un rail, in una missione tutta sua, e tu continui con altro. La missione in cui l'hai definita viene archiviata e la nuova prende il suo posto. Resta se ha altro in sospeso, e torna se annulli. **Limiti…** stabilisce quanto tempo e quanto denaro può usare al massimo.
 - **Salva e basta**: per costruirla un altro giorno.
 
 Vale anche dirlo nella conversazione: “vai”, “lascia che si costruisca da solo”. La Spec conserva le parole con cui hai detto di sì.

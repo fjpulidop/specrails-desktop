@@ -84,7 +84,7 @@ beforeEach(() => {
   unbind = bindSpecHistory(ticketStorePath, createSpecHistory({ db: context.db, projectHome: projectHomeDir('proj'), ticketStorePath }))
   registry = { desktopDb, getContext: () => context, getContextByPath: () => undefined, touchProject: vi.fn(), listContexts: () => [context] } as unknown as ProjectRegistry
   setAgentChatManager({
-    isBusy: (id: string) => busy.has(id), pendingMessages: () => [], removeQueued: () => true, notifyConversationCreated: vi.fn(),
+    isBusy: (id: string) => busy.has(id), sessionState: () => null, pendingMessages: () => [], removeQueued: () => true, notifyConversationCreated: vi.fn(),
     startAutomaticTurn: async (conversationId: string, text: string, { turnKey }: { turnKey: string }) => { turns.push({ conversationId, text, key: turnKey }); return 'started' },
     leaveBuild: async (conversationId: string, build: object, by?: string) => { left.push({ conversationId, ...build, by }) },
   } as unknown as AgentChatManager)
@@ -175,6 +175,49 @@ describe('agreeing to an Intent in one gesture', () => {
     expect([body.record.mode, builder === mission, body.queued]).toEqual(['alone', false, undefined])
     for (const conversation of [mission, builder]) expect((await request(app).get(`${api}/conversations/${conversation}/spec`)).body).toMatchObject({ id, state: 'building', summary: { conversationId: builder } })
     expect(turns).toEqual([])
+  })
+
+  describe('the mission it was defined in, once it is left alone', () => {
+    const isArchived = (id = mission): boolean => !!getAgentConversation(desktopDb, id)?.archivedAt
+    const news = () => broadcast.mock.calls.map(([message]) => message).filter(({ type }) => type === 'agent_conversation_changed')
+
+    it('is put away, and every window is told where it goes on', async () => {
+      const builder = (await agree(await intent(), 'alone')).body.started.conversationId
+      expect([isArchived(), isArchived(builder)]).toEqual([true, false])
+      expect(news()).toEqual([expect.objectContaining({ conversationId: mission, continuedIn: builder })])
+    })
+    it('comes back when they take it back, and they are led to it', async () => {
+      const id = await intent(), builder = (await agree(id, 'alone')).body.started.conversationId
+      expect((await undo(id)).status).toBe(200)
+      expect([isArchived(), isArchived(builder)]).toEqual([false, true])
+      expect(news().at(-1)).toMatchObject({ conversationId: builder, continuedIn: mission })
+    })
+    it('stays when it is built with them, or only saved', async () => {
+      await agree(await intent(), 'save')
+      await agree(await intent({ title: 'Import the customers' }), 'live')
+      expect([isArchived(), news()]).toEqual([false, []])
+    })
+    it('stays while another Intent of it waits for them', async () => {
+      const id = await intent(), other = await intent({ title: 'Import the customers' }, createAgentConversation(desktopDb, { provider: 'claude', model: 'haiku' }).id)
+      rewrite(other, record => ({ ...record, conversationId: mission }))
+      expect((await agree(id, 'alone')).body.started.mode).toBe('alone')
+      expect(isArchived()).toBe(false)
+    })
+    it('waits for its agent to end, and stays if they wrote in it meanwhile', async () => {
+      busy.add(mission)
+      expect((await agree(await intent(), 'alone')).body.started.mode).toBe('alone')
+      expect(isArchived()).toBe(false)
+      busy.delete(mission)
+      await vi.waitFor(() => expect(isArchived()).toBe(true), { timeout: 4_000 })
+
+      const talking = createAgentConversation(desktopDb, { provider: 'claude', model: 'haiku' }).id, id = await intent({ title: 'Import the customers' }, talking)
+      busy.add(talking); await agree(id, 'alone')
+      await new Promise(resolve => setTimeout(resolve, 1_100))
+      addAgentMessage(desktopDb, { conversationId: talking, role: 'user', content: 'And one more thing' })
+      busy.delete(talking)
+      await new Promise(resolve => setTimeout(resolve, 1_300))
+      expect(isArchived(talking)).toBe(false)
+    })
   })
 
   it('asks first what has to be decided, and does nothing until they decided', async () => {
