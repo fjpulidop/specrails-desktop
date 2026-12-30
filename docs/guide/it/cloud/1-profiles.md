@@ -41,7 +41,7 @@ Cosa non ci va:
 3. Nel nuovo profilo, scegli **Sposta qui un progetto…**. La finestra dice cosa va e cosa resta. **Sposta nel profilo** lo mette lì.
 4. Crea il tuo codice di recupero, come spiega la sezione seguente.
 
-I posti sono limitati. Se non ce ne sono più, Specrails te lo dice e continua a lavorare su questo computer come prima.
+Specrails Cloud non è ancora aperto a tutti: per ora possono accedere solo gli account GitHub invitati. Se il tuo non lo è, Specrails te lo dice e continua a lavorare su questo computer come prima.
 
 ## Conservare un codice di recupero {#recovery-code}
 
