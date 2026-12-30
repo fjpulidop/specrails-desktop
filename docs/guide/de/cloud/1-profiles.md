@@ -41,7 +41,7 @@ Was nicht mitgeht:
 3. Wähle im neuen Profil **Projekt hierher verschieben…**. Das Fenster sagt, was mitgeht und was bleibt. **Ins Profil verschieben** legt es dort ab.
 4. Erstelle deinen Wiederherstellungscode, wie der nächste Abschnitt erklärt.
 
-Die Plätze sind begrenzt. Ist keiner mehr frei, sagt Specrails es dir und arbeitet auf diesem Computer weiter wie bisher.
+Specrails Cloud ist noch nicht für alle offen: Vorerst können sich nur eingeladene GitHub-Konten anmelden. Ist deines nicht eingeladen, sagt Specrails es dir und arbeitet auf diesem Computer weiter wie bisher.
 
 ## Einen Wiederherstellungscode aufbewahren {#recovery-code}
 
