@@ -8,7 +8,7 @@ On first launch Specrails follows your operating system's language. To choose an
 
 ## Separate language from project content
 
-Changing the interface does not translate source code, existing specs or provider output automatically. State the desired response language when it matters to the mission, and keep technical identifiers unchanged.
+Changing the interface does not translate source code, existing Specs or provider output automatically. State the desired response language when it matters to the mission, and keep technical identifiers unchanged.
 
 Generated file explanations record their language and generation metadata. Regenerate an explanation when you need it in another language rather than assuming an old cached response changed with the interface.
 

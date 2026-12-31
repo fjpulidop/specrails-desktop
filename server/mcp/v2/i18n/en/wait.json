@@ -12,5 +12,8 @@
   "error.too_many_refs": "Wait for at most {{max}} refs at once.",
   "error.kind": "A wait cannot follow {{kind}} refs. Supported: {{kinds}}.",
   "notice": "{{ref}} needs you. Call specrails_wait(until) or open it.",
-  "reason.chain_stopped": "One of its Specs stopped; the ones behind it wait."
+  "reason.chain_stopped": "One of its Specs stopped; the ones behind it wait.",
+  "reason.intent_asks": "It waits for an answer only you can give.",
+  "reason.intent_ready": "It is ready and waits for your yes.",
+  "reason.intent_failed": "It could not be read: agree to it as it is, or have it read again."
 }

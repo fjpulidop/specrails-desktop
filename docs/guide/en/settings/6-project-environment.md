@@ -6,7 +6,7 @@ Everything on this page is in **Project settings**.
 
 ## Name the variables
 
-In **Environment ▸ Worktree environment**, add the **names** of the variables the agents need and choose **Save environment**. Specrails saves only the names. When an agent starts, it reads each value from your computer. An app opened from the Dock or Finder does not see your shell's variables, so Specrails also looks in your login shell. Keep the real value in your shell profile.
+In **Environment ▸ Environment variables in Spec checkouts**, add the **names** of the variables the agents need and choose **Save environment**. Specrails saves only the names. When an agent starts, it reads each value from your computer. An app opened from the Dock or Finder does not see your shell's variables, so Specrails also looks in your login shell. Keep the real value in your shell profile.
 
 | Status | What to do |
 | --- | --- |
@@ -38,11 +38,11 @@ For each class, list the **commands** that always take it (by executable name) a
 
 ## Choose the branch
 
-**Branch ▸ Integration branch** is where a Spec's branch starts and where its pull request goes. Leave it empty to use the repository's default branch. With several repositories, set each one's in **General ▸ Project workspaces and context folders**.
+**Branch ▸ Integration branch** is where a Spec's branch starts and where its pull request goes. Leave it empty to use the repository's default branch. With several repositories, set each one's in **General ▸ Repositories and folders**.
 
 ## Guide the agent
 
-- **Agent instructions**: how the agent should think and work in this project. They replace the global ones, written in **Settings ▸ AI providers ▸ Mission agent**. The project's own `CLAUDE.md` or `AGENTS.md` is respected too.
+- **Agent instructions**: how the agent should think and work in this project. They replace the app-wide ones, written in **Settings ▸ AI providers ▸ Mission agent**. The project's own `CLAUDE.md` or `AGENTS.md` is respected too.
 - **Verification commands**: the checks that verify a Spec. See [your project's checks and rules](7-existing-projects.md).
 - **Sub-agents**: whether agents may start helpers that work in parallel. Each one uses its own tokens.
 - **Spend limits**: the project's daily, weekly and monthly limits. See [spending limits](../insights/1-spend-and-limits.md#daily-budget).

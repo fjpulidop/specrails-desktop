@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { cloneGithubRepository, githubCloneUrl, parseCloneProgress, type CloneProgress } from './github-clone'
+import { canClone } from './util/github-url'
 
 const roots: string[] = []
 afterEach(async () => { await Promise.all(roots.splice(0).map(root => fs.rm(root, { recursive: true, force: true }))) })
@@ -22,6 +23,8 @@ describe('GitHub clone', () => {
   it.each(['--upload-pack=evil', 'https://github.com.evil/owner/repo', 'https://token@github.com/owner/repo', 'file:///repo', 'ext::command', 'https://github.com/owner/repo/tree/main', 'owner/..', 'owner/repo?token=secret'])('rejects %s', input => {
     expect(() => githubCloneUrl(input)).toThrow()
   })
+
+  it.each([['github.com/acme/shop', true], ['github.com.evil/acme/shop', false], ['gitlab.com/acme/shop', false], ['github-work/acme/shop', false], ['github.com/acme/shop/tree/main', false]])('says whether %s can be cloned', (remote, can) => expect(canClone(remote)).toBe(can))
 
   it('reserves a new folder and passes arguments without a shell', async () => {
     const destination = await target()

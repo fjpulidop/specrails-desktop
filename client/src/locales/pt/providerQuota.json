@@ -19,7 +19,7 @@
     "scheduled": "Continua sozinha às {{time}}.",
     "cancel": "Cancelar",
     "continueWith": "Continuar agora com {{provider}}",
-    "continuePrompt": "Continua onde o agente anterior parou no seu limite de utilização. Verifica o que já foi feito antes de repetir algum passo.",
+    "continuePrompt": "Continue onde o agente anterior parou, no seu limite de utilização. Verifique o que já foi feito antes de repetir algum passo.",
     "failed": "Não foi possível agendar a missão: {{detail}}"
   }
 }

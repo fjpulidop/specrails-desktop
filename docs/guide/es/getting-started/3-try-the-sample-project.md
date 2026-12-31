@@ -4,17 +4,17 @@ El proyecto de ejemplo te deja ver cómo una Spec se convierte en un cambio entr
 
 ## Créalo
 
-Mientras no tengas proyectos, **Pruébalo en un proyecto de ejemplo** aparece en dos sitios: en la pantalla de bienvenida del Tablero y en la tarjeta **Tus proyectos y misiones** del tour guiado. Elígelo. Antes de hacer nada, el diálogo te dice qué crea (un juego pequeño en su propio repositorio Git, con tres Specs), dónde (por defecto `~/Specrails Samples/tic-tac-toe`; puedes elegir otra carpeta, y nunca se sobrescribe una carpeta existente) y cuánto costaría aproximadamente construir una. Solo aparece una cantidad en dólares cuando tu proveedor cobra por uso; con un plan de suscripción dice que no hay coste extra, y un motor local no tiene coste de API.
+Mientras no tengas proyectos, **Pruébalo en un proyecto de ejemplo** aparece en dos sitios: en la pantalla de bienvenida del Tablero y en la tarjeta **Tus proyectos y misiones** del tour guiado. Elígelo. Antes de hacer nada, el diálogo te dice qué crea (un juego pequeño en su propio repositorio Git, con tres Specs), dónde (por defecto `~/Specrails Samples/tic-tac-toe`; puedes elegir otra carpeta, y nunca se sobrescribe una carpeta existente) y cuánto costaría aproximadamente construir una: una estimación en dólares por si tu proveedor cobra por uso, ningún coste extra si ve que tienes un plan de suscripción y ningún coste de API con un motor local.
 
 Crear el ejemplo no pone nada en marcha y no cuesta nada. Pulsa **Crear proyecto de ejemplo** y llegarás al Tablero.
 
 ## Sigue los tres pasos
 
-Una pequeña tarjeta guía señala el Tablero real paso a paso. Puedes cerrarla; la etiqueta **Proyecto de ejemplo** la recupera.
+Una pequeña tarjeta guía señala el Tablero real paso a paso. Puedes cerrarla; el botón **Proyecto de ejemplo** la recupera.
 
-1. **La spec.** Cada Spec dice qué construir y cómo saber que está terminada.
-2. **El rail.** **Ejecutar la primera spec** la lanza en un rail: un agente la construye solo, demuestra cada criterio de aceptación y la entrega. Se detiene y pregunta antes de pasar de un pequeño límite de gasto.
-3. **La revisión.** Nada se fusiona solo. Cuando el rail entrega, la pull request de la Spec te espera.
+1. **La Spec.** Cada Spec dice qué construir y cómo saber que está terminada.
+2. **El rail.** **Construir la primera Spec** la lanza en un rail: un agente la construye solo, demuestra cada criterio de aceptación y la entrega. Si seguir supusiera saltarse una de sus [reglas](../building/2-rules-and-limits.md), se detiene y dice cuál.
+3. **La revisión.** Nada se fusiona solo. El ejemplo no tiene remoto, así que el cambio terminado te espera en su propia rama, y **Fusionar**, en su Spec, lo incorpora. En un proyecto que sí lo tiene, te espera como pull request.
 
 Si todavía no hay ningún proveedor instalado con sesión iniciada, verás **Ver una ejecución grabada**: una reproducción claramente señalada que no pone nada en marcha ni cobra nada. Inicia sesión en un proveedor y pulsa **Comprobar de nuevo** para construirla de verdad.
 

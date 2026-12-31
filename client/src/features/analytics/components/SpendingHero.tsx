@@ -16,6 +16,8 @@ interface Props {
   /** Active window (period) so the headline states the range it covers
    *  explicitly — a 30-day figure must never read as an all-time total. */
   period?: Period
+  /** Whose the total is, or why it is only of this computer. */
+  computers?: ReactNode
 }
 
 function StatCell({ label, children, testId }: { label: string; children: ReactNode; testId?: string }) {
@@ -32,7 +34,7 @@ function StatCell({ label, children, testId }: { label: string; children: ReactN
  * billed vs estimated) and one bar split by spend category. Coverage caveats
  * live in a single hint instead of prose.
  */
-export function SpendingHero({ data, loading, period }: Props) {
+export function SpendingHero({ data, loading, period, computers }: Props) {
   const { t } = useTranslation('analytics')
   const billing = useBilling()
   const colors = useCategoryColors()
@@ -139,6 +141,8 @@ export function SpendingHero({ data, loading, period }: Props) {
           </div>
         )}
       </div>
+
+      {computers && <div className="mt-3">{computers}</div>}
 
       {totalRuns === 0 ? (
         <div className="mt-4 rounded-card border border-dashed border-border p-6 text-center">

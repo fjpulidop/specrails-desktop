@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, ArrowRight, RotateCw, Globe, X, AlertTriangle, ExternalLink } from 'lucide-react'
+import { ArrowLeft, ArrowRight, RotateCw, Globe, X, ExternalLink } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { CaptureDialogShell, NativeBrowserModal, forwardsKey } from './NativeBrowserPane'
 import { isNativeBrowserAvailable } from '../../lib/native-browser'
 import { useBrowserCaptureSession } from './useBrowserCaptureSession'
 import { useBrowserViewport } from './useBrowserViewport'
+import { BrowserUnavailable } from './BrowserUnavailable'
 import { LiveDot } from '../../../../components/ui/live-dot'
 import {
   mapPointToViewport,
@@ -240,14 +241,11 @@ function ScreencastWebViewModal({ open, url, projectId, onClose }: WebViewModalP
           ref={surfaceRef}
           className="relative flex-1 min-h-0 overflow-hidden flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           tabIndex={0}
-          onKeyDown={onKeyDown}
-          onKeyUp={onKeyUp}
+          onKeyDown={status === 'error' ? undefined : onKeyDown}
+          onKeyUp={status === 'error' ? undefined : onKeyUp}
         >
           {status === 'error' ? (
-            <div className="flex flex-col items-center gap-2 text-center max-w-md px-6">
-              <AlertTriangle className="w-8 h-8 text-accent-warning" />
-              <p className="text-sm text-foreground">{errorMsg ?? t('modal.error.unavailable')}</p>
-            </div>
+            <BrowserUnavailable message={errorMsg} onRetry={() => { containerRef.current?.focus(); session.retry() }} />
           ) : (
             <canvas
               ref={canvasRef}

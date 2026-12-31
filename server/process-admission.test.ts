@@ -4,6 +4,7 @@ import {
   beginAppProcessQuiescence,
   beginProjectProcessQuiescence,
   captureProcessAdmission,
+  isAppClosing,
   openProjectProcessAdmission,
   resetProcessAdmissionForTests,
 } from './process-admission'
@@ -35,9 +36,12 @@ describe('process admission', () => {
   it('closes every project and generic process spawn during app shutdown', () => {
     const generic = captureProcessAdmission()
     const project = captureProcessAdmission('project-a')
+    beginProjectProcessQuiescence('project-c')
+    expect(isAppClosing()).toBe(false)
 
     beginAppProcessQuiescence()
 
+    expect(isAppClosing()).toBe(true)
     expect(generic.isCurrent()).toBe(false)
     expect(project.isCurrent()).toBe(false)
     expect(() => assertProcessAdmission()).toThrow(/application shutdown/)

@@ -19,7 +19,7 @@ export function useChatPanelVisibility(core: AgentChatCore, opts: {
   refreshMcp: () => Promise<void>
   refreshProviders: () => Promise<void>
 }) {
-  const { secondaryWindow, active, setActive, setMessages, conversationLoadEpochRef } = core
+  const { secondaryWindow, active, openMission, conversationLoadEpochRef } = core
   const {
     fixedConversationId, archiveScopeRef, listGenerationRef, scopeCacheRef, setConversations,
     loadConversation, refreshConversations, refreshMcp, refreshProviders,
@@ -42,8 +42,7 @@ export function useChatPanelVisibility(core: AgentChatCore, opts: {
     }
     const created = await createAgentConversation({})
     setConversations((c) => [created, ...c.filter((row) => row.id !== created.id)])
-    setActive(created)
-    setMessages([])
+    openMission(created)
     return created
   }, [active, loadConversation, secondaryWindow, fixedConversationId])
 

@@ -6,7 +6,7 @@ Alles auf dieser Seite findest du in den **Projekteinstellungen**.
 
 ## Die Variablen benennen
 
-Füge unter **Umgebung ▸ Worktree-Umgebung** die **Namen** der Variablen hinzu, die die Agenten brauchen, und wähle **Umgebung speichern**. Specrails speichert nur die Namen. Startet ein Agent, liest er jeden Wert von deinem Computer. Eine App, die aus dem Dock oder dem Finder geöffnet wird, sieht die Variablen deiner Shell nicht, deshalb sucht Specrails auch in deiner Login-Shell. Behalte den echten Wert in deinem Shell-Profil.
+Füge unter **Umgebung ▸ Umgebungsvariablen in Spec-Arbeitskopien** die **Namen** der Variablen hinzu, die die Agenten brauchen, und wähle **Umgebung speichern**. Specrails speichert nur die Namen. Startet ein Agent, liest er jeden Wert von deinem Computer. Eine App, die aus dem Dock oder dem Finder geöffnet wird, sieht die Variablen deiner Shell nicht, deshalb sucht Specrails auch in deiner Login-Shell. Behalte den echten Wert in deinem Shell-Profil.
 
 | Status | Was zu tun ist |
 | --- | --- |
@@ -23,7 +23,7 @@ Unter **Umgebung ▸ Umgebungsdateien in Spec-Arbeitskopien** kopiert **Die .env
 
 ## Wählen, was Agenten sehen
 
-**Umgebung ▸ Agentenumgebung** legt fest, welche Variablen die Agenten des Projekts erhalten:
+**Umgebung ▸ Agent-Umgebung** legt fest, welche Variablen die Agenten des Projekts erhalten:
 
 - **Erben (Standard)**: alles, womit Specrails gestartet wurde, plus die Namen, die du hinzugefügt hast.
 - **Minimal**: nur das Nötigste, die Anmeldung beim Anbieter und die Namen, die du hinzugefügt hast. Zugangsdaten für Cloud oder Datenbanken etwa werden zurückgehalten.
@@ -38,12 +38,12 @@ Liste für jede Klasse die **Befehle** auf, die sie immer belegen (nach Name des
 
 ## Den Branch wählen
 
-**Branch ▸ Integrationszweig** ist der Ort, an dem der Branch einer Spec beginnt und wohin ihr Pull Request geht. Lass ihn leer, um den Standard-Branch des Repositorys zu nutzen. Bei mehreren Repositorys legst du den jedes einzelnen unter **Allgemein ▸ Repositorys und Ordner** fest.
+**Branch ▸ Integrations-Branch** ist der Ort, an dem der Branch einer Spec beginnt und wohin ihr Pull Request geht. Lass ihn leer, um den Standard-Branch des Repositorys zu nutzen. Bei mehreren Repositorys legst du den jedes einzelnen unter **Allgemein ▸ Repositorys und Ordner** fest.
 
 ## Den Agenten anleiten
 
-- **Agent-Anweisungen**: wie der Agent in diesem Projekt denken und arbeiten soll. Sie ersetzen die globalen, die unter **Einstellungen ▸ KI-Anbieter ▸ Missions-Agent** stehen. Die eigene `CLAUDE.md` oder `AGENTS.md` des Projekts wird ebenfalls beachtet.
-- **Verifikationsbefehle**: die Prüfungen, die eine Spec verifizieren. Siehe [die Prüfungen und Regeln deines Projekts](7-existing-projects.md).
+- **Agent-Anweisungen**: wie der Agent in diesem Projekt denken und arbeiten soll. Sie ersetzen die app-weiten, die unter **Einstellungen ▸ KI-Anbieter ▸ Missions-Agent** stehen. Die eigene `CLAUDE.md` oder `AGENTS.md` des Projekts wird ebenfalls beachtet.
+- **Prüfbefehle**: die Prüfungen, die eine Spec verifizieren. Siehe [die Prüfungen und Regeln deines Projekts](7-existing-projects.md).
 - **Sub-Agenten**: ob Agenten Helfer starten dürfen, die parallel arbeiten. Jeder verbraucht eigene Tokens.
 - **Ausgabenlimits**: die täglichen, wöchentlichen und monatlichen Limits des Projekts. Siehe [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget).
 - **Regeln ▸ Regeln eines Rails**: die Regeln, mit denen jede neue Spec des Projekts beginnt. Siehe [Regeln und Limits](../building/2-rules-and-limits.md).

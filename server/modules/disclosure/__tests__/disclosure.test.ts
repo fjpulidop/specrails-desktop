@@ -225,6 +225,9 @@ describe('registry usage source and routes', () => {
     writeSpecChain(home, { id: 'K1', name: 'Two', specs: [1, 2], state: 'draft', createdAt: now, updatedAt: now } as SpecChain)
 
     expect(source().usage()).toEqual({ projects: [{ projectId: 'p1', specs: 2, chains: 1, rails: 1 }], missions: 0 })
+    // One that another computer has says nothing of what was done here.
+    desktopDb.prepare("INSERT INTO agent_conversations (id, home_computer) VALUES ('here', NULL), ('there', 'another-computer')").run()
+    expect(source().install()).toEqual({ projects: 0, missions: 1 })
   })
 
   it('an unreadable store counts as nothing', () => {

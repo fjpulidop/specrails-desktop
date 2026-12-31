@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Puzzle, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
-import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
 import { MissionFilterMenu, type MissionFilter } from './MissionFilterMenu'
@@ -22,6 +22,10 @@ import { SidebarResizeGrip } from './SidebarResizeGrip'
 import { localizedRelativeTime, absoluteTime } from '../lib/relative-time'
 import { useDesktop } from '../hooks/useDesktop'
 import type { DesktopProject } from '../hooks/useDesktop'
+import { CloudProjectMark, ProfileProjectRows } from '../features/cloud-profiles/components/ProfileProjectRows'
+import { MissionElsewhereMark } from '../features/cloud-profiles/components/MissionElsewhere'
+import { useShownProjects } from '../features/cloud-profiles/hooks/useShownProjects'
+import { orderAfterMove } from '../features/cloud-profiles/lib/profile-projects'
 import { useSidebarPin } from '../context/SidebarPinContext'
 import { useUiMode } from '../context/UiModeContext'
 import { useInterfaceLevel } from '../context/InterfaceLevelContext'
@@ -33,6 +37,7 @@ import { RunStateDot } from './ui/run-state/run-state-dot'
 import { motion } from 'motion/react'
 import { useMissionSessions } from '../features/missions/context/MissionSessionsContext'
 import type { AgentConversation } from '../features/missions/lib/agent-api'
+import { withoutElsewhere } from '../features/missions/lib/mission-elsewhere'
 import { filterActiveConversations } from '../lib/filterActiveConversations'
 import { FEATURE_AGENT_MODE } from '../lib/feature-flags'
 
@@ -282,7 +287,7 @@ function ConversationRow({
   }
 
   return (
-    <MissionConversationMenu conversationId={conversation.id} label={label} onRename={expanded ? startRename : undefined}>
+    <MissionConversationMenu conversationId={conversation.id} label={label} onRename={expanded ? startRename : undefined} forkable={!!conversation.elsewhere}>
     <div
       className={cn(
         'group relative flex items-center gap-1 w-full h-7 rounded-md transition-colors',
@@ -370,6 +375,7 @@ function ConversationRow({
                 <span className="sr-only">{t('agent:mcp.missionBadgeTitle', { client: conversation.origin_client ?? 'MCP' })}</span>
               </span>
             )}
+            <MissionElsewhereMark place={conversation.elsewhere} />
             {unread && <span aria-hidden className="h-1.5 w-1.5 flex-shrink-0 rounded-full bg-accent-primary" data-testid="conversation-unread-dot" />}
             <span className="flex-1" aria-hidden />
             {streaming && <RunStateDot state="working" data-testid="conversation-live-dot" />}
@@ -685,6 +691,7 @@ function ProjectItem({
           {expanded && (
             <>
               <span className="text-xs truncate min-w-0 text-left">{project.name}</span>
+              <CloudProjectMark projectId={project.id} />
               {!treeVisible && <RollupMarks rollup={rollup} />}
               <span className="flex-1" aria-hidden />
             </>
@@ -880,7 +887,9 @@ export function ArcSidebar({
 }: ArcSidebarProps) {
   const { t } = useTranslation('nav')
   const { t: tAgent } = useTranslation('agent')
-  const { projects, activeProjectId, setActiveProjectId, removeProject, reorderProjects } = useDesktop()
+  const { projects: allProjects, activeProjectId, setActiveProjectId, removeProject, reorderProjects } = useDesktop()
+  // The projects of the chosen profile, with their missions. The rest are hidden, never moved to Home.
+  const { projects, hidden: hiddenProjects } = useShownProjects()
   const navigate = useNavigate()
   const location = useLocation()
   const onPluginsRoute = location.pathname.startsWith('/plugins')
@@ -901,13 +910,14 @@ export function ArcSidebar({
       .finally(() => setShowingEverything(false))
   }
   const agentChat = useAgentChat()
-  // A mission is live while a turn streams or its agents work in the background.
+  // A mission is live while a turn streams or its agents work in the background, on this computer.
   const { backgroundConversationIds } = useMissionSessions()
   const streamingConversationIds = useStreamingConversationIds()
-  const liveConversationIds = useMemo(
+  const workingConversationIds = useMemo(
     () => backgroundConversationIds.size === 0 ? streamingConversationIds : new Set([...streamingConversationIds, ...backgroundConversationIds]),
     [streamingConversationIds, backgroundConversationIds],
   )
+  const liveConversationIds = useMemo(() => withoutElsewhere(workingConversationIds, agentChat.conversations), [workingConversationIds, agentChat.conversations])
   const agentMode = uiMode === 'agent'
 
   // Conversations grouped by pinned project (null → Home). A pin to a
@@ -916,12 +926,12 @@ export function ArcSidebar({
   // the conversation permanently unreachable.
   const archiveScope = agentChat.archiveScope ?? 'active'
   const scopedConversations = useMemo(
-    () => agentChat.conversations.filter((conversation) => archiveScope === 'all' || (archiveScope === 'archived') === Boolean(conversation.archivedAt)),
-    [agentChat.conversations, archiveScope],
+    () => agentChat.conversations.filter((conversation) => !hiddenProjects.has(conversation.pinned_project_id ?? '') && (archiveScope === 'all' || (archiveScope === 'archived') === Boolean(conversation.archivedAt))),
+    [agentChat.conversations, archiveScope, hiddenProjects],
   )
   const grouped = useMemo(() => {
     const map = new Map<string, AgentConversation[]>()
-    const liveProjectIds = new Set(projects.map((p) => p.id))
+    const liveProjectIds = new Set(allProjects.map((p) => p.id))
     for (const c of scopedConversations) {
       if (agentChat.favoriteConversationIds.has(c.id)) continue
       const key = c.pinned_project_id && liveProjectIds.has(c.pinned_project_id) ? c.pinned_project_id : HOME_KEY
@@ -930,7 +940,7 @@ export function ArcSidebar({
       else map.set(key, [c])
     }
     return map
-  }, [scopedConversations, agentChat.favoriteConversationIds, projects])
+  }, [scopedConversations, agentChat.favoriteConversationIds, allProjects])
   const favoriteConversations = useMemo(
     () => scopedConversations.filter((c) => agentChat.favoriteConversationIds.has(c.id)),
     [scopedConversations, agentChat.favoriteConversationIds],
@@ -1123,7 +1133,7 @@ export function ArcSidebar({
   // The person's order of projects: dragged, or moved from a row's menu.
   const dragSensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
   const moveProject = (from: number, to: number) => {
-    const ids = arrayMove(projects.map((project) => project.id), from, to)
+    const ids = orderAfterMove(allProjects.map((project) => project.id), projects.map((project) => project.id), from, to)
     announce(t('projects.moved', { name: projects[from].name, position: to + 1, total: projects.length }))
     reorderProjects(ids).catch(() => notifyError(t('projects.reorderFailed')))
   }
@@ -1137,8 +1147,8 @@ export function ArcSidebar({
   async function handleRemove(project: DesktopProject) {
     try {
       await removeProject(project.id)
-    } catch {
-      // errors handled via toast in parent
+    } catch (error) {
+      notifyError(t('settings:desktop.projectRemoveFailed'), { detail: (error as Error).message, retry: () => void handleRemove(project) })
     }
   }
 
@@ -1420,6 +1430,7 @@ export function ArcSidebar({
         })}
         </SortableContext>
         </DndContext>
+        {expanded && <ProfileProjectRows />}
 
         {/* Add project */}
         <button

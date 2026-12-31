@@ -21,7 +21,7 @@
     "guideCount_one": "{{count}} guia incluído nesta versão",
     "guideCount_other": "{{count}} guias incluídos nesta versão",
     "filterPlaceholder": "Filtrar guias",
-    "filterNoResults": "Nenhum guia corresponde a “{{query}}”."
+    "filterNoResults": "Nenhum guia corresponde a «{{query}}»."
   },
   "plugins": {
     "page": {
@@ -95,7 +95,7 @@
         "description": "Otimiza lançamentos do Codex e do Claude através do Headroom AI."
       },
       "jira": {
-        "description": "Sincroniza specs do projeto com um quadro Jira, mapeamento de estados e comentários de conclusão."
+        "description": "Sincroniza Specs do projeto com um quadro Jira, mapeamento de estados e comentários de conclusão."
       },
       "serena": {
         "description": "Navegação semântica de código local ao projeto através do Serena MCP."
@@ -250,7 +250,7 @@
       "deactivated": "desativado",
       "not-installed": "não instalado",
       "orphan": "órfão",
-      "degraded": "degradado"
+      "degraded": "não funciona"
     },
     "diagnostics": {
       "title": "Diagnóstico do Headroom",

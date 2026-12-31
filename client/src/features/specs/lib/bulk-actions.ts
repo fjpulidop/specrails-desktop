@@ -1,8 +1,9 @@
-import type { LocalTicket, TicketPriority, TicketStatus } from '../../../types'
+import type { LocalTicket, TicketPriority } from '../../../types'
+import type { CardMove } from './ticket-status-moves'
 
-/** Where a bulk "Move to" sends the selection: a local status or a Jira workflow status. */
+/** Where a bulk "Move to" sends the selection: what its Specs allow or a Jira workflow status. */
 type BulkStatusTarget =
-  | { kind: 'local'; status: TicketStatus }
+  | { kind: 'local'; status: CardMove }
   | { kind: 'jira'; status: string }
 
 /**

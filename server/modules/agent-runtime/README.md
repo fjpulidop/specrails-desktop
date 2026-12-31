@@ -62,6 +62,11 @@ runs before them (`loadProjectChecks`, `validateProjectChecks`,
 one malformed entry does not take the others with it, and a project with no
 checks falls back to each repository's standard check.
 
+The file has the checks **in use**. A list that another computer or a phone wrote waits
+beside it until the person accepts it here, and then it is written in the file
+([accepted-commands](../accepted-commands/README.md)). The routes show and edit the
+one that waits when there is one.
+
 Only `verification` and `setup` are read; a save replaces those two and
 leaves every other key of the file as it was. A file that carries its own
 `providers` has them moved to the shared list the first time the checks are
@@ -75,8 +80,9 @@ Routes ([`runtime/agent-runtime-settings-router.ts`](runtime/agent-runtime-setti
 
 | Route | What it does |
 | --- | --- |
-| `GET /:projectId/agent-runtime/config` | The checks (`setup` always a list), whether the file exists and whether Core was found |
-| `PUT /:projectId/agent-runtime/config` | Saves `verification` and `setup` from the body; nothing else is read |
+| `GET /:projectId/agent-runtime/config` | The checks (`setup` always a list), whether the file exists and whether Core was found. `waiting`: who wrote the ones that wait, which of them have to be accepted, and the ones in use meanwhile |
+| `PUT /:projectId/agent-runtime/config` | Saves `verification` and `setup` from the body; with `only`, just the lists it names. What is written here is accepted with it, but for a phone |
+| `POST /:projectId/agent-runtime/config/accept` | The person accepts the list that waits, by its `id`; 409 `checks_changed` when it is another one by now |
 | `GET /:projectId/agent-runtime/verification-suggestions` | Each repository's own checks, detected offline; the gates of the rules inventory first |
 | `GET /:projectId/agent-runtime/environment-plan` | Per repository, the setup and checks its pinned interpreter calls for |
 | `POST /:projectId/agent-runtime/environment-plan/apply` | Merges one repository's plan into the checks |

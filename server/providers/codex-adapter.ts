@@ -28,6 +28,7 @@ import type {
   AdapterEvent,
   DetectionResult,
   NormalisedResult,
+  PromptRange,
   ProviderAdapter,
   ReasoningEffort,
   SpawnAction,
@@ -37,10 +38,9 @@ import type {
 const CODEX_MIN_VERSION = '0.128.0'
 
 const CODEX_MODELS = [
-  // Order follows https://developers.openai.com/codex/models (reviewed
-  // 2026-11-01): recommended models first, the `gpt-6-sol` Power preset next,
-  // then the GPT-5.6 family kept as legacy (no longer listed upstream, but
-  // stored selections must keep validating). Rate cards: see
+  // The newest version of each family first (Sol, Terra, Astra, Luna), then the
+  // `archived` older ones: still selectable, listed apart in the pickers. When a
+  // new version arrives, the one it replaces becomes `archived`. Rate cards: see
   // `server/modules/accounting/runtime/pricing.ts`.
   //
   // `minCliVersion` is a per-model floor ABOVE the provider-wide
@@ -50,14 +50,14 @@ const CODEX_MODELS = [
   { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', default: true as const },
   { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', minCliVersion: '0.159.0' },
   { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
-  { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
   { value: 'gpt-6-luna', label: 'GPT-6 Luna', small: true as const },
-  { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' },
-  { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
-  { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', small: true as const },
-  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
-  { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
-  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', archived: true as const },
+  { value: 'gpt-6-sol', label: 'GPT-6 Sol', archived: true as const },
+  { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', archived: true as const },
+  { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra', archived: true as const },
+  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', archived: true as const },
+  { value: 'gpt-6-astra', label: 'GPT-6 Astra', archived: true as const },
+  { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', small: true as const, archived: true as const },
 ] as const
 
 // Model-specific CLI capabilities (models/list, reviewed 2026-09-05).
@@ -142,7 +142,8 @@ function buildCodexArgs(action: SpawnAction, opts: SpawnOptions): string[] {
     }
     case 'spec-gen':
     case 'auto-title': {
-      args.push('exec', '--json', ...sandboxFlags(opts), SKIP_GIT_CHECK)
+      // One question that nobody goes on with: it leaves no session in the person's own Codex history.
+      args.push('exec', '--json', '--ephemeral', ...sandboxFlags(opts), SKIP_GIT_CHECK)
       args.push(fold(opts.systemPrompt, opts.prompt))
       args.push('--model', opts.model)
       // Native reasoning effort (codex 0.139+). String value is quoted to match
@@ -299,18 +300,17 @@ function extractCodexResult(events: readonly AdapterEvent[]): NormalisedResult {
   }
 
   const usage = resultPayload.usage as Record<string, number> | undefined
-  // OpenAI bills reasoning_output_tokens at the output rate, so we fold it
-  // into tokens_out for cost-estimation correctness.
-  const baseOut = usage?.output_tokens ?? 0
-  const reasoning = usage?.reasoning_output_tokens ?? 0
-  const tokensOut = baseOut + reasoning
 
   return {
     tokens_in: usage?.input_tokens,
-    tokens_out: usage ? tokensOut : undefined,
+    // Reasoning is inside output_tokens; reasoning_output_tokens only says how
+    // much of it there was.
+    tokens_out: usage?.output_tokens,
     tokens_cache_read: usage?.cached_input_tokens,
     // Codex has no separate "cache creation" tier — left undefined.
     tokens_cache_create: undefined,
+    // Only the live session sees each request; `codex exec` reports the run's sums.
+    prompt_range: resultPayload.prompt_range as PromptRange | undefined,
     // total_cost_usd intentionally absent — estimated via pricing.ts.
     // Derive from the number of turn.completed events rather than hardcoding 1
     // (a single `codex exec` normally emits exactly one, but don't assume it).

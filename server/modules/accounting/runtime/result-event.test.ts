@@ -174,7 +174,7 @@ describe('finaliseInvocationResult (new adapter-aware API)', () => {
     expect(result.total_cost_usd).toBeUndefined()
   })
 
-  it('passes the events through the adapter extractor (claude reasoning fold check N/A)', () => {
+  it('codex: bills reasoning tokens once, inside output_tokens', () => {
     const adapter = getAdapter('codex')
     const events: AdapterEvent[] = [
       { kind: 'session-started', sessionId: 'T' },
@@ -185,15 +185,27 @@ describe('finaliseInvocationResult (new adapter-aware API)', () => {
           usage: {
             input_tokens: 100,
             output_tokens: 10,
-            reasoning_output_tokens: 5, // codex folds reasoning into tokens_out
+            reasoning_output_tokens: 5, // 5 of those 10
             cached_input_tokens: 20,
           },
         },
       },
     ]
     const { result } = finaliseInvocationResult(adapter, events, { fallbackModel: 'gpt-5.4-mini' })
-    // adapter.extractResult folds reasoning into tokens_out
-    expect(result.tokens_out).toBe(15)
+    expect(result.tokens_out).toBe(10)
+    // 80 fresh at 0.25, 20 cached at 0.025 and 10 out at 2.00 per 1M
+    expect(result.total_cost_usd).toBeCloseTo((80 * 0.25 + 20 * 0.025 + 10 * 2) / 1e6, 12)
+  })
+
+  it('codex exec: only reports sums, so a run past 272K in all is priced at the standard rates', () => {
+    const adapter = getAdapter('codex')
+    const events: AdapterEvent[] = [
+      { kind: 'result', payload: { type: 'turn.completed', usage: { input_tokens: 400_000, cached_input_tokens: 300_000, output_tokens: 2_000 } } },
+    ]
+    const { result, estimated } = finaliseInvocationResult(adapter, events, { fallbackModel: 'gpt-6.2-sol' })
+    expect(result.prompt_range).toBeUndefined()
+    expect(result.total_cost_usd).toBeCloseTo(0.2 + 0.03 + 0.02, 6)
+    expect(estimated).toBe(true)
   })
 
   it('honours the estimator hook for testing', () => {
@@ -301,5 +313,15 @@ describe('finaliseNormalisedResult (Core session usage)', () => {
     const viaEvents = finaliseNormalisedResult(codex, { tokens_in: 1000, tokens_out: 500, model: 'gpt-5.6-luna' })
     expect(viaEvents.result.tokens_in).toBe(1000)
     expect(typeof viaEvents.estimated).toBe('boolean')
+  })
+
+  it('prices the estimate by how long the requests were, and leaves a reported cost alone', async () => {
+    const { finaliseNormalisedResult } = await import('./result-event')
+    const { getAdapter } = await import('../../../providers/registry')
+    const run = { tokens_in: 600_000, tokens_out: 10_000, model: 'gpt-6.2-sol' }
+    const cost = (extra: object) => finaliseNormalisedResult(getAdapter('codex'), { ...run, ...extra }).result.total_cost_usd
+    expect(cost({ prompt_range: { first: 280_000, largest: 320_000 } })).toBeCloseTo(2.4 + 0.15, 6)
+    expect(cost({ prompt_range: { first: 20_000, largest: 60_000 } })).toBeCloseTo(1.2 + 0.1, 6)
+    expect(cost({ prompt_range: { first: 280_000, largest: 320_000 }, total_cost_usd: 0.5 })).toBe(0.5)
   })
 })

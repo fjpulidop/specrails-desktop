@@ -1,13 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import type { ChildProcess } from 'child_process'
 import type { Socket, Server } from 'node:net'
 
 vi.mock('node:net', () => ({ createServer: vi.fn() }))
 vi.mock('child_process', async original => ({ ...await original<typeof import('child_process')>(), spawn: vi.fn() }))
-vi.mock('./path-resolver', () => ({ resolveBundledNodeExe: () => process.execPath }))
+const bundled = vi.hoisted(() => ({ node: process.execPath as string | null }))
+vi.mock('./path-resolver', () => ({ resolveBundledNodeExe: () => bundled.node }))
 vi.mock('./util/win-spawn', () => ({ windowsSpawnEnv: () => ({ SystemRoot: 'C:\\Windows' }) }))
 import { createServer } from 'node:net'
 import { spawn } from 'child_process'
@@ -26,6 +29,29 @@ beforeEach(() => {
 })
 afterEach(() => { child.emit('close', 125, null); vi.useRealTimers(); vi.clearAllMocks() })
 const tick = async () => { await Promise.resolve(); await Promise.resolve() }
+
+describe('the Node of a packaged server with no runtimes beside it, as a development build', () => {
+  const server = process as NodeJS.Process & { pkg?: unknown }
+  beforeEach(() => { bundled.node = null; server.pkg = { entrypoint: 'server/index.js' } })
+  afterEach(() => { bundled.node = process.execPath; delete server.pkg; vi.unstubAllEnvs() })
+
+  it('is the one on PATH, never the server itself', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'node on path '))
+    const node = path.join(directory, process.platform === 'win32' ? 'node.exe' : 'node')
+    writeFileSync(node, '', { mode: 0o755 })
+    vi.stubEnv('PATH', directory)
+    try {
+      spawnWindowsBackgroundBootstrap('npm run dev', '/fixture')
+      const args = vi.mocked(spawn).mock.calls[0][1] as string[]
+      expect(args[args.indexOf('-NodePath') + 1]).toBe(node)
+    } finally { rmSync(directory, { recursive: true, force: true }) }
+  })
+  it('is asked for in words when there is none', () => {
+    vi.stubEnv('PATH', '/definitely/missing')
+    expect(() => spawnWindowsBackgroundBootstrap('npm run dev', '/fixture')).toThrow(/Install Node\.js/)
+    expect(spawn).not.toHaveBeenCalled()
+  })
+})
 
 describe('Windows kernel Job control channel', () => {
   it('requires job assignment before admission and observes active descendants through the owned job', async () => {

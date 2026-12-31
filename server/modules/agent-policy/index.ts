@@ -17,6 +17,7 @@ export {
   type ClaudeSettings,
 } from './domain/settings'
 export {
+  appPorts,
   currentPolicyHookCommand,
   ensurePolicyHookScript,
   installPolicyHookIn,
@@ -25,6 +26,7 @@ export {
   policyHookDir,
   updateClaudeLocalSettings,
 } from './adapters/install'
+export { checkFolders, refusedCommand, refusedEntry, refusedFile } from './adapters/commands'
 export { startDenialSpool, type DenialIngestResult } from './adapters/spool'
 export { createDenialIngest } from './adapters/ingest'
 export { parseDenialReport, type DenialReport } from './domain/report'

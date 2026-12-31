@@ -4,11 +4,13 @@ export {
   JOURNAL_RETENTION,
   classifyMessage,
   refKey,
+  journalRefOf,
   signatureOf,
   type Attention,
   type JournalData,
   type JournalDraft,
   type JournalEvent,
+  type JournalRef,
   type JournalRefKind,
   type RetentionPolicy,
 } from './domain'

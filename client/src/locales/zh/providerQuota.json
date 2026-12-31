@@ -7,19 +7,19 @@
   "attention": {
     "warningTitle": "{{provider}} 用量已达 {{percent}}%",
     "warningBody": "{{provider}} 已用掉 {{window}} 上限的 {{percent}}%。Rail 可能会在达到上限时暂停。",
-    "rejectedTitle": "{{provider}} 已达用量限额",
+    "rejectedTitle": "{{provider}} 已达用量上限",
     "rejectedBody": "{{provider}} 在 {{time}} 之前拒绝请求。届时因上限暂停的 Rail 会自动恢复。",
-    "rejectedBodyNoReset": "{{provider}} 在限额重置前拒绝请求。"
+    "rejectedBodyNoReset": "{{provider}} 在上限重置前拒绝请求。"
   },
   "mission": {
-    "title": "{{provider}} 已达用量限额",
+    "title": "{{provider}} 已达用量上限",
     "body": "{{provider}} 在 {{time}} 之前拒绝请求。",
-    "bodyNoReset": "{{provider}} 在限额重置前拒绝请求。",
+    "bodyNoReset": "{{provider}} 在上限重置前拒绝请求。",
     "continueAt": "在 {{time}} 继续",
     "scheduled": "将于 {{time}} 自动继续。",
     "cancel": "取消",
     "continueWith": "立即改用 {{provider}} 继续",
-    "continuePrompt": "从上一个代理因用量限额停下的地方继续。在重复任何步骤之前，先检查已经完成的内容。",
+    "continuePrompt": "从上一个代理因用量上限停下的地方继续。在重复任何步骤之前，先检查已经完成的内容。",
     "failed": "无法安排任务：{{detail}}"
   }
 }

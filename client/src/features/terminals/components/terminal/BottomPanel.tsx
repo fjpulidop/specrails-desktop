@@ -20,6 +20,7 @@ import { TerminalViewport } from './TerminalViewport'
 import { TerminalDragHandle } from './TerminalDragHandle'
 import { EmptyTerminalPlaceholder } from './EmptyTerminalPlaceholder'
 import { useAvailableProviders } from '../../../providers/hooks/useAvailableProviders'
+import { useDesktopMessage } from '../../../../hooks/useDesktopMessage'
 
 const PANEL_CURTAIN_MS = 300
 type PanelCurtainPhase = 'hidden' | 'opening' | 'open' | 'closing'
@@ -82,6 +83,9 @@ export function BottomPanel({ projectId, projectName, provider = 'claude', provi
     window.addEventListener(TERMINAL_SETTINGS_UPDATED_EVENT, onSettingsUpdated)
     return () => window.removeEventListener(TERMINAL_SETTINGS_UPDATED_EVENT, onSettingsUpdated)
   }, [loadSettings, projectId])
+  // And when they change on another computer of the same person.
+  useDesktopMessage('project.settings_changed', (message) => { if (message.projectId === projectId) void loadSettings() })
+  useDesktopMessage('desktop.settings_changed', () => { void loadSettings() })
 
   const maxHeight = Math.max(PANEL_MIN_HEIGHT, viewportHeight - statusBarHeight - 40)
   const userHeight = Math.min(Math.max(state.userHeight || DEFAULT_USER_HEIGHT, PANEL_MIN_HEIGHT), maxHeight)

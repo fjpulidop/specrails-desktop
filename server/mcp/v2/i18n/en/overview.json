@@ -4,8 +4,8 @@
   "summary.needs_you": "{{count}} waiting for you",
   "summary.spend": "; {{usd}} USD spent today",
   "summary.top": " Most urgent: “{{title}}” in {{project}}.",
-  "summary.project": "{{name}}: {{specs}} specs ({{columns}}); {{rails}} on rails, {{working}} at work{{stopped}}{{chains}}.",
-  "summary.context": "{{name}} briefing: {{specs}} specs, {{rails}} on rails, branch {{branch}}{{dirty}}.",
+  "summary.project": "{{name}}: {{specs}} Specs ({{columns}}); {{rails}} on rails, {{working}} at work{{stopped}}{{chains}}.",
+  "summary.context": "{{name}} briefing: {{specs}} Specs, {{rails}} on rails, branch {{branch}}{{dirty}}.",
   "summary.context_dirty": " (uncommitted changes)",
   "next.act": "{{label}} — {{title}}",
   "next.wait": "Wait for the running work to settle",
@@ -14,5 +14,6 @@
   "summary.building": "{{count}} being built",
   "summary.delivered": "{{count}} delivered",
   "summary.project_stopped": ", {{count}} stopped",
-  "summary.project_chains": "; {{count}} chains"
+  "summary.project_chains": "; {{count}} chains",
+  "next.cloud": "Decide what waits in the cloud profiles"
 }

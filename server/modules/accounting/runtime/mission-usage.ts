@@ -166,7 +166,7 @@ function sessionClause(scope: CostScope, column: string): { sql: string; args: s
   return { sql: ` AND (${column} = ? OR ${column} LIKE ?)`, args: [`flow:${scope.flowId}`, `flow:${scope.flowId}:%`] }
 }
 
-/** `flow:<id>` and its renewals `flow:<id>:<n>` belong to Intent `<id>`; anything else is the mission's own agent. */
+/** `flow:<id>` and whatever follows it (`flow:<id>:…`: whose session it is, its renewals) belong to Intent `<id>`; anything else is the mission's own agent. */
 export function flowOfSession(coreSessionId: string): string | null {
   if (!coreSessionId.startsWith('flow:')) return null
   const rest = coreSessionId.slice('flow:'.length)

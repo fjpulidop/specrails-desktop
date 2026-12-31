@@ -11,7 +11,9 @@
 //   ⌥[ / ⌥]     previous / next run in the switcher. Outside text fields
 //               only: on several keyboard layouts Option+[ or Option+] is how
 //               a bracket is typed.
-//   Esc         (strip focused, nothing open) back to where ⌥R came from.
+//   Esc         (strip focused, nothing open) back to where ⌥R came from; from the
+//               composer, or when nothing has the keyboard (the button that was
+//               pressed is gone), closes the run's details before anything else.
 //   ← / →       (on a switcher button) move between the switcher's runs.
 //
 // Matching uses `KeyboardEvent.code` (the physical key), so Option-layer
@@ -64,6 +66,8 @@ export interface RunStripHandle {
   /** Move focus to the strip; `from` is where Esc returns. */
   focus: (from: Element | null) => void
   togglePanel: () => void
+  /** Closes the shown run's details; false when they were not open. */
+  closePanel: () => boolean
   cycle: (direction: 1 | -1) => void
 }
 
@@ -98,6 +102,11 @@ export function resolveRunStrip<T extends { surface: () => Element | null }>(
   return best.handle
 }
 
+/** Closes the details that cover the conversation `from` is in; false when none were open. */
+export function closeRunStripPanel(from: Element): boolean {
+  return [...strips].find(({ handle }) => handle.surface()?.contains(from))?.handle.closePanel() ?? false
+}
+
 /** A dialog other than a mission's own (the floating mission panel is a non-modal dialog) owns the key. */
 function insideForeignDialog(target: EventTarget | null): boolean {
   const el = target as Element | null
@@ -108,6 +117,10 @@ function insideForeignDialog(target: EventTarget | null): boolean {
 
 function onKeyDown(event: KeyboardEvent): void {
   if (event.defaultPrevented || event.repeat) return
+  if (event.key === 'Escape' && event.target === document.body) {
+    if (resolveRunStrip([...strips], null)?.closePanel()) event.preventDefault()
+    return
+  }
   const command = runStripCommand(event)
   if (!command) return
   // A modal owns the keyboard; text fields keep their brackets.

@@ -3,8 +3,8 @@
 ## Start with the smallest useful context
 
 Specrails Desktop is a local Tauri application with a React UI and a Node server.
-A mission (conversation) defines an Intent, the person saves it as a Spec with
-acceptance criteria, and one agent builds it, live or alone on a rail under a
+A mission (conversation) defines an Intent, the person agrees to it and it is a Spec
+with acceptance criteria, and one agent builds it, live or alone on a rail under a
 supervisor. Core verifies the work on the host; Desktop reviews it and delivers a
 pull request. Keep changes scoped to the feature and preserve project isolation
 and recovery semantics.
@@ -40,6 +40,7 @@ and recovery semantics.
 | The person's own CLI setup (Claude Code / Codex) | [user-environment module](server/modules/user-environment/README.md), `ProviderAdapter.userEnvironment` in [provider contract](server/providers/types.ts), [worktree-overlay.ts](server/worktree-overlay.ts) | [user environment](docs/internals/user-environment.md) |
 | Agent policy and restart continuity | [agent-policy module](server/modules/agent-policy/README.md) (PreToolUse hook, rules shared with [git-guardrails.ts](server/git-guardrails.ts)), [continuity module](server/modules/continuity/README.md), [client continuity](client/src/features/continuity/README.md), [update card](client/src/hooks/useDesktopUpdateNotifier.tsx) | [agent policy and continuity](docs/internals/agent-policy-and-continuity.md) |
 | Server recovery and problem reports | [sidecar_supervisor.rs](src-tauri/src/sidecar_supervisor.rs) (relaunch, breaker, crash markers, wired in [lib.rs](src-tauri/src/lib.rs)), [diagnostics module](server/modules/diagnostics/README.md), [client feature](client/src/features/diagnostics/README.md) | [server recovery](docs/internals/server-recovery-and-diagnostics.md) |
+| Cloud profiles (Specs and settings in step between computers) | [cloud-profiles module](server/modules/cloud-profiles/README.md): [contract](server/modules/cloud-profiles/domain/contract.ts), [sync.ts](server/modules/cloud-profiles/runtime/sync.ts), [service.ts](server/modules/cloud-profiles/runtime/service.ts), wired in [cloud-profiles-setup.ts](server/cloud-profiles-setup.ts); who may work on a Spec: [spec-ownership.ts](server/modules/specs/domain/spec-ownership.ts); client `client/src/features/cloud-profiles/` | [cloud-profiles module](server/modules/cloud-profiles/README.md) |
 | Accounting and spending limits | [ai-invocations.ts](server/modules/accounting/runtime/ai-invocations.ts), [spending.ts](server/modules/accounting/runtime/spending.ts), [result-event.ts](server/modules/accounting/runtime/result-event.ts), [spend categories](server/modules/accounting/runtime/spend-categories.ts), [spending limits](server/modules/execution/domain/spend-caps.ts) (held on rails by the [supervisor](server/modules/harness/domain/supervisor.ts)), [spending routes](server/project-router-spending.ts), [integer allocation](server/util/distribute-int.ts) | [accounting module](server/modules/accounting/README.md), [cost audit](COST-ACCOUNTING-AUDIT.md) (finding IDs cited in code) |
 | Browser and code exploration | [browser-capture-manager.ts](server/modules/browser/runtime/browser-capture-manager.ts), [browser-playwright.ts](server/modules/browser/runtime/browser-playwright.ts), [code-explorer-router.ts](server/modules/code/runtime/code-explorer-router.ts) | [browser performance](docs/internals/browser-capture-performance.md) |
 | First run and sample project | [onboarding module](server/modules/onboarding/README.md), [catalog](server/modules/onboarding/catalog.ts), [client feature](client/src/features/onboarding/README.md), progressive disclosure ([disclosure module](server/modules/disclosure/README.md), [InterfaceLevelContext](client/src/context/InterfaceLevelContext.tsx), [ConceptHint](client/src/components/ConceptHint.tsx)) | [API](docs/internals/api-reference.md) |
@@ -80,8 +81,10 @@ and recovery semantics.
   while refreshing; include `activeProjectId` in effects and filter WS messages
   using the current project ref, not a stale closure.
 - A Spec's criteria change only through recorded amendments; identifiers are never
-  reused. A mission agent reads a Spec and never changes it. Specrails writes nothing
-  of its own inside a Spec's checkout.
+  reused. What only the person decides (agreeing to an Intent, taking it back, amending)
+  a mission agent passes on with the words they wrote, and the host looks for those words
+  ([person-words.ts](server/person-words.ts)). Specrails writes nothing of its own inside a
+  Spec's checkout.
 - Every state move of a Spec, from the screen, its agent, the supervisor or MCP,
   goes through the same effects (Jira, webhooks, processes). The supervisor keeps
   its state in the Spec's folder so a restart loses nothing.

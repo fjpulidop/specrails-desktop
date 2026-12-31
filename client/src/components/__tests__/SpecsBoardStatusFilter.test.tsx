@@ -250,7 +250,7 @@ describe('SpecsBoard premium status selector', () => {
     const tickets = [makeTicket(1, 'Todo one', 'todo')]
     render(<SpecsBoard tickets={tickets} doneTickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
     fireEvent.click(screen.getByTestId('specs-status-chip-in_progress'))
-    expect(screen.getByText('No specs match the selected status')).toBeInTheDocument()
+    expect(screen.getByText('No Specs match the selected status')).toBeInTheDocument()
   })
 
   // ── URL sync ────────────────────────────────────────────────────────────────

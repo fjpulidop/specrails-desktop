@@ -4,8 +4,8 @@ These pages explain how to install Specrails Desktop, how its features work and 
 
 ## How work flows
 
-1. In a **mission** (a conversation), the agent helps you write an **Intent**: the problem, the outcome and how you will know it is done.
-2. A fresh reader marks what is unclear. You save the Intent as a **Spec** with acceptance criteria.
+1. In a **mission** (a conversation), you say what you want. The agent looks at your project and presents an **Intent** on one card: what will be true when it is done, how each thing is shown and what is yours to decide.
+2. Auto Check reads it with fresh eyes. You say yes once, and it becomes a **Spec** with acceptance criteria.
 3. One agent builds the Spec, either **live** with you present or **alone on a rail**, where a supervisor keeps it going within the Spec's rules and your spending limits.
 4. Core verifies the work on your machine, an independent review checks it, and Specrails delivers it as a pull request.
 
@@ -23,7 +23,7 @@ When asked to connect to Specrails MCP, read [the agent runbook](agents/mcp.md).
 
 | Guide | Use it when you want to… |
 |-------|--------------------------|
-| [Creating Specs](creating-specs.md) | define an Intent, save it as a Spec, build it live or on a rail, link Specs into chains |
+| [Creating Specs](creating-specs.md) | agree on what you want, build it now or leave it to build alone, link Specs into chains |
 | [Projects with several repositories](multi-repo-projects.md) | work on a product that spans several repositories |
 | [Messages during a mission](agent-live-steering.md) | give the agent new instructions while it works |
 | [Mission applications and process logs](mission-processes.md) | start an application, stop it or read its output |

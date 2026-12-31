@@ -6,6 +6,8 @@
 
 import type { TFunction } from 'i18next'
 import { formatUsd } from '../../../lib/format-usd'
+import { reasonWords } from '../../cloud-profiles/lib/cloud-words'
+import { heldWords, notStartedWords, stopReason } from '../../specs/lib/refusal-words'
 import type { InboxItem } from './inbox-model'
 
 export interface InboxItemText {
@@ -13,7 +15,7 @@ export interface InboxItemText {
   title: string
   /** The kind's words ("Spec stopped", "Waiting for your word"…). */
   kindLabel: string
-  /** One line of why: the server's plain-language detail, the limit's figures, the chain's progress. */
+  /** One line of why: the server's plain-language detail, the limit's figures, the chain's progress, the computer that left. */
   detail: string | null
 }
 
@@ -22,6 +24,7 @@ type Translate = TFunction | ((key: string, options?: Record<string, unknown>) =
 function kindLabelOf(item: InboxItem, t: Translate): string {
   switch (item.kind) {
     case 'delivery': return String(t(item.delivery?.waits === 'findings' ? 'inbox:kinds.deliveryFindings' : 'inbox:kinds.deliveryWord'))
+    case 'intent': return String(item.intent?.lapsed ? t('inbox:kinds.intentLapsed') : item.intent?.asks ? t('inbox:kinds.intentAsks', { count: item.intent.asks }) : t(item.action === 'open-chain' ? 'inbox:kinds.planWord' : 'inbox:kinds.intentWord'))
     case 'chain': return String(t(item.chain?.standing === 'held' ? 'inbox:kinds.chainHeld' : 'inbox:kinds.chainStopped'))
     case 'limit': return String(t('inbox:kinds.capReached'))
     case 'mission': return String(t('inbox:missionCard.networkWait'))
@@ -29,8 +32,17 @@ function kindLabelOf(item: InboxItem, t: Translate): string {
   }
 }
 
+/** Why a yes that waited did not go ahead. Of a question that came up, the question itself. */
+function lapsedDetail({ detail, intent }: InboxItem, t: Translate): string | null {
+  const { why, ...said } = intent!.lapsed!
+  const is = why !== 'refused' ? why : said.code === 'to-decide' ? 'decide' : said.code === 'being-built' ? 'building' : why
+  return is === 'asks' ? detail : is === 'refused' ? notStartedWords(t as TFunction<never>, said) : String(t(`inbox:lapsed.${is}`))
+}
+
+export const inboxItemTitle = (item: InboxItem, t: Translate): string => item.untitled ? String(t('agent:untitled')) : item.title
+
 export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
-  const kindLabel = kindLabelOf(item, t)
+  const kindLabel = kindLabelOf(item, t), title = inboxItemTitle(item, t)
   const limit = item.limit
   if (limit) {
     return {
@@ -39,7 +51,15 @@ export function inboxItemText(item: InboxItem, t: Translate): InboxItemText {
       detail: String(t('inbox:cap.detail', { spent: formatUsd(limit.spentUsd), budget: formatUsd(limit.limitUsd) })),
     }
   }
+  if (item.kind === 'abandoned' && item.computer) return { title, kindLabel, detail: String(t('inbox:abandoned', { computer: item.computer })) }
+  if (item.intent?.lapsed) return { title, kindLabel, detail: lapsedDetail(item, t) }
+  // As its card in the mission says it: the wait is over, and it goes on when they say.
+  if (item.kind === 'mission') return { title, kindLabel, detail: String(t('agent:networkWait.body.manual')) }
+  if (item.start) return { title, kindLabel, detail: notStartedWords(t as TFunction<never>, item.start) }
+  if (item.stop) return { title, kindLabel, detail: stopReason(t as TFunction<never>, item.stop) }
   const chain = item.chain
+  if (chain?.heldStart) return { title, kindLabel, detail: heldWords(t as TFunction<never>, chain) }
   const progress = chain && chain.total > 0 ? String(t('inbox:chain.specs', { done: Math.min(chain.done, chain.total), total: chain.total })) : null
-  return { title: item.title, kindLabel, detail: item.detail ?? progress }
+  if (item.kind === 'finished') return { title, kindLabel, detail: [progress, String(t('inbox:chain.unmerged'))].filter(Boolean).join(' · ') }
+  return { title, kindLabel, detail: item.detail ? reasonWords(t as TFunction<never>, item.detail) : progress }
 }

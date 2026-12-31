@@ -544,7 +544,7 @@ describe('TerminalManager: shell-integration wiring', () => {
     // Inject a synthetic mark by feeding the parser directly and broadcasting via the manager:
     // We can't easily inject PTY data, but we can verify the parser is wired by calling it.
     const events = s.oscParser!.feed(Buffer.from('\x1b]133;A\x07'))
-    expect(events).toEqual([{ kind: 'prompt-start' }])
+    expect(events).toEqual([{ kind: 'prompt-start', end: 8 }])
     m.kill('p1', meta.id)
     await sleep(100)
   }, 10_000)

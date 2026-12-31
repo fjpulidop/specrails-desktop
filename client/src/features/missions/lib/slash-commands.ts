@@ -112,14 +112,17 @@ export function slashInsertText(command: SlashCommandSpec): string {
   return `/${command.names[0]}${command.arg ? ' ' : ''}`
 }
 
-/** The model a `/model` argument names: its value or label, case-insensitively; a unique prefix also counts. */
-export function resolveModelArg<T extends { value: string; label: string }>(arg: string, models: readonly T[]): T | null {
+/** The model a `/model` argument names: its value or label, case-insensitively; a unique prefix
+ *  also counts, a current version winning over the archived ones. */
+export function resolveModelArg<T extends { value: string; label: string; archived?: boolean }>(arg: string, models: readonly T[]): T | null {
   const q = arg.trim().toLowerCase()
   if (!q) return null
   const exact = models.find((model) => model.value.toLowerCase() === q || model.label.toLowerCase() === q)
   if (exact) return exact
   const prefixed = models.filter((model) => model.value.toLowerCase().startsWith(q) || model.label.toLowerCase().startsWith(q))
-  return prefixed.length === 1 ? prefixed[0] : null
+  const current = prefixed.filter((model) => !model.archived)
+  const matches = current.length ? current : prefixed
+  return matches.length === 1 ? matches[0] : null
 }
 
 /** The effort level an `/effort` argument names (exact or a unique prefix). */

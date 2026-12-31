@@ -22,12 +22,14 @@ describe('tool name classification', () => {
     ['Bash', 'exec'], ['shell', 'exec'], ['exec_command', 'exec'], ['run_shell_command', 'exec'],
     ['WebFetch', 'network'], ['WebSearch', 'network'], ['google_web_search', 'network'],
     ['mcp__specrails__specrails_jobs', 'mcp'],
+    // As a Core session of Codex names them.
+    ['commandExecution', 'exec'], ['fileChange', 'write'], ['webSearch', 'network'], ['engine.save_scene', 'mcp'], ['container.exec', 'exec'],
   ])('%s → %s', (name, kind) => {
     expect(classifyToolName(name)).toBe(kind)
   })
 
   it('ignores tools that are not reads, writes, commands, MCP or network', () => {
-    for (const name of ['TodoWrite', 'Task', 'Agent', 'ExitPlanMode', 'update_plan', '']) expect(classifyToolName(name)).toBeNull()
+    for (const name of ['TodoWrite', 'Task', 'Agent', 'ExitPlanMode', 'update_plan', 'agent.spawnAgent', 'dynamicToolCall', '']) expect(classifyToolName(name)).toBeNull()
   })
 })
 
@@ -37,6 +39,12 @@ describe('Codex tool calls', () => {
     const patch = '*** Begin Patch\n*** Update File: src/x.ts\n@@\n-secret\n+value\n*** Add File: src/y.ts\n+body\n*** End Patch'
     expect(classifyToolCall('apply_patch', { input: patch }, 'codex-stream').map(d => d.target)).toEqual(['src/x.ts', 'src/y.ts'])
     expect(patchPaths('--- a/one.ts\n+++ b/one.ts\n')).toEqual(['one.ts'])
+  })
+  it('names the command and every file of what a Core session tells', () => {
+    const changes = [{ path: 'src/x.ts', kind: 'update', diff: '-secret\n+value' }, { path: 'src/y.ts', kind: 'add', diff: '+body' }]
+    expect(classifyToolCall('commandExecution', 'npm test', 'core-session').map(d => d.target)).toEqual(['npm test'])
+    for (const input of [changes, JSON.stringify(changes), `${JSON.stringify(changes).slice(0, -6)}…`]) expect(classifyToolCall('fileChange', input, 'core-session').map(d => [d.kind, d.target])).toEqual([['write', 'src/x.ts'], ['write', 'src/y.ts']])
+    expect(classifyToolCall('engine.save_scene', { path: 'a.tscn' }, 'core-session').map(d => [d.kind, d.target])).toEqual([['mcp', 'engine.save_scene']])
   })
 })
 

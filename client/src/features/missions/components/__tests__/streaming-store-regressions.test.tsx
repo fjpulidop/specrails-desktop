@@ -1,10 +1,10 @@
 /**
  * Regressions introduced (and fixed) around the live streaming store:
- * ghost tail from a stale prefetch, end-of-turn flicker, interactive cards in
- * old rows during a turn, content-visibility vs a restored scroll, and optimistic
- * rows surviving a background revalidation.
+ * a turn that a stale prefetch brings back, a message that flickers as it ends,
+ * interactive cards in old rows during a turn, the height of old rows and a restored
+ * scroll, and optimistic rows surviving a background revalidation.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useEffect, type ReactNode } from 'react'
 import { render, cleanup, fireEvent } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -68,6 +68,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
     }),
     sendAgentMessage: vi.fn(() => new Promise(() => {})),
     listAgentAttachments: vi.fn(val([])),
+    fetchAgentAttachmentBlob: vi.fn(val(new Blob(['png'], { type: 'image/png' }))),
     patchAgentConversation: vi.fn(val(CONVS[0])),
     getMcpStatus: vi.fn(val({ enabled: true, running: true })),
     getAvailableProviders: vi.fn(val({ any: true, installed: ['claude'] })),
@@ -91,12 +92,13 @@ vi.mock('../../lib/workspace-plan', async (orig) => ({
   })),
 }))
 
-import { patchAgentMessageIntent, sendAgentMessage } from '../../lib/agent-api'
+import { fetchAgentAttachmentBlob, patchAgentMessageIntent, sendAgentMessage } from '../../lib/agent-api'
 import { AgentChatProvider, useAgentChat, retainOptimisticRows, placeOptimisticRows } from '../../context/AgentChatContext'
 import { readMissionSelection } from '../MissionSelectionMenu'
 import { AgentConversationView } from '../AgentConversationView'
 import { useIsConversationStreaming } from '../../hooks/useAgentLive'
 import { saveMissionScroll } from '../../lib/mission-view-state'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 
 let chatApi: ReturnType<typeof useAgentChat> | null = null
 function Capture() {
@@ -182,7 +184,7 @@ describe('selection eligibility', () => {
   })
 })
 
-describe('ghost streaming tail', () => {
+describe('a turn that is over', () => {
   it('a hover prefetch that resolves after the turn ended never revives the live state', async () => {
     state.transcripts.set('c2', longTranscript('c2', 4))
     state.live.set('c2', { isStreaming: true, streamingText: 'stale partial' })
@@ -192,9 +194,11 @@ describe('ghost streaming tail', () => {
     chatApi!.prefetchConversation?.('c2') // hover: the read is now in flight
     await until(() => state.gates.has('c2'))
     // The turn runs and ends while the read is still pending.
-    wsHandler({ type: 'agent_stream', conversationId: 'c2', delta: 'hello' })
+    const turn = turnEvents(wsHandler, 'c2')
+    turn.say('hello')
     await until(() => c2Streaming)
-    wsHandler({ type: 'agent_done', conversationId: 'c2', messageId: 'c2-final', fullText: 'hello' })
+    turn.close()
+    turn.done()
     await until(() => !c2Streaming)
     // Click: the open shares the pending read; the old response lands afterwards.
     const opening = chatApi!.selectConversation('c2')
@@ -207,25 +211,61 @@ describe('ghost streaming tail', () => {
   })
 })
 
-describe('end-of-turn hand-off', () => {
-  it('the streamed answer is never off screen between the tail and its final row', async () => {
+describe('a message that is closed', () => {
+  it('is the same element from its first word on, and is never off the screen', async () => {
     state.transcripts.set('c1', longTranscript('c1', 40))
     await boot(<AgentConversationView variant="inline" />)
     await chatApi!.selectConversation('c1')
     await until(() => chatApi?.active?.id === 'c1' && chatApi.messages.length === 40)
     await until(() => document.body.textContent?.includes('message 39') === true)
     const ANSWER = 'zzanswerzz'
-    wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: ANSWER })
-    await until(() => document.body.textContent?.includes(ANSWER) === true)
-    const seen: boolean[] = []
-    const observer = new MutationObserver(() => { seen.push(document.body.textContent?.includes(ANSWER) === true) })
+    const turn = turnEvents(wsHandler, 'c1')
+    turn.say(`First ${ANSWER} and`)
+    await until(() => document.body.textContent?.includes(`First ${ANSWER} and`) === true)
+    const paragraph = () => [...document.querySelectorAll('[role="log"] article p')].find((one) => one.textContent?.includes(ANSWER))
+    const written = paragraph()
+    expect(written).toBeDefined()
+    const seen: string[] = []
+    const observer = new MutationObserver(() => { seen.push(paragraph()?.textContent ?? '') })
     observer.observe(document.body, { childList: true, subtree: true, characterData: true })
-    wsHandler({ type: 'agent_done', conversationId: 'c1', messageId: 'c1-final', fullText: ANSWER })
-    await until(() => chatApi!.messages.some((m) => m.id === 'c1-final'))
+    turn.say(' then some more')
+    turn.close()
+    await until(() => chatApi!.messages.some((m) => m.id === 'turn-1:1'))
+    turn.call('tool-1', 'Read', { input: '{"file_path":"/repo/a.ts"}', kind: 'read' })
+    turn.result('tool-1', 'x', { kind: 'read' })
+    turn.closeWork()
+    turn.done()
     await tick(400)
     observer.disconnect()
-    expect(document.body.textContent).toContain(ANSWER)
-    expect(seen.includes(false)).toBe(false)
+    expect(paragraph()).toBe(written)
+    expect(written!.textContent).toBe(`First ${ANSWER} and then some more`)
+    // It only grows.
+    for (const [index, text] of seen.entries()) expect(text.startsWith(seen[index - 1] ?? `First ${ANSWER}`), text).toBe(true)
+  })
+})
+
+describe('a picture that a text shows', () => {
+  it('is seen as soon as the text says it, and is the same one when the text ends', async () => {
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:court' })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: () => {} })
+    const picture = { id: 'p1', filename: 'court.png', storedName: 's', mimeType: 'image/png', size: 9, addedAt: '', writtenAs: 'docs/court.png' }
+    state.transcripts.set('c1', [row('c1', 0, 'user', 'How does it look?')])
+    await boot(<AgentConversationView variant="inline" />)
+    await chatApi!.selectConversation('c1')
+    await until(() => chatApi?.active?.id === 'c1')
+    const turn = turnEvents(wsHandler, 'c1')
+    turn.say('This is it:\n\n![The court](docs/court.png)\n\n', undefined, { attachments: [picture] })
+    const shown = () => document.querySelector('[role="log"] article img')
+    await until(() => shown() !== null)
+    const seen = shown()
+    expect(seen).toHaveAttribute('src', 'blob:court')
+    turn.say('The lines are white.')
+    turn.close(undefined, undefined, { attachment_ids: ['p1'], attachments: [{ ...picture }] })
+    turn.done()
+    await until(() => document.body.textContent?.includes('The lines are white.') === true)
+    await tick(300)
+    expect(shown()).toBe(seen)
+    expect(fetchAgentAttachmentBlob).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -256,29 +296,102 @@ describe('interactive cards in older rows during a turn', () => {
     await chatApi!.selectConversation('c1')
     const button = () => document.querySelector<HTMLButtonElement>('[data-testid="workspace-plan-approve"]')
     await until(() => button() !== null && !button()!.disabled)
-    wsHandler({ type: 'agent_stream', conversationId: 'c1', delta: 'working' })
+    const turn = turnEvents(wsHandler, 'c1')
+    turn.say('working')
     await until(() => button()!.disabled)
-    wsHandler({ type: 'agent_done', conversationId: 'c1', messageId: 'c1-final', fullText: 'working' })
+    turn.close()
+    turn.done()
     await until(() => !button()!.disabled)
   })
 })
 
-describe('scroll position on revisit', () => {
-  it('lays rows out fully when a mission reopens mid-history (no content-visibility estimates)', async () => {
-    state.transcripts.set('c1', longTranscript('c1', 40))
-    saveMissionScroll('c1', { top: 500, atBottom: false })
+describe('the rows of a conversation', () => {
+  // A row whose height is a guess until it is near moves what is read when its turn comes: WebKit does not make up for it.
+  it.each([['at its end', { top: 0, atBottom: true }], ['where it was left', { top: 500, atBottom: false }]])('have their own height from the start when it opens %s', async (_, scroll) => {
+    state.transcripts.set('c1', longTranscript('c1', 120))
+    saveMissionScroll('c1', scroll)
     await boot(<AgentConversationView variant="inline" />)
     await chatApi!.selectConversation('c1')
-    await until(() => document.body.textContent?.includes('message 39') === true)
-    expect(document.querySelectorAll('[class*="content-visibility"]')).toHaveLength(0)
+    await until(() => document.body.textContent?.includes('message 119') === true)
+    await until(() => document.querySelectorAll('[data-mission-message]').length === 120)
+    expect(document.querySelectorAll('[data-testid="mission-virtual-transcript"], [class*="content-visibility"], [style*="content-visibility"]')).toHaveLength(0)
   })
-  it('keeps content-visibility for a mission that opens at the bottom', async () => {
+  it('come a few at a time above the newest ones', async () => {
+    state.transcripts.set('c1', longTranscript('c1', 120))
+    saveMissionScroll('c1', { top: 0, atBottom: true })
+    await boot(<AgentConversationView variant="inline" />)
+    const seen: number[] = []
+    const watching = new MutationObserver(() => { seen.push(document.querySelectorAll('[data-mission-message]').length) })
+    watching.observe(document.body, { childList: true, subtree: true })
+    await chatApi!.selectConversation('c1')
+    await until(() => document.querySelectorAll('[data-mission-message]').length === 120)
+    watching.disconnect()
+    const steps = [...new Set(seen)].filter((count) => count > 0)
+    expect(steps).toEqual([24, 72, 120])
+  })
+})
+
+describe('a long answer', () => {
+  /** A window of 500 px, and each row as tall as the characters that are seen of it. */
+  function layOut() {
+    const log = document.querySelector<HTMLElement>('[role="log"]')!
+    const rows = () => [...log.querySelectorAll<HTMLElement>('[data-row]')]
+    const heightOf = (one: HTMLElement) => one.textContent!.length
+    const heightTo = (one: HTMLElement | null) => rows().slice(0, one ? rows().indexOf(one) : undefined).reduce((sum, other) => sum + heightOf(other), 0)
+    let top = 0
+    Object.defineProperties(log, {
+      clientHeight: { value: 500 },
+      scrollHeight: { get: () => Math.max(500, heightTo(null)) },
+      scrollTop: { get: () => Math.min(top, Math.max(0, heightTo(null) - 500)), set: (to: number) => { top = Math.max(0, Math.min(to, heightTo(null) - 500)) } },
+    })
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, this.dataset.row ? heightTo(this) - log.scrollTop : 0, 800, 0)
+    })
+    const rowOf = (messageId: string) => log.querySelector<HTMLElement>(`[data-row="${messageId}"]`)!
+    return { log, topOf: (messageId: string) => heightTo(rowOf(messageId)), rest: () => log.scrollHeight - log.clientHeight - log.scrollTop }
+  }
+  const button = () => document.querySelector('[data-testid="agent-jump-to-latest"]')
+  const ANSWER = 'word '.repeat(200).trim()
+  async function open() {
     state.transcripts.set('c1', longTranscript('c1', 40))
     saveMissionScroll('c1', { top: 0, atBottom: true })
     await boot(<AgentConversationView variant="inline" />)
     await chatApi!.selectConversation('c1')
-    await until(() => document.body.textContent?.includes('message 39') === true)
-    await until(() => document.querySelectorAll('[class*="content-visibility"]').length > 0)
+    await until(() => document.querySelectorAll('[data-row]').length === 40)
+    return { ...layOut(), turn: turnEvents(wsHandler, 'c1') }
+  }
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('that comes whole leaves one at its first line, with the way to its end', async () => {
+    const { log, topOf, turn } = await open()
+    turn.say('First, the notes.', 'turn-1:1')
+    turn.close('turn-1:1')
+    turn.call('t1', 'Read', { kind: 'read' })
+    turn.result('t1', 'x', { kind: 'read' })
+    turn.closeWork()
+    turn.say(ANSWER, 'turn-1:2')
+    turn.close('turn-1:2')
+    turn.done()
+    await until(() => button() !== null)
+    expect(log.scrollTop).toBe(topOf('turn-1:2'))
+    await until(() => document.querySelector('[data-row="turn-1:2"]')!.textContent!.includes(ANSWER))
+    await tick(100)
+    expect(log.scrollTop).toBe(topOf('turn-1:2'))
+    expect(button()).toHaveAccessibleName('Go to the end')
+  })
+
+  it('that comes bit by bit is followed to its end', async () => {
+    const { rest, turn } = await open()
+    for (let at = 0; at < ANSWER.length; at += 40) {
+      turn.say(ANSWER.slice(at, at + 40))
+      await tick(45)
+    }
+    turn.close()
+    turn.done()
+    await until(() => document.querySelector('[data-row="turn-1:1"]')!.textContent!.includes(ANSWER))
+    await tick(100)
+    expect(rest()).toBe(0)
+    expect(button()).toBeNull()
   })
 })
 

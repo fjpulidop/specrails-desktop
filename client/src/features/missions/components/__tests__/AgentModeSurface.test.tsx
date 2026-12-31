@@ -6,6 +6,7 @@ import { AgentModeSurface } from '../AgentModeSurface'
 
 let activeThemeId = 'dracula'
 let activeProjectId: string | null = 'project-1'
+let providersReady: boolean | null = true
 const refreshConversations = vi.fn()
 
 vi.mock('../../../settings/context/ThemeContext', () => ({
@@ -15,6 +16,7 @@ vi.mock('../../../settings/context/ThemeContext', () => ({
 vi.mock('../../context/AgentChatContext', () => ({
   useAgentChat: () => ({
     active: null,
+    providersReady,
     refreshConversations,
     builderMode: { active: false, enter: () => {}, exit: () => {}, session: { phase: 'chat', blueprint: null } },
   }),
@@ -48,6 +50,7 @@ describe('AgentModeSurface', () => {
   beforeEach(() => {
     activeThemeId = 'dracula'
     activeProjectId = 'project-1'
+    providersReady = true
     refreshConversations.mockClear()
   })
 
@@ -56,8 +59,8 @@ describe('AgentModeSurface', () => {
     __clearComposerDrafts()
     render(<AgentModeSurface />)
     const starters = screen.getByTestId('agent-empty-starters')
-    expect(starters).toHaveTextContent('↑ recalls your last prompt')
-    fireEvent.click(screen.getByRole('button', { name: /Reference a spec/ }))
+    expect(starters).toHaveTextContent('↑ brings back your last message')
+    fireEvent.click(screen.getByRole('button', { name: /Reference a Spec/ }))
     expect(composerDrafts.get(NEW_MISSION_DRAFT_KEY)).toBe('@')
     fireEvent.click(screen.getByRole('button', { name: /Run an action/ }))
     expect(composerDrafts.get(NEW_MISSION_DRAFT_KEY)).toBe('@ /')
@@ -65,6 +68,14 @@ describe('AgentModeSurface', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start from a problem' }))
     expect(composerDrafts.get(NEW_MISSION_DRAFT_KEY)).toBe('I want to solve this problem: ')
     __clearComposerDrafts()
+  })
+
+  it('says over a new mission that this computer has no AI provider', () => {
+    const { rerender } = render(<AgentModeSurface />)
+    expect(screen.queryByTestId('no-provider-notice')).toBeNull()
+    providersReady = false
+    rerender(<AgentModeSurface />)
+    expect(screen.getByTestId('no-provider-notice')).toHaveTextContent('No AI provider installed')
   })
 
   it('exposes a narrow root styling hook', () => {
@@ -97,5 +108,5 @@ it('allows closing an unstarted mission pane and removes the empty heading', () 
   render(<MissionPaneControls onClose={close}><AgentModeSurface splitPane /></MissionPaneControls>)
   fireEvent.click(screen.getByRole('button', { name: 'Close split view' }))
   expect(close).toHaveBeenCalledOnce()
-  expect(screen.queryByText("What's the mission?")).not.toBeInTheDocument()
+  expect(screen.queryByText("What’s the mission?")).not.toBeInTheDocument()
 })

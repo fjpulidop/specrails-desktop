@@ -2,11 +2,11 @@
 
 Instale o Specrails, verifique os pré-requisitos e inicie sessão no fornecedor que vai usar antes de pedir a um agente que trabalhe.
 
-## Escolher a aplicação
+## Escolher a app
 
 Descarregue um instalador para o seu computador na [página de transferências](https://specrails.dev/download), que lista os instaladores publicados nos [GitHub Releases](https://github.com/fjpulidop/specrails-desktop/releases/latest). As versões nativas são para macOS em Apple Silicon (`.dmg`) e Windows em x64 ou ARM64 (`.exe`). A app nativa inclui o Node.js, o npm e o Git de que precisa, por isso um computador acabado de instalar normalmente não precisa de mais nada do Specrails.
 
-A distribuição npm serve o Specrails num browser e precisa do Node.js 20.19+, do Git e da CLI de um fornecedor com sessão iniciada:
+A distribuição npm serve o Specrails num navegador e precisa do Node.js 20.19+, do Git e da CLI de um fornecedor com sessão iniciada:
 
 ```sh
 npm install -g specrails-desktop
@@ -22,6 +22,8 @@ Seja qual for a escolha, o Desktop é o único software Specrails que instala. O
 Instale e inicie sessão em pelo menos um fornecedor suportado, com a respetiva CLI: Claude Code, Codex, Gemini ou Kimi. Também pode ligar um [motor local](../integrations/1-ai-providers.md) em vez disso. O Specrails deteta as CLIs instaladas; se faltar uma ferramenta necessária, **Mais informações** mostra os comandos de instalação para o seu sistema operativo e pode verificar de novo sem reiniciar.
 
 Não é preciso criar nenhuma conta. O Specrails abre na Missão e uma breve visita guiada mostra-lhe a app com pequenos cartões. O primeiro cartão deixa-o escolher o idioma e um aspeto claro ou escuro; **Saltar** termina-a a qualquer momento.
+
+Se os seus projetos já estão num perfil na nuvem noutro computador, [adicione este ao perfil](../cloud/1-profiles.md#second-computer).
 
 Se vem do Claude Code ou do Codex, começa da mesma forma: um chat com o seu repositório. O Quadro, as Specs e os rails aparecem quando passam a ser úteis, cada um com uma nota de uma linha da primeira vez que o encontra. Veja o [glossário](8-glossary.md), ou escolha **Mostrar tudo** no fundo da barra lateral para os ver já.
 

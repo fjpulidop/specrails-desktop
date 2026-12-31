@@ -1,15 +1,15 @@
 # Eine Mission in einem eigenen Fenster halten
 
-Separate Missionsfenster sind eine native Desktop-Funktion. Damit bleibt eine Unterhaltung neben der Anwendung sichtbar, die du testest, ohne einen weiteren Agenten zu starten.
+Eine Mission kann ein eigenes Fenster haben, damit ihr Gespräch neben der App stehen bleibt, die du testest. Es ist dieselbe Mission mit demselben Agenten. Diese Fenster gibt es in der Desktop-App, nicht in Specrails im Browser.
 
 ## Die Mission verschieben
 
-Wähle **In eigenem Fenster öffnen** im Missionskopf oder **In neuem Fenster öffnen** über den Pfeil neben **Neue Mission**. Specrails überträgt Entwurf, Referenzen, Anhänge und den Zustand des Arbeitsbereichs in das neue Fenster. Nur jeweils ein Fenster besitzt die bearbeitbare Unterhaltung; die ursprüngliche Ansicht bietet eine Möglichkeit, es in den Vordergrund zu holen.
+Wähle **In eigenem Fenster öffnen** im Missionskopf oder **In neuem Fenster öffnen** über den Pfeil neben **Neue Mission**. Was du gerade geschrieben hast, kommt mit, samt Referenzen und Anhängen. Geschrieben wird immer nur in einem Fenster: Dort, wo die Mission war, holt **Missionsfenster anzeigen** das neue nach vorn.
 
-Schließe das aktuelle Senden, Hochladen, Bearbeiten einer Nachricht oder eine Aufnahme ab, bevor du verschiebst. Die Übertragung wartet, bis das Ziel die Ansicht wiederhergestellt hat, bevor sie den Besitz bestätigt. Schlägt sie fehl, während die Quelle noch aktiv ist, behältst du den Entwurf in der Quelle; versuche es anhand des angezeigten Fehlers erneut.
+Schließe ab, was du gerade sendest, hochlädst, bearbeitest oder aufnimmst, bevor du die Mission verschiebst. Schlägt das Verschieben fehl, bleibt dein Entwurf, wo er war, und du kannst es noch einmal versuchen.
 
 ## Die Mission zurückholen
 
-Wähle **Zurück ins Hauptfenster** oder schließe das Missionsfenster. Das Hauptfenster stellt die Unterhaltung wieder her, bevor sich das untergeordnete Fenster schließt. Der Agent läuft während der gesamten Übertragung im selben Backend weiter.
+Wähle **Zurück ins Hauptfenster** oder schließe das Missionsfenster. Das Gespräch kommt ins Hauptfenster zurück, und der Agent arbeitet die ganze Zeit weiter.
 
-Das Schließen des Hauptfensters blendet es in den Infobereich aus; das Beenden der App ist ein separater Vorgang. Specrails im Browser bietet keine nativen Missionsfenster. Ein vollständiger Absturz des Betriebssystems ist etwas anderes als eine fehlgeschlagene Fensterübertragung: Wiederherstellen lässt sich nur der Zustand, der bereits gespeichert oder per Checkpoint gesichert war.
+Das Hauptfenster zu schließen, beendet Specrails nicht: Es läuft weiter, auf dem Mac in der Menüleiste, unter Windows und Linux im Infobereich. Zum Beenden wählst du dort **Beenden**. Fällt der ganze Computer aus, kommt nur zurück, was schon gespeichert war.

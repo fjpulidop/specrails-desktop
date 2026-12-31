@@ -20,12 +20,12 @@ import type { DbInstance } from '../../../db'
 import { findAgentSystemMessages } from '../../agents/runtime/agent-store'
 import { getAgentChatManager } from './agent-chat-registry'
 import {
-  PLAN_STEP_STATUSES, continuePlanIds, effectiveSteps, helperLabel, launchLink, normalizePlan, parseStepMarker, planDone, planNote, planStatus,
+  PLAN_STEP_STATUSES, continuePlanIds, effectiveSteps, helperLabel, launchLink, normalizePlan, parseStepMarker, planDone, planNote, planOfAction, planStatus,
   resolveMarker, stepId, type EffectiveStep, type HelperLink, type HelperState, type MissionPlan, type PlanStep,
   type PlanStepStatus, type StepHelper,
 } from './mission-plan-model'
 
-export { normalizePlan, parseStepMarker, type EffectiveStep, type HelperLink, type MissionPlan, type PlanStep, type PlanStepStatus, type StepHelper }
+export { normalizePlan, parseStepMarker, planOfAction, type EffectiveStep, type HelperLink, type MissionPlan, type PlanStep, type PlanStepStatus, type StepHelper }
 
 export const MISSION_PLAN_KIND = 'mission-plan'
 /** Who wrote the latest change: the agent's todo tool, the agent through `specrails_mission plan`, or the Specrails overlay. */
@@ -293,7 +293,18 @@ function writeRow(conversationId: string, state: PlanState, steps: EffectiveStep
   if (chat.upsertSystemRow(conversationId, row, state.key) === null) return false
   state.published = signature(state, steps)
   state.writtenAt = row.at
+  for (const listener of [...planListeners]) {
+    try { listener(conversationId) } catch (err) { console.warn('[mission-plan] plan listener failed:', err) }
+  }
   return true
+}
+
+const planListeners = new Set<(conversationId: string) => void>()
+
+/** Called (synchronously, after its row is saved) each time the plan of a mission changes. Returns the unsubscribe. */
+export function onPlanChanged(listener: (conversationId: string) => void): () => void {
+  planListeners.add(listener)
+  return () => { planListeners.delete(listener) }
 }
 
 /** Link a helper's target (its marker) to a step of the plan, or leave it unlinked. */
@@ -477,6 +488,42 @@ export function currentMissionPlan(conversationId: string): MissionPlan | null {
   const state = stateOf(conversationId)
   if (!state?.key || !state.steps.length || planDone(state.steps)) return null
   return { title: state.title, steps: effective(state) }
+}
+
+/** The open plan as the agent left it, without what Specrails sees over it; null once it is finished. */
+export function ownMissionPlan(conversationId: string): MissionPlan | null {
+  const state = stateOf(conversationId)
+  return state.key && state.steps.length && !planDone(state.steps) ? { title: state.title, steps: state.steps } : null
+}
+
+/** How many steps the mission's last plan had, once all of them are done; 0 with one still open, or without any. */
+export function donePlanSteps(conversationId: string): number {
+  const { key, steps } = stateOf(conversationId)
+  return key && planDone(steps) ? steps.length : 0
+}
+
+/**
+ * The work of the open plan is delivered: the steps the agent was at are done. The ones it never said it was at stay as
+ * they are and are given back, for it to say. Nothing when the agent has not touched the plan since `since`: it is of something else.
+ */
+export function endMissionPlan(conversationId: string, since?: string): string[] {
+  const state = stateOf(conversationId), open = ownMissionPlan(conversationId)
+  if (!open || (since && state.agentAt < Date.parse(since))) return []
+  const steps = open.steps.map((step) => step.status === 'in_progress' ? { ...step, status: 'completed' as const } : step)
+  publishMissionPlan(conversationId, { ...open, steps }, 'agent')
+  return steps.filter((step) => step.status !== 'completed').map((step) => step.content)
+}
+
+/**
+ * The step a mission's open plan is on: the one the agent works on, else the one that waits for its review, is blocked or
+ * comes next. Null without an open plan, or when the agent has not touched it since `since`: that one was of something else.
+ */
+export function currentPlanStep(conversationId: string, since?: string): { number: number; of: number; text: string } | null {
+  const state = stateOf(conversationId)
+  if (!state.key || !state.steps.length || planDone(state.steps) || (since && state.agentAt < Date.parse(since))) return null
+  const steps = effective(state)
+  const at = (['in_progress', 'review', 'blocked', 'pending'] as const).map((status) => steps.findIndex((step) => step.status === status)).find((index) => index >= 0)
+  return at === undefined ? null : { number: at + 1, of: steps.length, text: steps[at]!.content }
 }
 
 /** The open plan as a turn note (numbered, effective, live helpers per step), or '' when none is open. */

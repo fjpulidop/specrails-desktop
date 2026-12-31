@@ -1,39 +1,17 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Bot, Info, Loader2, RotateCcw, Settings2, X } from 'lucide-react'
-import { LiveDot } from '../../../components/ui/live-dot'
-
-import type { BackgroundTurnView, SessionNotice } from '../lib/mission-sessions'
+import type { SessionNotice } from '../lib/mission-sessions'
 import { retryAgentSessionHost } from '../lib/agent-api'
-import { AgentMessage } from './AgentMessage'
 import { providerLabel } from '../../providers/lib/provider-capabilities'
 
-/** A turn the agent runs on its own after sub-agents finished, streaming live. */
-export function AgentBackgroundTurn({ turn }: { turn: BackgroundTurnView }) {
-  const { t } = useTranslation('agent')
-  return (
-    <div className="space-y-1" data-testid="agent-background-turn">
-      <AgentTurnOriginLabel origin={turn.origin} />
-      {turn.text
-        ? <AgentMessage role="assistant" content={turn.text} streaming />
-        : (
-          // One working vocabulary: the running lamp + muted label (no gradient text).
-          <p className="flex items-center gap-2 px-1 text-label text-muted-foreground">
-            <LiveDot tone="info" size="xs" aria-hidden />
-            {t('subagents.backgroundTurn')}
-          </p>
-        )}
-    </div>
-  )
-}
-
-/** Quiet label above a message the agent produced after background work. */
-export function AgentTurnOriginLabel({ origin }: { origin: 'subagent' | 'system' | 'user' }) {
+/** Quiet label above what the agent says in a turn of its own, after background work. */
+export function AgentTurnOriginLabel({ origin }: { origin: 'subagent' | 'system' }) {
   const { t } = useTranslation('agent')
   return (
     <p className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground" data-testid="agent-turn-origin">
       <Bot className="h-3 w-3" aria-hidden />
-      {origin === 'user' ? t('subagents.answeringYou') : origin === 'system' ? t('subagents.continuationSystem') : t('subagents.continuation')}
+      {t(origin === 'system' ? 'subagents.continuationSystem' : 'subagents.continuation')}
     </p>
   )
 }
@@ -70,7 +48,7 @@ export function AgentDeferredChangeNotice({ onApplyNow }: { onApplyNow: () => Pr
 }
 
 const HOST_NOTICES = new Set(['host_degraded', 'journal_locked'])
-const KNOWN_NOTICES = new Set([...HOST_NOTICES, 'policy.subagent_blocked', 'subagents.delegation_unsupported', 'subagents.driver_unavailable'])
+const KNOWN_NOTICES = new Set([...HOST_NOTICES, 'policy.subagent_blocked', 'provider.line_too_large', 'subagents.delegation_unsupported', 'subagents.driver_unavailable'])
 
 /** Session notices the user can act on: host trouble (with Retry) and policy enforcement. */
 export function AgentSessionNotices({ notices, onDismiss }: { notices: SessionNotice[]; onDismiss: (noticeId: string) => void }) {
@@ -102,7 +80,7 @@ export function AgentSessionNotices({ notices, onDismiss }: { notices: SessionNo
             className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-caption ${warning ? 'border-accent-warning/35 bg-accent-warning/[0.07] text-muted-foreground' : 'border-border/40 bg-surface/40 text-muted-foreground'}`}>
             {warning ? <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-warning" aria-hidden /> : <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />}
             <div className="min-w-0 flex-1 space-y-0.5">
-              <p>{known ? t(`sessionNotice.${notice.code}`, { provider: providerLabel(notice.provider) }) : notice.message}</p>
+              <p className="line-clamp-3 [overflow-wrap:anywhere]">{known ? t(`sessionNotice.${notice.code}`, { provider: providerLabel(notice.provider) }) : notice.message}</p>
               {retryError === notice.id && <p className="text-destructive">{t('sessionNotice.retryFailed')}</p>}
             </div>
             {host && notice.scope && (

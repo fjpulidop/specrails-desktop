@@ -50,7 +50,7 @@ export async function supportTriage(ctx: McpToolContext, input: SupportTriageInp
     question: question || null,
     supportPrompt: [
       'Treat this as a help/support conversation, not new product work.',
-      'Answer in the person\'s language and solve the immediate setup or usage problem with concrete steps.',
+      'Answer in the person\'s language and solve the immediate setup or usage problem: apply the fix yourself where you may, instead of listing steps for them.',
       'Do not define an Intent or save a Spec unless the person explicitly pivots from troubleshooting to new work.',
       'Prefer read-only diagnostics first. Ask at most two targeted questions if the next step depends on missing local context.',
       'If a fix needs a write, ai-spawn or destructive permission, explain the exact action and ask for confirmation before calling another tool.',
@@ -61,7 +61,7 @@ export async function supportTriage(ctx: McpToolContext, input: SupportTriageInp
     availableRepairActions: repairActions(topic),
     responseChecklist: [
       'State what the diagnostics show, including any unknowns or failed probes.',
-      'Give the smallest next action the person can take in the app or terminal.',
+      'Say what you fixed and how you checked it. Leave the person only what they alone can do (a sign-in, a password, a decision), as the smallest next action.',
       'Name the exact Specrails surface when relevant: Add Project, Settings > MCP, the conversation, the Spec, the Inbox, Analytics, Integrations.',
       'If the issue is already resolved by state, say so and explain how to verify it.',
     ],
@@ -131,8 +131,8 @@ function nextSteps(topic: SupportTopic): string[] {
     case 'installation':
       return [
         'Read prerequisites and availableProviders from localDiagnostics.',
-        'If Node/npm/npx/git are missing, tell the person to install them, restart Specrails, then recheck with specrails_projects(prerequisites, options.recheck:true).',
-        'If a provider CLI is missing, install and sign in to that CLI before building anything.',
+        'If Node/npm/npx/git or a provider CLI is missing, offer to install it with specrails_system(terminals, op:"run"), which asks for the person\'s yes, then recheck with specrails_projects(prerequisites, options.recheck:true). Specrails may need a restart to see a new tool.',
+        'Signing in to a provider CLI is the person\'s to do: leave them the exact command.',
       ]
     case 'project_setup':
       return [
@@ -143,7 +143,7 @@ function nextSteps(topic: SupportTopic): string[] {
     case 'provider_cli':
       return [
         'Compare availableProviders with the providers the project uses.',
-        'Ask the person to verify the provider CLI in a fresh terminal only when the local probe is missing or ambiguous.',
+        'When the local probe is missing or ambiguous, check the provider CLI yourself with specrails_system(terminals, op:"run"), for instance "which codex".',
         'For sign-in failures, point them to the provider CLI login or API-key flow, then retry specrails_providers(test).',
       ]
     case 'mcp_connection':

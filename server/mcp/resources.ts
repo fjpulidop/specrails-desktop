@@ -19,7 +19,7 @@ import type { WsMessage } from '../types'
  * The three views are the catalog's own reads (`read`), so a resource and its
  * tool never disagree. Clients may `resources/subscribe` to any of them: the
  * app's own WebSocket events that change a resource (a Spec or a chain moving,
- * the inbox, mission activity, card changes) send
+ * the inbox, mission activity, card changes, the cloud profiles) send
  * `notifications/resources/updated`, debounced per URI.
  */
 
@@ -122,11 +122,11 @@ export function registerResources(server: McpServer, ctx: McpToolContext, read: 
 const STATUS_TYPES = new Set([
   'spec_record_updated', 'spec_chain_updated',
   'agent_done', 'agent_error', 'agent_conversation_created', 'mission.updated',
-  'spending.invalidated', 'jira.outbox_changed', 'inbox.changed',
+  'spending.invalidated', 'jira.outbox_changed', 'inbox.changed', 'desktop.cloud',
 ])
 const BOARD_TYPES = new Set(['ticket_created', 'ticket_updated', 'ticket_deleted', 'spec_record_updated', 'spec_chain_updated'])
 /** High-volume stream frames never notify on their own. */
-const NOISE = new Set(['log', 'agent_stream', 'agent_partial'])
+const NOISE = new Set(['log', 'agent_stream', 'agent_message', 'agent_message_withdrawn'])
 
 /** The resource URIs a broadcast WebSocket message may have changed. Pure. */
 export function resourceUrisFor(msg: WsMessage): string[] {
@@ -136,6 +136,8 @@ export function resourceUrisFor(msg: WsMessage): string[] {
   const uris: string[] = []
   if (STATUS_TYPES.has(type)) uris.push('specrails://status')
   if (typeof fields.projectId === 'string' && BOARD_TYPES.has(type)) uris.push(`specrails://projects/${fields.projectId}/board`)
+  // Which computer builds each Spec, and which profile a project is in, show on the board of every shared project.
+  if (msg.type === 'desktop.cloud') for (const { projectId } of msg.cloud.projects) if (projectId) uris.push(`specrails://projects/${projectId}/board`)
   const conversationId = typeof fields.conversationId === 'string' ? fields.conversationId : null
   if (conversationId && (type.startsWith('agent') || type.startsWith('mission'))) uris.push(`specrails://missions/${conversationId}`)
   return uris

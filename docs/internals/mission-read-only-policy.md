@@ -99,13 +99,13 @@ outside every workspace.
 ## Building a Spec
 
 A conversation whose Spec is being built (live, or alone on a rail) runs its
-build turns in a separate Core session (`flow:<id>`) whose cwd is the Spec's
+build turns in a separate Core session (`flow:<id>…`) whose cwd is the Spec's
 checkout, with `permissions: 'bypass'` and default tools (Claude
 `--dangerously-skip-permissions`, Codex `--sandbox danger-full-access`). The
 agent can therefore write, run the typecheck and tests, and install
 dependencies in the checkout without interactive approvals. Long-lived apps run
 as Specrails background processes in that checkout, after the person confirmed
-the exact command. See [build turns](../../server/modules/missions/README.md#build-turns).
+the exact command. See [build turns](../../server/modules/missions/README.md#building-a-spec-in-the-conversation).
 
 The containment is honest but not a sandbox: the cwd, the instruction never to
 touch anything outside the checkout, the in-turn
@@ -120,8 +120,23 @@ Everything the operator manual asks for already goes through MCP on the server
 side. That includes code reads (`specrails_integrations(code_*)`), git and gh
 diagnostics (`specrails_integrations(git_*)`), background applications and their
 logs (`specrails_system(background)`), specs and support (`specrails_system`).
-The manual promises no raw shell; a shell, if one exists, is only for read-only
-git/gh diagnostics.
+The provider's own shell, if one exists, is only for read-only git/gh
+diagnostics.
+
+To solve a problem on the machine, a mission agent runs commands in the
+project's terminal, where the person sees them:
+`specrails_system(terminals)` op `run`. The server, not the prompt, decides what
+needs a yes. With the person there, an ordinary command runs at once in the
+mission's own project: in its terminal, or in one the tool opened, never in one
+of the person's. What cannot be taken back or goes beyond the project (it
+deletes or overwrites, needs an administrator, installs on the system, changes
+git, publishes, or is seen from the network) answers `confirmation_required`
+and runs after the person agrees:
+[`lasting-command.ts`](../../server/modules/terminals/domain/lasting-command.ts).
+What is off limits to agents never runs, whoever agrees. Background processes
+(`specrails_system(background)`) follow the same rule, and a mission stops its
+own without asking. It is the same from the phone: a person who directs the
+mission from there is as present as at the computer.
 
 ## Verification
 

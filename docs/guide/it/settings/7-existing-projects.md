@@ -4,15 +4,16 @@ Un progetto che esiste già ha i propri test, le proprie build e le proprie rego
 
 ## Comandi di verifica
 
-**Impostazioni progetto ▸ Comandi di verifica** elenca, per repository, i controlli che verificano una Spec: test, controlli dei tipi, una build. Ogni [verifica](../building/3-verification-review-and-delivery.md) li esegue sul checkout della Spec, e un fallimento causato dalla modifica blocca la consegna.
+**Impostazioni del progetto ▸ Comandi di verifica** elenca, per repository, i controlli che verificano una Spec: test, controlli dei tipi, una build. Ogni [verifica](../building/3-verification-review-and-delivery.md) li esegue nella copia della Spec, e un fallimento causato dalla modifica blocca la consegna.
 
 - **Rileva i controlli del progetto** li compila a partire da ciò che il progetto definisce già.
-- I **Comandi di preparazione** vengono eseguiti prima di ogni verifica, nel checkout, per esempio per installare un browser di cui hanno bisogno i test. Fai in modo che si possano eseguire di nuovo senza problemi.
+- I **Comandi di preparazione** vengono eseguiti prima di ogni verifica, in quella copia, per esempio per installare un browser di cui hanno bisogno i test. Fai in modo che si possano eseguire di nuovo senza problemi.
 - Senza comandi, Specrails usa i controlli che trova nel repository, e altrimenti quelli che propone l’agente. La consegna lo dice, così puoi salvarli qui.
+- I comandi scritti su [un altro dei tuoi computer](../cloud/2-several-computers.md) non vengono eseguiti su questo finché non li accetti qui.
 
 ## Regole del progetto {#project-rules}
 
-**Impostazioni progetto ▸ Regole ▸ Regole del progetto** elenca i controlli che il tuo progetto esegue già (lint, controlli dei tipi, test, CI) e ogni regola scritta in file come `CLAUDE.md` o `AGENTS.md`, suddivisi in:
+**Impostazioni del progetto ▸ Regole ▸ Regole del progetto** elenca i controlli che il tuo progetto esegue già (lint, controlli dei tipi, test, CI) e ogni regola scritta in file come `CLAUDE.md` o `AGENTS.md`, suddivisi in:
 
 - **Applicata**: un controllo la garantisce già.
 - **Automatizzabile**: un controllo potrebbe garantirla.

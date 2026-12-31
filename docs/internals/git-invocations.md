@@ -31,9 +31,27 @@ Every git spawn routes its env through it:
 | Git bar and checkout | `server/project-git.ts` |
 | MCP Git diagnostics (`specrails_integrations` `git_*`) | `server/git-diagnostics.ts` |
 | Code explorer ignore probe | `server/modules/code/runtime/code-explorer-router.ts` |
+| Code explorer reading a commit (`ls-tree`, `cat-file`) | `server/modules/code/runtime/code-at.ts` |
 | Sync probes (repository identity, verification suggestions) | `project-repositories.ts`, `agent-runtime/runtime/agent-runtime-verification-suggestions.ts` |
 
 Write paths (clone, push, commit) are unaffected by design.
+
+What a build starts from ([build-base.ts](../../server/build-base.ts)) is read through the
+`GitRunner`, in the person's folder, without moving it. While a mission defines, `git fetch
+origin` runs there at most every ten minutes, and not when anybody has fetched since; one that
+fails is not tried again for an hour. It only moves `refs/remotes/origin/*`, as the fetch before
+every build does.
+
+## The settings of the computer are read — `gitExecEnv`
+
+`gitExecEnv()` (the git bar, the Git diagnostics and the Code section, in
+`server/modules/code/runtime/file-provenance.ts`) overrides what a repository could
+set to run a program of its own: `core.fsmonitor`, `core.hooksPath` and the `ext`
+protocol. The rest stays as the person's Git has it, with the settings of the whole
+computer: Git for Windows keeps there how lines end (`core.autocrlf`) and the filters
+of large files. With `GIT_CONFIG_NOSYSTEM`, files that nobody has touched look
+changed, and switching branch is refused or writes them wrong. A test that runs Git
+beside it has to read the same settings.
 
 ## index.lock awareness — `git-index-lock.ts`
 

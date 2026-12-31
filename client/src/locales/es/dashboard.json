@@ -1,10 +1,10 @@
 {
   "toasts": {
-    "onReviewCannotMoveToRail": "Esta spec está pendiente de revisión de PR — resuelve primero la decisión de la PR"
+    "cardFollowsSpec": "Esta tarjeta sigue a su Spec, así que no se puede mover ahí."
   },
   "rail": {},
   "errors": {
-    "deleteFailed": "No se pudo eliminar la spec"
+    "deleteFailed": "No se pudo eliminar la Spec"
   },
   "board": {
     "pageTitle": "{{project}}: tablero",

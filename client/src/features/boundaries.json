@@ -22,7 +22,9 @@
       "components/MissionResourcesPanel.tsx",
       "context/BackgroundProcessesContext.tsx",
       "hooks/useMissionResourceHistory.ts",
-      "lib/background-processes-api.ts"
+      "lib/app-resources-api.ts",
+      "lib/background-processes-api.ts",
+      "lib/mission-resources-api.ts"
     ],
     "dependencies": [
       "diagnostics",
@@ -38,6 +40,32 @@
       "lib/native-browser.ts"
     ],
     "dependencies": []
+  },
+  "cloud-profiles": {
+    "publicEntries": [
+      "components/BuiltElsewhere.tsx",
+      "components/MissionComputer.tsx",
+      "components/MissionElsewhere.tsx",
+      "components/MissionOrders.tsx",
+      "components/OrderStatus.tsx",
+      "components/ProfileEmptyScreen.tsx",
+      "components/ProfileMenu.tsx",
+      "components/ProfileProjectRows.tsx",
+      "components/ProfilesSection.tsx",
+      "hooks/useCloud.ts",
+      "hooks/useLastSeen.ts",
+      "hooks/useOrders.ts",
+      "hooks/useShownProjects.ts",
+      "hooks/useWrittenThere.ts",
+      "lib/cloud-api.ts",
+      "lib/cloud-words.ts",
+      "lib/order-words.ts",
+      "lib/profile-projects.ts",
+      "lib/types.ts"
+    ],
+    "dependencies": [
+      "settings"
+    ]
   },
   "code": {
     "publicEntries": [
@@ -64,6 +92,7 @@
       "pages/DashboardPage.tsx"
     ],
     "dependencies": [
+      "cloud-profiles",
       "integrations",
       "rails",
       "settings",
@@ -95,7 +124,9 @@
       "lib/inbox-model.ts"
     ],
     "dependencies": [
-      "integrations"
+      "cloud-profiles",
+      "integrations",
+      "specs"
     ]
   },
   "integrations": {
@@ -125,22 +156,28 @@
       "components/MissionWindowBindings.tsx",
       "components/MissionWindowSurface.tsx",
       "components/NewMissionButton.tsx",
+      "components/agent-options.ts",
       "components/run-primary.tsx",
       "components/useAgentProviderCatalog.ts",
       "context/AgentChatContext.tsx",
       "context/AgentWorkspaceContext.tsx",
       "context/MissionExtensionsContext.tsx",
       "context/MissionSessionsContext.tsx",
+      "context/MissionSplitViewsContext.tsx",
       "context/MissionWindowsContext.tsx",
       "hooks/useAgentLive.ts",
+      "hooks/useCopyFeedback.ts",
       "hooks/useMissionPlaceSync.ts",
       "hooks/useMissionReplyNotifications.ts",
       "hooks/useOpenMission.ts",
       "lib/agent-api.ts",
+      "lib/mission-elsewhere.ts",
+      "lib/mission-input.ts",
       "lib/mission-run-state.ts",
       "lib/mission-search.ts",
       "lib/mission-terminal-actions.ts",
       "lib/mission-windows.ts",
+      "lib/turn-work.ts",
       "lib/workspace-mission.ts",
       "lib/workspace-plan.ts"
     ],
@@ -148,6 +185,7 @@
       "analytics",
       "background",
       "browser",
+      "cloud-profiles",
       "code",
       "projects",
       "provider-quota",
@@ -166,7 +204,8 @@
       "lib/tour-model.ts"
     ],
     "dependencies": [
-      "settings"
+      "settings",
+      "specs"
     ]
   },
   "plugins": {
@@ -183,7 +222,6 @@
     "publicEntries": [
       "components/AddProjectDialog.tsx",
       "components/CloneRepositoryDialog.tsx",
-      "components/ProjectErrorBoundary.tsx",
       "lib/project-repositories.ts"
     ],
     "dependencies": [
@@ -218,16 +256,19 @@
       "components/SpecRailsList.tsx"
     ],
     "dependencies": [
+      "cloud-profiles",
       "specs"
     ]
   },
   "settings": {
     "publicEntries": [
+      "components/SettingsCard.tsx",
       "components/theme-effects/Starfield.tsx",
       "components/theme-effects/ThemeEffectLayer.tsx",
       "context/LanguageContext.tsx",
       "context/ThemeContext.tsx",
       "lib/effects-prefs.ts",
+      "lib/paired-phones.ts",
       "lib/project-settings-section-ids.ts",
       "lib/settings-registry.ts",
       "lib/terminal-settings-events.ts",
@@ -238,6 +279,7 @@
       "pages/SettingsPage.tsx"
     ],
     "dependencies": [
+      "cloud-profiles",
       "diagnostics",
       "integrations",
       "missions",
@@ -251,15 +293,17 @@
   "specs": {
     "publicEntries": [
       "components/SpecComparePicker.tsx",
+      "components/SpecElsewhereMark.tsx",
       "components/SpecMissionRuns.tsx",
       "components/SpecStateBadge.tsx",
       "components/SpecsBoard.tsx",
       "components/TicketDetailModal.tsx",
+      "components/intent-card/KeptAgreements.tsx",
       "components/spec-chain/ChainCard.tsx",
       "components/spec-chain/ChainChip.tsx",
       "components/spec-panel/ProjectSpecRulesSection.tsx",
       "components/spec-panel/RailFacts.tsx",
-      "components/spec-panel/spec-words.ts",
+      "components/spec-panel/StandingPill.tsx",
       "context/TicketDetailModalContext.tsx",
       "hooks/useSpecChains.ts",
       "hooks/useSpecNotifications.ts",
@@ -267,10 +311,13 @@
       "hooks/useTickets.ts",
       "lib/bulk-actions.ts",
       "lib/bulk-report.ts",
+      "lib/refusal-words.ts",
+      "lib/spec-history.ts",
       "lib/spec-intent.ts",
       "lib/spec-record-api.ts",
       "lib/spec-record.ts",
       "lib/spec-sort.ts",
+      "lib/spec-summaries-store.ts",
       "lib/specs-view-tier.ts",
       "lib/ticket-status-moves.ts",
       "lib/trash-api.ts",
@@ -279,6 +326,7 @@
     "dependencies": [
       "analytics",
       "browser",
+      "cloud-profiles",
       "code",
       "integrations",
       "missions",

@@ -13,6 +13,8 @@ __fixtures__/
     0.128.0/               # CLI version this fixture set was captured against
       <event-name>.jsonl
     0.130.0/               # add a new folder when bumping the supported floor
+    0.177.4/
+      turn-usage.jsonl     # app-server: what one real turn reported after each of its requests
 ```
 
 ## How to regenerate

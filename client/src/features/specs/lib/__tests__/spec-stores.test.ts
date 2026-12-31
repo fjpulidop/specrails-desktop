@@ -57,6 +57,15 @@ describe('what is known of a Spec on screen', () => {
     expect(specStandingStore.read('p1', 7).standing!.record.title).toBe('second')
   })
 
+  it('is read again for what changes at the moment a read ends', async () => {
+    api.standing.mockResolvedValueOnce(standing(7, 'first')).mockResolvedValue(standing(7, 'second'))
+    let again: Promise<void> | undefined
+    specStandingStore.subscribe('p1', 7, () => { if (specStandingStore.read('p1', 7).standing) queueMicrotask(() => { again ??= specStandingStore.refresh('p1', 7) }) })
+    await specStandingStore.refresh('p1', 7)
+    await again
+    expect(specStandingStore.read('p1', 7).standing!.record.title).toBe('second')
+  })
+
   it('keeps what it read while a later read fails, and skips a clock tick when what it holds is fresh', async () => {
     api.standing.mockResolvedValueOnce(standing(7))
     await specStandingStore.refresh('p1', 7)

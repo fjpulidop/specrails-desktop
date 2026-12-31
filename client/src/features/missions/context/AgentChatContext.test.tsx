@@ -17,7 +17,7 @@ let wsHandler: ((msg: unknown) => void) | null = null
 const wsHandlers = new Map<string, (msg: unknown) => void>()
 /** The server's Favorite missions (GET /api/agent/favorites). */
 let serverFavorites: string[] = []
-let wsConnectionStatus: 'connected' | 'disconnected' = 'connected'
+let wsConnectionStatus: 'connected' | 'connecting' | 'disconnected' = 'connected'
 
 vi.mock('../../../hooks/useSharedWebSocket', () => ({
   useSharedWebSocket: () => ({
@@ -32,6 +32,12 @@ vi.mock('../../../hooks/useSharedWebSocket', () => ({
 
 vi.mock('../../../hooks/useDesktop', () => ({
   useDesktop: () => ({ projects: [], activeProjectId: null, setActiveProjectId: vi.fn() }),
+}))
+
+const pushUndo = vi.hoisted(() => vi.fn(() => true))
+vi.mock('../../../hooks/useUndo', async original => ({
+  ...await original<typeof import('../../../hooks/useUndo')>(),
+  useUndo: () => ({ pushUndo, undoLast: async () => false, peekUndo: () => null }),
 }))
 
 vi.mock('../../../context/UiModeContext', () => ({
@@ -102,7 +108,19 @@ vi.mock('sonner', () => ({
 
 import * as agentApi from '../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from './AgentChatContext'
-import { useActiveLive } from '../hooks/useAgentLive'
+import { MissionTranscript } from '../components/MissionTranscript'
+import { NoProviderNotice } from '../components/NoProviderNotice'
+import { describeAgentErrorToast } from '../lib/agent-chat-ws'
+import { useLiveTurn } from '../hooks/__tests__/live-turn'
+import { turnEvents } from '../lib/__tests__/turn-events'
+
+/** What the server sends of the turns of a mission. */
+const turnOf = (conversationId: string, turnId?: string) => turnEvents((message) => wsHandler!(message), conversationId, turnId)
+/** A read of a mission in the middle of a turn that is saying something. */
+const saying = (text: string): agentApi.AgentLive => ({
+  isStreaming: true, streamingText: text,
+  turn: { id: 'turn-1', origin: 'user', startedAt: '2026-12-01T10:00:00.000Z', piece: { kind: 'said', id: 'said-now', startedAt: '2026-12-01T10:00:01.000Z' } },
+})
 
 /** A system row the server writes and updates in place (a run of the app's tests). */
 const testsRow = (conversationId: string, state: 'running' | 'passed' | 'failed', id = 'tests-row') => ({
@@ -120,7 +138,7 @@ function setDocumentVisibility(value: DocumentVisibilityState): void {
 
 function Harness() {
   const agentChat = useAgentChat()
-  const live = useActiveLive()
+  const live = useLiveTurn()
   const [applyResult, setApplyResult] = useState('')
   return (
     <div>
@@ -147,10 +165,10 @@ function Harness() {
       <button onClick={() => agentChat.reportRunAttention?.('c2', 'run-a', false)}>clear-failed-c2</button>
       <span data-testid="apply-result">{applyResult}</span>
       <span data-testid="streaming">{String(live.isStreaming)}</span>
-      <span data-testid="stream-text">{live.streamingText}</span>
+      <span data-testid="stream-text">{live.text}</span>
       <span data-testid="pending-inputs">{JSON.stringify(live.queued)}</span>
       <span data-testid="transcript-data">{JSON.stringify(agentChat.messages)}</span>
-      <span data-testid="live-tools">{JSON.stringify(live.liveTools)}</span>
+      <span data-testid="live-tools">{JSON.stringify(live.calls)}</span>
       <span data-testid="message-text">{agentChat.messages.map((message) => message.content).join('|')}</span>
       <span data-testid="favorites">{[...agentChat.favoriteConversationIds].sort().join(',')}</span>
       <span data-testid="draft-provider">{agentChat.draftProvider}</span>
@@ -231,6 +249,17 @@ describe('cross-client mission synchronization', () => {
   })
 })
 
+describe('what the notice of a deleted mission promises', () => {
+  it.each([['p1', 30], [null, undefined]])('of a mission of project %s, that Recently deleted keeps it %s days', async (project, days) => {
+    vi.mocked(agentApi.listAgentConversations).mockResolvedValue([{ ...api.conv1, pinned_project_id: project }, api.conv2])
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('refresh-list')) })
+    await waitFor(() => expect(screen.getByTestId('conversation-ids')).toHaveTextContent('c1,c2'))
+    await act(async () => { fireEvent.click(screen.getByText('delete-c1')) })
+    await waitFor(() => expect(pushUndo).toHaveBeenCalledWith(expect.objectContaining({ recoverableDays: days })))
+  })
+})
+
 describe('AgentChatContext draft provider follows the machine', () => {
   it('opens the panel on the mission it was opened for, and on the latest one only when that one cannot be read', async () => {
     const view = render(<AgentChatProvider><Harness /></AgentChatProvider>)
@@ -281,6 +310,18 @@ describe('AgentChatContext draft provider follows the machine', () => {
     expect(screen.getByTestId('draft-provider')).toHaveTextContent('claude')
   })
 
+  it('says that there is none, until one is installed while the window is open', async () => {
+    vi.mocked(agentApi.getAvailableProviders).mockResolvedValue({ any: false, installed: [] })
+    render(<AgentChatProvider><Harness /><NoProviderNotice /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    expect((await screen.findAllByTestId('no-provider-notice'))[0]).toHaveTextContent('No AI provider installed')
+    await act(async () => { fireEvent.click(screen.getByText('new-mission')) })
+    vi.mocked(agentApi.getAvailableProviders).mockResolvedValue({ any: true, installed: ['gemini'] })
+    await act(async () => { wsHandler!({ type: 'providers.detected_changed', detected: ['gemini'] }) })
+    await waitFor(() => expect(screen.queryByTestId('no-provider-notice')).not.toBeInTheDocument())
+    expect(screen.getByTestId('draft-provider')).toHaveTextContent('gemini')
+  })
+
   it('prefers a detected CLI over a local engine and keeps claude when it is installed', async () => {
     vi.mocked(agentApi.getAvailableProviders).mockResolvedValue({ any: true, installed: ['lmstudio', 'gemini'] })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
@@ -292,12 +333,11 @@ describe('AgentChatContext draft provider follows the machine', () => {
 })
 
 describe('AgentChatContext reconnect reconciliation', () => {
-  it('updates queued receipts without changing stream, tools, order or other messages and carries early receipts into delivery', async () => {
+  it('updates queued receipts without changing what the agent does, the order or other messages and carries early receipts into delivery', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Working' })
-      wsHandler!({ type: 'agent_tool', conversationId: 'c1', tool: 'Read', toolId: 'read-1' })
+      turnOf('c1').call('read-1', 'Read', { kind: 'read' })
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: 'other', text: 'Other', deliveryMode: 'queue' })
       wsHandler!({ type: 'agent_input_receipt', conversationId: 'c1', queueId: 'receipt-input', receipt: 'received' })
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: 'receipt-input', text: 'Correction', deliveryMode: 'steer', attachmentIds: ['a1'] })
@@ -307,7 +347,6 @@ describe('AgentChatContext reconnect reconciliation', () => {
       wsHandler!({ type: 'agent_input_receipt', conversationId: 'c1', queueId: 'receipt-input', receipt: 'read' })
       wsHandler!({ type: 'agent_input_receipt', conversationId: 'c1', queueId: 'receipt-input', receipt: 'received' })
     })
-    expect(screen.getByTestId('stream-text')).toHaveTextContent('Working')
     expect(screen.getByTestId('live-tools')).toHaveTextContent('read-1')
     expect(screen.getByTestId('streaming')).toHaveTextContent('true')
     expect(JSON.parse(screen.getByTestId('pending-inputs').textContent!)[1].deliveryReceipt).toBe('read')
@@ -325,7 +364,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Continuing' })
+      turnOf('c1').say('Continuing')
       wsHandler!({ type: 'agent_input_receipt', conversationId: 'c1', queueId: 'persisted-input', messageId: user.id, receipt: 'read' })
       wsHandler!({ type: 'agent_input_receipt', conversationId: 'c1', queueId: 'persisted-input', messageId: user.id, receipt: 'received' })
     })
@@ -339,7 +378,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
 
   it('does not resurrect a removed send retried after reload while preserving the active stream and other pending messages', async () => {
     const pending = { queueId: 'other-input', text: 'Keep this one', deliveryMode: 'queue' as const, attachmentIds: ['diagram'] }
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [], pendingMessages: [pending], live: { isStreaming: true, streamingText: 'Current work' } })
+    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [], pendingMessages: [pending], live: saying('Current work') })
     vi.mocked(agentApi.sendAgentMessage).mockResolvedValueOnce({ queued: false, duplicate: true, removed: true })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
@@ -354,6 +393,27 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(JSON.parse(screen.getByTestId('pending-inputs').textContent!)).toEqual([pending])
   })
 
+  it.each([
+    ['begins a turn', false, false],
+    ['waits for the turn that goes on', true, true],
+    ['was to begin a turn, and waits', false, true],
+    ['was to wait, and begins a turn', true, false],
+  ])('marks a message as sent once it got there, not before: one that %s', async (_, isBusy, isQueued) => {
+    let finish!: (result: agentApi.AgentSendResponse) => void
+    vi.mocked(agentApi.sendAgentMessage).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    if (isBusy) await act(async () => { turnOf('c1').call('read-1', 'Read', { kind: 'read' }) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    const marks = () => [
+      (JSON.parse(screen.getByTestId('transcript-data').textContent!) as agentApi.AgentMessage[]).filter((row) => row.role === 'user').map((row) => row.delivery_receipt),
+      (JSON.parse(screen.getByTestId('pending-inputs').textContent!) as agentApi.AgentPendingMessage[]).map((item) => item.deliveryReceipt),
+    ]
+    expect(marks()).toEqual(isBusy ? [[], ['sending']] : [['sending'], []])
+    await act(async () => { finish({ queued: isQueued }) })
+    expect(marks()).toEqual(isQueued ? [[], ['sent']] : [['sent'], []])
+  })
+
   it.each([false, true])('removed idle retries undo only their own optimistic busy state (new output=%s)', async (newOutput) => {
     let finish!: (result: agentApi.AgentSendResponse) => void
     vi.mocked(agentApi.sendAgentMessage).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
@@ -362,7 +422,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
     fireEvent.click(screen.getByText('retry-removed'))
     expect(screen.getByTestId('streaming')).toHaveTextContent('true')
     await act(async () => {
-      if (newOutput) wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Concurrent active turn' })
+      if (newOutput) turnOf('c1').say('Concurrent active turn')
       finish({ queued: false, duplicate: true, removed: true })
     })
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([])
@@ -376,7 +436,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     const selected = { queueId: 'selected-input', text: 'Use #12', deliveryMode: 'queue', attachmentIds: ['diagram'], contextRefs: [{ kind: 'spec', id: '12', token: '#12' }] }
     await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Working' })
+      turnOf('c1').say('Working')
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', ...selected })
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: 'other-input', text: 'Later', deliveryMode: 'queue' })
     })
@@ -391,6 +451,8 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(agentApi.steerQueuedAgentMessage).toHaveBeenCalledWith('c1', selected.queueId)
     expect(JSON.parse(screen.getByTestId('pending-inputs').textContent!)).toEqual([])
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([])
+    const saved = { id: 'selected-user', conversation_id: 'c1', role: 'user' as const, content: selected.text, queue_id: selected.queueId, attachment_ids: selected.attachmentIds, context_refs: selected.contextRefs as agentApi.AgentContextReference[], delivery_status: 'delivered' as const, created_at: new Date().toISOString() }
+    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [saved], pendingMessages: [{ queueId: 'other-input', text: 'Later', deliveryMode: 'queue' }] })
     await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
     expect(JSON.parse(screen.getByTestId('pending-inputs').textContent!)).toMatchObject([{ queueId: 'other-input', deliveryMode: 'queue' }])
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toMatchObject([{ id: 'selected-user', attachment_ids: ['diagram'], context_refs: selected.contextRefs, delivery_status: 'delivered' }])
@@ -418,7 +480,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([])
   })
 
-  it('settles an unconfirmed native input without replay, losing metadata or clearing other pending inputs and tools', async () => {
+  it('settles an unconfirmed native input without replay, losing metadata or clearing other pending inputs', async () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     const contextRefs = [{ kind: 'file' as const, id: 'src/api.ts', token: '@src/api.ts', scope: { projectId: 'p1', repositoryId: 'api' } }]
@@ -426,14 +488,14 @@ describe('AgentChatContext reconnect reconciliation', () => {
     const settled = {
       type: 'agent_steered', conversationId: 'c1', queueId: 'uncertain-input', messageId: 'uncertain-user',
       text: 'Use this contract', attachmentIds: ['contract-file'], contextRefs, deliveryStatus: 'interrupted',
-      timestamp: '2026-09-05T20:00:00Z',
-      assistantSegment: { id: 'uncertain-segment', content: 'Inspecting the current contract', created_at: '2026-09-05T19:59:59Z' },
+      timestamp: new Date(Date.now() + 60_000).toISOString(),
     }
+    const turn = turnOf('c1')
     await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: settled.assistantSegment.content })
-      wsHandler!({ type: 'agent_tool', conversationId: 'c1', tool: 'Read', toolId: 'live-read' })
+      turn.say('Inspecting the current contract', 'uncertain-segment')
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: settled.queueId, text: settled.text, contextRefs, attachmentIds: settled.attachmentIds })
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', ...other })
+      turn.close('uncertain-segment')
       wsHandler!(settled)
     })
     expect(screen.getByTestId('streaming')).toHaveTextContent('true')
@@ -443,8 +505,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(rows.map((row: agentApi.AgentMessage) => row.content)).toEqual(['Inspecting the current contract', 'Use this contract'])
     expect(rows[1]).toMatchObject({ id: 'uncertain-user', delivery_status: 'interrupted', attachment_ids: ['contract-file'], context_refs: contextRefs })
     await act(async () => {
-      wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'Read complete' })
-      wsHandler!({ type: 'agent_tool_result', conversationId: 'c1', toolId: 'live-read', output: 'Original tool result' })
+      turn.say('Read complete', 'said-2')
       wsHandler!(settled)
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: settled.queueId, text: 'Delayed admission echo' })
     })
@@ -452,7 +513,6 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(rows).toHaveLength(2)
     expect(rows[1].delivery_status).toBe('interrupted')
     expect(screen.getByTestId('stream-text')).toHaveTextContent('Read complete')
-    expect(screen.getByTestId('live-tools')).toHaveTextContent('Original tool result')
     expect(JSON.parse(screen.getByTestId('pending-inputs').textContent!)).toEqual([other])
     expect(agentApi.sendAgentMessage).not.toHaveBeenCalled()
   })
@@ -474,14 +534,14 @@ describe('AgentChatContext reconnect reconciliation', () => {
   })
 
   it('hydrates unconfirmed delivery status and ignores replayed delivery checkpoints after reload', async () => {
-    const segment = { id: 'persisted-segment', conversation_id: 'c1', role: 'assistant' as const, content: 'Persisted output', created_at: '' }
+    const segment = { id: 'persisted-segment', core_turn_id: 'turn-1', conversation_id: 'c1', role: 'assistant' as const, content: 'Persisted output', created_at: '' }
     const user = { id: 'persisted-uncertain', conversation_id: 'c1', role: 'user' as const, content: 'Unconfirmed correction', delivery_status: 'interrupted' as const, attachment_ids: ['saved-file'], context_refs: [{ kind: 'spec' as const, id: '12', token: '#12' }], created_at: '' }
     const pending = { queueId: 'newer-input', text: 'Next correction', attachmentIds: ['next-file'], deliveryMode: 'steer' as const }
-    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [segment, user], pendingMessages: [pending], live: { isStreaming: true, streamingText: 'Newer streamed output' } })
+    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [segment, user], pendingMessages: [pending], live: saying('Newer streamed output') })
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await act(async () => {
-      wsHandler!({ type: 'agent_steered', conversationId: 'c1', queueId: 'old-input', messageId: user.id, text: user.content, deliveryStatus: 'interrupted', assistantSegment: { id: segment.id, content: segment.content, created_at: '' } })
+      wsHandler!({ type: 'agent_steered', conversationId: 'c1', queueId: 'old-input', messageId: user.id, text: user.content, deliveryStatus: 'interrupted' })
       wsHandler!({ type: 'agent_queued', conversationId: 'c1', queueId: 'old-input', text: user.content })
     })
     expect(JSON.parse(screen.getByTestId('transcript-data').textContent!)).toEqual([segment, user])
@@ -496,7 +556,7 @@ describe('AgentChatContext reconnect reconciliation', () => {
     const view = render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     const pending = [{ queueId: 'reconnect-input', text: 'Use the other API', attachmentIds: ['reference-image'], deliveryMode: 'steer' as const }]
-    vi.mocked(agentApi.getAgentActiveTurns).mockResolvedValue({ snapshotVersion: 20, capturedAt: new Date().toISOString(), turns: [{ conversationId: 'c1', startedAt: '', streamingText: 'Still working', pendingMessages: pending }] })
+    vi.mocked(agentApi.getAgentActiveTurns).mockResolvedValue({ snapshotVersion: 20, capturedAt: new Date().toISOString(), turns: [{ conversationId: 'c1', startedAt: '', streamingText: 'Still working', turn: saying('').turn, pendingMessages: pending }] })
     wsConnectionStatus = 'connected'
     view.rerender(<AgentChatProvider><Harness /></AgentChatProvider>)
     await waitFor(() => expect(screen.getByTestId('stream-text')).toHaveTextContent('Still working'))
@@ -523,7 +583,29 @@ describe('AgentChatContext reconnect reconciliation', () => {
     expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(1)
   })
 
-  it('settles an optimistic turn absent from the server snapshot without retrying it', async () => {
+  it('says in the open mission that the connection is lost, and what the agent does when it is back', async () => {
+    const view = render(<AgentChatProvider><Harness /><MissionTranscript inline elsewhere={false} answersWhileBusy={false} onPickOption={vi.fn()} onContinueWith={vi.fn()} onEditQueued={vi.fn()} /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await act(async () => { fireEvent.click(screen.getByText('send')) })
+    const line = () => screen.getByTestId('agent-activity-chip')
+    expect(line()).toHaveTextContent('Thinking')
+    vi.mocked(agentApi.getAgentActiveTurns).mockResolvedValue({ snapshotVersion: 7, capturedAt: '', turns: [{ conversationId: 'c1', startedAt: new Date().toISOString() }] })
+    const connect = (status: typeof wsConnectionStatus) => {
+      wsConnectionStatus = status
+      view.rerender(<AgentChatProvider><Harness /><MissionTranscript inline elsewhere={false} answersWhileBusy={false} onPickOption={vi.fn()} onContinueWith={vi.fn()} onEditQueued={vi.fn()} /></AgentChatProvider>)
+    }
+    connect('connecting')
+    expect(line()).toHaveTextContent('Connection lost. Trying again…')
+    let answer!: (read: Awaited<ReturnType<typeof agentApi.getAgentConversation>>) => void
+    vi.mocked(agentApi.getAgentConversation).mockReturnValueOnce(new Promise((resolve) => { answer = resolve }))
+    await act(async () => { connect('connected') })
+    expect(line()).toHaveTextContent('Connection lost. Trying again…')
+    await act(async () => { answer({ conversation: api.conv1, messages: [] }) })
+    // Once the word that is there could be read.
+    await waitFor(() => expect(line()).toHaveTextContent('Thinking'), { timeout: 5_000 })
+  })
+
+  it('a turn that ended while the connection was down is over, as its rows say, and nothing is sent again', async () => {
     wsConnectionStatus = 'disconnected'
     const view = render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
@@ -536,11 +618,17 @@ describe('AgentChatContext reconnect reconciliation', () => {
       capturedAt: new Date(Date.now() + 1000).toISOString(),
       turns: [],
     })
+    const queueId = vi.mocked(agentApi.sendAgentMessage).mock.calls[0][2]!.queueId
+    vi.mocked(agentApi.getAgentConversation).mockResolvedValue({ conversation: api.conv1, messages: [
+      { id: 'u1', conversation_id: 'c1', role: 'user', content: 'hello', queue_id: queueId, created_at: '2026-12-01T10:00:00.000Z' },
+      { id: 'a1', conversation_id: 'c1', role: 'assistant', content: 'Answered meanwhile.', core_turn_id: 'turn-1', created_at: '2026-12-01T10:00:01.000Z' },
+    ] })
     wsConnectionStatus = 'connected'
     view.rerender(<AgentChatProvider><Harness /></AgentChatProvider>)
 
     await waitFor(() => expect(screen.getByTestId('streaming')).toHaveTextContent('false'))
-    expect(screen.getByTestId('message-text')).toHaveTextContent('was interrupted')
+    await waitFor(() => expect(screen.getByTestId('message-text')).toHaveTextContent('Answered meanwhile.'))
+    expect(JSON.parse(screen.getByTestId('transcript-data').textContent!).map((row: agentApi.AgentMessage) => row.id)).toEqual(['u1', 'a1'])
     expect(agentApi.sendAgentMessage).toHaveBeenCalledTimes(1)
   })
 
@@ -569,7 +657,7 @@ describe('AgentChatContext unread conversations', () => {
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
 
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c2', delta: 'working' }) })
+    await act(async () => { turnOf('c2').say('working') })
 
     expect(screen.getByTestId('unread-ids').textContent).toBe('c2')
   })
@@ -580,7 +668,7 @@ describe('AgentChatContext unread conversations', () => {
     await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
 
     setDocumentVisibility('hidden')
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c1', delta: 'hidden work' }) })
+    await act(async () => { turnOf('c1').say('hidden work') })
     expect(screen.getByTestId('unread-ids').textContent).toBe('c1')
 
     setDocumentVisibility('visible')
@@ -599,7 +687,7 @@ describe('AgentChatContext unread conversations', () => {
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
     await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
-    await act(async () => { wsHandler!({ type: 'agent_stream', conversationId: 'c2', delta: 'background' }) })
+    await act(async () => { turnOf('c2').say('background') })
     expect(screen.getByTestId('unread-ids').textContent).toBe('c2')
 
     fireEvent.click(screen.getByText('select-c2'))
@@ -776,7 +864,12 @@ describe('revisiting a mission (stale-while-revalidate)', () => {
     await act(async () => { fireEvent.click(screen.getByText('select-c2')) })
     await waitFor(() => expect(screen.getByTestId('active-id')).toHaveTextContent('c2'))
     // A reply lands while the person is away: it must survive the cached snapshot.
-    await act(async () => { wsHandler?.({ type: 'agent_done', conversationId: 'c1', messageId: 'while-away', fullText: 'arrived while away' }) })
+    await act(async () => {
+      const turn = turnOf('c1')
+      turn.say('arrived while away')
+      turn.close()
+      turn.done()
+    })
 
     await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
     // The second read is still in flight and the mission is already on screen.
@@ -805,15 +898,94 @@ describe('revisiting a mission (stale-while-revalidate)', () => {
   })
 })
 
-describe('describeAgentError (known Core turn failures)', () => {
-  it('reads the inactivity limits in the person\'s language and keeps unknown server text', async () => {
-    const { describeAgentError } = await import('./AgentChatContext')
-    expect(describeAgentError({ error: 'Core session turn failed: No provider activity before the inactivity limit' }))
-      .toBe('The provider stopped responding for too long, so the turn ended. Send your message again to continue.')
-    expect(describeAgentError({ error: 'A tool call produced no provider activity before the tool inactivity limit' }))
-      .toBe('A tool ran too long without any provider activity, so the turn ended. Send your message again to continue, or ask the agent to split the step.')
-    expect(describeAgentError({ error: 'quota exceeded' })).toBe('quota exceeded')
-    expect(describeAgentError({})).toBe('The agent turn failed.')
+describe('opening a mission whose agent is at work', () => {
+  type Read = Awaited<ReturnType<typeof agentApi.getAgentConversation>>
+  /** The answer reaches the window, which has not drawn it yet. */
+  const answers = async (opening: ReturnType<typeof deferred<Read>>, read: Read): Promise<void> => {
+    opening.resolve(read)
+    await new Promise((resolve) => { setTimeout(resolve) })
+  }
+
+  it('puts what is heard before the mission is drawn in it, and nothing of the one that they leave', async () => {
+    const opening = deferred<Read>()
+    vi.mocked(agentApi.getAgentConversation).mockImplementation((id) => id === 'c2' ? opening.promise : Promise.resolve({ conversation: api.conv1, messages: [] }))
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
+    await act(async () => { fireEvent.click(screen.getByText('select-c2')) })
+    await act(async () => {
+      await answers(opening, { conversation: api.conv2, messages: [] })
+      const left = turnOf('c1', 'turn-1'), open = turnOf('c2', 'turn-2')
+      left.say('I look at the cart first.')
+      left.close()
+      open.say('The letter is written.')
+      open.close()
+      wsHandler!({ type: 'agent_steered', conversationId: 'c2', queueId: 'phone-q', messageId: 'phone-row', text: 'And send it' })
+    })
+    expect(screen.getByTestId('message-text').textContent).toBe('The letter is written.|And send it')
+  })
+
+  it('leaves nothing of a mission in the new one that takes its place', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
+    await act(async () => {
+      fireEvent.click(screen.getByText('new-mission'))
+      const left = turnOf('c1')
+      left.say('I look at the cart first.')
+      left.close()
+    })
+    expect(screen.getByTestId('active-id').textContent).toBe('')
+    expect(screen.getByTestId('message-text').textContent).toBe('')
+  })
+
+  it('reads it again when the connection came up while it was opening', async () => {
+    const opening = deferred<Read>()
+    const ended: Read = { conversation: api.conv1, messages: [{ id: 'said-now', conversation_id: 'c1', role: 'assistant', content: 'The total is right now.', core_turn_id: 'turn-1', created_at: '2026-12-01T10:00:01.000Z' }], live: { isStreaming: false, streamingText: '', turn: null, background: null } }
+    vi.mocked(agentApi.getAgentConversation).mockReturnValueOnce(opening.promise).mockResolvedValue(ended)
+    wsConnectionStatus = 'connecting'
+    const view = render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
+    wsConnectionStatus = 'connected'
+    await act(async () => { view.rerender(<AgentChatProvider><Harness /></AgentChatProvider>) })
+    // The turn ended after this was asked for and before there was a connection to hear it.
+    await act(async () => { await answers(opening, { conversation: api.conv1, messages: [], live: saying('The total ') }) })
+    expect(screen.getByTestId('message-text').textContent).toBe('The total is right now.')
+    expect(screen.getByTestId('streaming')).toHaveTextContent('false')
+  })
+})
+
+describe('a turn that fails', () => {
+  const open = async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('select-c1')) })
+  }
+  const shown = () => screen.getByTestId('message-text').textContent
+  const failure = (more: Record<string, unknown>) => ({ type: 'agent_error', conversationId: 'c1', error: 'Not logged in · Please run /login', code: 'signed_out', provider: 'claude', timestamp: new Date(Date.now() + 1_000).toISOString(), ...more })
+
+  it('leaves nothing of what was being written when it was the error of the provider, and says no more than its row or its card', async () => {
+    await open()
+    const turn = turnOf('c1')
+    act(() => { turn.say('API Error: 529 Overloaded.') })
+    expect(screen.getByTestId('stream-text').textContent).toBe('API Error: 529 Overloaded.')
+    act(() => { turn.withdraw() })
+    expect(screen.getByTestId('stream-text').textContent).toBe('')
+    act(() => { wsHandler!(failure({ stored: true })) })
+    act(() => { wsHandler!(failure({ code: 'limit', card: true })) })
+    expect(shown()).toBe('')
+    expect(screen.getByTestId('streaming')).toHaveTextContent('false')
+  })
+
+  it('that left no row is told here as its row would, and never by the agent', async () => {
+    await open()
+    act(() => { wsHandler!(failure({})) })
+    expect(JSON.parse(shown()!)).toEqual({ kind: 'turn-end', turnId: '', status: 'failed', code: 'signed_out', provider: 'claude', detail: 'Not logged in · Please run /login' })
+    expect(screen.queryByText(/⚠️/)).toBeNull()
+  })
+
+  it('is told in a notice by its reason, and by the words of the provider only when nothing more is known', () => {
+    expect(describeAgentErrorToast(failure({}))).toEqual({ title: 'Claude asks you to sign in' })
+    expect(describeAgentErrorToast({ error: 'It broke', code: 'other', provider: 'claude' })).toEqual({ title: 'The agent turn failed.', detail: 'It broke' })
+    expect(describeAgentErrorToast({ error: 'It broke' })).toEqual({ title: 'The agent turn failed.', detail: 'It broke' })
+    expect(describeAgentErrorToast({})).toEqual({ title: 'The agent turn failed.' })
   })
 })
 

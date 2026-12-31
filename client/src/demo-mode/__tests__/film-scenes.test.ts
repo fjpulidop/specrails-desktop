@@ -28,7 +28,8 @@ describe('the scenes of the films', () => {
     expect(await specApi.ofConversation(project, mission)).toBeNull()
     await sendAgentMessage(mission, 'Support copies the customers by hand.')
     await until(() => !missionWorld.busy(mission))
-    expect(await specApi.ofConversation(project, mission)).toMatchObject({ state: 'intent', summary: { criteria: { total: 3, accepted: 0 } } })
+    // Read before it is presented: the only thing left is the person's yes.
+    expect(await specApi.ofConversation(project, mission)).toMatchObject({ state: 'intent', summary: { criteria: { total: 3, accepted: 0 }, intent: { stage: 'ready', asks: 1 } } })
     expect((await getAgentConversation(mission)).conversation.title).toBe('Export customers to CSV')
     // Said again, it is an answer: there is one Intent.
     await sendAgentMessage(mission, 'Something else.')
@@ -71,9 +72,7 @@ describe('the scenes of the films', () => {
     expect(first).toMatchObject({ jira_url: 'https://acme.atlassian.net/browse/SHOP-214', jira_status: statuses[0]!.name, jira_epic_key: 'SHOP-180' })
     // An issue is only an Intent: its person says what has to be true at the end before it is built.
     await specApi.editIntent(project, first.id, { outcome: 'The order says where it is.', criteria: [{ text: 'The order shows its status.', kind: 'checkable' }] })
-    await specApi.accept(project, first.id)
-    await specApi.save(project, first.id)
-    await specApi.start(project, first.id, 'alone')
+    await specApi.agree(project, first.id, { then: 'alone', seen: (await specApi.standing(project, first.id)).summary.intent!.version })
     await until(async () => (await specApi.standing(project, first.id)).record.state === 'delivered')
     await until(async () => (await cards()).find(card => card.id === first.id)!.jira_status === statuses[2]!.name)
     expect(await call('GET', `${jira}/specs/${first.id}/details`)).toMatchObject({ development: { pullRequests: [{ status: 'OPEN' }] } })

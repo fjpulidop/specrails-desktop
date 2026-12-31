@@ -1,4 +1,4 @@
-import type { AdapterEvent } from '../../../providers/types'
+import type { AdapterEvent, PromptRange } from '../../../providers/types'
 import { contextPercent, type ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
 
 // The stored snapshot shape lives with the conversation store (agents); missions measure it.
@@ -102,6 +102,21 @@ export function coreContextUsage(
   let raw: Record<string, unknown> | null = null
   for (const ev of events) if (ev.kind === 'other' && ev.type === 'core-context-usage') raw = ev.raw
   return raw ? contextSnapshotFromCore(raw, options) : null
+}
+
+/**
+ * Prompt sizes of the first and the largest request of a turn (the rate card's
+ * long-context tier goes by them). Core tells how full the context was when the
+ * turn closed, and it grows with each request: from what the session held
+ * `before` the turn to that. Codex counts the last answer too, hence never more
+ * than the window. A compaction hides the requests before it: the turn goes by
+ * what it left. Null when the turn was not measured.
+ */
+export function promptRangeOf(before: number | null | undefined, after: { usedTokens?: number | null; windowTokens?: number | null } | null | undefined): PromptRange | null {
+  const used = positive(after?.usedTokens)
+  if (used === null) return null
+  const largest = Math.min(used, positive(after?.windowTokens) ?? used)
+  return { first: Math.min(before ?? 0, largest), largest }
 }
 
 /**

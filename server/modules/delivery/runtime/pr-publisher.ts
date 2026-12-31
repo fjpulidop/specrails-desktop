@@ -19,17 +19,22 @@
 import { execFile } from 'child_process'
 import { gitInvocationEnv, isGitCommand } from '../../../util/git-invocation'
 import { assertGitAllowed } from '../../../git-guardrails'
-import { windowsSpawnEnv } from '../../../util/win-spawn'
+import { treeKillSafe, windowsSpawnEnv } from '../../../util/win-spawn'
 
 export interface ExecResult {
   code: number
   stdout: string
   stderr: string
+  /** It was ended because its time ran out. */
+  timedOut?: true
 }
+
+/** `whileMoving`: how long it may take is not known (a push), so its time runs only while it says nothing. */
+export interface ExecOptions { whileMoving?: boolean }
 
 /** Injectable command executor (git / gh). Default shells out to the binary. */
 export interface Exec {
-  run(cmd: string, args: string[], cwd: string): Promise<ExecResult>
+  run(cmd: string, args: string[], cwd: string, options?: ExecOptions): Promise<ExecResult>
 }
 
 export const PR_COMMAND_TIMEOUT_MS = 120_000
@@ -37,7 +42,7 @@ export const PR_COMMAND_TIMEOUT_MS = 120_000
 export function createBoundedExec(timeoutMs = PR_COMMAND_TIMEOUT_MS): Exec {
   const boundedTimeoutMs = Math.max(1, Math.floor(timeoutMs))
   return {
-    run(cmd, args, cwd) {
+    run(cmd, args, cwd, { whileMoving = false } = {}) {
       return new Promise<ExecResult>((resolve) => {
       // `windowsSpawnEnv()` backfills SystemRoot / ComSpec / USERPROFILE, which a
       // GUI-launched / pkg-stripped Windows sidecar can lack — without them the
@@ -45,27 +50,43 @@ export function createBoundedExec(timeoutMs = PR_COMMAND_TIMEOUT_MS): Exec {
       // fail to start. NOT `gitExecEnv()`: that hardened env disables credentials
       // (GIT_ASKPASS=echo / GIT_TERMINAL_PROMPT=0), which the push must keep. No-op
       // on POSIX (returns process.env), so mac/Linux behaviour is byte-identical.
-      const env = isGitCommand(cmd) ? gitInvocationEnv(windowsSpawnEnv(), args) : windowsSpawnEnv()
+      const plainEnv = isGitCommand(cmd) ? gitInvocationEnv(windowsSpawnEnv(), args) : windowsSpawnEnv()
+      // Neither Git nor Git LFS says how far a push is unless a terminal looks at it, or it is asked to.
+      const env = whileMoving ? { ...plainEnv, GIT_LFS_FORCE_PROGRESS: '1' } : plainEnv
+      const saidArgs = whileMoving ? args.flatMap((arg, at) => at === args.indexOf('push') ? [arg, '--progress'] : [arg]) : args
       // These commands can run while holding the per-repository mutation lock.
       // A wedged credential helper/network child must be reaped before the lock
       // can be released; otherwise every later launch/decision/checkout hangs
-      // behind it forever. Two minutes is deliberately generous for push/gh.
-      execFile(cmd, args, {
+      // behind it forever. Two minutes is deliberately generous for gh, and for a
+      // push that has stopped: one that advances takes what its size needs.
+      let timedOut = false
+      const child = execFile(cmd, saidArgs, {
         cwd,
         env,
         maxBuffer: 16 * 1024 * 1024,
         windowsHide: true,
-        timeout: boundedTimeoutMs,
-        killSignal: 'SIGTERM',
       }, (err, stdout, stderr) => {
+        clearTimeout(timer)
         const code = err && typeof (err as { code?: unknown }).code === 'number' ? (err as { code: number }).code : err ? 1 : 0
         const errorText = err ? err.message : ''
         resolve({
           code,
           stdout: stdout?.toString() ?? '',
           stderr: stderr?.toString() || errorText,
+          ...(timedOut ? { timedOut } : {}),
         })
       })
+      // With its children: on Windows the one that talks to the remote outlives `git`, and would go on pushing.
+      const end = (): void => {
+        timedOut = true
+        if (child.pid) treeKillSafe(child.pid, 'SIGTERM', () => { child.kill('SIGTERM') })
+      }
+      let timer = setTimeout(end, boundedTimeoutMs)
+      if (whileMoving) {
+        const moved = (): void => { if (timedOut) return; clearTimeout(timer); timer = setTimeout(end, boundedTimeoutMs) }
+        child.stdout?.on('data', moved)
+        child.stderr?.on('data', moved)
+      }
       })
     },
   }
@@ -191,12 +212,13 @@ export async function pushBranch(exec: Exec, input: PushBranchInput): Promise<Pu
     ? ['push', remote, `${sourceSha}:refs/heads/${branch}`]
     : ['push', '-u', remote, branch]
   assertGitAllowed('git', pushArgs, { protectedBranch: baseBranch })
-  let push = await exec.run('git', pushArgs, repoDir)
-  if (push.code !== 0 && isCredentialFailure(push)) {
+  let push = await exec.run('git', pushArgs, repoDir, { whileMoving: true })
+  if (push.code !== 0 && !push.timedOut && isCredentialFailure(push)) {
     const retry = await exec.run(
       'git',
       ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', ...pushArgs],
       repoDir,
+      { whileMoving: true },
     )
     if (retry.code === 0) push = retry
   }
@@ -213,7 +235,43 @@ export async function publishDraftPr(exec: Exec, input: PublishDraftPrInput): Pr
   const pushed = await pushBranch(exec, { repoDir, branch, baseBranch, remote, sourceSha: input.sourceSha })
   if (pushed.state === 'local-only') return pushed
 
-  // 2. Open a DRAFT PR. Failure (no gh / not authed / perms) → pushed, never throw.
+  return openDraftPr(exec, input)
+}
+
+/** Why a pull request was not opened: the tool is not on this computer, nobody is signed in to it, or something else, which GitHub says. */
+export type NotOpenedWhy = 'no-tool' | 'signed-out' | 'refused'
+export function whyNotOpened(reason: string | undefined): { why: NotOpenedWhy; detail?: string } {
+  const said = (reason ?? '').trim()
+  if (/\bENOENT\b|command not found|not recognized as an internal/i.test(said)) return { why: 'no-tool' }
+  if (/gh auth login|not logged in|not authenticated|authentication|bad credentials|HTTP 401|GH_TOKEN/i.test(said)) return { why: 'signed-out' }
+  return { why: 'refused', ...(said ? { detail: said.slice(0, 300) } : {}) }
+}
+
+/**
+ * Opens the pull request of a delivery that is on its remote already, and nothing else: nothing is pushed.
+ * One that the person opened by hand is taken, also when it is merged by now, as long as what it merged is
+ * what was delivered (`commits`).
+ */
+export async function openDeliveredPr(exec: Exec, input: Omit<PublishDraftPrInput, 'remote' | 'sourceSha'> & { commits: readonly string[] }): Promise<PrPublishResult> {
+  const opened = await openDraftPr(exec, input)
+  if (opened.state === 'pr-created') return opened
+  const merged = await findMergedPr(exec, input)
+  return merged ? { state: 'pr-created', branch: input.branch, prUrl: merged } : opened
+}
+
+async function findMergedPr(exec: Exec, { repoDir, branch, baseBranch, commits }: Pick<PublishDraftPrInput, 'repoDir' | 'branch' | 'baseBranch'> & { commits: readonly string[] }): Promise<string | null> {
+  const lookup = await exec.run('gh', ['pr', 'list', '--state', 'merged', '--head', branch, '--base', baseBranch, '--json', 'url,headRefOid'], repoDir)
+  if (lookup.code !== 0) return null
+  try {
+    const all = JSON.parse(lookup.stdout) as Array<{ url?: unknown; headRefOid?: unknown }>
+    const url = all.find(({ headRefOid }) => commits.includes(String(headRefOid)))?.url
+    return typeof url === 'string' && parsePrUrl(url) === url ? url : null
+  } catch { return null }
+}
+
+/** Failure (no gh, not signed in, no permission) → `pushed` with the reason, never throws. */
+async function openDraftPr(exec: Exec, input: PublishDraftPrInput): Promise<PrPublishResult> {
+  const { repoDir, branch, baseBranch } = input
   const pr = await exec.run(
     'gh',
     ['pr', 'create', '--draft', '--base', baseBranch, '--head', branch, '--title', input.title, '--body', input.body],
@@ -235,9 +293,16 @@ export async function publishDraftPr(exec: Exec, input: PublishDraftPrInput): Pr
   return { state: 'pr-created', branch, prUrl }
 }
 
+/** What says why, first: what the remote refused, then which branch, then what Git itself says. */
+const TELLING = [/^remote: *(error|fatal):/i, /^! \[/, /^fatal:/i, /^error:/i]
+/** Said on the way, whatever came of it. */
+const PASSING = /^(warning:|hint:|remote: *$|(remote: )?(enumerating|counting|compressing|writing|resolving|uploading|filtering)\b|to https?:|delta compression|total \d)/i
+
 function reasonFrom(r: ExecResult): string {
-  const msg = (r.stderr.trim() || r.stdout.trim()).split('\n')[0]
-  return msg || `exit ${r.code}`
+  const lines = (r.stderr.trim() || r.stdout.trim()).split(/[\r\n]+/).map(line => line.trim()).filter(Boolean)
+  const telling = TELLING.map(kind => lines.find(line => kind.test(line))).find(Boolean) ?? lines.find(line => !PASSING.test(line))
+  if (r.timedOut) return `it was ended because it stopped advancing${telling ?? lines.at(-1) ? ` (${telling ?? lines.at(-1)})` : ''}`
+  return telling ?? lines[0] ?? `exit ${r.code}`
 }
 
 /**

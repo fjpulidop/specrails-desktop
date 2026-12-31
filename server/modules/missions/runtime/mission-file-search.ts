@@ -7,6 +7,7 @@
  * query does not rescan the tree on every keystroke.
  */
 import path from 'node:path'
+import type { ProjectRepository } from '../../../project-repositories'
 import { listAllEntries } from '../../code/runtime/code-explorer-router'
 
 export interface MissionFileRoot {
@@ -15,6 +16,18 @@ export interface MissionFileRoot {
   repositoryName: string
   path: string
   worktree: boolean
+}
+
+/** Where the files of a mission are: the worktrees of the Spec that it builds, while there is one, else the repositories of its project. */
+export function missionFileRoots(worktrees: ReadonlyArray<{ name: string; path: string }> | null, repositories: readonly ProjectRepository[]): MissionFileRoot[] {
+  if (worktrees?.length) {
+    const primary = repositories.find((repository) => repository.isPrimary) ?? repositories[0]
+    return worktrees.map((tree) => {
+      const repository = repositories.find((item) => item.name === tree.name) ?? primary
+      return { repositoryId: repository?.id ?? tree.name, repositoryName: repository?.name ?? tree.name, path: tree.path, worktree: true }
+    })
+  }
+  return repositories.filter((repository) => repository.available !== false).map((repository) => ({ repositoryId: repository.id, repositoryName: repository.name, path: repository.path, worktree: false }))
 }
 
 interface MissionFileMatch {

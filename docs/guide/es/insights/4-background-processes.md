@@ -6,9 +6,9 @@ Cuando un agente inicia algo que sigue funcionando, como el servidor de tu app, 
 
 Pulsa **Procesos**, junto al cuadro de mensaje de una misión. Lista lo que se ejecuta ahora y lo que se ejecutó antes. Haz clic en un proceso para ver sus logs; puedes buscar en ellos, pausar la vista y copiar o descargar lo que se muestra.
 
-Si el proceso sirve tu app, **Direcciones de la app** tiene el enlace para este ordenador y, cuando el agente lo expuso, el de **Tu red**, para abrirla en tu teléfono.
+Si el proceso sirve tu app, **Direcciones de la app** tiene el enlace para este ordenador y, cuando el agente lo expuso, el de **Tu red**, para abrirla en tu móvil.
 
-El checkout de cada Spec tiene su propio bloque de puertos, así que dos Specs que se construyen a la vez pueden ejecutar cada una su app sin chocar. Consulta [checkouts y puertos](../building/5-checkouts-and-ports.md#ports).
+La copia de cada Spec tiene su propio bloque de puertos, así que dos Specs que se construyen a la vez pueden ejecutar cada una su app sin chocar. Consulta [copias de trabajo y puertos](../building/5-checkouts-and-ports.md#ports).
 
 Specrails conserva el historial hasta 30 días, y no sin límite: lo más antiguo se va primero. Borrar una misión o un proyecto borra también su historial.
 

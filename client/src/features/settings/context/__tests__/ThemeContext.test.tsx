@@ -3,6 +3,7 @@ import { render, screen, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ThemeProvider, useTheme } from '../ThemeContext'
 import { THEME_LOCAL_STORAGE_KEY } from '../../lib/themes'
+import { SharedWebSocketContext } from '../../../../hooks/useSharedWebSocket'
 
 function Probe() {
   const { themeId, setTheme, isUpdating } = useTheme()
@@ -21,6 +22,13 @@ function Probe() {
       <button onClick={() => handle('dracula')} data-testid="to-dracula">dracula</button>
     </div>
   )
+}
+
+/** The window's connection: `say` delivers one message to whoever listens. */
+function fakeConnection() {
+  const handlers = new Map<string, (message: unknown) => void>()
+  const value = { registerHandler: (id: string, fn: (message: unknown) => void) => { handlers.set(id, fn) }, unregisterHandler: (id: string) => { handlers.delete(id) }, connectionStatus: 'connected' as const }
+  return { value, say: (message: unknown) => { for (const fn of [...handlers.values()]) fn(message) } }
 }
 
 const okJson = (body: unknown): Response =>
@@ -197,6 +205,23 @@ describe('ThemeContext', () => {
       expect(screen.getByTestId('current').textContent).toBe('graphite')
       expect(document.documentElement.dataset.theme).toBe('graphite')
     })
+  })
+
+  it('adopts the theme chosen on another computer, without saving it again', async () => {
+    document.documentElement.dataset.theme = 'dracula'
+    let stored = 'dracula'
+    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(async () => okJson({ theme: stored }))
+    const connection = fakeConnection()
+    render(<SharedWebSocketContext.Provider value={connection.value}><ThemeProvider><Probe /></ThemeProvider></SharedWebSocketContext.Provider>)
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1))
+    stored = 'aurora-light'
+    act(() => connection.say({ type: 'desktop.something_else' }))
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    act(() => connection.say({ type: 'desktop.settings_changed', keys: ['theme'] }))
+    await waitFor(() => expect(screen.getByTestId('current').textContent).toBe('aurora-light'))
+    expect(document.documentElement.dataset.theme).toBe('aurora-light')
+    expect(localStorage.getItem(THEME_LOCAL_STORAGE_KEY)).toBe('aurora-light')
+    expect(fetchSpy.mock.calls.every(([, init]) => ((init as RequestInit | undefined)?.method ?? 'GET') === 'GET')).toBe(true)
   })
 
   it('useTheme outside provider throws', () => {

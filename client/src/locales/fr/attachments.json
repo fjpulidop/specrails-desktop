@@ -3,7 +3,6 @@
   "errors": {
     "uploadFailed": "Échec de l'envoi ({{status}})",
     "deleteFailed": "Échec de la suppression ({{status}})",
-    "bulkDeleteFailed": "Échec de la suppression groupée ({{status}})",
     "listFailed": "Échec du listage ({{status}})",
     "fetchFailed": "Échec de la récupération ({{status}})",
     "removeFailed": "Échec du retrait de la pièce jointe",
@@ -20,7 +19,7 @@
     "backToDesktop": "Retour à Specrails",
     "download": "Télécharger",
     "downloadFile": "Télécharger {{name}}",
-    "loading": "Chargement de la pièce jointe...",
+    "loading": "Chargement de la pièce jointe…",
     "loadError": "Impossible de charger la pièce jointe : {{error}}",
     "previewUnavailable": "Aperçu non disponible pour ce type de fichier."
   }

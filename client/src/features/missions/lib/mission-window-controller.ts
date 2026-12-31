@@ -177,7 +177,7 @@ export class MissionWindowController {
     else if (event.kind !== 'attach-requested') this.merge(transfer)
     if (event.kind === 'failed') {
       this.pending(transfer.conversationId, false)
-      this.error(event.error ?? 'The mission window transfer failed. Your draft is preserved.')
+      this.error(event.error ?? 'The mission window transfer failed.')
       // Compatibility with an older host must also reconcile registry truth,
       // never guess that a failed browser rollback released ownership.
       if (event.registered === undefined) void this.refresh()

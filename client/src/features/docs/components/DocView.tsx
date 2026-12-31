@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import { RefreshCw } from 'lucide-react'
 import { cn } from '../../../lib/utils'
+import { shownMarks } from '../../../lib/marks'
 import { API_ORIGIN } from '../../../lib/origin'
 import { Button } from '../../../components/ui/button'
 import { DOC_ANCHOR_PREFIX, findDocAnchor, parseHeadingAnchor, resolveDocHref } from '../lib/docs-links'
@@ -44,6 +45,13 @@ export function docsUrl(path = ''): string {
   return `${API_ORIGIN}/api/docs${path}`
 }
 
+/** The pages there are, with their titles as they are shown. */
+export async function fetchDocsIndex(lang: string): Promise<DocsIndex> {
+  const res = await fetch(docsUrl(`?lang=${encodeURIComponent(lang)}`))
+  const { categories } = await res.json() as DocsIndex
+  return { categories: categories.map((category) => ({ ...category, docs: category.docs.map((doc) => ({ ...doc, title: shownMarks(lang, doc.title) })) })) }
+}
+
 /** Where to land in a page: an explicit anchor or heading text; `nonce` re-fires the same target. */
 export interface DocScrollRequest {
   category: string
@@ -77,21 +85,34 @@ const HEADINGS = { h1: headingComponent('h1'), h2: headingComponent('h2'), h3: h
 
 // ─── Markdown ───────────────────────────────────────────────────────────────────
 
+interface TextNode { type: string; value?: string; children?: TextNode[] }
+
+/** The marks of what a page says, and never of its code or its addresses. */
+function remarkShownMarks(lang: string) {
+  const inText = (node: TextNode) => {
+    if (node.type === 'text' && node.value) node.value = shownMarks(lang, node.value)
+    node.children?.forEach(inText)
+  }
+  return inText
+}
+
 // Memoized markdown renderer — only re-renders when the content (or the current
 // category, which scopes relative links) changes, so navigating between cached
 // docs doesn't re-parse / re-highlight.
 const MemoMarkdown = memo(function MemoMarkdown({
   content,
+  lang,
   currentCategory,
   onNavigateDoc,
 }: {
   content: string
+  lang: string
   currentCategory: string
   onNavigateDoc: (category: string, slug: string) => void
 }) {
   return (
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
+      remarkPlugins={[remarkGfm, [remarkShownMarks, lang]]}
       rehypePlugins={[rehypeHighlight]}
       components={{
         ...HEADINGS,
@@ -241,7 +262,7 @@ export function DocView({
           prose-th:text-foreground prose-td:text-foreground
           prose-li:text-foreground"
       >
-        <MemoMarkdown content={doc.content} currentCategory={doc.category} onNavigateDoc={onNavigate} />
+        <MemoMarkdown content={doc.content} lang={lang} currentCategory={doc.category} onNavigateDoc={onNavigate} />
       </div>
     </article>
   )

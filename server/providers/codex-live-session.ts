@@ -4,7 +4,7 @@ import { spawnAiCli } from '../util/cli-prompt'
 import { treeKillSafe } from '../util/win-spawn'
 import type { InvocationResult } from '../modules/execution/runtime/spawn-lifecycle'
 import { buildProviderEnv } from './runtime'
-import type { AdapterEvent } from './types'
+import type { AdapterEvent, PromptRange } from './types'
 import { LiveInputDeliveryError, type LiveInput, type LiveInputSink, type LiveSessionHooks } from './live-session-types'
 
 // Verified against codex-cli 0.153.4's generated app-server v2 protocol and
@@ -70,6 +70,7 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
   let lastTotal: JsonObject | null = null
   let usageSeen = false
   const usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 }
+  let prompts: PromptRange | null = null
 
   return new Promise<InvocationResult>(resolve => {
     const emit = (event: AdapterEvent) => {
@@ -96,11 +97,10 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
           ...(usageSeen ? { usage: {
             input_tokens: usage.inputTokens,
             cached_input_tokens: usage.cachedInputTokens,
-            // The existing adapter adds reasoning_output_tokens to output.
-            // App-server outputTokens already includes them: avoid double billing.
-            output_tokens: Math.max(0, usage.outputTokens - usage.reasoningOutputTokens),
+            output_tokens: usage.outputTokens,
             reasoning_output_tokens: usage.reasoningOutputTokens,
           } } : {}),
+          ...(prompts ? { prompt_range: prompts } : {}),
           status,
           ...(typeof terminal?.durationMs === 'number' ? { duration_ms: terminal.durationMs } : {}),
         }, ...(status === 'failed' ? { isError: true } : {}) })
@@ -282,6 +282,8 @@ export function runCodexLiveSession(hooks: LiveSessionHooks): Promise<Invocation
         const previous = lastTotal ?? baselineUsage
         for (const key of Object.keys(usage) as Array<keyof typeof usage>) usage[key] += previous
           ? Math.max(0, count(total[key]) - count(previous[key])) : count(last[key])
+        const prompt = count(last.inputTokens)
+        prompts = { first: prompts?.first ?? prompt, largest: Math.max(prompts?.largest ?? 0, prompt) }
         lastTotal = total; usageSeen = true
         return
       }

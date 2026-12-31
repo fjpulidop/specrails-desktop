@@ -31,8 +31,9 @@ export function ConceptHint({ id, className }: { id: ConceptHintId; className?: 
   const [closed, setClosed] = useState(false)
 
   // Re-checked whenever the state changes: "Show the tips again" makes a hint pending once more.
+  // Whether a tour is starting is read now, not as it was when this was drawn: both may mount in one go.
   useEffect(() => {
-    if (shown || closed || touring || !fresh) return
+    if (shown || closed || touring || tourRunning.get() || !fresh) return
     if (claimHint(id)) setShown(true)
   }, [claimHint, closed, fresh, id, shown, touring, state])
 

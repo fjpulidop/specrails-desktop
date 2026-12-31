@@ -19,6 +19,8 @@ export default defineConfig(({ mode }) => {
     server: {
       port: devPorts.clientPort,
       strictPort: true,
+      // As the server does (server/local-origins.ts): no other page may put the app under somebody's click.
+      headers: { 'X-Frame-Options': 'DENY' },
       proxy: {
         '/api': devPorts.serverOrigin,
         '/hooks': devPorts.serverOrigin,

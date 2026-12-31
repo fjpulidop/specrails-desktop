@@ -83,7 +83,8 @@
     "collapse": "Nascondi impostazioni",
     "overflow": "Altre azioni",
     "addLocalHero": "Aggiungi motore locale",
-    "emptyLocalPitch": "Nessun motore locale per ora. Punta l’app su un endpoint compatibile con OpenAI per eseguire l’agente sul tuo hardware: il costo resta sotto il tuo controllo e nulla esce dalla tua rete."
+    "emptyLocalPitch": "Nessun motore locale per ora. Punta l’app su un endpoint compatibile con OpenAI per eseguire l’agente sul tuo hardware: il costo resta sotto il tuo controllo e ciò che l’agente legge va solo al tuo motore.",
+    "emptyLocalPitchCloud": "Le missioni di un progetto che sta in un profilo cloud vanno anche a Specrails Cloud, cifrate."
   },
   "cliNames": {
     "claude": "Claude",
@@ -112,7 +113,7 @@
   },
   "setup": {
     "title": "Comandi di preparazione",
-    "hint": "Comandi idempotenti che Core esegue prima di ogni verifica, nel checkout del repository (per esempio `npx playwright install chromium`).",
+    "hint": "Comandi idempotenti che Core esegue prima di ogni verifica, nella copia del repository (per esempio `npx playwright install chromium`).",
     "add": "Aggiungi comando di preparazione",
     "invalidLine": "Il comando di preparazione è vuoto o ha una virgoletta non chiusa: {{line}}",
     "repository": "Repository",
@@ -121,7 +122,18 @@
     "remove": "Rimuovi",
     "moveUp": "Sposta su il comando di preparazione",
     "moveDown": "Sposta giù il comando di preparazione",
-    "empty": "Nessun comando di preparazione. La verifica viene eseguita direttamente nel checkout."
+    "empty": "Nessun comando di preparazione. La verifica viene eseguita direttamente nella copia."
+  },
+  "waiting": {
+    "title": "Nuovi comandi da {{from}}",
+    "body": "Sono quelli qui sotto, e non vengono eseguiti su questo computer finché non li accetti. Leggili prima: ciò che sta qui viene eseguito con i tuoi permessi.",
+    "inUse": "Fino ad allora, qui vengono eseguiti questi",
+    "inUseNone": "Fino ad allora, qui non viene eseguito nessun comando del progetto.",
+    "accept": "Accetta i nuovi",
+    "keep": "Tieni quelli in uso qui",
+    "changed": "Sono cambiati mentre li leggevi. Questi sono quelli in attesa ora.",
+    "phone": "un telefono",
+    "anotherComputer": "un altro computer"
   },
   "unsavedChanges": "Modifiche non salvate"
 }

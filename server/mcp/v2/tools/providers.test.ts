@@ -29,7 +29,7 @@ const routes: Array<[string, RegExp, Handler]> = [
 ]
 
 const CATALOG = [
-  { id: 'claude', displayName: 'Claude', models: [{ value: 'sonnet', label: 'Sonnet', default: true }, { value: 'opus', label: 'Opus' }], defaultModel: 'sonnet', supportsEffort: true, customModelAliases: false, effortsByModel: { sonnet: ['low', 'high'], opus: ['low', 'high', 'max'] } },
+  { id: 'claude', displayName: 'Claude', models: [{ value: 'sonnet', label: 'Sonnet', default: true }, { value: 'opus', label: 'Opus' }, { value: 'opus-old', label: 'Opus old', archived: true }], defaultModel: 'sonnet', supportsEffort: true, customModelAliases: false, effortsByModel: { sonnet: ['low', 'high'], opus: ['low', 'high', 'max'] } },
   { id: 'codex', displayName: 'Codex', models: [{ value: 'gpt-5.5', label: 'GPT-5.5', default: true }], defaultModel: 'gpt-5.5', supportsEffort: true, customModelAliases: false, effortsByModel: { 'gpt-5.5': ['medium', 'high'] } },
 ]
 
@@ -92,6 +92,7 @@ describe('specrails_providers read', () => {
     expect(envelope.data.defaults).toBeUndefined()
     expect(envelope.summary).toContain('the default is sonnet')
     expect(envelope.data.models).toContainEqual({ value: 'opus', label: 'Opus', efforts: ['low', 'high', 'max'] })
+    expect(envelope.data.models).toContainEqual({ value: 'opus-old', label: 'Opus old', archived: true, efforts: [] })
     // Per-agent models were for the old pipeline agents: never answered, not even in detail.
     const detail = await call(client, T, { action: 'models', provider: 'claude', view: 'detail' })
     for (const key of ['baselineAgents', 'perAgentModels', 'agentModels']) {

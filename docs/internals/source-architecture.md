@@ -1,8 +1,9 @@
 # Source boundaries and unused-code review
 
-The application has six TypeScript entry points: the server
+The application has seven TypeScript entry points: the server
 (`server/index.ts`), the UI (`client/src/main.tsx`), the demo UI
-(`client/src/demo-mode/demo-entry.tsx`), the CLI (`cli/specrails-desktop.ts`),
+(`client/src/demo-mode/demo-entry.tsx`), Companion's script for the cloud
+(`client/src/companion-cloud/index.ts`), the CLI (`cli/specrails-desktop.ts`),
 the MCP bridge (`mcp-bridge/src/index.ts`) and the local runner
 (`local-runner/src/index.ts`). Rust/Tauri, build scripts, static resources,
 locale JSON and provider-loaded assets have their own entry points; the

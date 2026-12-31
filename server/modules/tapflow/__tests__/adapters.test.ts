@@ -2,7 +2,7 @@ import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createInstallation, createInstallerTerminal, repairNativeModule, type RunCommand, createTapflowService, LOOPBACK_PRELOAD, npmCliFor, tapflowPaths, tapflowToolsDir } from '../adapters/process'
 import { createTapflowRelay, createTapflowSecrets } from '../adapters/relay'
 import { TAPFLOW_VERSION } from '../domain'
@@ -167,8 +167,8 @@ describe('supervised service', () => {
     expect(service.pid()).toBeGreaterThan(0)
     expect(JSON.parse(fs.readFileSync(path.join(paths.home, 'tapflow.config.json'), 'utf8'))).toEqual({ local: { port: 4999 }, agent: { lean: true } })
     expect(fs.readFileSync(paths.preload, 'utf8')).toBe(LOOPBACK_PRELOAD)
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    const printed = JSON.parse(fs.readFileSync(paths.serviceLog, 'utf8').trim().split('\n')[0]!)
+    // As long as the process takes to start: a machine that is busy needs more than a moment.
+    const printed = await vi.waitFor(() => JSON.parse(fs.readFileSync(paths.serviceLog, 'utf8').trim().split('\n')[0]!), { timeout: 10_000, interval: 50 })
     expect(printed).toMatchObject({ home: paths.home, port: '4999', args: ['start'] })
     expect(printed.opts).toContain(paths.preload)
     await service.stop()

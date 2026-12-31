@@ -22,11 +22,17 @@ interface ParsedAgentOptions {
   options: string[] | null
 }
 
+/** What is written in a block, given what comes after its fence and its name: without the ``` that closes it, if it is there. */
+export function withoutFenceEnd(tail: string): string {
+  const written = tail.trim()
+  return written.endsWith('```') ? written.slice(0, -3).trimEnd() : written
+}
+
 /** Parse + validate one candidate tail; null when it is not a valid block. */
 function parseOptionsTail(rawTail: string): string[] | null {
   // The JSON array may sit on the fence line itself or on following lines,
   // optionally closed by ``` and trailing whitespace.
-  const tail = rawTail.replace(/^[^\S\n]*\n?/, '').replace(/\s*(?:```)?\s*$/, '')
+  const tail = withoutFenceEnd(rawTail)
   let parsed: unknown
   try {
     parsed = JSON.parse(tail)
@@ -45,8 +51,10 @@ function parseOptionsTail(rawTail: string): string[] | null {
 }
 
 /** Extract a trailing ```options block from assistant content.
- *  Valid = JSON array of 2-8 non-empty strings, each ≤80 chars after trimming. */
-export function extractAgentOptions(content: string): ParsedAgentOptions {
+ *  Valid = JSON array of 2-8 non-empty strings, each ≤80 chars after trimming.
+ *  `isGrowing`: more of the content is to come, so a block without its end is taken out too: it is not known yet
+ *  whether it is valid, and it is not for reading. */
+export function extractAgentOptions(content: string, isGrowing = false): ParsedAgentOptions {
   // Scan fence occurrences FIRST-to-last and take the first one whose tail
   // validates: an occurrence of the literal ```options INSIDE a label of the
   // real (earlier) block must not shadow it. Occurrences preceded by another
@@ -55,8 +63,9 @@ export function extractAgentOptions(content: string): ParsedAgentOptions {
   let idx = content.indexOf(OPTIONS_FENCE)
   while (idx !== -1) {
     if (idx === 0 || content[idx - 1] !== '`') {
-      const options = parseOptionsTail(content.slice(idx + OPTIONS_FENCE.length))
-      if (options) return { body: content.slice(0, idx).replace(/\s+$/, ''), options }
+      const tail = content.slice(idx + OPTIONS_FENCE.length)
+      const options = parseOptionsTail(tail)
+      if (options || (isGrowing && !tail.includes('```'))) return { body: content.slice(0, idx).trimEnd(), options }
     }
     idx = content.indexOf(OPTIONS_FENCE, idx + 1)
   }

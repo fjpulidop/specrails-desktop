@@ -13,7 +13,7 @@ vi.mock('../../modules/terminals/runtime/mission-checkout', () => ({
   missionCheckout: (_project: unknown, conversationId: string | null) => (conversationId === 'conv-1' ? { specId: 7, flowId: 'spec-7', path: '/checkouts/spec-7', repositoryId: 'primary', working: build.working } : null),
 }))
 
-import { BACKGROUND_ACTIONS, backgroundTool } from './background'
+import { BACKGROUND_ACTIONS, backgroundTool, unrunnableCommand } from './background'
 import type { McpToolContext } from './types'
 
 const projectCtx = { project: { id: 'p1', slug: 'app', path: '/repo' } }
@@ -51,5 +51,14 @@ describe('specrails_background: the app\'s own tests (in-app agents)', () => {
       await expect(spec.handler(ctx(), { action })).rejects.toThrow(/Unknown action/)
       expect(spec.tierException!(ctx(), { action })).toBe(false)
     }
+  })
+})
+
+describe('a command that this system can never run', () => {
+  it('is told apart before the person is asked: PowerShell calls a program with &, which cmd.exe refuses', () => {
+    expect(unrunnableCommand(" & 'C:\\Program Files\\App\\app.exe' project", 'win32')).toContain('cmd.exe')
+    expect(unrunnableCommand('"C:\\Program Files\\App\\app.exe" project && echo done', 'win32')).toBeNull()
+    expect(unrunnableCommand('powershell -NoProfile -Command "& app.exe"', 'win32')).toBeNull()
+    expect(unrunnableCommand('npm run dev &', 'darwin')).toBeNull()
   })
 })

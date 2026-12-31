@@ -46,7 +46,8 @@ describe('gitExecEnv', () => {
       const env = gitExecEnv()
       expect(env.PATH?.startsWith('/bundled/git/bin')).toBe(true)
       expect(env.GIT_TERMINAL_PROMPT).toBe('0')
-      expect(env.GIT_CONFIG_NOSYSTEM).toBe('1')
+      expect(env.GIT_CONFIG_PARAMETERS).toContain("'core.fsmonitor=false' 'core.hooksPath=/dev/null'")
+      expect(env.GIT_CONFIG_NOSYSTEM).toBe(process.env.GIT_CONFIG_NOSYSTEM)
       expect(env.GIT_DIR).toBeUndefined()
     } finally {
       process.env.PATH = before

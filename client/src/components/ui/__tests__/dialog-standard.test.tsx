@@ -290,6 +290,17 @@ describe('ConfirmDialog', () => {
     expect((confirm as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true)
   })
+
+  it('gives the confirm button the focus again when the action ends and the question is still there', () => {
+    const dialog = (busy: boolean) => <ConfirmDialog open onOpenChange={() => {}} title="Continue?" onConfirm={() => {}} busy={busy} confirmTestId="c" />
+    const { rerender } = render(dialog(false))
+    // What a browser does with a button that is disabled, and jsdom does not.
+    act(() => { (document.activeElement as HTMLElement).blur() })
+    rerender(dialog(true))
+    expect(document.activeElement).toBe(document.body)
+    rerender(dialog(false))
+    expect(document.activeElement).toBe(screen.getByTestId('c'))
+  })
 })
 
 describe('panel clipping', () => {

@@ -38,13 +38,8 @@
     "search": "Search"
   },
   "mapping": {
-    "intro": "Statuses are matched automatically by category (To Do / In Progress / Done). Override any state if your workflow uses custom names.",
+    "intro": "The Jira status for each state of a Spec. On automatic, they are matched by category (To Do / In Progress / Done); choose one if your workflow has names of its own.",
     "auto": "Automatic (by category)",
-    "todo": "Backlog / To Do",
-    "inProgress": "In progress",
-    "onReview": "On review",
-    "done": "Done",
-    "cancelled": "Cancelled",
     "loading": "Loading statuses…",
     "loadFailed": "Couldn't load Jira statuses. Check the connection and try again.",
     "retry": "Retry"
@@ -60,13 +55,13 @@
   "status": {
     "connected": "Connected to {{key}}",
     "enabledLabel": "Sync enabled",
-    "enabledHelp": "When on, specs sync with Jira and rail outcomes update the linked issues.",
+    "enabledHelp": "When on, Specs sync with Jira and each linked issue follows its Spec.",
     "pausedHelp": "Sync is paused. Specs stay on the board but no longer update Jira.",
     "syncNow": "Sync now",
     "syncing": "Syncing…",
     "syncedToast": "Synced {{count}} issue(s) from Jira",
     "disconnect": "Disconnect",
-    "disconnectConfirm": "Disconnect this project from Jira? Existing specs stay on the board; sync stops.",
+    "disconnectConfirm": "Disconnect this project from Jira? Existing Specs stay on the board; sync stops.",
     "disconnectedToast": "Disconnected from Jira",
     "disconnectConfirmTitle": "Disconnect from Jira?"
   },
@@ -85,13 +80,14 @@
     "retrying": "Retrying…",
     "loadFailed": "Couldn't load pending Jira updates.",
     "opUpdate": "Issue update",
-    "nonePending": "No pending Jira updates"
+    "nonePending": "No pending Jira updates",
+    "targetState": "Target: the status for “{{state}}”"
   },
   "badge": {
     "openInJira": "Open in Jira"
   },
   "detail": {
-    "saveTitle": "Update Jira ticket",
+    "saveTitle": "Update Jira issue",
     "saveBody": "Saving will update Jira issue {{key}} with these changes.",
     "saveConfirm": "Save & update Jira",
     "detailsTitle": "Jira details",
@@ -101,21 +97,21 @@
       "branches": "Branches",
       "commits": "Commits"
     },
-    "goToTicket": "Go to ticket {{key}}",
+    "goToTicket": "Go to issue {{key}}",
     "epic": "Epic"
   },
   "discard": {
     "moveButton": "Move to {{status}}",
-    "title": "Move spec to {{status}}?",
-    "body": "This spec's Jira issue {{key}} will be moved to \"{{status}}\" instead of being deleted. Add an optional reason for the move.",
+    "title": "Move Spec to {{status}}?",
+    "body": "This Spec's Jira issue {{key}} will be moved to “{{status}}” instead of being deleted. Add an optional reason for the move.",
     "commentLabel": "Reason (optional)",
-    "commentPlaceholder": "Why are you moving this spec?",
+    "commentPlaceholder": "Why are you moving this Spec?",
     "confirm": "Move to {{status}}",
     "moving": "Moving…",
     "movedToast": "Moved {{key}} to {{status}}",
     "configLabel": "On discard, move issue to",
-    "configHelp": "When you discard a Jira-backed spec, its issue is moved to this status instead of being deleted.",
-    "configNone": "None — delete normally",
+    "configHelp": "When you discard a Spec, its Jira issue moves to this status. It is never deleted.",
+    "configNone": "None: back to the backlog",
     "reviewLabel": "Discard moves to"
   },
   "errors": {
@@ -123,6 +119,6 @@
   },
   "moveToStatus": {
     "queued": "Moving to “{{status}}” — syncing with Jira",
-    "failed": "Failed to move the spec in Jira"
+    "failed": "Failed to move the Spec in Jira"
   }
 }

@@ -187,6 +187,23 @@ async function probeAdapter(adapter: ProviderAdapter, home: string): Promise<Det
 let _snapshot: DetectionSnapshot | null = null
 let _inflight: Promise<DetectionSnapshot> | null = null
 let _generation = 0
+let _onDetectedChange: ((snapshot: DetectionSnapshot) => void) | null = null
+
+/**
+ * Who hears that the usable set is another one. It is told where a snapshot is published, because any
+ * read may be the one that finds it: an expired cache, a "Check again", a project that is added.
+ */
+export function onDetectedChange(listener: ((snapshot: DetectionSnapshot) => void) | null): void {
+  _onDetectedChange = listener
+}
+
+function publish(snapshot: DetectionSnapshot): DetectionSnapshot {
+  const before = _snapshot
+  _snapshot = snapshot
+  _generation += 1
+  if (before && before.detected.join(',') !== snapshot.detected.join(',')) _onDetectedChange?.(snapshot)
+  return snapshot
+}
 
 /** Bumps whenever a detection cycle (full or local-only) publishes a snapshot.
  *  Derived caches (e.g. /available-providers probes) key on it so an explicit
@@ -204,14 +221,11 @@ async function runDetection(): Promise<DetectionSnapshot> {
   const results = await Promise.all(adapters.map((a) => probeAdapter(a, home)))
   const providers: Record<string, DetectedProvider> = {}
   for (const r of results) providers[r.id] = r
-  const snapshot: DetectionSnapshot = {
+  return publish({
     providers,
     detected: results.filter((r) => r.usable).map((r) => r.id),
     at: Date.now(),
-  }
-  _snapshot = snapshot
-  _generation += 1
-  return snapshot
+  })
 }
 
 /**
@@ -241,18 +255,12 @@ export function getSnapshotSync(): DetectionSnapshot | null {
 }
 
 /**
- * Refresh and report whether the usable set changed vs the previous snapshot.
- * Callers use the flag to decide whether to broadcast `providers.detected_changed`.
- */
-/**
  * Re-probe ONLY the registered local adapters (after a connections save) and
- * merge into the current snapshot without re-spawning CLI probes. Returns
- * whether the usable set changed. Falls back to a full refresh when no
- * snapshot exists yet.
+ * merge into the current snapshot without re-spawning CLI probes. Falls back to
+ * a full refresh when no snapshot exists yet.
  */
-export async function refreshLocalDetection(): Promise<{ snapshot: DetectionSnapshot; changed: boolean }> {
+export async function refreshLocalDetection(): Promise<DetectionSnapshot> {
   if (!_snapshot) return refreshDetection()
-  const before = _snapshot.detected.join(',')
   const localEnabled = isLocalEnginesEnabled()
   const locals = listAdapters().filter(isLocalAdapter)
   const providers: Record<string, DetectedProvider> = {}
@@ -264,24 +272,18 @@ export async function refreshLocalDetection(): Promise<{ snapshot: DetectionSnap
     for (const r of results) providers[r.id] = r
   }
   const ordered = listAdapters().map((a) => a.id)
-  const detected = ordered.filter((id) => providers[id]?.usable)
-  const snapshot: DetectionSnapshot = { providers, detected, at: _snapshot.at }
-  _snapshot = snapshot
-  _generation += 1
-  return { snapshot, changed: before !== detected.join(',') }
+  return publish({ providers, detected: ordered.filter((id) => providers[id]?.usable), at: _snapshot.at })
 }
 
-export async function refreshDetection(): Promise<{ snapshot: DetectionSnapshot; changed: boolean }> {
-  const before = _snapshot?.detected.join(',') ?? null
-  const snapshot = await getDetectionSnapshot({ refresh: true })
-  const after = snapshot.detected.join(',')
-  return { snapshot, changed: before !== null && before !== after }
+export function refreshDetection(): Promise<DetectionSnapshot> {
+  return getDetectionSnapshot({ refresh: true })
 }
 
 /** Test-only: clear module state. */
 export function _resetDetectionForTests(): void {
   _snapshot = null
   _inflight = null
+  _onDetectedChange = null
   // _generation stays monotonic so derived caches never see a reused value.
   _generation += 1
 }

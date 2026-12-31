@@ -27,6 +27,8 @@ Editing a Jira-backed spec's title, description, labels or priority sends an upd
 
 On the board, a Jira-backed spec offers **Move to `<status>`** instead of Delete, and a separate discard flow that moves the issue to the discard status rather than deleting it. Filters for epic, sprint and Jira status appear on Jira-linked projects.
 
+In a [cloud profile](internals/api-reference.md#cloud-profiles-apicloud), a Spec that another computer of the person is building stays out of it here: its card takes nothing from Jira, and its issue is not moved from this computer (`409 built-elsewhere`). What the person had written and was still to be sent waits. When that computer is done, the next poll asks for the issues that changed meanwhile.
+
 ## Setting it up
 
 **Integrations → Jira** opens a four-step wizard: the Jira URL, account email (Cloud) and API token, with a connection test; the Jira project; an optional status mapping; review and connect. The connected card shows the sync state and the outbox, where a failed operation can be retried.

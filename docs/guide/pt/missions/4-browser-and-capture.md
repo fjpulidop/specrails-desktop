@@ -4,9 +4,9 @@ Use o navegador da missão para inspecionar a aplicação que está a construir 
 
 ## Escolher a superfície certa
 
-A aplicação nativa usa WebKit no macOS e WebView2 no Windows para a navegação das missões. Os fluxos de desenvolvimento e de captura no navegador usam uma superfície baseada em Playwright. As capacidades de renderização, autenticação e captura diferem entre elas; uma vista de navegador não é automaticamente uma gravação de todo o seu ambiente de trabalho.
+A app nativa usa WebKit no macOS e WebView2 no Windows para a navegação das missões. Os fluxos de desenvolvimento e de captura no navegador usam uma superfície baseada em Playwright. As capacidades de renderização, autenticação e captura diferem entre elas; uma vista de navegador não é automaticamente uma gravação de todo o seu ambiente de trabalho.
 
-Abra a página relevante, escolha a área visível e aguarde que carregue. As janelas pop-up de início de sessão pertencem a essa sessão de navegação; conclua a autenticação na janela pop-up visível e volte à aplicação. Não cole palavras-passe nem tokens de sessão na missão.
+Abra a página relevante, escolha a área visível e aguarde que carregue. As janelas pop-up de início de sessão pertencem a essa sessão de navegação; conclua a autenticação na janela pop-up visível e volte à app. Não cole palavras-passe nem tokens de sessão na missão.
 
 ## Tornar o feedback concreto
 

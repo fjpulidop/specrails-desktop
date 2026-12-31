@@ -127,4 +127,33 @@ describe.skipIf(process.platform !== 'win32')('Windows background Job Object con
     expect(exits[0].process.error).toMatch(/supervisor/i)
     expect(await portIsAvailable(server.port)).toBe(true)
   }, WINDOWS_JOB_PREPARATION_TIMEOUT_MS + 90_000)
+
+  it('starts a program with a window, which the person sees, from a packaged server with no runtimes of its own', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'Specrails Window España ')), fixture: Fixture = { directory }
+    fixtures.push(fixture)
+    const receipt = path.join(directory, 'window.json'), script = path.join(directory, 'window.ps1')
+    // With the mark of UTF-8: Windows PowerShell reads a script without it as the system's code page.
+    writeFileSync(script, `\uFEFF
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Name Native -Namespace Fixture -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);'
+$form = New-Object System.Windows.Forms.Form
+$form.Add_Shown({ [IO.File]::WriteAllText('${receipt}', (@{ pid = $PID; visible = [Fixture.Native]::IsWindowVisible($form.Handle) } | ConvertTo-Json)) })
+[System.Windows.Forms.Application]::Run($form)
+`)
+    const server = process as NodeJS.Process & { pkg?: unknown }, runtimes = process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH
+    delete process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH
+    server.pkg = { entrypoint: 'server/index.js' }
+    try {
+      fixture.app = startBackgroundProcess(`powershell -NoProfile -ExecutionPolicy Bypass -Command "& '${script}'"`, directory, 'window-chat', 'window-project')
+      const window = await until(() => JSON.parse(readFileSync(receipt, 'utf8')) as { pid: number; visible: boolean }, 'The window did not open', WINDOWS_JOB_PREPARATION_TIMEOUT_MS + 30_000)
+      fixture.serverPid = window.pid
+      expect(window.visible).toBe(true)
+      expect(getBackgroundProcess(fixture.app.pid, fixture.app.processId)?.status).toBe('running')
+      killOwnedBackgroundProcess(fixture.app.pid, fixture.app)
+      await until(() => !alive(window.pid), 'Stop did not close the program')
+    } finally {
+      delete server.pkg
+      if (runtimes !== undefined) process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH = runtimes
+    }
+  }, WINDOWS_JOB_PREPARATION_TIMEOUT_MS + 90_000)
 })

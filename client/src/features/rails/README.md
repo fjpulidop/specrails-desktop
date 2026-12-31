@@ -14,6 +14,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 ## Feature dependencies
 
+- [cloud-profiles](../cloud-profiles/README.md)
 - [specs](../specs/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
@@ -34,6 +35,9 @@ then one row per Spec on a rail with its standing, criteria proven, time worked 
 spend and the supervisor's last line (or the rule that stopped it). A banner says when a spending
 limit is used up and the rails wait for it.
 
+- **Two tabs.** Active is all of the above. Archived ([`ArchivedRails`](components/ArchivedRails.tsx), read by
+  [`useArchivedRails`](hooks/useArchivedRails.ts) from `GET /spec-rails/archived`) is what was completed or cancelled. The server
+  decides what is over (`server/modules/specs/domain/rail-archive.ts`); nothing is archived by hand.
 - **Data.** [`useSpecRails`](hooks/useSpecRails.ts) reads `GET /spec-rails` through `specApi.rails`
   (`rails`, `capacity`, `limitSpent`), again on every `spec_record_updated` frame of the project and every
   `RAILS_REFRESH_MS` while a rail still moves (time and spend change without a frame). Rows are

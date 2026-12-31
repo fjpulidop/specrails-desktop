@@ -1,5 +1,6 @@
 /** The words of every scene in one language. English and Spanish live beside each scene's shape; the others, here. */
 import type { AnalyticsSceneText } from '../analytics-text'
+import type { CloudSceneText } from '../cloud-text'
 import type { CompanionSceneText } from '../companion-text'
 import type { IntentSceneText } from '../intent-text'
 import type { McpSceneText } from '../mcp-text'
@@ -21,6 +22,7 @@ export interface SceneTexts {
   mcp: McpSceneText
   companion: CompanionSceneText
   plugins: PluginsSceneText
+  cloud: CloudSceneText
 }
 
 const TRANSLATED: Record<string, SceneTexts> = { fr, de, pt, it, zh, ja }

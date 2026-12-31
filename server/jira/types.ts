@@ -74,7 +74,8 @@ export interface JiraLink {
   jiraProjectId: string
   deployment: JiraDeployment
   statusCategory: JiraStatusCategory | null
-  state: 'linked' | 'orphaned' | 'conflict'
+  /** `behind`: the issue changed while another computer of the person was building it, and its card here has not taken it yet. */
+  state: 'linked' | 'orphaned' | 'conflict' | 'behind'
   tombstoned: boolean
   createdAt: string
   updatedAt: string

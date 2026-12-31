@@ -6,6 +6,8 @@ import {
 } from './modules/terminals/runtime/terminal-settings'
 import { isBrowserCaptureEnabled } from './feature-flags'
 import { missionCheckout } from './modules/terminals/runtime/mission-checkout'
+import { isOneCommand } from './modules/terminals/domain/shared-shell'
+import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import { BrowserLimitExceededError, BrowserLaunchError } from './modules/browser/runtime/browser-capture-types'
 import type { CaptureRect } from './modules/browser/runtime/browser-capture-types'
 import {
@@ -39,10 +41,11 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
     res.json({ sessions, limit: TERMINAL_MAX_PER_PROJECT })
   })
 
-  router.post('/:projectId/terminals', requireTerminalsEnabled, (req: Request, res: Response) => {
-    const { cols, rows, name, conversationId, run } = req.body ?? {}
-    // One command line run on its own (no interactive shell), for the output box of a mission.
-    if (run !== undefined && (typeof run !== 'string' || !run.trim() || run.length > 2000 || /[\r\n]/.test(run))) {
+  router.post('/:projectId/terminals', requireTerminalsEnabled, async (req: Request, res: Response) => {
+    const { cols, rows, name, conversationId, run, runId } = req.body ?? {}
+    // The commands of a mission share a terminal: what one of them leaves is there for the next.
+    const shared = req.body?.shared === true && typeof conversationId === 'string'
+    if (run !== undefined && (typeof run !== 'string' || !isOneCommand(run) || (shared && !(typeof runId === 'string' && /^[\w-]{1,64}$/.test(runId))))) {
       res.status(400).json({ error: 'terminal_run_invalid' })
       return
     }
@@ -50,7 +53,8 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
     const project = projectCtx.project
     const settings = resolveTerminalSettings(registry.desktopDb, projectCtx.db)
     try {
-      const meta = getTerminalManager().create(project.id, {
+      const terminals = getTerminalManager()
+      const options = {
         // A command a mission's reply offers to run (its Run button) runs where the mission works: the
         // checkout of the Spec it is building, else the project. Never a path the client names.
         cwd: missionCheckout(project, typeof conversationId === 'string' ? conversationId : null)?.path ?? project.path,
@@ -60,9 +64,18 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
         projectSlug: project.slug,
         projectDb: projectCtx.db,
         settings,
-        ...(run ? { command: { file: resolveShell(), args: runArgs(resolveShell(), run) }, holdForViewer: true } : {}),
+      }
+      const together = shared ? await terminals.sharedInTurn(project.id, {
+        ...options, conversationId,
+        name: options.name ?? getAgentConversation(registry.desktopDb, conversationId)?.title?.slice(0, 64),
+        ...(run ? { run: { id: runId, command: run } } : {}),
+      }) : null
+      // Where that cannot be, the command runs on its own, with no interactive shell.
+      const meta = together ?? terminals.create(project.id, {
+        ...options,
+        ...(run ? { name: options.name ?? run.slice(0, 60), command: { file: resolveShell(), args: runArgs(resolveShell(), run) }, holdForViewer: true } : {}),
       })
-      res.status(201).json({ session: meta })
+      res.status(201).json({ session: meta, shared: together !== null })
     } catch (err) {
       if (err instanceof TerminalLimitExceededError) {
         res.status(409).json({ error: 'terminal_limit_exceeded', limit: TERMINAL_MAX_PER_PROJECT })
@@ -114,6 +127,16 @@ export function registerTerminalsRoutes(deps: ProjectRoutesDeps): void {
     const ok = getTerminalManager().kill(projectId, req.params.id as string)
     if (!ok) {
       res.status(404).json({ error: 'terminal_not_found' })
+      return
+    }
+    res.json({ ok: true })
+  })
+
+  // Ctrl-C to a command of a mission, and by force when it is asked again. Its terminal stays.
+  router.post('/:projectId/terminals/:id/stop', requireTerminalsEnabled, (req: Request, res: Response) => {
+    const { runId } = req.body ?? {}
+    if (typeof runId !== 'string' || !getTerminalManager().stopCommand(ctx(req).project.id, req.params.id as string, runId)) {
+      res.status(404).json({ error: 'terminal_command_not_found' })
       return
     }
     res.json({ ok: true })

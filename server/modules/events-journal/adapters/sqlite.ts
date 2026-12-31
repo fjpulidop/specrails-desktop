@@ -1,6 +1,6 @@
 import { randomBytes } from 'crypto'
 import type { DbInstance } from '../../../db/types'
-import { refKey, type Attention, type JournalData, type JournalEvent, type JournalRefKind } from '../domain'
+import { NUMBERED_BY_PROJECT, refKey, type Attention, type JournalData, type JournalEvent, type JournalRef, type JournalRefKind } from '../domain'
 import type { AppendRow, JournalFilter, JournalStore } from '../ports'
 
 /**
@@ -77,6 +77,11 @@ function toEvent(row: StoredRow): JournalEvent {
   }
 }
 
+/** SQL twin of `isAbout`. */
+const OF_NO_PROJECT = `ref_kind NOT IN (${NUMBERED_BY_PROJECT.map((kind) => `'${kind}'`).join(', ')})`
+const ONE_REF = `(ref_kind = ? AND ref_id = ? AND (? IS NULL OR ${OF_NO_PROJECT} OR project_id = ?))`
+const refParams = ({ kind, id, projectId = null }: JournalRef): unknown[] => [kind, id, projectId, projectId]
+
 /** SQL for a filter (parameterized). */
 function filterSql(filter: JournalFilter): { where: string; params: unknown[] } {
   const params: unknown[] = []
@@ -85,8 +90,8 @@ function filterSql(filter: JournalFilter): { where: string; params: unknown[] } 
   const own: string[] = []
   const refs = (filter.refs ?? []).slice(0, MAX_FILTER_REFS)
   if (refs.length) {
-    own.push(`(${refs.map(() => '(ref_kind = ? AND ref_id = ?)').join(' OR ')})`)
-    for (const ref of refs) params.push(ref.kind, ref.id)
+    own.push(`(${refs.map(() => ONE_REF).join(' OR ')})`)
+    for (const ref of refs) params.push(...refParams(ref))
   }
   if (filter.match === 'settled') own.push('(settled = 1 OR attention IS NOT NULL)')
   if (filter.match === 'attention') own.push('attention IS NOT NULL')
@@ -101,7 +106,7 @@ export function createSqliteJournalStore(db: DbInstance): JournalStore {
     INSERT INTO events_journal (at, project_id, ref_kind, ref_id, kind, status, prev_status, hold, attention, settled, title, detail, data, source)
     VALUES (@at, @projectId, @refKind, @refId, @kind, @status, @prevStatus, @hold, @attention, @settled, @title, @detail, @data, @source)
   `)
-  const latestOfRef = db.prepare('SELECT * FROM events_journal WHERE ref_kind = ? AND ref_id = ? ORDER BY seq DESC LIMIT 1')
+  const latestOfRef = db.prepare(`SELECT * FROM events_journal WHERE ${ONE_REF} ORDER BY seq DESC LIMIT 1`)
   const head = db.prepare('SELECT MAX(seq) AS seq FROM events_journal')
   const oldest = db.prepare('SELECT MIN(seq) AS seq FROM events_journal')
   const getMeta = db.prepare('SELECT value FROM events_journal_meta WHERE key = ?')
@@ -113,7 +118,8 @@ export function createSqliteJournalStore(db: DbInstance): JournalStore {
     DELETE FROM events_journal
     WHERE seq > ? AND seq < ? AND attention IS NULL
       AND EXISTS (SELECT 1 FROM events_journal later
-                  WHERE later.ref_kind = events_journal.ref_kind AND later.ref_id = events_journal.ref_id AND later.seq > events_journal.seq)
+                  WHERE later.ref_kind = events_journal.ref_kind AND later.ref_id = events_journal.ref_id AND later.seq > events_journal.seq
+                    AND (${OF_NO_PROJECT.replaceAll('ref_kind', 'later.ref_kind')} OR later.project_id IS events_journal.project_id))
   `)
 
   const appendTx = db.transaction((rows: readonly AppendRow[]): JournalEvent[] => rows.map((row) => {
@@ -145,8 +151,8 @@ export function createSqliteJournalStore(db: DbInstance): JournalStore {
     latest(refs) {
       const found = new Map<string, JournalEvent>()
       for (const ref of refs.slice(0, MAX_FILTER_REFS)) {
-        const row = latestOfRef.get(ref.kind, ref.id) as StoredRow | undefined
-        if (row) found.set(refKey(ref.kind, ref.id), toEvent(row))
+        const row = latestOfRef.get(...refParams(ref)) as StoredRow | undefined
+        if (row) found.set(refKey(ref), toEvent(row))
       }
       return found
     },

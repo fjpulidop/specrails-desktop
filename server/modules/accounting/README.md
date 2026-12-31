@@ -7,6 +7,7 @@ Runtime files hold effectful coordination; `domain/` is pure.
 
 ## Reviewed public entry points
 
+- [domain/spend-sum.ts](domain/spend-sum.ts)
 - [runtime/ai-invocations.ts](runtime/ai-invocations.ts)
 - [runtime/cost-backfill.ts](runtime/cost-backfill.ts)
 - [runtime/desktop-analytics.ts](runtime/desktop-analytics.ts)
@@ -16,7 +17,10 @@ Runtime files hold effectful coordination; `domain/` is pure.
 - [runtime/result-event.ts](runtime/result-event.ts)
 - [runtime/session-cost.ts](runtime/session-cost.ts)
 - [runtime/spend-categories.ts](runtime/spend-categories.ts)
+- [runtime/spend-periods.ts](runtime/spend-periods.ts)
 - [runtime/spending.ts](runtime/spending.ts)
+- [runtime/spend-sums.ts](runtime/spend-sums.ts)
+- [runtime/spent-elsewhere.ts](runtime/spent-elsewhere.ts)
 
 The [boundary manifest](../boundaries.json) records dependencies for every
 production file and subpaths consumed outside this capability. The architecture
@@ -25,13 +29,40 @@ eager barrel that initializes all effectful adapters.
 
 Run `npx vitest run server/modules/accounting` and any affected consumers.
 
+## Estimated costs
+
+A run whose provider says what it cost (Claude) is recorded with that figure. For the others the rate card
+([pricing.ts](runtime/pricing.ts)) prices the tokens they report, and the row says it is an estimate
+(`total_cost_usd_estimated`). A model without a price and a run without tokens have no cost (`NULL`), which is not 0.
+
+Some models cost more when the prompt is long: OpenAI's past 272,000 tokens, Gemini Pro past 200,000, Haiku 5.5 past
+100,000. That goes by the prompt of **each request**, and a turn makes many. A recorded Codex build of 60 requests added
+up to 4.1 million input tokens and no request passed 90,000. So the sums of a run are never compared with the threshold:
+`prompt_range` carries how long its first and its largest request were.
+
+| Run | How long its requests were |
+| --- | --- |
+| A turn of a Core session | Core says how full the context was when the turn closed; it grew to that from what the session held before (`promptRangeOf`, missions) |
+| A review | The same, in a session of its own: it grew from nothing (`context` of a [`SpecModelCall`](../specs/runtime/spec-records.ts)) |
+| A live Codex session without Core | Each request is in `thread/tokenUsage/updated`: `last` is the request, `total` the whole thread so far |
+| Claude, cut before it said its cost | Each message has its own usage |
+| `codex exec`, Gemini with tools, a sub-agent of another provider | Not known: only sums reach the ledger. The run is priced at the standard rates |
+
+The figure is exact while the prompts stay on one side of the threshold. The turn that crosses it pays the long price for
+the part of its growth past it, which is an approximation: on recorded turns, scaled so that they cross, it was 6% under
+to 2% over on average for a session that already held something, and 10% to 19% under for the first turn of one.
+
+`ai_invocations` and `agent_invocations` keep the figure each run was recorded with, also when a rate or a rule changes
+later: limits, totals and the sums told to other computers have already used it.
+
 ## What-if pricing
 
 [what-if.ts](runtime/what-if.ts) backs `GET /api/projects/:id/budget/what-if`: it re-prices the *recorded* token usage
 of one `provider:model` bucket on another model with the local rate card ([pricing.ts](runtime/pricing.ts)). Both sides
 are estimates (the current model is re-priced the same way, so the delta compares like with like); the recorded cost
 is reported apart and never enters the delta. A model the rate card cannot price is reported as `noPricing` with null
-estimates, never guessed; a long-context price is applied per invocation, not to the sum. The spend-vs-caps read model
+estimates, never guessed. A long-context price goes by how full an agent turn left its context (`agent_turn_costs`);
+a run that was not measured is priced at the standard rates on both sides. The spend-vs-caps read model
 and the month-end projection live in the [execution module](../execution/README.md#spend-caps).
 
 ## One spend picture per project
@@ -51,6 +82,33 @@ category mapping (implementation, missions, specs, code, support) behind
 nothing is dropped. The client mirrors it in
 `client/src/features/analytics/types/spending.ts`; keep both in sync (each side
 has a test that every surface maps to exactly one category).
+
+## What the other computers spent
+
+Both ledgers say what **this** computer spent. In a project that is in a cloud profile, the person's other computers
+spend too, and each one says its own sums (see [cloud-profiles](../cloud-profiles/README.md#spending)).
+
+- [spend-sums.ts](runtime/spend-sums.ts) adds up the ledgers of a project by local day, category, engine and model
+  ([domain/spend-sum.ts](domain/spend-sum.ts)), with the definitions of `getSpending`: finished runs, the estimated part
+  inside the cost, runs without a price counted apart. Sums are made in whole nano-dollars and told with at most six
+  decimals, so the same runs always read the same. `ledgersTouched` and `spendingMark` say, without adding anything up,
+  whether there is something new; a cost corrected later changes the mark of its month.
+- [spent-elsewhere.ts](runtime/spent-elsewhere.ts) is the port: accounting does not know where the sums come from
+  (`bindSpentElsewhere`, at startup). `getSpending`, `getDesktopAnalytics` and `GET /budget` add `elsewhere` /
+  `elsewhereToday` beside their own fields, **which stay of this computer**; whoever shows a total adds both and says how much
+  is of each computer. Without anything spent elsewhere the answers are what they were. A project where the others only spent
+  in the period before has `elsewhere` too, with nothing but `prev`: the comparison is of all the computers.
+- Only whole days are told, so a rolling period leaves out the part of its first day and no day is in two periods. A day begins
+  when it began on this computer's calendar, also before a change of the clock (`wholeDays`). A filter that
+  the sums cannot answer (surface, status, a minimum cost, a Spec) gives `elsewhereLeftOut` instead of a wrong figure.
+- The days are the ones of the computer that spent. One further east may already be in tomorrow: whatever reaches today (today,
+  7 days, all) has that day too, told as today. A period that ended before does not.
+- `elsewhere` also has what this computer spent and its ledgers no longer have (`here: true`, `hereBefore` in `elsewhereToday`):
+  set up again, or the project added again. That is why it is not lost, and why every computer shows the same total. It is never
+  called of the other computers.
+- Removing a project leaves the turns of its missions in the app's ledger, and leaving a profile leaves the whole project. The
+  app-wide answers count both, so they ask with `inApp` and are not told that part again. A project's own answers have none of it.
+- Spend limits count only this computer (`onlyThisComputer` in `/budget` and `/budget/caps`): each one stops itself.
 
 ## App-wide analytics
 
@@ -73,10 +131,10 @@ settles next; the split below makes that visible (see the
 [cost audit](../../../COST-ACCOUNTING-AUDIT.md)).
 
 [domain/cost-attribution.ts](domain/cost-attribution.ts) (pure) splits a
-reported turn cost: the turn keeps what its own tokens can cost on the rate card
-— priced with the dearer 1-hour cache-write price (`estimateCostUsd(...,
-{ cacheWrites: 'longest-ttl' })`, Claude Code writes 1-hour caches), so a
-sub-agent is never charged for the main thread — and the residual is carved out
+reported turn cost: the turn keeps the most its own tokens can cost on the rate card
+(`estimateCostUsd(..., { ceiling: true })`: the 1-hour cache-write price, which is
+the one Claude Code pays, and the long-context price when the sums pass its
+threshold), so a sub-agent is never charged for the main thread, and the residual is carved out
 to the sub-agents that reported usage in the turn's accrual window, by the
 tokens they reported. Integer micro-dollars from the shared
 [`distributeIntByWeight`](../../util/distribute-int.ts): own + shares always sum
@@ -99,8 +157,9 @@ through a `CostLedger` port ([runtime/mission-cost.ts](runtime/mission-cost.ts))
 rebuild, so both derive the same rows (`recordTurnCostIn` is idempotent per turn).
 Desktop migration 47 keeps the split beside the ledger: `agent_turn_costs`,
 `agent_subagent_costs` and the meters on `agent_subagents`. `agent_invocations` is
-never rewritten; ledger rows of user turns carry random ids, so the read model
-links a turn to the row reporting the same cost nearest in time.
+never rewritten. Every Core turn has one row there, of its own id, written as Core
+closes it; the user turns of older versions have random ids, and the read model
+links each one to the row reporting the same cost nearest in time.
 
 `costBreakdown` / `missionCost` (index-backed reads) back
 `GET /api/agent/conversations/:id/cost` and MCP v2 `specrails_missions(cost)`: own

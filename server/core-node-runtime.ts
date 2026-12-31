@@ -17,6 +17,12 @@ export function findNodeOnPath(env: NodeJS.ProcessEnv = process.env, platform: N
   return null
 }
 
+/** A Node that runs a script, as an absolute path: the bundled one, this very process, or the one on PATH when the server
+ * is a packaged binary with no runtimes beside it (a development build). Null when there is none. */
+export function findNodeRuntime(env: NodeJS.ProcessEnv = process.env): string | null {
+  return resolveBundledNodeExe() ?? ((process as NodeJS.Process & { pkg?: unknown }).pkg ? findNodeOnPath(env) : process.execPath)
+}
+
 /** External Core CLIs need ordinary Node. A pkg sidecar's process.execPath is
  * the server executable: using it would recursively launch another server.
  * A bare `node` is not enough either: pkg rewrites a spawn of `node` to its own
@@ -25,8 +31,5 @@ export function findNodeOnPath(env: NodeJS.ProcessEnv = process.env, platform: N
  * then starts a server instead of the bridge. Under pkg, resolve the absolute
  * path of the real Node on PATH. */
 export function resolveCoreNodeRuntime(env: NodeJS.ProcessEnv = process.env): string {
-  const bundled = resolveBundledNodeExe()
-  if (bundled) return bundled
-  if (!(process as NodeJS.Process & { pkg?: unknown }).pkg) return process.execPath
-  return findNodeOnPath(env) ?? 'node'
+  return findNodeRuntime(env) ?? 'node'
 }

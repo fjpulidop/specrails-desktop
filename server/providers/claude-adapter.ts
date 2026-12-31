@@ -15,20 +15,24 @@ import type {
 } from './types'
 
 const CLAUDE_MODELS = [
-  { value: 'sonnet', label: 'Claude Sonnet 5.5', default: true as const },
+  { value: 'sonnet', label: 'Claude Sonnet 5.6', default: true as const },
   { value: 'fable', label: 'Claude Fable 5.2' },
-  { value: 'opus', label: 'Claude Opus 5.5' },
+  { value: 'opus', label: 'Claude Opus 5.6' },
   { value: 'haiku', label: 'Claude Haiku 5.5', small: true as const },
+  // Archived: the previous generation, still selectable under its own id.
+  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', archived: true as const },
+  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', archived: true as const },
 ] as const
 
 /** Relative strength of the catalog's families (helpers are never routed up). */
-const CLAUDE_MODEL_RANK: Record<string, number> = { haiku: 1, sonnet: 2, opus: 3 }
+const CLAUDE_MODEL_RANK: Record<string, number> = { haiku: 1, sonnet: 2, opus: 3, 'claude-sonnet-5-5': 2, 'claude-opus-5-5': 3 }
 
 /** Mirror of ChatManager.normalizeClaudeCodeModel — pinned model strings the
- *  CLI accepts collapse to the short alias. */
+ *  CLI accepts collapse to the short alias. Archived catalog entries
+ *  (`claude-opus-5-5`, `claude-sonnet-5-5`) are their own identity and stay. */
 function normaliseModel(model: string | null | undefined): string {
   switch (model) {
-    case 'claude-sonnet-5-5':
+    case 'claude-sonnet-5-6':
     case 'claude-sonnet-5':
     case 'claude-sonnet-4-6':
     case 'claude-sonnet-4-5':
@@ -39,7 +43,7 @@ function normaliseModel(model: string | null | undefined): string {
     case 'claude-fable-5-1':
     case 'claude-fable-5':
       return 'fable'
-    case 'claude-opus-5-5':
+    case 'claude-opus-5-6':
     case 'claude-opus-5':
     case 'claude-opus-4-8':
     case 'claude-opus-4-5':
@@ -68,9 +72,9 @@ function normaliseModel(model: string | null | undefined): string {
  * bare model alias currently points at.
  */
 const PINNED_ALIAS_MODEL_IDS: Readonly<Record<string, string>> = {
-  sonnet: 'claude-sonnet-5-5',
+  sonnet: 'claude-sonnet-5-6',
   fable: 'claude-fable-5-2',
-  opus: 'claude-opus-5-5',
+  opus: 'claude-opus-5-6',
   haiku: 'claude-haiku-5-5',
 }
 
@@ -154,6 +158,8 @@ function commonFlagsFor(opts: SpawnOptions): string[] {
   ]
 }
 
+const TITLE_SYSTEM_PROMPT = 'You name conversations. You answer with the name alone.'
+
 function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
   const args: string[] = []
   const model = resolveSpawnModel(opts.model)
@@ -232,11 +238,19 @@ function buildClaudeArgs(action: SpawnAction, opts: SpawnOptions): string[] {
       // model whose limit is used up while the conversation's model still works.
       args.push('--model', model)
       args.push(...commonFlags)
+      // What Claude carries by default is many times what a title needs, and is paid for with each one.
+      args.push('--system-prompt', opts.systemPrompt ?? TITLE_SYSTEM_PROMPT)
       args.push('-p', opts.prompt)
       return args
     }
   }
 }
+
+/** How often Claude asks again by itself when there is no answer. Its own ten take three minutes to say that there is
+ *  no connection; a question without tools is one that somebody waits for, and with six it is said in half a minute. */
+const QUESTION_RETRIES = '6'
+/** Nor is it kept to be read again: nobody goes on from it, and what is kept for an hour is paid at twice its price. */
+const buildClaudeEnv = (opts: SpawnOptions): Record<string, string> => opts.toolPolicy === 'none' ? { CLAUDE_CODE_MAX_RETRIES: QUESTION_RETRIES, DISABLE_PROMPT_CACHING: '1' } : {}
 
 /** Per-API-call usage block carried on claude `assistant` stream events
  *  (`message.usage`). Anthropic semantics: `input_tokens` EXCLUDES the cache
@@ -460,17 +474,23 @@ function extractClaudeResult(events: readonly AdapterEvent[]): NormalisedResult 
     let tokensOut = 0
     let cacheRead = 0
     let cacheCreate = 0
+    const prompts: number[] = []
     for (const u of perMessage.values()) {
-      tokensIn += readNumber(u.input_tokens)
+      const fresh = readNumber(u.input_tokens)
+      const read = readNumber(u.cache_read_input_tokens)
+      const written = readNumber(u.cache_creation_input_tokens)
+      tokensIn += fresh
       tokensOut += readNumber(u.output_tokens)
-      cacheRead += readNumber(u.cache_read_input_tokens)
-      cacheCreate += readNumber(u.cache_creation_input_tokens)
+      cacheRead += read
+      cacheCreate += written
+      prompts.push(fresh + read + written)
     }
     return {
       tokens_in: tokensIn,
       tokens_out: tokensOut,
       tokens_cache_read: cacheRead,
       tokens_cache_create: cacheCreate,
+      prompt_range: { first: prompts[0], largest: Math.max(...prompts) },
       model,
       session_id: sessionId,
     }
@@ -545,6 +565,7 @@ export const claudeAdapter = {
   modelCatalog: () => CLAUDE_MODELS,
   defaultModel: () => 'sonnet',
   buildArgs: buildClaudeArgs,
+  buildEnv: buildClaudeEnv,
   parseStreamLine: parseClaudeStreamLine,
   extractResult: extractClaudeResult,
   buildRepoAccessArgs: (paths: readonly string[]) =>

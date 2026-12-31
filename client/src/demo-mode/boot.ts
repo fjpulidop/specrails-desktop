@@ -2,7 +2,7 @@
  * What has to be in place before any module of the app loads: its language and its first screen
  * are read from localStorage at import time. `demo-entry.tsx` imports this file first.
  *
- * `?scene=` picks the scene (`world/scenes`).
+ * `?scene=` picks the scene (`world/scenes`), and `?mission=` one of its missions to open it on.
  * `?lang=` and `?theme=` pick the language and the theme, as the page around the demo shows them;
  * a `specrails-demo:theme` message changes the theme later without starting over.
  */
@@ -12,6 +12,7 @@ import { waitForVisitorToFocus } from './quiet-focus'
 import { refuseNotifications } from './quiet-notifications'
 import { stayInside } from './stay-inside'
 import { demoServer } from './world/demo-server'
+import { openedOn } from './world/scene'
 import { sceneFor } from './world/scenes'
 
 const PREFIX = 'specrails-desktop:'
@@ -19,7 +20,7 @@ const params = new URLSearchParams(window.location.search)
 /** Graphite is what the app itself opens with. */
 export const demoTheme = params.get('theme') ?? 'graphite'
 const language = (params.get('lang') ?? 'en').slice(0, 2)
-export const demoScene = sceneFor(params.get('scene'), language)
+export const demoScene = openedOn(sceneFor(params.get('scene'), language), params.get('mission'))
 
 keepOwnStorage()
 refuseNotifications()

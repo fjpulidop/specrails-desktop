@@ -6,12 +6,12 @@ import { getApiBase } from '../../../lib/api'
 import { API_ORIGIN } from '../../../lib/origin'
 import { useDesktop } from '../../../hooks/useDesktop'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../../components/ui/card'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../components/ui/select'
 import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { Switch } from '../../../components/ui/switch'
 import { useProviderDetection } from '../../providers/hooks/useProviderDetection'
 import { providerLabel, reasoningEffortsForProvider, defaultReasoningEffortForProvider } from '../../providers/lib/provider-capabilities'
-import { modelsForProvider, defaultModelForProvider } from '../../providers/lib/provider-models'
+import { modelsForProvider, modelSections, defaultModelForProvider } from '../../providers/lib/provider-models'
 import { Skeleton } from '../../../components/ui/skeleton'
 
 import { notifyError } from '../../../lib/notify-error'
@@ -166,7 +166,12 @@ function SubagentRuntimePicker({ runtime, saving, onChange }: {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {models.map((entry) => <SelectItem key={entry.value} value={entry.value} className="text-xs">{entry.label}</SelectItem>)}
+              {modelSections(models).map((section, _index, all) => (
+                <SelectGroup key={section.id}>
+                  {all.length > 1 && <SelectLabel className="text-caption font-normal text-muted-foreground">{t(`agent:model.${section.id}`)}</SelectLabel>}
+                  {section.models.map((entry) => <SelectItem key={entry.value} value={entry.value} className="text-xs">{entry.label}</SelectItem>)}
+                </SelectGroup>
+              ))}
             </SelectContent>
           </Select>
         )}

@@ -281,7 +281,7 @@ describe('resolveWorktreeBaseRef on a real repository', () => {
       git(repo, 'branch', '-q', 'staging', 'origin/staging')
       const staging: ResolvedIntegrationBranch = { branch: 'staging', source: 'project-setting' }
       expect(await resolveWorktreeBaseRef(defaultGitRunner, { repoDir: repo, integration: staging, fetchOk: true })).toEqual({ baseRef: 'origin/staging', usedRemote: true })
-      // "Integrate locally": a commit on the local branch only.
+      // A commit on the local branch only.
       git(repo, 'checkout', '-q', 'staging')
       git(repo, 'commit', '-q', '--allow-empty', '-m', 'integrated')
       const local = await resolveWorktreeBaseRef(defaultGitRunner, { repoDir: repo, integration: staging, fetchOk: true })

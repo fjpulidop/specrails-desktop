@@ -6,6 +6,7 @@ Falar com o agente é a forma principal de trabalhar com o Specrails. Esta pági
 
 - **Na Missão** (onde começa), a missão é o chat. Ocupa a janela, e a barra lateral esquerda lista os seus projetos e missões.
 - **No Quadro**, o agente espera numa bolha flutuante. Clique nela, ou prima **Cmd+Shift+A** (**Ctrl+Shift+A** no Windows e no Linux), para conversar enquanto olha para o quadro.
+- **Noutro dos seus computadores**, num projeto de um perfil na nuvem, pode ler as missões que estão neste e [continuá-las lá](../cloud/2-several-computers.md#continue-here). Só um computador de cada vez escreve numa missão.
 
 ## Ver o que uma missão consome
 
@@ -19,10 +20,10 @@ Falar com o agente é a forma principal de trabalhar com o Specrails. Esta pági
 
 ## Manter as missões em ordem
 
-- **Mudar o nome:** clique duas vezes no nome na barra lateral.
+- **Renomear:** clique duas vezes no nome na barra lateral.
 - **Filtrar:** o ícone ao lado de **Projetos** mostra as missões **Todas**, **Ativas** (a trabalhar neste momento) ou **Arquivadas**.
 - **Favoritos:** **Adicionar aos favoritos** mantém uma missão no topo. O seu telemóvel mostra [os mesmos favoritos](../integrations/4-mobile-companion.md).
-- **Arquivar** mantém uma missão concluída só de leitura até a **Restaurar**. As missões eliminadas ficam em **Eliminados recentemente** durante 30 dias.
+- **Arquivar** mantém uma missão concluída só de leitura até a **Restaurar**. As missões eliminadas de um projeto ficam 30 dias em **Eliminados recentemente**, dentro do projeto.
 
 Selecione texto numa missão para o reutilizar: **Perguntar sobre isto** (uma pergunta à parte que não é guardada), **Adicionar à missão** ou **Começar uma missão separada**.
 

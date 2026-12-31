@@ -93,7 +93,7 @@ describe('McpConnectCard', () => {
     render(<McpConnectCard />)
     const codex = await screen.findByTestId('mcp-connect-codex')
     fireEvent.click(within(codex).getByRole('button', { name: /Connect Codex/ }))
-    expect(await screen.findByText('Replace the existing "specrails" server?')).toBeInTheDocument()
+    expect(await screen.findByText('Replace the existing “specrails” server?')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
     await waitFor(() => expect(calls.filter((c) => c.method === 'POST')).toHaveLength(2))
     expect(calls.filter((c) => c.method === 'POST')[1]!.body).toMatchObject({ force: true })
@@ -117,17 +117,15 @@ describe('McpConnectCard', () => {
 })
 
 describe('McpPreferencesCard', () => {
-  const VALUE = { confirmAboveUsd: 0.5, v2: { enabled: true, forcedByEnv: false } }
-
   it('saves the Ask before spending threshold on Enter and rejects bad amounts', async () => {
     const onChange = vi.fn()
-    mockFetch((url, method, body) => ({ body: { ok: true, confirmAboveUsd: (body as { confirmAboveUsd: number }).confirmAboveUsd, v2: VALUE.v2 } }))
-    render(<McpPreferencesCard value={VALUE} onChange={onChange} />)
+    mockFetch((url, method, body) => ({ body: { ok: true, confirmAboveUsd: (body as { confirmAboveUsd: number }).confirmAboveUsd } }))
+    render(<McpPreferencesCard confirmAboveUsd={0.5} onChange={onChange} />)
     const input = screen.getByLabelText(/Ask before spending/) as HTMLInputElement
     expect(input.value).toBe('0.5')
     fireEvent.change(input, { target: { value: '2' } })
     fireEvent.keyDown(input, { key: 'Enter' })
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ confirmAboveUsd: 2, v2: VALUE.v2 }))
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(2))
     expect(calls[0]).toMatchObject({ method: 'PATCH', body: { confirmAboveUsd: 2 } })
     expect(calls[0]!.url).toMatch(/\/api\/mcp-admin\/preferences$/)
 
@@ -138,23 +136,9 @@ describe('McpPreferencesCard', () => {
     expect(calls).toHaveLength(1)
   })
 
-  it('switches the simplified MCP tools off (on by default), and locks the switch when the environment sets it', async () => {
-    const onChange = vi.fn()
-    mockFetch(() => ({ body: { ok: true, confirmAboveUsd: 0.5, v2: { enabled: false, forcedByEnv: false } } }))
-    const { rerender } = render(<McpPreferencesCard value={VALUE} onChange={onChange} />)
-    const toggle = screen.getByRole('switch', { name: 'Simplified MCP tools' })
-    expect(toggle).toBeChecked()
-    fireEvent.click(toggle)
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith({ confirmAboveUsd: 0.5, v2: { enabled: false, forcedByEnv: false } }))
-    expect(calls[0]!.body).toEqual({ v2: false })
-    rerender(<McpPreferencesCard value={{ ...VALUE, v2: { enabled: true, forcedByEnv: true } }} onChange={onChange} />)
-    expect(screen.getByRole('switch')).toBeDisabled()
-    expect(screen.getByText('Set by SPECRAILS_MCP_V2 in the environment.')).toBeInTheDocument()
-  })
-
   it('restores the value when saving fails', async () => {
     mockFetch(() => ({ status: 400, body: { error: 'confirmAboveUsd must be a number from 0 to 1000' } }))
-    render(<McpPreferencesCard value={VALUE} onChange={vi.fn()} />)
+    render(<McpPreferencesCard confirmAboveUsd={0.5} onChange={vi.fn()} />)
     const input = screen.getByLabelText(/Ask before spending/) as HTMLInputElement
     fireEvent.change(input, { target: { value: '7' } })
     fireEvent.blur(input)

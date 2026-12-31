@@ -10,6 +10,7 @@ vi.mock('../util/bounded-exec', async () => {
 })
 
 import { execBounded } from '../util/bounded-exec'
+import { buildProviderEnv } from './runtime'
 import { claudeAdapter, _normaliseClaudeModel, _resolveClaudeSpawnModel, isClaudeNotificationResultFrame } from './claude-adapter'
 import type { AdapterEvent } from './types'
 
@@ -27,7 +28,7 @@ describe('Claude plugin arguments', () => {
   it('preserves provider options, additional MCPs and caller plugin arguments', () => {
     const extras = ['--plugin-dir', '/fixture/approved-plugin', '--mcp-config', '/fixture/mcp.json', '--add-dir', '/fixture/repo']
     const args = claudeAdapter.buildArgs('rail-job', { prompt: 'build the spec', model: 'opus', reasoning_effort: 'max', loadUserEnv: true, extraArgs: extras })
-    expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-5')
+    expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-6')
     expect(args[args.indexOf('--effort') + 1]).toBe('max')
     expect(args[args.indexOf('--setting-sources') + 1]).toBe('user,project,local')
     expect(args[args.indexOf('-p') + 1]).toBe('build the spec')
@@ -80,16 +81,16 @@ describe('claudeAdapter — identity', () => {
 })
 
 describe('claudeAdapter._resolveClaudeSpawnModel', () => {
-  it('resolves the opus catalog alias to Opus 5.5', () => {
-    expect(_resolveClaudeSpawnModel('opus')).toBe('claude-opus-5-5')
+  it('resolves the opus catalog alias to Opus 5.6', () => {
+    expect(_resolveClaudeSpawnModel('opus')).toBe('claude-opus-5-6')
   })
-  it('resolves pinned opus ids through the alias to Opus 5.5', () => {
-    expect(_resolveClaudeSpawnModel('claude-opus-4-8')).toBe('claude-opus-5-5')
-    expect(_resolveClaudeSpawnModel('claude-opus-5')).toBe('claude-opus-5-5')
+  it('resolves pinned opus ids through the alias to Opus 5.6', () => {
+    expect(_resolveClaudeSpawnModel('claude-opus-4-8')).toBe('claude-opus-5-6')
+    expect(_resolveClaudeSpawnModel('claude-opus-5')).toBe('claude-opus-5-6')
   })
   it('[spec:fable-model-alias/fable-alias-resolves-to-claude-fable-5-2] leaves unpinned aliases untouched', () => {
-    expect(_resolveClaudeSpawnModel('sonnet')).toBe('claude-sonnet-5-5')
-    // Haiku is pinned to 5.5 like Sonnet and Opus; Fable pins to 5.2.
+    expect(_resolveClaudeSpawnModel('sonnet')).toBe('claude-sonnet-5-6')
+    // Haiku is pinned to 5.5; Fable pins to 5.2.
     expect(_resolveClaudeSpawnModel('haiku')).toBe('claude-haiku-5-5')
     expect(_resolveClaudeSpawnModel('claude-haiku-5-5')).toBe('claude-haiku-5-5')
     expect(_resolveClaudeSpawnModel('fable')).toBe('claude-fable-5-2')
@@ -102,33 +103,47 @@ describe('claudeAdapter._resolveClaudeSpawnModel', () => {
   })
 })
 
+describe('archived Claude models', () => {
+  it('offers the 5.5 generation as archived, after the current versions', () => {
+    const catalog = claudeAdapter.modelCatalog()
+    expect(catalog.filter((m) => !m.archived).map((m) => m.value)).toEqual(['sonnet', 'fable', 'opus', 'haiku'])
+    expect(catalog.slice(4).map((m) => [m.value, m.archived])).toEqual([['claude-sonnet-5-5', true], ['claude-opus-5-5', true]])
+  })
+  it.each([['claude-sonnet-5-5', 2], ['claude-opus-5-5', 3]])('runs %s under its own id and ranks it with its family', (model, rank) => {
+    expect(_normaliseClaudeModel(model)).toBe(model)
+    const args = claudeAdapter.buildArgs('chat-turn', { prompt: 'hi', model } as never)
+    expect(args[args.indexOf('--model') + 1]).toBe(model)
+    expect(claudeAdapter.sessionRoles.modelRank(model)).toBe(rank)
+  })
+})
+
 describe('claude spawn args carry the resolved model', () => {
-  it('every model-bearing action spawns Opus 5.5 for the opus alias', () => {
+  it('every model-bearing action spawns Opus 5.6 for the opus alias', () => {
     const opts = { prompt: 'hi', model: 'opus', sessionId: 'sess-1' } as never
     for (const action of ['chat-turn', 'chat-resume', 'chat-stream', 'rail-job', 'spec-gen'] as const) {
       const args = claudeAdapter.buildArgs(action, opts)
       const i = args.indexOf('--model')
       expect(i, `${action} passes --model`).toBeGreaterThanOrEqual(0)
-      expect(args[i + 1], `${action} model value`).toBe('claude-opus-5-5')
+      expect(args[i + 1], `${action} model value`).toBe('claude-opus-5-6')
     }
   })
 
-  it('sonnet spawns Sonnet 5.5', () => {
+  it('sonnet spawns Sonnet 5.6', () => {
     const args = claudeAdapter.buildArgs('chat-turn', { prompt: 'hi', model: 'sonnet' } as never)
-    expect(args[args.indexOf('--model') + 1]).toBe('claude-sonnet-5-5')
+    expect(args[args.indexOf('--model') + 1]).toBe('claude-sonnet-5-6')
   })
 })
 
 describe('claudeAdapter._normaliseClaudeModel', () => {
   it('normalises pinned sonnet ids to "sonnet"', () => {
-    expect(_normaliseClaudeModel('claude-sonnet-5-5')).toBe('sonnet')
+    expect(_normaliseClaudeModel('claude-sonnet-5-6')).toBe('sonnet')
     expect(_normaliseClaudeModel('claude-sonnet-4-6')).toBe('sonnet')
     expect(_normaliseClaudeModel('claude-sonnet-4-5')).toBe('sonnet')
   })
   it('normalises pinned opus ids to "opus"', () => {
     expect(_normaliseClaudeModel('claude-opus-4-8')).toBe('opus')
     expect(_normaliseClaudeModel('claude-opus-5')).toBe('opus')
-    expect(_normaliseClaudeModel('claude-opus-5-5')).toBe('opus')
+    expect(_normaliseClaudeModel('claude-opus-5-6')).toBe('opus')
   })
   it('normalises pinned haiku ids to "haiku"', () => {
     expect(_normaliseClaudeModel('claude-haiku-4-5-20251001')).toBe('haiku')
@@ -151,7 +166,7 @@ describe('claudeAdapter.buildArgs', () => {
       model: 'sonnet',
     })
     expect(args).toEqual([
-      '--model', 'claude-sonnet-5-5',
+      '--model', 'claude-sonnet-5-6',
       '--dangerously-skip-permissions',
       '--tools', 'default',
       '--output-format', 'stream-json',
@@ -211,6 +226,16 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2))
       .toEqual(['--tools', '__none__'])
     expect(args).not.toContain('--dangerously-skip-permissions')
+  })
+
+  it('asks again fewer times by itself in a question without tools, and as Claude would in any other turn', () => {
+    const retries = (toolPolicy?: 'none' | 'read-only') => buildProviderEnv(claudeAdapter, { prompt: 'x', model: 'sonnet', ...(toolPolicy ? { toolPolicy } : {}) }, {}).CLAUDE_CODE_MAX_RETRIES
+    expect([retries('none'), retries('read-only'), retries()]).toEqual(['6', undefined, undefined])
+  })
+
+  it('keeps nothing to be read again of a question without tools, and what it always keeps of any other turn', () => {
+    const kept = (toolPolicy?: 'none' | 'read-only') => buildProviderEnv(claudeAdapter, { prompt: 'x', model: 'sonnet', ...(toolPolicy ? { toolPolicy } : {}) }, {}).DISABLE_PROMPT_CACHING
+    expect([kept('none'), kept('read-only'), kept()]).toEqual(['1', undefined, undefined])
   })
 
   it('toolPolicy=read-only uses plan mode with only Read, Grep, and Glob', () => {
@@ -278,16 +303,16 @@ describe('claudeAdapter.buildArgs', () => {
       model: 'claude-opus-4-8',
     })
     // Legacy opus ids collapse to the `opus` catalog value, which Specrails
-    // pins to Opus 5.5 for the spawn.
-    expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-5')
+    // pins to Opus 5.6 for the spawn.
+    expect(args[args.indexOf('--model') + 1]).toBe('claude-opus-5-6')
   })
 
-  it('chat-turn upgrades the Sonnet catalog family to Sonnet 5.5', () => {
+  it('chat-turn upgrades the Sonnet catalog family to Sonnet 5.6', () => {
     const args = claudeAdapter.buildArgs('chat-turn', {
       prompt: 'x',
       model: 'claude-sonnet-4-6',
     })
-    expect(args[args.indexOf('--model') + 1]).toBe('claude-sonnet-5-5')
+    expect(args[args.indexOf('--model') + 1]).toBe('claude-sonnet-5-6')
   })
 
   it('chat-resume requires sessionId and emits --resume', () => {
@@ -348,6 +373,12 @@ describe('claudeAdapter.buildArgs', () => {
     expect(args.slice(args.indexOf('--tools'), args.indexOf('--tools') + 2))
       .toEqual(['--tools', '__none__'])
     expect(args).not.toContain('--dangerously-skip-permissions')
+  })
+
+  it('auto-title carries a line of instructions, not all that Claude has by default', () => {
+    const systemPrompt = (over: { systemPrompt?: string } = {}) => { const args = claudeAdapter.buildArgs('auto-title', { prompt: 'x', model: 'sonnet', ...over }); return args[args.indexOf('--system-prompt') + 1] }
+    expect(systemPrompt()).toMatch(/^.{20,100}$/)
+    expect(systemPrompt({ systemPrompt: 'Mine.' })).toBe('Mine.')
   })
 
   it('auto-title runs on the model it is recorded under, never on Claude\'s own default', () => {
@@ -512,6 +543,8 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     expect(result.tokens_out).toBe(50)
     expect(result.tokens_cache_read).toBe(12)
     expect(result.tokens_cache_create).toBe(5)
+    // Each message is a request of its own: its prompt is input + cache read + cache write.
+    expect(result.prompt_range).toEqual({ first: 107, largest: 310 })
     expect(result.total_cost_usd).toBeUndefined() // estimation is the caller's job
     expect(result.model).toBe('claude-sonnet-4-6')
     expect(result.session_id).toBe('S-AGG')
@@ -529,6 +562,7 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     const result = claudeAdapter.extractResult(events)
     expect(result.tokens_in).toBe(100) // NOT 200
     expect(result.tokens_out).toBe(25) // last snapshot wins
+    expect(result.prompt_range).toEqual({ first: 100, largest: 100 })
   })
 
   it('treats usage frames without a message id as distinct anonymous calls', () => {
@@ -553,6 +587,7 @@ describe('claudeAdapter.extractResult — no-result aggregation (CRIT-1 / HIGH-8
     expect(result.tokens_in).toBe(999)
     expect(result.tokens_out).toBe(111)
     expect(result.total_cost_usd).toBe(0.5)
+    expect(result.prompt_range).toBeUndefined()
   })
 })
 

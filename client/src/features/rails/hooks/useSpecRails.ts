@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
-import { isSpecRecordUpdated } from '../../specs/hooks/useSpecSummaries'
+import { isSpecMoved } from '../../specs/hooks/useSpecSummaries'
 import { specApi } from '../../specs/lib/spec-record-api'
 import type { RailRow } from '../../specs/lib/spec-record'
 
@@ -42,7 +42,7 @@ export function useSpecRails(projectId: string | null): SpecRailsState {
 
   useEffect(() => {
     if (!projectId) return
-    registerHandler(handlerId, (raw) => { if (isSpecRecordUpdated(raw) && raw.projectId === projectId) refresh() })
+    registerHandler(handlerId, (raw) => { if (isSpecMoved(raw) && raw.projectId === projectId) refresh() })
     return () => unregisterHandler(handlerId)
   }, [projectId, handlerId, registerHandler, unregisterHandler, refresh])
 

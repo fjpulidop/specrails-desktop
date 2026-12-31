@@ -29,7 +29,7 @@ server sets everything up:
    - Then it registers the project or the memberships, then updates the spec scope.
    - The decision (`workspace-plan`, `accepted`) is recorded only after success.
    - Dismissing uses the ordinary card-intent route.
-3. **Afterwards** the card pins the mission to the project and tells the agent what was set up.
+3. **Afterwards** the server pins the mission to the project and tells the agent what was set up, in an automatic turn: nothing is written in the person's name.
 
 Every clone passes [repository-access](../repository-access/README.md).
 Writes go through the app's own routes over the loopback API:

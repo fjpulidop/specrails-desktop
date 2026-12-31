@@ -11,6 +11,7 @@ vi.mock('./local-engine-detection', async (importActual) => {
   return { ...actual, probeConnection: mocks.probe }
 })
 
+import { registerProviderRoutes } from './desktop-router-providers'
 import { registerRuntimeProviderRoutes } from './desktop-router-runtime-providers'
 import { hasAdapter, unregisterAdapter, _clearForTests, register } from './providers/registry'
 import { claudeAdapter } from './providers/claude-adapter'
@@ -38,7 +39,7 @@ describe('desktop-router /runtime-providers (local engines)', () => {
     vi.spyOn(os, 'homedir').mockReturnValue(home)
     broadcast = vi.fn()
     const router = express.Router()
-    registerRuntimeProviderRoutes(router, { broadcast })
+    registerProviderRoutes(router, { broadcast }); registerRuntimeProviderRoutes(router)
     app = express(); app.use(express.json()); app.use('/api', router)
   })
   afterEach(() => {

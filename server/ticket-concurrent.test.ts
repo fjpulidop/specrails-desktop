@@ -48,11 +48,11 @@ afterEach(() => {
 
 describe('D1: two sequential mutateStore calls', () => {
   it('results in revision=2 and both tickets present', () => {
-    mutateStore(filePath, (store) => {
+    mutateStore(null, filePath, (store) => {
       store.tickets['1'] = makeTicket(1)
       store.next_id = 2
     })
-    mutateStore(filePath, (store) => {
+    mutateStore(null, filePath, (store) => {
       store.tickets['2'] = makeTicket(2)
       store.next_id = 3
     })
@@ -72,7 +72,7 @@ describe('D2: N sequential mutateStore calls', () => {
 
   it(`results in revision=${N} and all ${N} tickets present`, () => {
     for (let i = 1; i <= N; i++) {
-      mutateStore(filePath, (store) => {
+      mutateStore(null, filePath, (store) => {
         store.tickets[String(i)] = makeTicket(i)
         store.next_id = i + 1
       })
@@ -89,7 +89,7 @@ describe('D2: N sequential mutateStore calls', () => {
   it('produces monotonically increasing revisions', () => {
     const revisions: number[] = []
     for (let i = 1; i <= N; i++) {
-      const result = mutateStore(filePath, (store) => {
+      const result = mutateStore(null, filePath, (store) => {
         store.tickets[String(i)] = makeTicket(i)
       })
       revisions.push(result.revision)
@@ -120,7 +120,7 @@ describe('D3: stale lock (>10s old) is overridden', () => {
 
     // Should not throw — stale lock is detected and removed
     expect(() => {
-      mutateStore(filePath, (store) => {
+      mutateStore(null, filePath, (store) => {
         store.tickets['1'] = makeTicket(1)
       })
     }).not.toThrow()
@@ -138,7 +138,7 @@ describe('D4: lock cleanup on mutator error', () => {
     fs.mkdirSync(dir, { recursive: true })
 
     expect(() =>
-      mutateStore(filePath, () => {
+      mutateStore(null, filePath, () => {
         throw new Error('intentional failure')
       })
     ).toThrow('intentional failure')
@@ -149,13 +149,13 @@ describe('D4: lock cleanup on mutator error', () => {
 
   it('allows a subsequent mutateStore after a throwing one', () => {
     expect(() =>
-      mutateStore(filePath, () => {
+      mutateStore(null, filePath, () => {
         throw new Error('first call fails')
       })
     ).toThrow()
 
     // Second call should succeed
-    mutateStore(filePath, (store) => {
+    mutateStore(null, filePath, (store) => {
       store.tickets['1'] = makeTicket(1)
     })
 
@@ -185,7 +185,7 @@ describe('data integrity', () => {
       source: 'product-backlog',
     }
 
-    mutateStore(filePath, (store) => {
+    mutateStore(null, filePath, (store) => {
       store.tickets['42'] = fullTicket
       store.next_id = 43
     })

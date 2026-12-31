@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWorkspaceSetup } from '../application'
+import { createWorkspaceSetup, workspaceReadyNote } from '../application'
 import { parseWorkspacePlan, type WorkspacePlan } from '../domain'
 import { WorkspaceSetupError, type FolderFacts, type RegisteredRepository, type WorkspaceSetupPort } from '../ports'
 
@@ -143,5 +143,16 @@ describe('apply', () => {
 
   it('needs a selection', async () => {
     await expect(createWorkspaceSetup(fakePort()).apply(createPlan, { include: [] })).rejects.toMatchObject({ code: 'nothing_selected' })
+  })
+})
+
+describe('workspaceReadyNote', () => {
+  const web = { index: 0, name: 'web', path: '/r/web', repositoryId: 'r1', action: 'clone' as const }
+
+  it('gives the agent what it needs to go on: the project, its repositories and the Spec that works in them', () => {
+    expect(workspaceReadyNote({ projectId: 'p1', projectName: 'Shop', created: true, repositories: [web, { ...web, name: 'api', path: '/r/api', repositoryId: 'r2' }], specId: null }))
+      .toContain('project "Shop" (projectId p1) was created with web (repositoryId r1, /r/web); api (repositoryId r2, /r/api).')
+    expect(workspaceReadyNote({ projectId: 'p1', projectName: 'Shop', created: false, repositories: [web], specId: 7 }))
+      .toContain('project "Shop" (projectId p1) now also has web (repositoryId r1, /r/web). Spec #7 works in them too.')
   })
 })

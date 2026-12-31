@@ -9,6 +9,7 @@ import {
   type LanguageDescriptor,
 } from '../../../lib/i18n'
 import { getDesktopToken } from '../../../lib/auth'
+import { useDesktopMessage } from '../../../hooks/useDesktopMessage'
 
 /**
  * Build headers including the app auth token. Defense-in-depth: the global
@@ -74,33 +75,38 @@ export function LanguageProvider({ children, endpoint = '/api/language' }: Langu
   const [languageId, setLanguageIdState] = useState<LanguageId>(() => getActiveLanguage())
   const [isUpdating, setIsUpdating] = useState(false)
   const reconciledOnMount = useRef(false)
+  const mounted = useRef(true)
+
+  const adoptServerChoice = useCallback(async (): Promise<void> => {
+    try {
+      const res = await fetch(endpoint, { headers: authedHeaders() })
+      if (!res.ok) return
+      const data = (await res.json()) as { language?: unknown }
+      if (!mounted.current) return
+      // Adopt the server value only when it is an explicit stored choice.
+      if (isLanguageId(data.language) && data.language !== getActiveLanguage()) {
+        await applyLanguageRuntime(data.language)
+        persistLanguageToLocalStorage(data.language)
+        if (mounted.current) setLanguageIdState(data.language)
+      }
+    } catch {
+      // Server unreachable — keep boot value. Best-effort reconcile.
+    }
+  }, [endpoint])
 
   useEffect(() => {
-    if (reconciledOnMount.current) return
-    reconciledOnMount.current = true
-    let cancelled = false
-    void (async () => {
-      try {
-        const res = await fetch(endpoint, { headers: authedHeaders() })
-        if (!res.ok) return
-        const data = (await res.json()) as { language?: unknown }
-        if (cancelled) return
-        // Adopt the server value only when it is an explicit stored choice.
-        if (isLanguageId(data.language) && data.language !== getActiveLanguage()) {
-          await applyLanguageRuntime(data.language)
-          persistLanguageToLocalStorage(data.language)
-          if (!cancelled) setLanguageIdState(data.language)
-        }
-      } catch {
-        // Server unreachable — keep boot value. Best-effort reconcile.
-      }
-    })()
-    return () => {
-      cancelled = true
+    mounted.current = true
+    if (!reconciledOnMount.current) {
+      reconciledOnMount.current = true
+      void adoptServerChoice()
     }
-    // Only run once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endpoint])
+    return () => {
+      mounted.current = false
+    }
+  }, [adoptServerChoice])
+
+  // It was changed on another computer of the same person.
+  useDesktopMessage('desktop.settings_changed', () => { void adoptServerChoice() })
 
   // Another window (a native Settings window, another tab) changed the
   // language: hot-switch here too without persisting again.

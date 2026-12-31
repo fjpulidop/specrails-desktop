@@ -196,7 +196,7 @@ describe('PlaceHistoryProvider', () => {
     act(() => nav('/code'))
     act(() => nav('/code?status=done'))
     act(() => nav('/code?status=failed'))
-    expect(places?.list('back').map((t) => t.label)).toEqual(['Dashboard'])
+    expect(places?.list('back').map((t) => t.label)).toEqual(['Board'])
     act(() => places?.back())
     await settle()
     expect(url()).toBe('/')
@@ -209,8 +209,8 @@ describe('PlaceHistoryProvider', () => {
     act(() => nav('/?mission=m2&overlay=analytics'))
     h.ui.mode = 'kanban'
     act(() => { for (const l of h.desktop.listeners) l() })
-    // In Board mode the missions are the same Dashboard place; Analytics over it is its own place.
-    expect(places?.list('back').map((t) => t.label)).toEqual(['Dashboard'])
+    // In Board mode the missions are the same Board place; Analytics over it is its own place.
+    expect(places?.list('back').map((t) => t.label)).toEqual(['Board'])
     act(() => places?.back())
     await settle()
     expect(h.ui.setUiMode).not.toHaveBeenCalled()
@@ -279,7 +279,7 @@ describe('PlaceHistoryProvider', () => {
     act(() => nav('/analytics'))
     act(() => nav('/activity'))
     const items = places!.list('back')
-    expect(items.map((i) => i.label)).toEqual(['Analytics', 'Code', 'Dashboard'])
+    expect(items.map((i) => i.label)).toEqual(['Analytics', 'Code', 'Board'])
     act(() => places?.goTo(items[2].idx))
     await settle()
     expect(url()).toBe('/')

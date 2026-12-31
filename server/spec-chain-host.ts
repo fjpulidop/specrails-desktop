@@ -3,6 +3,7 @@
 import { commitWorktreeAndVerify, type GitRunner } from './worktree-manager'
 import { kebabTitle } from './modules/delivery/runtime/pr-naming'
 import { checkoutExclusions } from './modules/harness/runtime/spec-workspace'
+import { SPECRAILS_SIGNS } from './local-repository'
 
 /** The commit a checkout stands on. */
 export async function headOf(git: GitRunner, cwd: string): Promise<string> {
@@ -15,11 +16,11 @@ export async function headOf(git: GitRunner, cwd: string): Promise<string> {
 const branchExists = async (git: GitRunner, cwd: string, name: string): Promise<boolean> =>
   (await git.run(['rev-parse', '--verify', '--quiet', `refs/heads/${name}`], cwd)).code === 0 || (await git.run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${name}`], cwd)).code === 0
 
-/** `preferred`, or the first of `preferred-2`, `preferred-3`… that no branch has, here or at the remote as last fetched. */
-export async function freeBranchName(git: GitRunner, cwd: string, preferred: string): Promise<string> {
+/** `preferred`, or the first of `preferred-2`, `preferred-3`… that no branch has, here or at the remote as last fetched, and that is not in `used`. */
+export async function freeBranchName(git: GitRunner, cwd: string, preferred: string, used: ReadonlySet<string> = new Set()): Promise<string> {
   for (let attempt = 1; attempt <= 50; attempt++) {
     const name = attempt === 1 ? preferred : `${preferred}-${attempt}`
-    if (!(await branchExists(git, cwd, name))) return name
+    if (!used.has(name) && !(await branchExists(git, cwd, name))) return name
   }
   throw new Error(`No free branch name was found for ${preferred}.`)
 }
@@ -27,6 +28,14 @@ export async function freeBranchName(git: GitRunner, cwd: string, preferred: str
 /** The branch a chain's Specs share, named after the chain. */
 export function chainBranchName(chain: { id: string; name: string }): string {
   return `feat/${kebabTitle(chain.name) || `chain-${chain.id.toLowerCase()}`}`
+}
+
+/** The same git, that signs with the name of Specrails where it does not know the person: what is put away has to be kept there too. */
+async function signing(git: GitRunner, cwd: string): Promise<GitRunner> {
+  for (const who of ['GIT_AUTHOR_IDENT', 'GIT_COMMITTER_IDENT']) {
+    if ((await git.run(['var', who], cwd)).code !== 0) return { run: (args, dir) => git.run(args[0] === 'commit' ? [...SPECRAILS_SIGNS, ...args] : args, dir) }
+  }
+  return git
 }
 
 /**
@@ -43,7 +52,7 @@ export async function setAsideUncommitted(git: GitRunner, checkout: { path: stri
   if (created.code !== 0) throw new Error(`The branch ${aside} could not be created: ${created.stderr.trim()}`)
   let committed = false
   try {
-    const result = await commitWorktreeAndVerify(git, checkout.path, `Set aside by Specrails: work nobody delivered\n\n${why}`, checkoutExclusions(checkout))
+    const result = await commitWorktreeAndVerify(await signing(git, checkout.path), checkout.path, `Set aside by Specrails: work nobody delivered\n\n${why}`, checkoutExclusions(checkout))
     if (result.error) throw new Error(`What nobody delivered in ${checkout.path} could not be set aside: ${result.error}`)
     committed = result.committed
   } finally {

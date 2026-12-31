@@ -35,9 +35,11 @@ export function nextMissionTerminalName(conversationId: string): string {
   return String(getMissionTerminalTabs(conversationId).counter + 1)
 }
 
-/** Registers a freshly created session as the active tab; its name is the next number. */
+/** Shows a session as the active tab; a new one is named with the next number. */
 export function addMissionTerminalTab(conversationId: string, sessionId: string): MissionTerminalTab {
   const state = getMissionTerminalTabs(conversationId)
+  const there = state.tabs.find(tab => tab.sessionId === sessionId)
+  if (there) { activateMissionTerminalTab(conversationId, sessionId); return there }
   const counter = state.counter + 1
   const tab = { sessionId, name: String(counter) }
   set(conversationId, { tabs: [...state.tabs, tab], active: sessionId, counter })

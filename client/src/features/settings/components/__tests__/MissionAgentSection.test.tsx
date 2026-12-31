@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen, waitFor } from '../../../../test-utils'
+import { act, render, screen, waitFor } from '../../../../test-utils'
+import { SharedWebSocketContext } from '../../../../hooks/useSharedWebSocket'
 import { MissionAgentSection } from '../MissionAgentSection'
 
 afterEach(() => { vi.unstubAllGlobals() })
@@ -29,6 +30,41 @@ describe('MissionAgentSection', () => {
     await userEvent.click(save)
     await waitFor(() => expect(puts(fetchMock)).toEqual([{ missionAgentInstructions: 'Search the kb MCP first.', agentCloneRoot: '/srv/code' }]))
     await waitFor(() => expect(save).toBeDisabled())
+  })
+
+  it('saves only what changed, so what another computer wrote meanwhile stays', async () => {
+    const fetchMock = stubSettings({ missionAgentInstructions: '', agentCloneRoot: '/home/me/repos', agentCloneRootDefault: '/home/me/repos' })
+    render(<MissionAgentSection />)
+    await userEvent.type(await screen.findByLabelText('Clone folder'), '/srv/code')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(puts(fetchMock)).toEqual([{ agentCloneRoot: '/srv/code' }]))
+    await userEvent.type(screen.getByLabelText('Your instructions'), 'Be brief.')
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(puts(fetchMock)[1]).toEqual({ missionAgentInstructions: 'Be brief.' }))
+  })
+
+  it('shows what arrives from another computer, and keeps what the person is writing', async () => {
+    const settings: Record<string, unknown> = { missionAgentInstructions: 'Old', agentPublicGithubRepos: false }
+    const fetchMock = stubSettings(settings)
+    const handlers = new Map<string, (message: unknown) => void>()
+    const connection = { registerHandler: (id: string, fn: (message: unknown) => void) => { handlers.set(id, fn) }, unregisterHandler: (id: string) => { handlers.delete(id) }, connectionStatus: 'connected' as const }
+    const changed = (keys: string[], now: Record<string, unknown>) => act(async () => { Object.assign(settings, now); for (const fn of [...handlers.values()]) fn({ type: 'desktop.settings_changed', keys }) })
+    render(<SharedWebSocketContext.Provider value={connection}><MissionAgentSection /></SharedWebSocketContext.Provider>)
+    const textarea = await screen.findByLabelText('Your instructions')
+    await changed(['ui_theme'], {})
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    await userEvent.type(screen.getByLabelText('Clone folder'), '/srv')
+    await changed(['mission_agent_instructions'], { missionAgentInstructions: 'From the other computer' })
+    await waitFor(() => expect(textarea).toHaveValue('From the other computer'))
+    expect(screen.getByLabelText('Clone folder')).toHaveValue('/srv')
+
+    await userEvent.type(textarea, ', and mine')
+    await changed(['mission_agent_instructions', 'agent_public_github_repos'], { missionAgentInstructions: 'Newer', agentPublicGithubRepos: true })
+    await waitFor(() => expect(screen.getByRole('switch', { name: 'Public GitHub repositories' })).toBeChecked())
+    expect(textarea).toHaveValue('From the other computer, and mine')
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(textarea).toHaveValue('Newer')
   })
 
   it('[spec:agent-repository-access] public repositories are off by default and toggle on save', async () => {

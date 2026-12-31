@@ -44,20 +44,18 @@ The project registers at once. Its Specrails data (specs, settings, history) liv
 ## Your first Spec
 
 1. Click **New spec** on the board (or start a mission). A mission opens: a conversation with the agent.
-2. Say what you want. The agent reads the project, asks what it needs, and presents an **Intent**: problem, outcome and acceptance criteria.
-3. In the Spec panel, settle the criteria and open questions. A fresh reader checks the Intent and marks anything vague.
-4. Click **Save as Spec**.
+2. Say what you want. The agent looks at the project and presents an **Intent** on one card: what will be true when it is done, what is yours to decide and what it will do if you say nothing.
+3. Answer what is yours and change what you do not like. Meanwhile, Auto Check reads the Intent with fresh eyes.
+4. Say yes once: **Build it now**, **Leave it to build alone** or **Just save it**. The Intent becomes a **Spec**.
 
 Details: [Creating specs](creating-specs.md).
 
 ## Build and deliver it
 
-Choose how:
+- **Build it now**: the agent builds in the conversation and asks you before delivering.
+- **Leave it to build alone**: it goes to a rail. The agent builds it within the Spec's rules (a time and spend limit among them) while a supervisor keeps it going. **Rails** shows what it has worked and spent.
 
-- **Build it live**: the agent builds in the conversation and asks you before delivering.
-- **Launch on a rail**: the agent builds it alone within the Spec's rules (a time and spend limit among them) while a supervisor keeps it going. **Rails** shows what it has worked and spent.
-
-The agent proves each criterion, Specrails Core runs the project's checks on your machine, and an independent reviewer reads the change. Only then does Specrails commit, push and open a draft pull request written from the Spec. Anything that needs you (an amendment to a criterion, a delivery waiting for your word, a stopped Spec) appears in the **inbox**.
+The agent proves each criterion, Specrails Core runs the project's checks on your machine, and an independent reviewer reads the change. Only then does Specrails commit, push and open a draft pull request written from the Spec. Anything that needs you (an Intent waiting for your yes, an amendment to a criterion, a delivery waiting for your word, a stopped Spec) appears in the **inbox**.
 
 ## Next
 

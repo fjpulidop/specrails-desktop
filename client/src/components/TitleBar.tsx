@@ -12,6 +12,8 @@ import { hasRightSidebar } from '../lib/sidebar-layout'
 import { cn } from '../lib/utils'
 import { PlaceNavButtons } from './PlaceNavButtons'
 import { Kbd } from './ui/kbd'
+import { ProfileMenu } from '../features/cloud-profiles/components/ProfileMenu'
+import { useCloudConnection } from '../features/cloud-profiles/hooks/useCloud'
 import { InboxButton } from '../features/inbox/components/InboxButton'
 import { useThemeOptional } from '../features/settings/context/ThemeContext'
 import { isGraphite } from '../features/settings/lib/themes'
@@ -165,6 +167,8 @@ function SearchPill({ projectName, hidden = false }: { projectName: string | nul
  * the top of the window and the drag region covers the full width.
  */
 export function TitleBar({ showSidebarToggles = true, overlay = false }: { showSidebarToggles?: boolean; overlay?: boolean }) {
+  // Every window has a title bar: it is what keeps the window's view of the cloud.
+  useCloudConnection()
   const bar = isMacTauriOverlay()
     ? <MacTitleBar showSidebarToggles={showSidebarToggles} />
     : isTauriEnv()
@@ -263,7 +267,7 @@ function ThemeToggleButton() {
 function BrowserTitleBar() {
   const showRight = useRightSidebarMounted()
   return <div data-icon-motion className="flex h-9 shrink-0 items-center justify-between border-b border-border surface-chrome px-2">
-    <SidebarWindowButton side="left" />
+    <div className="flex items-center gap-2"><SidebarWindowButton side="left" /><ProfileMenu /></div>
     <span className="text-xs text-muted-foreground">Specrails</span>
     {/* Same right cluster as the desktop title bar: the inbox, then the right sidebar. */}
     <div className="flex items-center gap-1">
@@ -332,7 +336,7 @@ function MacTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }) {
         borderBottom: '1px solid var(--color-border)',
       }}
     >
-      <div className="ml-[80px] flex items-center gap-2">{showSidebarToggles && <SidebarWindowButton side="left" />}<PlaceNavButtons /></div>
+      <div className="ml-[80px] flex items-center gap-2">{showSidebarToggles && <SidebarWindowButton side="left" />}<PlaceNavButtons />{showSidebarToggles && <ProfileMenu />}</div>
       <SearchPill projectName={activeProject?.name ?? null} hidden={uiMode === 'agent'} />
       <div className="ml-auto mr-2 flex items-center gap-1">
         {showSidebarToggles && <ShellToolButtons />}
@@ -404,7 +408,7 @@ function DefaultTitleBar({ showSidebarToggles }: { showSidebarToggles: boolean }
           both modes keeps the in-flow children identical. */}
       <SearchPill projectName={activeProject?.name ?? null} hidden={uiMode === 'agent'} />
 
-      <div className="flex items-center gap-2">{showSidebarToggles && <SidebarWindowButton side="left" />}<PlaceNavButtons /></div>
+      <div className="flex items-center gap-2">{showSidebarToggles && <SidebarWindowButton side="left" />}<PlaceNavButtons />{showSidebarToggles && <ProfileMenu />}</div>
 
       {/* Right: native-feeling window controls for frameless Windows/Linux */}
       <div

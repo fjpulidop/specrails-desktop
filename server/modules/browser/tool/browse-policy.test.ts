@@ -11,6 +11,12 @@ describe('parseBrowseArgs', () => {
       { kind: 'press', key: 'Space' }, { kind: 'eval', script: 'window.state' }, { kind: 'sleep', ms: 250 },
     ])
   })
+  it('takes a page as whoever uses it would say it', () => {
+    expect(parseBrowseArgs(['--url', 'x', '--fill', 'Email=a=b@example.com', '--choose', 'Day=Monday', '--tap', 'Book', '--see', 'Booked for Monday', '--gone', 'Nobody yet']).actions).toEqual([
+      { kind: 'fill', name: 'Email', text: 'a=b@example.com' }, { kind: 'choose', name: 'Day', text: 'Monday' }, { kind: 'tap', name: 'Book' }, { kind: 'see', text: 'Booked for Monday' }, { kind: 'gone', text: 'Nobody yet' },
+    ])
+    expect(() => parseBrowseArgs(['--url', 'x', '--choose', 'Day'])).toThrow('--choose expects "<name of the field>=<option>"')
+  })
   it('accepts --start without --url and explicit viewports', () => {
     expect(parseBrowseArgs(['--start', 'npm run dev', '--viewport', '390x844'])).toMatchObject({ url: null, start: 'npm run dev', viewports: [{ width: 390, height: 844 }] })
   })
@@ -36,6 +42,11 @@ describe('refusedUrl', () => {
     expect(refusedUrl('http://[::1]:3000/', policy)).toMatch(/leased ports/)
     expect(refusedUrl('http://127.0.0.1:30100/', { ...policy, ports: new Set() })).toMatch(/none in this environment/)
   })
+  it('never opens the app itself, whatever PORT says', () => {
+    const asked = { ...policy, ports: leasedPorts({ PORT: '4200', SPECRAILS_RUN_PORT: '4201', SPECRAILS_RUN_PORT_RANGE_START: '4198', SPECRAILS_RUN_PORT_RANGE_END: '4205', SPECRAILS_BROWSE_APP_PORTS: '4200,4201' }) }
+    for (const url of ['http://127.0.0.1:4200/', 'http://localhost:4201/api/mobile', 'ws://localhost:4200/']) expect(refusedUrl(url, asked), url).toMatch(/leased ports/)
+    expect(refusedUrl('http://127.0.0.1:4202/', asked)).toBeNull()
+  })
   it('refuses private network hosts and odd schemes, allows public sites', () => {
     for (const url of ['http://192.168.1.10/', 'http://10.0.0.2:30100/', 'http://172.20.1.1/', 'http://169.254.169.254/latest', 'http://printer.local/']) expect(refusedUrl(url, policy), url).toMatch(/private/)
     expect(refusedUrl('ftp://example.com/', policy)).toMatch(/not allowed/)
@@ -46,6 +57,20 @@ describe('refusedUrl', () => {
     expect(refusedUrl(`file://${root}/index.html`, policy)).toBeNull()
     expect(refusedUrl('file:///etc/hosts', policy)).toMatch(/outside/)
     expect(refusedUrl(`file://${root}/link.html`, { ...policy, realpath: () => '/etc/passwd' })).toMatch(/outside/)
+  })
+  it('names a file of Windows by its drive, also as the shell of Git writes it', () => {
+    const { platform } = process
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    try {
+      const asked: string[] = []
+      const there = { ...policy, realpath: (file: string) => { asked.push(file); return file.startsWith('C:/runs/r1/') ? `${root}/index.html` : '/elsewhere/index.html' } }
+      expect(refusedUrl('file:///C:/runs/r1/my%20page.html', there)).toBeNull()
+      expect(refusedUrl(parseBrowseArgs(['--url', 'file:///C:/other/index.html']).url!, there)).toMatch(/outside/)
+      expect(parseBrowseArgs(['--url', 'file:///c/runs/r1/index.html']).url).toBe('file:///c:/runs/r1/index.html')
+      expect(asked).toEqual(['C:/runs/r1/my page.html', 'C:/other/index.html'])
+      Object.defineProperty(process, 'platform', { value: 'linux' })
+      expect(parseBrowseArgs(['--url', 'file:///c/runs/index.html']).url).toBe('file:///c/runs/index.html')
+    } finally { Object.defineProperty(process, 'platform', { value: platform }) }
   })
   it('reads the run roots from the cwd, the repo dir and the declared repositories', () => {
     expect(runRoots('/w', { SPECRAILS_REPO_DIR: '/repo', SPECRAILS_REPOSITORIES: JSON.stringify([{ id: 'a', path: '/a' }, { id: 'b' }]) })).toEqual(['/w', '/repo', '/a'])

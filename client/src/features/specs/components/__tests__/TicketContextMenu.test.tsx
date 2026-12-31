@@ -3,6 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '../../../../test-utils'
 import { TicketContextMenu } from '../TicketContextMenu'
 import type { LocalTicket } from '../../../../types'
+import type { SpecSummary } from '../../lib/spec-record'
+
+const specs = vi.hoisted(() => new Map<number, SpecSummary>())
+vi.mock('../../hooks/useSpecSummaries', () => ({ useSpecSummaries: () => specs }))
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -33,6 +37,7 @@ function makeDefaultProps(overrides: Partial<{
 describe('TicketContextMenu', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    specs.clear()
   })
 
   it('renders children', () => {
@@ -70,7 +75,7 @@ describe('TicketContextMenu', () => {
       </TicketContextMenu>
     )
     fireEvent.contextMenu(screen.getByText('Target'))
-    expect(screen.getByText('Delete spec')).toBeDefined()
+    expect(screen.getByText('Delete Spec')).toBeDefined()
   })
 
   it('menu contains "Change status" option', () => {
@@ -101,7 +106,7 @@ describe('TicketContextMenu', () => {
       </TicketContextMenu>
     )
     fireEvent.contextMenu(screen.getByText('Target'))
-    fireEvent.click(screen.getByText('Delete spec'))
+    fireEvent.click(screen.getByText('Delete Spec'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(onDelete).toHaveBeenCalledTimes(1)
     expect(onDelete).toHaveBeenCalledWith(1)
@@ -120,50 +125,36 @@ describe('TicketContextMenu', () => {
     expect(screen.queryByRole('menu', { name: 'Spec actions' })).toBeNull()
   })
 
-  describe('on_review ticket', () => {
-    const onReviewTicket = { ...defaultTicket, status: 'on_review' as const }
-
-    function openStatusSubmenu() {
+  describe('Change status', () => {
+    const open = (status: LocalTicket['status'], onStatusChange = vi.fn()) => {
+      render(
+        <TicketContextMenu {...makeDefaultProps({ ticket: { ...defaultTicket, status }, onStatusChange })}>
+          <span>Target</span>
+        </TicketContextMenu>
+      )
       fireEvent.contextMenu(screen.getByText('Target'))
-      fireEvent.click(screen.getByText('Change status'))
-      return screen.getByRole('menu', { name: 'Status options' })
+      return onStatusChange
     }
+    const choices = () => { fireEvent.click(screen.getByText('Change status')); return Array.from(screen.getByRole('menu', { name: 'Status options' }).querySelectorAll('[role="menuitem"]')) }
 
-    it('offers exactly "Move to To Do" / "Move to Done" (never an On Review entry)', () => {
-      render(
-        <TicketContextMenu {...makeDefaultProps({ ticket: onReviewTicket })}>
-          <span>Target</span>
-        </TicketContextMenu>
-      )
-      const submenu = openStatusSubmenu()
-      const items = Array.from(submenu.querySelectorAll('[role="menuitem"]')).map((b) => b.textContent)
-      // on_review is a pipeline-owned status — a user can move OUT of it
-      // (todo / done) but never INTO it manually.
-      expect(items).toEqual(['Todo', 'Done'])
+    it.each<[SpecSummary['state'], LocalTicket['status'], string, LocalTicket['status']]>([
+      ['saved', 'todo', 'Discarded', 'cancelled'],
+      ['delivered', 'on_review', 'Closed', 'done'],
+      ['discarded', 'cancelled', 'Restore', 'todo'],
+    ])('offers for a Spec that is %s only what can be done with it', (state, status, words, move) => {
+      specs.set(1, { state } as SpecSummary)
+      const onStatusChange = open(status)
+      const items = choices()
+      expect(items.map((item) => item.textContent)).toEqual([words])
+      fireEvent.click(items[0]!)
+      expect(onStatusChange).toHaveBeenCalledWith(1, move)
     })
 
-    it('moving an on_review ticket to To Do fires the status PATCH callback', () => {
-      const onStatusChange = vi.fn()
-      render(
-        <TicketContextMenu {...makeDefaultProps({ ticket: onReviewTicket, onStatusChange })}>
-          <span>Target</span>
-        </TicketContextMenu>
-      )
-      const submenu = openStatusSubmenu()
-      fireEvent.click(Array.from(submenu.querySelectorAll('[role="menuitem"]')).find((b) => b.textContent === 'Todo')!)
-      expect(onStatusChange).toHaveBeenCalledWith(1, 'todo')
-    })
-
-    it('moving an on_review ticket to Done fires the status PATCH callback', () => {
-      const onStatusChange = vi.fn()
-      render(
-        <TicketContextMenu {...makeDefaultProps({ ticket: onReviewTicket, onStatusChange })}>
-          <span>Target</span>
-        </TicketContextMenu>
-      )
-      const submenu = openStatusSubmenu()
-      fireEvent.click(Array.from(submenu.querySelectorAll('[role="menuitem"]')).find((b) => b.textContent === 'Done')!)
-      expect(onStatusChange).toHaveBeenCalledWith(1, 'done')
+    it('is not there for a closed Spec: nothing more happens to it', () => {
+      specs.set(1, { state: 'closed' } as SpecSummary)
+      open('done')
+      expect(screen.queryByText('Change status')).toBeNull()
+      expect(screen.getByText('Set priority')).toBeInTheDocument()
     })
   })
 

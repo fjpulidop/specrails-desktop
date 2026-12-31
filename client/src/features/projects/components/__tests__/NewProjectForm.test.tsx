@@ -1,3 +1,4 @@
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '../../../../test-utils'
 
@@ -51,6 +52,7 @@ describe('a new project', () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('proj-9', 'A CLI that exports customers to CSV.'))
     expect(requests).toEqual([{ url: '/api/repositories/create', body: { destination: '/Users/ana/projects/my-app', name: 'My app' } }])
     expect(addProject).toHaveBeenCalledWith('/Users/ana/projects/my-app', 'My app')
+    expect(toast.success).toHaveBeenCalledWith('My app was created', { id: 'project-added-proj-9' })
   })
 
   it('says why when the repository cannot be created, and creates no project', async () => {

@@ -4,7 +4,7 @@ import { projectCards, projectMissionState, type MissionFacts } from './mission-
 describe('mission delivery state', () => {
   const facts = (patch: Partial<MissionFacts> = {}): MissionFacts => ({
     ref: 'mission:c1' as MissionFacts['ref'], conversationId: 'c1', updatedAt: '2026-12-12T11:52:59.000Z', archived: false, busy: false,
-    queued: 0, cards: [], limitContinueAt: null, limit: null, projectSlug: null, ...patch,
+    queued: 0, cards: [], limitContinueAt: null, limit: null, ...patch,
   })
 
   it('the agent\'s own turn is work in flight: running, Stop offered, input queued', () => {
@@ -21,6 +21,37 @@ describe('mission delivery state', () => {
       expect(state.hold).toMatchObject({ kind: 'input', code: kind, reasonKey: key, params: { count: 1 }, since: '2026-12-12T11:53:00.000Z' })
     }
     expect(projectMissionState(facts({ deliveryHold: { kind: 'stuck', since: null } })).hold).toBeNull()
+  })
+
+  it('what they say while it defines or builds in a project reaches the turn that runs, and waits in a mission without one', () => {
+    const say = (patch: Partial<MissionFacts>) => projectMissionState(facts({ busy: true, ...patch })).offers.find((offer) => offer.id === 'send')
+    for (const spec of [null, { ref: 'spec:shop/7' as MissionFacts['ref'], state: 'intent' }, { ref: 'spec:shop/7' as MissionFacts['ref'], state: 'building' }]) {
+      expect(say({ inProject: true, spec })).toMatchObject({ labelKey: 'missions.offer.steer', call: { args: { options: { deliveryMode: 'steer' } } } })
+    }
+    expect(say({})).toMatchObject({ labelKey: 'missions.offer.queue' })
+  })
+
+  it('waits for what its Spec waits for, once nobody is at work in it and nothing else is in the way', () => {
+    const call = { tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop/7' } }
+    const waits: MissionFacts['waits'] = { status: 'needs_you', hold: { kind: 'intent', reasonKey: 'inbox.hold.intent_ready' }, offers: [{ id: 'agree.live', labelKey: 'specs.offer.agree_live', call }, { id: 'open', labelKey: 'core.offer.spec.open', call }], recommended: 'agree.live', versionFacts: { v: 1 } }
+    const spec = { ref: 'spec:shop/7' as MissionFacts['ref'], state: 'intent' }, state = projectMissionState(facts({ inProject: true, spec, waits }))
+    expect(state).toMatchObject({ status: 'needs_you', hold: waits.hold, recommended: 'agree.live' })
+    // Its Spec is opened by the offer the mission always has.
+    expect(state.offers.map((offer) => offer.id)).toEqual(['agree.live', 'send', 'spec'])
+    for (const patch of [{ busy: true }, { agentTurn: true }, { archived: true }, { limit: { resumeAt: null, provider: 'claude', at: 't' } }]) {
+      const other = projectMissionState(facts({ inProject: true, spec, waits, ...patch }))
+      expect(other.status).not.toBe('needs_you')
+      expect(other.offers.map((offer) => offer.id)).not.toContain('agree.live')
+    }
+    expect(projectMissionState(facts({ inProject: true, spec })).status).toBe('succeeded')
+  })
+
+  it('asks no more what the person decided by another way since, and asks what came after that', () => {
+    const asked = (id: string, created_at: string) => ({ id, role: 'assistant', content: 'Shall I deliver it?\n```options\n["Yes, deliver it","Not yet"]\n```', created_at })
+    const pending = (created_at: string, answeredAt?: string | null) => projectCards([asked('a', created_at)], { busy: false, answeredAt }).map((card) => [card.pending, card.decisions])
+    // What the database keeps has no zone: it is UTC.
+    expect(pending('2026-12-22 10:59:00', '2026-12-22T11:00:00.000Z')).toEqual([[false, undefined]])
+    for (const answeredAt of ['2026-12-22T10:00:00.000Z', null, undefined]) expect(pending('2026-12-22 10:59:00', answeredAt)).toEqual([[true, ['0', '1']]])
   })
 
   it('keeps the healed and continued rows as settled cards with their facts', () => {

@@ -62,7 +62,10 @@ declares `native`: nothing is written for it.
   group already there is not duplicated; a later policy-hook refresh keeps them.
 - **Plugins**: their `enabledPlugins` (true) entries; a project's explicit choice wins.
 - **Skills, sub-agents, commands**: links to `~/.claude/{skills,agents,commands}/<name>`,
-  only where nothing of that name exists.
+  only where nothing of that name exists. Windows lets only an administrator (or
+  the developer mode) link one single file: without that right the file is copied,
+  the copy follows the person's file, and it is taken away only while it is as we
+  left it ([link-entry.ts](../../server/util/link-entry.ts)).
 - **Instructions**: `.claude/rules/specrails-user-instructions.md`, their
   `CLAUDE.md` with `@imports` inlined (five levels, cycles skipped).
 

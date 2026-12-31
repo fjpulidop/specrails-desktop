@@ -21,7 +21,7 @@ vi.mock('@xterm/xterm', () => {
     buffer = { active: { cursorY: 0, viewportY: 0, length: 0, getLine: () => null } }
     modes = { mouseTrackingMode: 'none' }
     loadAddon = vi.fn()
-    open = (el: HTMLElement) => { this.element = el }
+    open = (el: HTMLElement) => { this.element = el.appendChild(document.createElement('div')) }
     focus = vi.fn()
     write = vi.fn()
     dispose = vi.fn()
@@ -30,6 +30,7 @@ vi.mock('@xterm/xterm', () => {
     selectAll = vi.fn()
     getSelection = () => ''
     scrollToLine = vi.fn()
+    scrollLines = vi.fn()
     attachCustomKeyEventHandler = vi.fn()
     onData = (_: (data: string) => void) => ({ dispose: vi.fn() })
     onResize = (_: (d: { cols: number; rows: number }) => void) => ({ dispose: vi.fn() })
@@ -258,6 +259,26 @@ describe('TerminalsContext', () => {
     const captured = mountProvider('proj-A')
     await act(async () => { await captured.ctx!.create('proj-A') })
     expect(() => captured.ctx!.notifyAdopted('xt-2')).not.toThrow()
+  })
+
+  it('tells the shell a size only while the terminal is on screen, and puts its scrollbar where the person was', async () => {
+    global.fetch = vi.fn().mockImplementation(async (_url: string, init?: RequestInit) => init?.method === 'POST'
+      ? { ok: true, json: async () => ({ session: { id: 'xt-3', projectId: 'proj-A', name: 'zsh', cols: 80, rows: 24, createdAt: 1 } }) }
+      : { ok: true, json: async () => ({ sessions: [], limit: 10 }) })
+    const captured = mountProvider('proj-A')
+    await act(async () => { await captured.ctx!.create('proj-A') })
+    const ws = MockWebSocket.instances.at(-1)!, container = captured.ctx!.getContainer('xt-3')!
+    const term = captured.ctx!.getTerminalInstance('xt-3') as unknown as { buffer: { active: { viewportY: number } }; scrollLines: ReturnType<typeof vi.fn> }
+    ws.readyState = MockWebSocket.OPEN
+    // In the hidden host it measures nothing: its shell keeps the size it has.
+    act(() => { ws.onopen?.(); captured.ctx!.notifyAdopted('xt-3'); captured.ctx!.refitActive('xt-3') })
+    expect(ws.sent).toEqual([])
+    Object.defineProperties(container, { clientWidth: { value: 900 }, clientHeight: { value: 500 } })
+    act(() => { captured.ctx!.notifyAdopted('xt-3') })
+    expect(ws.sent).toEqual([JSON.stringify({ type: 'resize', cols: 80, rows: 24 })])
+    term.buffer.active.viewportY = 40
+    act(() => { captured.ctx!.notifyAdopted('xt-3') })
+    expect(term.scrollLines.mock.calls).toEqual([[-1], [1]])
   })
 
   it('create returns null on non-ok response', async () => {

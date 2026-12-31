@@ -57,6 +57,26 @@ describe('AgentContextPalette placement', () => {
     expect(max).toBeLessThanOrEqual(500 - 8 - 16)
     expect(max).toBeGreaterThanOrEqual(160)
   })
+
+  /** An empty mission under its title bar: what scrolls there shows from `top` to `bottom`, and the box is at `box`. */
+  const inMission = (shown: [number, number], box: [number, number]) => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const [top, bottom] = this.dataset.testid === 'mission' ? shown : box
+      return { top, bottom, left: 0, right: 600, width: 600, height: bottom - top, x: 0, y: top, toJSON: () => ({}) } as DOMRect
+    })
+    render(<div data-testid="mission" style={{ overflowY: 'auto' }}><div>
+      <AgentContextPalette paletteId="pal" items={[item('1', 'First')]} mode="reference" query="" activeIndex={0} onActiveIndexChange={vi.fn()} onSelect={vi.fn()} />
+    </div></div>)
+    return { placement: screen.getByTestId('agent-context-palette').dataset.placement, max: parseInt(screen.getByRole('listbox').style.maxHeight, 10) }
+  }
+
+  it('counts the room from where the mission shows, not from the top of the window', () => {
+    expect(inMission([84, 764], [376, 480])).toEqual({ placement: 'above', max: 376 - 84 - 8 - 16 })
+  })
+
+  it('opens where there is more room when there is little on both sides', () => {
+    expect(inMission([84, 604], [296, 440])).toEqual({ placement: 'above', max: 296 - 84 - 8 - 16 })
+  })
 })
 
 describe('AgentContextPalette as a listbox', () => {
@@ -135,6 +155,15 @@ describe('AgentMessage reading and copying', () => {
     render(<><AgentMessage role="user" content="hola" /><AgentMessage role="assistant" content="hi there" /></>)
     expect(screen.getByRole('article', { name: 'You' })).toHaveTextContent('hola')
     expect(screen.getByRole('article', { name: 'Agent' })).toHaveTextContent('hi there')
+  })
+
+  it('keeps the top band only for code that names its language, and always the copy button', () => {
+    render(<AgentMessage role="assistant" content={'```\nls\n```\n\n```ts\nconst a = 1\n```'} />)
+    const [bare, named] = screen.getAllByTestId('agent-code-block')
+    expect(bare!.querySelector('pre')!.style.paddingTop).toBe('')
+    expect(named!.querySelector('pre')!.style.paddingTop).toBe('1.75rem')
+    expect(within(bare!).queryByTestId('agent-code-language')).toBeNull()
+    expect(within(bare!).getByRole('button', { name: 'Copy code' })).toBeInTheDocument()
   })
 
   it('gives fenced code a language label and a copy button that copies the code and announces it', async () => {

@@ -23,7 +23,7 @@
     "emailPlaceholder": "tu@empresa.com",
     "emailHelp": "Necesario para Jira Cloud — el email de tu cuenta de Atlassian.",
     "tokenLabel": "Token de API",
-    "tokenHelp": "Créalo en id.atlassian.com → Seguridad → Tokens de API. Se guarda cifrado en este equipo y nunca sale de él.",
+    "tokenHelp": "Créalo en id.atlassian.com → Seguridad → Tokens de API. Se guarda cifrado en este ordenador y nunca sale de él.",
     "test": "Probar conexión",
     "testing": "Probando…",
     "testOk": "Conectado como {{name}}",
@@ -38,13 +38,8 @@
     "search": "Buscar"
   },
   "mapping": {
-    "intro": "Los estados se emparejan automáticamente por categoría (Por hacer / En progreso / Hecho). Anula cualquier estado si tu flujo usa nombres personalizados.",
+    "intro": "El estado de Jira para cada estado de una Spec. En automático se emparejan por categoría (Por hacer / En progreso / Hecho); elige uno si tu flujo usa nombres propios.",
     "auto": "Automático (por categoría)",
-    "todo": "Backlog / Por hacer",
-    "inProgress": "En progreso",
-    "onReview": "En revisión",
-    "done": "Hecho",
-    "cancelled": "Cancelado",
     "loading": "Cargando estados…",
     "loadFailed": "No se pudieron cargar los estados de Jira. Comprueba la conexión y vuelve a intentarlo.",
     "retry": "Reintentar"
@@ -60,13 +55,13 @@
   "status": {
     "connected": "Conectado a {{key}}",
     "enabledLabel": "Sincronización activada",
-    "enabledHelp": "Cuando está activa, las specs se sincronizan con Jira y los resultados del rail actualizan los issues vinculados.",
-    "pausedHelp": "La sincronización está pausada. Las specs siguen en el tablero pero ya no actualizan Jira.",
+    "enabledHelp": "Cuando está activa, las Specs se sincronizan con Jira y cada ticket vinculado sigue a su Spec.",
+    "pausedHelp": "La sincronización está pausada. Las Specs siguen en el tablero pero ya no actualizan Jira.",
     "syncNow": "Sincronizar ahora",
     "syncing": "Sincronizando…",
-    "syncedToast": "Sincronizados {{count}} issue(s) desde Jira",
+    "syncedToast": "{{count}} ticket(s) sincronizado(s) desde Jira",
     "disconnect": "Desconectar",
-    "disconnectConfirm": "¿Desconectar este proyecto de Jira? Las specs existentes se quedan en el tablero; la sincronización se detiene.",
+    "disconnectConfirm": "¿Desconectar este proyecto de Jira? Las Specs existentes se quedan en el tablero; la sincronización se detiene.",
     "disconnectedToast": "Desconectado de Jira",
     "disconnectConfirmTitle": "¿Desconectar de Jira?"
   },
@@ -76,16 +71,17 @@
     "dead": "{{count}} necesitan atención",
     "allSynced": "Todas las actualizaciones sincronizadas",
     "retry": "Reintentar",
-    "deadHelp": "Comprueba el mapeo de estados de arriba y las transiciones permitidas para cada issue en Jira; después, reintenta. Las solicitudes de estado sustituidas por otras más recientes ya no necesitan atención.",
+    "deadHelp": "Comprueba el mapeo de estados de arriba y las transiciones permitidas para cada ticket en Jira; después, reintenta. Las solicitudes de estado sustituidas por otras más recientes ya no necesitan atención.",
     "opTransition": "Actualización de estado",
     "opComment": "Comentario",
-    "opCreate": "Crear issue",
-    "issueFallback": "Issue de Jira {{id}}",
+    "opCreate": "Crear ticket",
+    "issueFallback": "Ticket de Jira {{id}}",
     "target": "Destino: {{status}}",
     "retrying": "Reintentando…",
     "loadFailed": "No se pudieron cargar las actualizaciones pendientes de Jira.",
-    "opUpdate": "Edición del issue",
-    "nonePending": "No hay actualizaciones de Jira pendientes"
+    "opUpdate": "Edición del ticket",
+    "nonePending": "No hay actualizaciones de Jira pendientes",
+    "targetState": "Destino: el estado para «{{state}}»"
   },
   "badge": {
     "openInJira": "Abrir en Jira"
@@ -106,16 +102,16 @@
   },
   "discard": {
     "moveButton": "Mover a {{status}}",
-    "title": "¿Mover la spec a {{status}}?",
-    "body": "El ticket de Jira {{key}} de esta spec se moverá a «{{status}}» en lugar de borrarse. Añade un motivo opcional.",
+    "title": "¿Mover la Spec a {{status}}?",
+    "body": "El ticket de Jira {{key}} de esta Spec se moverá a «{{status}}» en lugar de borrarse. Añade un motivo opcional.",
     "commentLabel": "Motivo (opcional)",
-    "commentPlaceholder": "¿Por qué mueves esta spec?",
+    "commentPlaceholder": "¿Por qué mueves esta Spec?",
     "confirm": "Mover a {{status}}",
     "moving": "Moviendo…",
     "movedToast": "{{key}} movido a {{status}}",
     "configLabel": "Al descartar, mover el ticket de Jira a",
-    "configHelp": "Cuando descartas una spec vinculada a Jira, su ticket se mueve a este estado en lugar de borrarse.",
-    "configNone": "Ninguno — borrar normalmente",
+    "configHelp": "Cuando descartas una Spec, su ticket de Jira pasa a este estado. Nunca se borra.",
+    "configNone": "Ninguno: vuelve al backlog",
     "reviewLabel": "Descartar mueve a"
   },
   "errors": {
@@ -123,6 +119,6 @@
   },
   "moveToStatus": {
     "queued": "Moviendo a «{{status}}»: sincronizando con Jira",
-    "failed": "No se pudo mover la spec en Jira"
+    "failed": "No se pudo mover la Spec en Jira"
   }
 }

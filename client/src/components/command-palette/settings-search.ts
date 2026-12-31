@@ -61,15 +61,17 @@ interface RankSettingsOptions {
   cap: number
   /** Unscoped use: only strong matches, and only for queries of 3+ characters. */
   strongOnly?: boolean
+  /** Cloud profiles are switched on: their section exists. */
+  cloudProfiles?: boolean
 }
 
 /** The settings matching `query`, best match first, capped. Project settings need an open project. */
-export function rankSettings(t: TFn, query: string, { hasProject, cap, strongOnly = false }: RankSettingsOptions): SettingsSearchRow[] {
+export function rankSettings(t: TFn, query: string, { hasProject, cap, strongOnly = false, cloudProfiles = false }: RankSettingsOptions): SettingsSearchRow[] {
   const text = query.trim()
   if (strongOnly && [...text].length < STRONG_MIN_CHARS) return []
   const rows: SettingsSearchRow[] = []
   SETTINGS_REGISTRY.forEach((entry, order) => {
-    if (entry.scope === 'project' && !hasProject) return
+    if ((entry.scope === 'project' && !hasProject) || (entry.section === 'profiles' && !cloudProfiles)) return
     const label = t(SETTING_LABEL_KEY(entry.id))
     const score = scoreSetting(label, keywordsOf(t, entry.id), text)
     if (score === null) return

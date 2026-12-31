@@ -8,7 +8,7 @@ Cliquez sur **Processus** à côté de la zone de message d'une mission. La list
 
 Si le processus sert votre app, **Adresses de l'app** contient le lien pour cet ordinateur et, quand l'agent l'a exposé, celui pour **Votre réseau**, pour l'ouvrir sur votre téléphone.
 
-Le checkout de chaque Spec a son propre bloc de ports, si bien que deux Specs construites en même temps peuvent chacune faire tourner leur app sans collision. Voir [checkouts et ports](../building/5-checkouts-and-ports.md#ports).
+La copie de chaque Spec a son propre bloc de ports, si bien que deux Specs construites en même temps peuvent chacune faire tourner leur app sans collision. Voir [copies de travail et ports](../building/5-checkouts-and-ports.md#ports).
 
 Specrails garde l'historique jusqu'à 30 jours, et pas sans limite : la sortie la plus ancienne part en premier. Supprimer une mission ou un projet supprime aussi son historique.
 

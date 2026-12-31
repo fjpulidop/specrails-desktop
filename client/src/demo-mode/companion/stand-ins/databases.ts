@@ -16,6 +16,9 @@ export const createAgentConversation = (_db: unknown, input: { title?: string | 
 export const findMcpLogMission = (): null => null
 export const findAgentSystemMessages = (): never[] => []
 
+/** Outgoing webhooks are set on the computer: the phone reads none. */
+export const WEBHOOK_EVENTS: readonly string[] = []
+
 /** One phone, paired with every project. */
 export const getAllowedProjects = (): null => null
 

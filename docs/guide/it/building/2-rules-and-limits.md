@@ -17,7 +17,7 @@ Le stesse regole valgono dal vivo, tranne che dal vivo non c’è nessun limite 
 
 ## Cambiarle per una Spec
 
-Ogni regola si può cambiare per una sola Spec: nella finestra **Lancia su un rail**, con **Rilancia con più margine…** oppure con **Cambia le sue regole**. Alcuni esempi:
+Ogni regola si può cambiare per una sola Spec: prima che vada su un rail (**Limiti…** sull’Intent, **Lascia che si costruisca da sola…** su una Spec salvata), con **Rilancia con più margine…** oppure con **Cambia le sue regole**. Alcuni esempi:
 
 - **Limite**: di più, di meno, o nessuno.
 - **La macchina**: **Consentito solo per questa Spec**, una riga per ogni installazione o accesso che le serve. Consenti qualcosa di specifico invece di allentare l’intera regola: è il tuo computer e nessuno sta guardando.
@@ -30,7 +30,7 @@ Ogni modifica viene scritta nella Spec, segnata come **modificata per questa Spe
 
 ## I valori predefiniti del progetto
 
-Ogni nuova Spec parte con le regole del progetto. Cambiale in **Impostazioni progetto ▸ Regole ▸ Regole di un rail**, oppure spunta **Usa queste regole anche per le prossime Spec di questo progetto** quando ne lanci una. **Torna a quelle di Specrails** ripristina i valori predefiniti.
+Ogni nuova Spec parte con le regole del progetto. Cambiale in **Impostazioni del progetto ▸ Regole ▸ Regole di un rail**, oppure spunta **Usa queste regole anche per le prossime Spec di questo progetto** quando ne lanci una. **Torna a quelle di Specrails** ripristina i valori predefiniti.
 
 ## Limiti di spesa
 
@@ -42,4 +42,4 @@ Il limite della Spec vale solo per quella Spec. I [limiti di spesa](../insights/
 
 ## Le protezioni che non cambiano mai
 
-Alcune cose non sono regole ma il modo in cui Specrails è fatto, dal vivo o da sola: mentre definisce, l’agente non può modificare nulla; costruisce solo nel proprio checkout; non può salvare una Spec, cambiarne le regole, segnare un criterio come soddisfatto senza una prova che passa, né approvare la propria revisione; e solo Specrails fa i commit, il push e apre la pull request. Vedi anche la [policy di sicurezza degli agenti](6-agent-safety-policy.md).
+Alcune cose non sono regole ma il modo in cui Specrails è fatto, dal vivo o da sola: mentre definisce, l’agente non può modificare nulla; costruisce solo nella propria copia; non può salvare una Spec, cambiarne le regole, segnare un criterio come soddisfatto senza una prova che passa, né approvare la propria revisione; e solo Specrails fa i commit, il push e apre la pull request. Vedi anche la [policy di sicurezza degli agenti](6-agent-safety-policy.md).

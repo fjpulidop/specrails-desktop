@@ -83,6 +83,65 @@ describe('specrails_wait(until)', () => {
     expect(next.envelope.data.pending).toBeUndefined()
   })
 
+  it('follows the Spec of the project that is named, and not the one with its number in another', async () => {
+    const { client, publish } = await setup()
+    publish(spec(1, 'delivered')); publish(spec(1, 'building', {}, 'p2')); publish(chain('K1', 'done')); publish(chain('K1', 'working', {}, 'p2'))
+    await tick()
+    const { envelope: still } = await wait(client, { action: 'until', refs: [specRef(1, WEB), `chain:${WEB}/K1`], timeoutMs: 1_000 })
+    expect(still.data).toMatchObject({ fired: [], timedOut: true, pending: [specRef(1, WEB), `chain:${WEB}/K1`] })
+    publish(spec(1, 'delivered', {}, 'p2'))
+    await tick()
+    const { envelope: both } = await wait(client, { action: 'until', refs: [specRef(1), specRef(1, WEB)] })
+    expect(both.data.fired.map((item: { ref: string }) => item.ref).sort()).toEqual([specRef(1), specRef(1, WEB)])
+    // One that waits for the person in each of the two is told of in both.
+    publish(stopped(2)); publish(stopped(2, 'The provider asks to sign in.', 'p2'))
+    const { envelope: needed } = await wait(client, { action: 'until', since: both.data.cursor })
+    expect(needed.data.fired.map((item: { ref: string }) => item.ref).sort()).toEqual([specRef(2), specRef(2, WEB)])
+  })
+
+  it('wakes when only the person is missing to deliver a Spec, and again after what they asked for then', async () => {
+    const { client, publish } = await setup()
+    publish(spec(1, 'building'))
+    await tick()
+    const working = await wait(client, { action: 'until', refs: [specRef(1)], timeoutMs: 1_000 })
+    expect(working.envelope.data).toMatchObject({ fired: [], timedOut: true })
+    let cursor: string = working.envelope.data.cursor
+    for (const [waits, move] of [['word', 'building'], ['findings', 'building'], ['word', 'delivered']] as const) {
+      publish(spec(1, move, { waits }))
+      const { envelope } = await wait(client, { action: 'until', refs: [specRef(1)], since: cursor })
+      expect(envelope.data.fired).toMatchObject([{ ref: specRef(1), status: 'ready_for_review', next: { tool: 'specrails_specs', args: { action: 'record', ref: specRef(1) } } }])
+      // Its agent goes on, and then it waits for them once more.
+      publish(spec(1, 'building'))
+      await tick()
+      cursor = envelope.data.cursor
+    }
+    const asked = await wait(client, { action: 'until', refs: [specRef(1)], timeoutMs: 1_000, since: cursor })
+    expect(asked.envelope.data.fired).toEqual([])
+  })
+
+  it('says why a Spec stopped, and why a plan is held, as the window says it', async () => {
+    const { client, publish } = await setup(), reason = async (message: unknown, ref: string) => { publish(message); await tick(); return (await wait(client, { action: 'until', refs: [ref], lang: 'es' })).envelope.data.fired[0].reason }
+    expect(await reason(stopped(21, '6 turns in a row ended without anything changing.'), specRef(21))).toBe('El mismo fallo volvía una y otra vez y nada avanzaba.')
+    // That its agent could not even work goes first, with what to put right.
+    expect(await reason(spec(22, 'stopped', { stop: { rule: 'noProgress', code: 'signin', reason: 'Its provider asks to sign in.', at: '2026-12-19T10:00:00Z' } }), specRef(22))).toMatch(/inicies sesión/)
+    // What its agent wrote is theirs, as they wrote it.
+    expect(await reason(spec(23, 'stopped', { stop: { rule: 'personOnly', reason: 'Hace falta la clave de la pasarela.', at: '2026-12-19T10:00:00Z' } }), specRef(23))).toBe('Parada: Hace falta la clave de la pasarela.')
+    expect(await reason(chain('K7', 'held', { heldReason: 'prClosed' }), `chain:${SHOP}/K7`)).toMatch(/^Su pull request se cerró sin fusionar/)
+    // What refused to start one is told the same way, of a Spec and of one of a plan.
+    const refusal = { reason: 'No worktree.', code: 'repository_has_no_commits' }
+    expect(await reason(chain('K8', 'held', { heldReason: 'Spec #5 could not be started: No worktree.', heldStart: { spec: 5, ...refusal } }), `chain:${SHOP}/K8`)).toMatch(/: #5 no ha podido empezar\. El repositorio de este proyecto aún no tiene ningún commit\./)
+    expect(await reason(spec(24, 'saved', { notStarted: { mode: 'live', at: '2026-12-19T10:00:00Z', ...refusal } }), specRef(24))).toMatch(/^Está guardada, pero no ha podido empezar: El repositorio de este proyecto/)
+  })
+
+  it('tells that what they agreed to was saved and could not start', async () => {
+    const { client, publish } = await setup()
+    const pending = wait(client, { action: 'until', refs: [specRef(7)], for: 'needs_you', timeoutMs: 5_000 })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    publish(spec(7, 'saved'))
+    publish(spec(7, 'saved', { notStarted: { reason: 'git worktree add failed' } }))
+    expect((await pending).envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(7), status: 'needs_you', needs: 'blocked', reason: 'It is saved, but it could not start: git worktree add failed' })])
+  })
+
   it('waits app-wide for anything that needs the person: an amendment that waits for an answer', async () => {
     const { client, publish } = await setup()
     const pending = wait(client, { action: 'until', timeoutMs: 5_000 })
@@ -95,6 +154,54 @@ describe('specrails_wait(until)', () => {
       next: { tool: 'specrails_specs', args: { action: 'record', ref: specRef(5, WEB) } },
     })])
     expect(envelope.untrusted).toEqual(['/data/fired/*/title', '/data/fired/*/detail', '/data/fired/*/question'])
+  })
+
+  it('tells how the reading of an Intent ended, and what it waits for now', async () => {
+    const { client, publish } = await setup()
+    const read = (id: number, stage: string, extra: Record<string, unknown> = {}) => spec(id, 'intent', { intent: { stage, asks: 0, version: 'v1' }, ...extra })
+    for (const id of [31, 32, 33, 34]) publish(read(id, 'checking'))
+    await tick()
+    const pending = wait(client, { action: 'until', refs: [31, 32, 33, 34].map((id) => specRef(id)), timeoutMs: 5_000 })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    publish(read(31, 'ready'))
+    const { envelope } = await pending
+    expect(envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(31), needs: 'approval', reason: 'It is ready and waits for your yes.' })])
+    publish(read(32, 'asks')); publish(read(33, 'failed')); publish(read(34, 'unread', { autoCheck: { state: 'needs-you' } }))
+    await tick()
+    const { envelope: rest } = await wait(client, { action: 'until', refs: [32, 33, 34].map((id) => specRef(id)), since: envelope.data.cursor })
+    expect(rest.data.fired.map((item: { ref: string; needs: string; reason: string }) => [item.ref, item.needs, item.reason])).toEqual([
+      [specRef(32), 'question', 'It waits for an answer only you can give.'],
+      [specRef(33), 'failed', 'It could not be read: agree to it as it is, or have it read again.'],
+      [specRef(34), 'question', 'It waits for an answer only you can give.'],
+    ])
+  })
+
+  it('goes on waiting for one they said yes to that is read again by itself, until it needs them', async () => {
+    const { client, publish } = await setup()
+    const unread = (why: string) => spec(35, 'intent', { intent: { stage: 'failed', asks: 0, version: 'v1' }, kept: { then: 'alone', why, again: '2026-12-22T10:01:00.000Z' } })
+    publish(unread('network'))
+    await tick()
+    const pending = wait(client, { action: 'until', refs: [specRef(35)], timeoutMs: 5_000 })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    publish(unread('signin'))
+    expect((await pending).envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(35), needs: 'failed' })])
+  })
+
+  it('tells why a yes that waited to be read did not go ahead', async () => {
+    const { client, publish } = await setup()
+    const at = '2026-12-22T10:01:00.000Z', waits = (id: number) => spec(id, 'intent', { intent: { stage: 'checking', asks: 0, version: 'v1' }, kept: { then: 'alone' } })
+    const lapses = (id: number, stage: string, lapsed: object) => spec(id, 'intent', { intent: { stage, asks: 0, version: 'v2' }, kept: null, lapsed: { then: 'alone', at, ...lapsed } })
+    for (const id of [36, 37, 38]) publish(waits(id))
+    await tick()
+    const pending = wait(client, { action: 'until', refs: [specRef(36)], timeoutMs: 5_000 })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    publish(lapses(36, 'ready', { why: 'changed' }))
+    const { envelope } = await pending
+    expect(envelope.data.fired).toEqual([expect.objectContaining({ needs: 'approval', reason: 'Your yes did not go ahead: it has changed since you gave it. Read it again and decide.' })])
+    publish(lapses(37, 'unread', { why: 'refused', reason: 'There is no room on this disk.' })); publish(lapses(38, 'asks', { why: 'asks' }))
+    await tick()
+    const { envelope: rest } = await wait(client, { action: 'until', refs: [specRef(37), specRef(38)], since: envelope.data.cursor })
+    expect(rest.data.fired.map(({ needs, reason }: { needs: string; reason: string }) => [needs, reason])).toEqual([['approval', 'Your yes did not go ahead: There is no room on this disk.'], ['question', 'Your yes did not go ahead: it has a question only you can answer.']])
   })
 
   it('scopes to a project and supports changed and any', async () => {
@@ -244,6 +351,7 @@ describe('wake-up wording and offers', () => {
     expect(canonicalOf(row('spec', 'building', 'spec.state'))).toBe('running')
     expect(canonicalOf(row('spec', 'stopped', 'spec.state', 'noProgress'))).toBe('needs_you')
     expect(canonicalOf(row('spec', 'closed', 'spec.state'))).toBe('integrated')
+    expect(canonicalOf(row('spec', 'saved', 'spec.state', 'start'))).toBe('needs_you')
     // A card's own status when only the card changed.
     expect(canonicalOf(row('spec', 'in_progress'))).toBe('running')
     expect(canonicalOf(row('spec', 'deleted'))).toBe('discarded')

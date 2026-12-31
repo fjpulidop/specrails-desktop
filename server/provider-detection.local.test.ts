@@ -12,7 +12,7 @@ vi.mock('./local-engine-detection', async (importActual) => {
   return { ...actual, probeConnection: mocks.probe }
 })
 
-import { getDetectionSnapshot, refreshDetection, refreshLocalDetection, _resetDetectionForTests } from './provider-detection'
+import { getDetectionSnapshot, onDetectedChange, refreshDetection, refreshLocalDetection, _resetDetectionForTests } from './provider-detection'
 import { getCachedModels, _resetForTests } from './local-engine-detection'
 
 const cli = (id: string, installed = true) => ({
@@ -59,10 +59,10 @@ describe('provider-detection with local adapters', () => {
     mocks.probe.mockRejectedValueOnce(new Error('kaboom')).mockRejectedValueOnce('nope')
     let snap = await getDetectionSnapshot()
     expect(snap.providers.boom).toMatchObject({ usable: false, error: 'kaboom' })
-    snap = (await refreshDetection()).snapshot
+    snap = await refreshDetection()
     expect(snap.providers.boom.error).toBe('nope')
     mocks.probe.mockResolvedValueOnce({ reachable: false, installed: false, executable: false, authState: 'unknown', models: [], latencyMs: 0 })
-    snap = (await refreshDetection()).snapshot
+    snap = await refreshDetection()
     expect(snap.providers.boom.error).toBe('boom endpoint is unreachable.')
   })
 
@@ -83,22 +83,21 @@ describe('provider-detection with local adapters', () => {
     expect(claude.detectInstalled).toHaveBeenCalledTimes(1)
     mocks.adapters = [claude, local('local'), local('lan')]
     mocks.probe.mockResolvedValue(ok(['m']))
-    const { snapshot, changed } = await refreshLocalDetection()
-    expect(changed).toBe(true)
-    expect(snapshot.detected).toEqual(['claude', 'local', 'lan'])
+    const told = vi.fn()
+    onDetectedChange(told)
+    expect((await refreshLocalDetection()).detected).toEqual(['claude', 'local', 'lan'])
+    expect(told).toHaveBeenCalledTimes(1)
     expect(claude.detectInstalled).toHaveBeenCalledTimes(1) // CLI not re-probed
-    const again = await refreshLocalDetection()
-    expect(again.changed).toBe(false)
+    await refreshLocalDetection()
+    expect(told).toHaveBeenCalledTimes(1)
     // Under the kill switch the local rows disappear from the snapshot.
     process.env.SPECRAILS_LOCAL_ENGINES = '0'
-    const off = await refreshLocalDetection()
-    expect(off.snapshot.detected).toEqual(['claude'])
-    expect(off.changed).toBe(true)
+    expect((await refreshLocalDetection()).detected).toEqual(['claude'])
+    expect(told).toHaveBeenCalledTimes(2)
   })
 
   it('refreshLocalDetection without a snapshot falls back to a full refresh', async () => {
     mocks.adapters = [cli('claude')]
-    const { snapshot } = await refreshLocalDetection()
-    expect(snapshot.detected).toEqual(['claude'])
+    expect((await refreshLocalDetection()).detected).toEqual(['claude'])
   })
 })

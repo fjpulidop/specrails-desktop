@@ -8,6 +8,7 @@ import { mapInSlices, replay, settle } from '../../../util/event-loop-slices'
 import { buildEnvOf } from '../../../project-router-tickets-build'
 import { resolveProjectTicketsPath } from '../../../workspace-resolution'
 import { getHarnessConversationFacts } from '../../harness/runtime/harness-hosts'
+import { getAgentConversation } from '../../agents/runtime/agent-store'
 import { waitingOnLimit } from './spec-source'
 import type { LimitWaiting } from '../domain'
 
@@ -23,7 +24,8 @@ export function createInboxSources(registry: Pick<ProjectRegistry, 'listContexts
     ? sharedMissionCards(registry.desktopDb, contexts.map((ctx) => ({ id: ctx.project.id, name: ctx.project.name })))
     : null
   const desktopDb = registry.desktopDb
-  const specs = desktopDb ? contexts.map((ctx) => ({ env: buildEnvOf(ctx.project, resolveProjectTicketsPath({ slug: ctx.project.slug, path: ctx.project.path }), desktopDb), facts: getHarnessConversationFacts() })) : null
+  const isAway = (conversationId: string): boolean => { const mission = getAgentConversation(desktopDb!, conversationId); return !mission || !!mission.deleted_at || !!mission.archivedAt || !!mission.elsewhere }
+  const specs = desktopDb ? contexts.map((ctx) => ({ project: ctx.project, env: buildEnvOf(ctx, resolveProjectTicketsPath({ slug: ctx.project.slug, path: ctx.project.path }), desktopDb), facts: getHarnessConversationFacts(), isAway })) : null
   // What waits behind an app-wide limit, every project's: read only when such a limit is spent.
   const appWaiting = specs ? (): LimitWaiting => specs.reduce((sum, handle) => {
     try { const one = waitingOnLimit(handle); return { rails: sum.rails + one.rails, chains: sum.chains + one.chains } } catch { return sum }

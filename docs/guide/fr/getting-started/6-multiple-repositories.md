@@ -12,7 +12,7 @@ Dans un projet à plusieurs dépôts, un Intent indique ceux qu'il modifie, et l
 
 ## Construire et livrer
 
-Quand la Spec est construite, chaque dépôt reçoit son propre checkout, tous avec le même nom de branche. La vérification exécute les vérifications propres à chaque dépôt. La livraison ouvre une pull request par dépôt. Voir [checkouts et ports](../building/5-checkouts-and-ports.md).
+Quand la Spec est construite, chaque dépôt reçoit sa propre copie, toutes avec le même nom de branche. La vérification exécute les vérifications propres à chaque dépôt. La livraison ouvre une pull request par dépôt. Voir [copies de travail et ports](../building/5-checkouts-and-ports.md).
 
 Git ne peut pas faire de dépôts séparés un seul changement atomique. Fusionnez les pull requests dans l'ordre où elles dépendent les unes des autres, et ne supposez pas qu'un dépôt au vert signifie que tout le changement est intégré.
 

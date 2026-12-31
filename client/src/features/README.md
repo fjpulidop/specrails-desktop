@@ -17,7 +17,7 @@ UI collaborations are acyclic. Domain/validation code should depend on contracts
 HTTP, storage and native-shell effects belong in hooks or adapters.
 
 Features: [analytics](analytics/README.md), [background](background/README.md),
-[browser](browser/README.md), [code](code/README.md), [continuity](continuity/README.md),
+[browser](browser/README.md), [cloud-profiles](cloud-profiles/README.md), [code](code/README.md), [continuity](continuity/README.md),
 [dashboard](dashboard/README.md), [diagnostics](diagnostics/README.md), [docs](docs/README.md),
 [inbox](inbox/README.md), [integrations](integrations/README.md), [missions](missions/README.md),
 [onboarding](onboarding/README.md), [plugins](plugins/README.md), [projects](projects/README.md),
@@ -148,7 +148,7 @@ Rules:
 The Welcome screen offers *Try it on a sample project* next to *Add your project*
 ([`features/onboarding`](onboarding/README.md)). It creates a bundled tic-tac-toe repo with three
 specs under `~/Specrails Samples`, registers it, lands on the Board and shows a 3-step guide (spec,
-rail, review) with a **Run the first spec** action (the agent builds it alone through
+rail, review) with a **Build the first Spec** action (the agent builds it alone through
 `POST /api/projects/:id/tickets/:ticketId/build/start`) and **Watch a recorded run** as the honest
 fallback. Costs are always labelled estimates. The platform tour is under **Help**: *Replay tour* in
 the Docs dialog and Settings (`replayTour()` in `lib/onboarding-events.ts`; the shell listens in

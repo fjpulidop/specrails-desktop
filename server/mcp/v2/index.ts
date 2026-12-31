@@ -28,6 +28,8 @@ export const DEFERRED_IN_APP_V2_TOOLS: ReadonlySet<string> = new Set(['specrails
 
 export interface V2SurfaceOptions {
   inApp: boolean
+  /** In-app: Specrails launches the sub-agents of this mission, so its own tool offers what is for them. */
+  delegates?: boolean
   textMode?: TextMode
   /** The session's resource subscriptions (resources.ts); journal rows notify through them. */
   resources?: { notify(uri: string): void }
@@ -51,6 +53,7 @@ export interface V2Surface {
  */
 export function registerV2Surface(server: McpServer, ctx: McpToolContext, options: V2SurfaceOptions): V2Surface {
   const built = v2Catalog()
+  const own = options.inApp ? missionTools({ delegates: options.delegates }) : []
   const callbacks = new Map<string, V2Callback>()
   const dispatch: NonNullable<Parameters<typeof registerV2Tool>[3]['dispatch']> = async (call, extra) => {
     const callback = callbacks.get(call.tool)
@@ -58,9 +61,8 @@ export function registerV2Surface(server: McpServer, ctx: McpToolContext, option
     return callback(call.args, extra)
   }
   for (const def of built.tools) {
-    callbacks.set(def.name, registerV2Tool(server, ctx, def, { catalog: built, textMode: options.textMode, dispatch, ...(options.inApp ? { alwaysLoad: !DEFERRED_IN_APP_V2_TOOLS.has(def.name) } : {}) }))
+    callbacks.set(def.name, registerV2Tool(server, ctx, def, { catalog: built, own, textMode: options.textMode, dispatch, ...(options.inApp ? { alwaysLoad: !DEFERRED_IN_APP_V2_TOOLS.has(def.name) } : {}) }))
   }
-  const own = options.inApp ? missionTools() : []
   for (const spec of own) registerTieredTool(server, ctx, spec, { alwaysLoad: true })
   let dispose = () => {}
   try {

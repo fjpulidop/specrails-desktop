@@ -24,7 +24,7 @@ interface PriceEntry {
   /** USD per 1 000 000 input tokens. */
   inputPer1M: number
   /** USD per 1 000 000 output tokens. Reasoning tokens are billed at this rate
-   *  per OpenAI's pricing model and are folded into `tokens_out` upstream. */
+   *  per OpenAI's pricing model, which counts them inside `output_tokens`. */
   outputPer1M: number
   /** USD per 1 000 000 cache-read tokens. */
   cacheReadPer1M: number
@@ -47,14 +47,12 @@ interface PriceEntry {
    */
   inputIncludesCacheReads?: boolean
   /**
-   * Long-context threshold tier (Gemini Pro models are context-tiered): when
-   * the TOTAL prompt token count (`tokens_in`) exceeds `thresholdTokens`, the
-   * provider bills the ENTIRE request at these higher rates — not just the
-   * marginal tokens beyond the threshold. For entries with
-   * `inputIncludesCacheReads: false` (Anthropic) the prompt size compared with
-   * the threshold is input + cache reads + cache writes, because
-   * `tokens_in` alone excludes the cached portions of the prompt. Cache
-   * writes are re-rated only when the tier declares `cacheWritePer1M`.
+   * Long-context tier: a request whose prompt (cached tokens included) exceeds
+   * `thresholdTokens` is billed ENTIRELY at these higher rates — not just the
+   * marginal tokens beyond the threshold. OpenAI, Google and Anthropic all go by
+   * the prompt of ONE request, and the requests before it keep their price: see
+   * `longContextShare`. Cache writes are re-rated only when the tier declares
+   * `cacheWritePer1M`.
    */
   longContext?: {
     thresholdTokens: number
@@ -67,68 +65,74 @@ interface PriceEntry {
   lastReviewedAt: string
 }
 
+/** What a run used: the four counts add up every request it made. */
 interface TokenUsage {
   tokens_in?: number
   tokens_out?: number
   tokens_cache_read?: number
   tokens_cache_create?: number
+  /**
+   * Prompt sizes (cached tokens included) of the first and of the largest of
+   * those requests. Absent: not known, and the run is priced at the standard
+   * rates, for its sums grow with every request and say nothing of how long any
+   * of them was.
+   */
+  prompt_range?: { first: number; largest: number }
 }
 
 /** Key shape: `<providerId>:<model>` (case-sensitive). */
 export const PRICING: Record<string, PriceEntry> = {
   // Codex (OpenAI). Reference: https://developers.openai.com/api/docs/pricing
   // (standard tier; models listed at https://developers.openai.com/codex/models,
-  // reviewed 2026-11-01). Prompts above 272K input tokens re-rate the WHOLE
-  // request at the `longContext` tier. The 6.x rate cards publish no cache-write
-  // tier, so none is modelled (cache-create tokens are ignored, fail-soft).
-  // 6.2 rates assumed equal to their 6.1/6.0 predecessors until reviewed.
+  // reviewed 2026-12-22). Prompts above 272K input tokens re-rate the WHOLE
+  // request at the `longContext` tier. OpenAI publishes cache-write prices, but
+  // the Codex adapter reports no cache-creation tokens, so no row models them
+  // (cache-create tokens are ignored, fail-soft).
   'codex:gpt-6.2-sol':   {
-    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, lastReviewedAt: '2026-11-01',
+    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 4.00, outputPer1M: 15.00, cacheReadPer1M: 0.20 },
   },
   'codex:gpt-6.1-sol':   {
-    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, lastReviewedAt: '2026-11-01',
+    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 4.00, outputPer1M: 15.00, cacheReadPer1M: 0.20 },
   },
   'codex:gpt-6.1-terra': {
-    inputPer1M: 1.00, outputPer1M: 5.00, cacheReadPer1M: 0.05, lastReviewedAt: '2026-11-01',
+    inputPer1M: 1.00, outputPer1M: 5.00, cacheReadPer1M: 0.05, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 2.00, outputPer1M: 7.50, cacheReadPer1M: 0.10 },
   },
-  // GPT-6.3 Astra replaces 6.2 Astra (2026-12-13); its rates are assumed equal until reviewed.
+  // GPT-6.3 and 6.2 Astra share a card; the original GPT-6 Astra keeps its own.
   'codex:gpt-6.3-astra': {
-    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-12-13',
-    longContext: { thresholdTokens: 272_000, inputPer1M: 20.00, outputPer1M: 75.00, cacheReadPer1M: 2.00 },
+    inputPer1M: 8.00, outputPer1M: 40.00, cacheReadPer1M: 0.40, lastReviewedAt: '2026-12-22',
+    longContext: { thresholdTokens: 272_000, inputPer1M: 16.00, outputPer1M: 60.00, cacheReadPer1M: 0.80 },
   },
   'codex:gpt-6.2-astra': {
-    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-11-01',
-    longContext: { thresholdTokens: 272_000, inputPer1M: 20.00, outputPer1M: 75.00, cacheReadPer1M: 2.00 },
+    inputPer1M: 8.00, outputPer1M: 40.00, cacheReadPer1M: 0.40, lastReviewedAt: '2026-12-22',
+    longContext: { thresholdTokens: 272_000, inputPer1M: 16.00, outputPer1M: 60.00, cacheReadPer1M: 0.80 },
   },
   'codex:gpt-6-astra':   {
-    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-11-01',
+    inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 20.00, outputPer1M: 75.00, cacheReadPer1M: 2.00 },
   },
   'codex:gpt-6-sol':     {
-    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.20, lastReviewedAt: '2026-11-01',
+    inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.20, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 4.00, outputPer1M: 15.00, cacheReadPer1M: 0.40 },
   },
   'codex:gpt-6-luna':    {
-    inputPer1M: 0.10, outputPer1M: 0.50, cacheReadPer1M: 0.01, lastReviewedAt: '2026-11-01',
+    inputPer1M: 0.10, outputPer1M: 0.50, cacheReadPer1M: 0.01, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 0.20, outputPer1M: 0.75, cacheReadPer1M: 0.02 },
   },
   // GPT-5.6 family (legacy, no longer listed by Codex): cache reads keep the 90%
-  // discount. OpenAI publishes no cache-write price and the Codex adapter never
-  // reports cache-creation tokens (`tokens_cache_create: undefined`), so no row
-  // carries `cacheWritePer1M`.
+  // discount.
   'codex:gpt-5.6-sol':   {
-    inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.40, lastReviewedAt: '2026-11-01',
-    longContext: { thresholdTokens: 272_000, inputPer1M: 8.00, outputPer1M: 30.00, cacheReadPer1M: 0.80 },
+    inputPer1M: 5.00, outputPer1M: 30.00, cacheReadPer1M: 0.50, lastReviewedAt: '2026-12-22',
+    longContext: { thresholdTokens: 272_000, inputPer1M: 10.00, outputPer1M: 45.00, cacheReadPer1M: 1.00 },
   },
   'codex:gpt-5.6-terra': {
-    inputPer1M: 2.00, outputPer1M: 12.00, cacheReadPer1M: 0.20, lastReviewedAt: '2026-11-01',
+    inputPer1M: 2.00, outputPer1M: 12.00, cacheReadPer1M: 0.20, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 4.00, outputPer1M: 18.00, cacheReadPer1M: 0.40 },
   },
   'codex:gpt-5.6-luna':  {
-    inputPer1M: 0.20, outputPer1M: 1.20, cacheReadPer1M: 0.02, lastReviewedAt: '2026-11-01',
+    inputPer1M: 0.20, outputPer1M: 1.20, cacheReadPer1M: 0.02, lastReviewedAt: '2026-12-22',
     longContext: { thresholdTokens: 272_000, inputPer1M: 0.40, outputPer1M: 1.80, cacheReadPer1M: 0.04 },
   },
   // Retired from Codex with ChatGPT sign-in (gpt-5.5 2026-10-14, gpt-5.4 and
@@ -138,8 +142,9 @@ export const PRICING: Record<string, PriceEntry> = {
   'codex:gpt-5.4-mini':  { inputPer1M: 0.25, outputPer1M: 2.00,  cacheReadPer1M: 0.025, lastReviewedAt: '2026-05-17' },
   'codex:gpt-5.3-codex': { inputPer1M: 1.50, outputPer1M: 6.00,  cacheReadPer1M: 0.15,  lastReviewedAt: '2026-05-17' },
   // Gemini (Google). Reference: https://ai.google.dev/gemini-api/docs/pricing
-  // Standard paid tier, <=200k-context prices (Gemini Pro is context-tiered;
-  // prompts >200k are under-estimated in v1 — see docs/gemini-cli-provider-study.md §2).
+  // Standard paid tier. Gemini Pro is context-tiered (prompts >200k), and the CLI
+  // only reports a run's sums: one that used tools made several requests of
+  // unknown size and is priced at the base tier.
   // Current catalog (June 2026): 3.5-flash flagship default, 3.1-pro-preview max,
   // 3.1-flash-lite budget, 2.5-flash-lite cheapest. Older 2.5-pro/2.5-flash rows
   // are retained so historic invocations still price.
@@ -172,20 +177,24 @@ export const PRICING: Record<string, PriceEntry> = {
   // Cache write = 1.25x input (5-minute-TTL default); cache reads are
   // model-specific. Anthropic usage semantics: input_tokens
   // EXCLUDES cache reads/writes → inputIncludesCacheReads: false.
-  // Fable 5.2: rate card not yet published to us; reuses the Fable 5.1 card (PENDING REVIEW).
-  'claude:fable':            { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 0.25, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
-  'claude:claude-fable-5-2': { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 0.25, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-14' },
+  // Fable 5.2: https://platform.claude.com/docs/en/models/fable-5-2/overview
+  'claude:fable':            { inputPer1M: 8.00, outputPer1M: 40.00, cacheReadPer1M: 0.20, cacheWritePer1M: 10.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  'claude:claude-fable-5-2': { inputPer1M: 8.00, outputPer1M: 40.00, cacheReadPer1M: 0.20, cacheWritePer1M: 10.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
   // Fable 5.1 (legacy): https://platform.claude.com/docs/en/models/fable-5-1/overview
   'claude:claude-fable-5-1': { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 0.25, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Fable 5 (legacy): cache hits still bill 1.00.
   'claude:claude-fable-5':   { inputPer1M: 10.00, outputPer1M: 50.00, cacheReadPer1M: 1.00, cacheWritePer1M: 12.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
-  // Opus 5.5: https://platform.claude.com/docs/en/models/opus-5-5/overview
-  'claude:opus':             { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
+  // Opus 5.6 (same card as 5.5): https://platform.claude.com/docs/en/models/opus-5-6/overview
+  'claude:opus':             { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  'claude:claude-opus-5-6':  { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  // Opus 5.5 (legacy): https://platform.claude.com/docs/en/models/opus-5-5/overview
   'claude:claude-opus-5-5':  { inputPer1M: 4.00, outputPer1M: 20.00, cacheReadPer1M: 0.20, cacheWritePer1M: 5.00, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Opus 5 (legacy); Opus 4.5-4.8 share this card via `resolvePriceEntry`.
   'claude:claude-opus-5':    { inputPer1M: 5.00, outputPer1M: 25.00, cacheReadPer1M: 0.50, cacheWritePer1M: 6.25, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
-  // Sonnet 5.5: https://platform.claude.com/docs/en/models/sonnet-5-5/overview
-  'claude:sonnet':           { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
+  // Sonnet 5.6 (same card as 5.5): https://platform.claude.com/docs/en/models/sonnet-5-6/overview
+  'claude:sonnet':           { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  'claude:claude-sonnet-5-6': { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-12-22' },
+  // Sonnet 5.5 (legacy): https://platform.claude.com/docs/en/models/sonnet-5-5/overview
   'claude:claude-sonnet-5-5': { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.10, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
   // Sonnet 5 (legacy): the introductory price became the standard price.
   'claude:claude-sonnet-5':  { inputPer1M: 2.00, outputPer1M: 10.00, cacheReadPer1M: 0.20, cacheWritePer1M: 2.50, inputIncludesCacheReads: false, lastReviewedAt: '2026-11-01' },
@@ -234,14 +243,28 @@ const ANTHROPIC_LONG_TTL_WRITE_MULTIPLIER = 2
 
 interface EstimateOptions {
   /**
-   * `longest-ttl`: price Anthropic cache writes at the 1-hour tier (2x input)
-   * instead of the modelled 5-minute tier — an upper bound. Claude Code sessions
-   * write 1-hour caches (a Core turn reporting $1.6599506 for 12 in / 1,588 out /
-   * 732,633 cache-read / 185,202 cache-write Opus 5.5 tokens matches the 2x tier
-   * exactly), so the cost attribution bounds a turn's own share with it and never
-   * charges a sub-agent for the main thread's cache writes.
+   * An upper bound instead of the likeliest figure: every token at the
+   * long-context tier when the sums pass its threshold, and Anthropic cache writes
+   * at the 1-hour tier (2x input) instead of the modelled 5-minute tier. Claude
+   * Code sessions write 1-hour caches (a Core turn reporting $1.6599506 for 12 in
+   * / 1,588 out / 732,633 cache-read / 185,202 cache-write Opus 5.5 tokens matches
+   * the 2x tier exactly), so the cost attribution bounds a turn's own share with
+   * it and never charges a sub-agent for the main thread's work.
    */
-  cacheWrites?: 'default' | 'longest-ttl'
+  ceiling?: boolean
+}
+
+/**
+ * Share of a run's tokens (0 to 1) to price at the long-context tier. Each
+ * request pays by its own prompt and a run has only its sums, so it goes by how
+ * its prompts grew: none when they never passed the threshold and all when the
+ * first was past it, which is exact, and in between the part of the growth above
+ * it, which is an approximation.
+ */
+function longContextShare(thresholdTokens: number, prompts: TokenUsage['prompt_range']): number {
+  if (!prompts || prompts.largest <= thresholdTokens) return 0
+  if (prompts.first >= thresholdTokens) return 1
+  return (prompts.largest - thresholdTokens) / (prompts.largest - prompts.first)
 }
 
 /**
@@ -287,18 +310,22 @@ export function estimateCostUsd(
     (usage.tokens_cache_read ?? 0) > 0 ||
     cacheCreateBillable
   if (!hasBillableUsage) return null
-  // Long-context threshold tier (LOW-5, Gemini Pro): when the total prompt
-  // token count exceeds the threshold the WHOLE request re-rates at the
-  // higher tier (Google bills the entire request, not the marginal excess).
-  // Anthropic reports `tokens_in` EXCLUSIVE of cached prompt tokens, so its
-  // prompt size is input + cache reads + cache writes.
-  const promptTokens = entry.inputIncludesCacheReads === false
+  // Long-context tier. For the ceiling, all the prompts as if they were one:
+  // Anthropic reports `tokens_in` EXCLUSIVE of cached prompt tokens, so its sum is
+  // input + cache reads + cache writes.
+  const tier = entry.longContext
+  const allPrompts = entry.inputIncludesCacheReads === false
     ? (usage.tokens_in ?? 0) + (usage.tokens_cache_read ?? 0) + (usage.tokens_cache_create ?? 0)
     : (usage.tokens_in ?? 0)
-  const longTier = entry.longContext && promptTokens > entry.longContext.thresholdTokens
-    ? entry.longContext
-    : undefined
-  const rates = longTier ?? entry
+  const longShare = tier
+    ? longContextShare(tier.thresholdTokens, options.ceiling ? { first: allPrompts, largest: allPrompts } : usage.prompt_range)
+    : 0
+  const rateOf = (standard: number, long = standard) => standard + longShare * (long - standard)
+  const rates = {
+    inputPer1M: rateOf(entry.inputPer1M, tier?.inputPer1M),
+    outputPer1M: rateOf(entry.outputPer1M, tier?.outputPer1M),
+    cacheReadPer1M: rateOf(entry.cacheReadPer1M, tier?.cacheReadPer1M),
+  }
   // Default (OpenAI/Google) semantics: `tokens_in` is the TOTAL prompt token
   // count and `tokens_cache_read` is a SUBSET already inside it (input_tokens
   // includes cached_input_tokens). Bill the cached portion at the cache rate
@@ -314,10 +341,10 @@ export function estimateCostUsd(
   const inputCost      = freshInput                        * rates.inputPer1M     / 1_000_000
   const outputCost     = (usage.tokens_out          ?? 0) * rates.outputPer1M    / 1_000_000
   const cacheReadCost  = (usage.tokens_cache_read   ?? 0) * rates.cacheReadPer1M / 1_000_000
-  const baseCacheWriteRate = longTier?.cacheWritePer1M ?? entry.cacheWritePer1M
+  const baseCacheWriteRate = entry.cacheWritePer1M === undefined ? undefined : rateOf(entry.cacheWritePer1M, tier?.cacheWritePer1M)
   // Anthropic bills 1-hour-TTL cache writes at 2x the input rate (5-minute: 1.25x).
   // The usage does not say which TTL a request used, so a ceiling takes the dearer one.
-  const cacheWriteRate = options.cacheWrites === 'longest-ttl' && baseCacheWriteRate !== undefined && entry.inputIncludesCacheReads === false
+  const cacheWriteRate = options.ceiling && baseCacheWriteRate !== undefined && entry.inputIncludesCacheReads === false
     ? Math.max(baseCacheWriteRate, rates.inputPer1M * ANTHROPIC_LONG_TTL_WRITE_MULTIPLIER)
     : baseCacheWriteRate
   const cacheWriteCost = cacheWriteRate !== undefined

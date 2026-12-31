@@ -45,10 +45,12 @@ vi.mock('../features/projects/components/AddProjectDialog', () => ({
   AddProjectDialog: () => <div data-testid="add-project-dialog" />,
 }))
 
+const failing = vi.hoisted(() => ({ settings: false }))
 vi.mock('../features/settings/pages/GlobalSettingsPage', () => ({
-  default: ({ open, initialSection }: { open: boolean; initialSection?: string }) => (
-    <div data-testid="settings-dialog" data-open={String(open)} data-section={initialSection} />
-  ),
+  default: ({ open, initialSection }: { open: boolean; initialSection?: string }) => {
+    if (failing.settings) throw new Error('settings broke')
+    return <div data-testid="settings-dialog" data-open={String(open)} data-section={initialSection} />
+  },
 }))
 
 vi.mock('../components/ProjectLayout', () => ({
@@ -98,6 +100,22 @@ describe('App — desktop bootstrap', () => {
     const desktopStateCalls = fetchMock.mock.calls.filter(([url]) => typeof url === 'string' && url.includes('/api/state'))
     expect(desktopStateCalls).toHaveLength(0)
   })
+})
+
+it('keeps the window when Settings fails: it says so there, and closing it goes back', async () => {
+  global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+  failing.settings = true
+  try {
+    render(<App />)
+    await screen.findByTestId('desktop-provider')
+    act(() => { openAppSettings('code') })
+    const dialog = await screen.findByRole('dialog', { name: 'Something went wrong' })
+    expect(dialog).toHaveTextContent('settings broke')
+    expect(document.getElementById('main-content')).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  } finally { failing.settings = false; quiet.mockRestore() }
 })
 
 it('a native surface window renders its own toaster, so a failure shows where the person acted', async () => {

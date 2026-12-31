@@ -6,9 +6,9 @@
   },
   "attention": {
     "warningTitle": "Uso de {{provider}} al {{percent}} %",
-    "warningBody": "{{provider}} ha usado el {{percent}} % de su límite {{window}}. Los raíles pueden pausarse al llegar al límite.",
+    "warningBody": "{{provider}} ha usado el {{percent}} % de su límite {{window}}. Los rails pueden pausarse al llegar al límite.",
     "rejectedTitle": "Límite de uso de {{provider}} alcanzado",
-    "rejectedBody": "{{provider}} rechaza peticiones hasta las {{time}}. Los raíles pausados por el límite se reanudan solos entonces.",
+    "rejectedBody": "{{provider}} rechaza peticiones hasta las {{time}}. Los rails pausados por el límite se reanudan solos entonces.",
     "rejectedBodyNoReset": "{{provider}} rechaza peticiones hasta que se restablezca su límite."
   },
   "mission": {

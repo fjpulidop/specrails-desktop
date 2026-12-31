@@ -37,7 +37,7 @@
     "darkMode": "Passa alla modalità scura",
     "themeFailed": "Impossibile cambiare il tema",
     "docs": "Docs",
-    "analytics": "Analytics di tutti i progetti",
+    "analytics": "Statistiche di tutti i progetti",
     "companion": "Companion",
     "settings": "Impostazioni",
     "plugins": "Plugin",
@@ -46,7 +46,7 @@
     "sectionTools": "Area di lavoro",
     "sectionProjects": "Progetti",
     "showEverything": "Mostra tutto",
-    "showEverythingHint": "Mostra subito la Board, le spec, i rail e Intent, anche prima di usarli",
+    "showEverythingHint": "Mostra subito la Board, le Spec, i rail e Intent, anche prima di usarli",
     "showEverythingDone": "Ora è tutto visibile. Impostazioni ▸ Aspetto ▸ Interfaccia ripristina la vista adattiva.",
     "showEverythingFailed": "Impossibile mostrare tutto. Riprova."
   },
@@ -55,10 +55,10 @@
   },
   "rightSidebar": {
     "projectTitle": "Progetto",
-    "dashboard": "Dashboard",
-    "analytics": "Analytics",
+    "dashboard": "Board",
+    "analytics": "Statistiche",
     "code": "Codice",
-    "settings": "Impostazioni progetto",
+    "settings": "Impostazioni del progetto",
     "landmark": "Navigazione del progetto"
   },
   "statusBar": {
@@ -100,12 +100,12 @@
   "skipToContent": "Vai al contenuto principale",
   "places": {
     "routes": {
-      "dashboard": "Dashboard",
-      "analytics": "Analisi",
+      "dashboard": "Board",
+      "analytics": "Statistiche",
       "code": "Codice",
       "integrations": "Integrazioni",
       "settings": "Impostazioni del progetto",
-      "docs": "Documentazione",
+      "docs": "Docs",
       "plugins": "Plugin"
     },
     "spec": "Spec #{{id}}",
@@ -115,12 +115,12 @@
     "inbox": "Da gestire",
     "overlays": {
       "plugins": "Plugin",
-      "docs": "Documentazione",
-      "analytics": "Analisi di tutti i progetti"
+      "docs": "Docs",
+      "analytics": "Statistiche di tutti i progetti"
     },
     "inProject": "{{place}} — {{project}}",
     "skipped": {
-      "spec": "Quella spec non esiste più ed è stata saltata.",
+      "spec": "Quella Spec non esiste più ed è stata saltata.",
       "mission": "Quella missione non esiste più ed è stata saltata."
     }
   },

@@ -6,6 +6,8 @@ A Spec is built in a checkout of its own: a Git worktree for each repository it 
 
 Each checkout starts from the repository's integration branch (**Project settings ▸ Branch**, or each repository's in **General**). Building the Spec again, or relaunching it, goes on in the same checkouts. A [chain](4-chains.md) uses one checkout and one branch for all its Specs.
 
+In a repository where nobody has committed anything there is nothing to start from. The card says so before you press, with a button that makes the first commit. If its folder already has files, that commit leaves them out: commit them yourself if the agent needs them.
+
 Specrails leaves none of its own files in the checkout, and only Specrails commits and pushes from it.
 
 ## Ports {#ports}

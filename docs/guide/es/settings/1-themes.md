@@ -1,6 +1,6 @@
 # Elige un tema {#themes}
 
-Abre **Ajustes ▸ Apariencia** para elegir el aspecto de Specrails. Un tema se aplica al momento, a todos los proyectos, y se recuerda en este ordenador.
+Abre **Ajustes ▸ Apariencia** para elegir el aspecto de Specrails. Un tema se aplica al momento, a todos los proyectos, y se recuerda.
 
 ## Elige un tema
 

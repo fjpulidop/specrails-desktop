@@ -95,7 +95,7 @@
         "description": "Optimize Codex and Claude launches through Headroom AI."
       },
       "jira": {
-        "description": "Sync project specs with a Jira board, status mapping, and completion comments."
+        "description": "Sync project Specs with a Jira board, status mapping, and completion comments."
       },
       "serena": {
         "description": "Project-local semantic code navigation through Serena MCP."
@@ -250,7 +250,7 @@
       "deactivated": "deactivated",
       "not-installed": "not installed",
       "orphan": "orphan",
-      "degraded": "degraded"
+      "degraded": "not working"
     },
     "diagnostics": {
       "title": "Headroom diagnostics",

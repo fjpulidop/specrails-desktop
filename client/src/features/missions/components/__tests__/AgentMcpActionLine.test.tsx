@@ -27,4 +27,12 @@ describe('mcp-action rows', () => {
     expect(screen.getByTestId('agent-mcp-action')).toHaveTextContent('claude-code · runs.launch failed')
     expect(screen.getByTestId('agent-mcp-action')).toHaveTextContent('Rail busy')
   })
+
+  it('calls what it was about by the name the person knows, when it says nothing else', () => {
+    const { container, rerender } = render(<AgentMcpActionLine row={parseMcpActionRow(row({ summary: undefined, target: 'spec:shop/12' }))!} />)
+    expect(screen.getByTestId('agent-mcp-action')).toHaveTextContent('#12')
+    expect(container.innerHTML).not.toContain('spec:shop')
+    rerender(<AgentMcpActionLine row={parseMcpActionRow(row({ summary: undefined, target: 'chain:shop/K3' }))!} />)
+    expect(screen.getByTestId('agent-mcp-action')).toHaveTextContent('K3')
+  })
 })

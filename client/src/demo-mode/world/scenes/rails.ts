@@ -9,10 +9,14 @@ import type { AgentMessage } from '../../../features/missions/lib/agent-api'
 import { newMission } from '../mission-world'
 import { DEMO_REPOSITORY } from '../project'
 import type { BuildScript, PastBuild, Scene } from '../scene'
-import { cardOf, closedSpec, deliveredSpec, savedSpec, stoppedSpec } from '../spec-seeds'
+import { plainReview } from '../any-build'
+import { cardOf, closedSpec, deliveredSpec, savedSpec, stoppedSpec, type SeedIntent } from '../spec-seeds'
+import { cardIntent } from './cards-text'
 import { railsSceneText, type RailsSceneText } from './rails-text'
 
 const PULLS = 'https://github.com/example/my-saas-app/pull'
+/** What each of the closed Specs is about, in the order of its titles. */
+const DONE = ['byCustomer', 'session', 'currency'] as const
 /** The files each step of a Spec touches: the last of them is its test. */
 const WORK: Record<number, { branch: string; pull: number; files: string[][] }> = {
   48: { branch: 'spec/48-test-card-payments', pull: 132, files: [['src/payments/test-mode.ts', 'src/payments/test-mode.test.ts'], ['src/payments/config.ts', 'src/payments/config.test.ts']] },
@@ -48,14 +52,14 @@ export function railsScene(language: string, now = Date.now()): Scene {
   const ago = (minutes: number): string => new Date(now - minutes * 60_000).toISOString()
   const intent = (spec: { title: string; problem: string; outcome: string; criteria: string[] }) => ({ ...spec, criteria: spec.criteria.map(criterion => ({ text: criterion })) })
   const saved = (id: number, spec: RailsSceneText['dates'], minutes: number): SpecRecord => savedSpec(id, intent(spec), ago(minutes))
-  const delivered = (id: number, spec: RailsSceneText['invoice'], branch: string, pull: number, minutes: number): SpecRecord =>
-    deliveredSpec(savedSpec(id, intent(spec), ago(minutes + 90)), { branch, prUrl: `${PULLS}/${pull}`, review: spec.review }, `demo-mission-${id}`, ago(minutes))
+  const delivered = (id: number, about: SeedIntent, review: string, branch: string, pull: number, minutes: number): SpecRecord =>
+    deliveredSpec(savedSpec(id, about, ago(minutes + 90)), { branch, prUrl: `${PULLS}/${pull}`, review }, `demo-mission-${id}`, ago(minutes))
 
   const members = [saved(51, text.preferences, 32), saved(52, text.message, 28), saved(53, text.sending, 24)]
   const loose = saved(54, text.dates, 18)
   const payments = stoppedSpec(saved(48, text.payments, 200), { rule: 'personOnly', reason: text.payments.stop }, 'demo-mission-48', ago(41))
-  const invoice = delivered(47, text.invoice, 'spec/47-invoice-pdf', 131, 12)
-  const done = text.done.map((title, index) => closedSpec(delivered(46 - index, { title, problem: title, outcome: text.doneOutcome, criteria: [text.doneCriterion], review: text.invoice.review }, `spec/${46 - index}`, 130 - index, 60 * 24 * (index + 1)), ago(60 * 23 * (index + 1))))
+  const invoice = delivered(47, intent(text.invoice), text.invoice.review, 'spec/47-invoice-pdf', 131, 12)
+  const done = text.done.map((title, index) => closedSpec(delivered(46 - index, cardIntent(language, DONE[index]!, title), plainReview(language), `spec/${46 - index}`, 130 - index, 60 * 24 * (index + 1)), ago(60 * 23 * (index + 1))))
   const records = [...members, loose, payments, invoice, ...done]
 
   const say = (id: string, content: string, at: string): AgentMessage => ({ id: `${id}-end`, conversation_id: id, role: 'assistant', content, created_at: at })

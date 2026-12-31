@@ -1,6 +1,6 @@
 {
   "summary.list": "{{count}} 个提供商已就绪：{{usable}}。",
-  "summary.list_limited": "{{count}} 个提供商已就绪：{{usable}}。已达用量限额：{{limited}}。",
+  "summary.list_limited": "{{count}} 个提供商已就绪：{{usable}}。已达用量上限：{{limited}}。",
   "summary.models": "{{provider}} 有 {{count}} 个模型；默认为 {{model}}。",
   "summary.test_ok": "{{provider}} 可以正常工作。",
   "summary.test_failed": "{{provider}} 尚未就绪：{{issue}}",

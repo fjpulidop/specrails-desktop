@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'motion/react'
 import { MessagesSquare, ChevronDown, Check, Search, Plus, Archive, ArchiveRestore, Trash2, X } from 'lucide-react'
 import { localizedRelativeTime, absoluteTime } from '../../../lib/relative-time'
 import { useMissionSessions } from '../context/MissionSessionsContext'
+import { MissionElsewhereMark } from '../../cloud-profiles/components/MissionElsewhere'
 import { useAgentChat } from '../context/AgentChatContext'
 import { useQueuedCounts, useStreamingConversationIds } from '../hooks/useAgentLive'
 import type { AgentConversation } from '../lib/agent-api'
@@ -274,7 +275,7 @@ export function AgentMissionSelector() {
                   index={i + 1}
                   highlighted={highlighted === i + 1}
                   activeId={active?.id ?? null}
-                  streaming={streamingConversationIds.has(c.id) || backgroundConversationIds.has(c.id)}
+                  streaming={!c.elsewhere && (streamingConversationIds.has(c.id) || backgroundConversationIds.has(c.id))}
                   queuedCount={queuedCounts.get(c.id) ?? 0}
                   confirming={confirmingId === c.id}
                   pending={pendingId === c.id}
@@ -382,6 +383,7 @@ function MissionRow({
       className={`group flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-sm text-foreground ${highlighted ? 'bg-surface/70' : 'hover:bg-surface/70'}`}
     >
       <span className="min-w-0 flex-1 truncate">{label}</span>
+      <MissionElsewhereMark place={conversation.elsewhere} />
       <span
         className="shrink-0 tabular-nums text-xs text-muted-foreground"
         title={absoluteTime(conversation.updated_at)}

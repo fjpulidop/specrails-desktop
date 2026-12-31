@@ -199,6 +199,28 @@ type InitialCommitResult =
 
 const IDENTITY_MISSING_RE = /author identity unknown|committer identity unknown|unable to auto-detect email|empty ident name|please tell me who you are/i
 
+/** HEAD names a commit, as far as its files say without asking Git: a commit itself, or a branch with a ref of its own. */
+function hasCommitOnDisk(repoDir: string): boolean {
+  try {
+    const head = fs.readFileSync(path.join(repoDir, '.git', 'HEAD'), 'utf8').trim(), [, ref] = /^ref: (refs\/[^\s]+)$/.exec(head) ?? []
+    return ref ? !ref.includes('..') && fs.statSync(path.join(repoDir, '.git', ref)).isFile() : /^[0-9a-f]{40,64}$/i.test(head)
+  } catch { return false }
+}
+/**
+ * A repository nobody has committed to yet, so that no build can branch from it; null when somebody has, or when Git
+ * cannot tell. `hasFiles`: there is something in its folder, that a first commit without files leaves out.
+ */
+export async function readWithoutCommits(repoDir: string): Promise<{ hasFiles: boolean } | null> {
+  if (hasCommitOnDisk(repoDir)) return null
+  if (await git(repoDir, ['rev-parse', '--verify', '--quiet', 'HEAD^{commit}']).then(() => true, () => false)) return null
+  try {
+    // An unborn HEAD is still a symbolic ref; a folder that is no repository has none.
+    await git(repoDir, ['symbolic-ref', '-q', 'HEAD'])
+    if (await git(repoDir, ['for-each-ref', '--count=1', '--format=%(refname)', 'refs/heads'])) return null
+    return { hasFiles: (await git(repoDir, ['status', '--porcelain'])) !== '' }
+  } catch { return null }
+}
+
 async function gitConfigValue(repoDir: string, key: string): Promise<string> {
   try { return await git(repoDir, ['config', '--get', key]) } catch { return '' }
 }

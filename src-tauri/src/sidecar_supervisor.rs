@@ -235,7 +235,7 @@ pub fn rfc3339(time: SystemTime) -> String {
     format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z", rem / 3600, (rem % 3600) / 60, rem % 60, ms % 1000)
 }
 
-/// Human description of an exit for the dialog and the host log.
+/// Human description of an exit for the host log.
 pub fn describe_exit(code: Option<i32>, signal: Option<i32>) -> String {
     match (code, signal) {
         (_, Some(signal)) => format!("signal {signal}"),
@@ -244,12 +244,52 @@ pub fn describe_exit(code: Option<i32>, signal: Option<i32>) -> String {
     }
 }
 
-/// The message shown when the breaker stops relaunching.
-pub fn give_up_message(recent: usize, exit: &str, log_dir: &Path) -> String {
-    format!(
-        "The local Specrails server stopped unexpectedly ({exit}). Specrails restarted it {recent} times in the last minute and has stopped trying, so it does not hide a crash loop. Your saved projects remain on disk.\n\nChoose Try again to start the server now, or quit and reopen Specrails. To share what happened, use Settings › About › Report a problem once the server is running.\n\nDiagnostics: {}",
-        log_dir.display()
-    )
+/// What the dialog of a server that stays stopped says. The window gives it in the language of the app when it opens and when that changes
+/// (`set_server_stopped_texts`), because by then nobody else can say it. Until it does, it is English. Between braces, what is only known here.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StoppedTexts {
+    pub title: String,
+    /// `{exit}`: how it ended. `{logs}`: where to look.
+    pub message: String,
+    pub retry: String,
+    pub close: String,
+    /// The person chose to try again and it did not start. `{error}`, `{logs}`.
+    pub failed: String,
+    /// `{code}`
+    pub exit_code: String,
+    /// `{signal}`
+    pub signal: String,
+    pub unknown_cause: String,
+}
+
+impl Default for StoppedTexts {
+    fn default() -> Self {
+        Self {
+            title: "The local server stopped".into(),
+            message: "The local server stopped unexpectedly ({exit}), and Specrails has stopped restarting it so that it does not hide a problem. Your saved projects stay on disk.\n\nChoose “Try again” to start it now, or quit and reopen Specrails. Once it is running, Settings ▸ About ▸ Report a problem collects what happened.\n\nLogs: {logs}".into(),
+            retry: "Try again".into(),
+            close: "Close".into(),
+            failed: "The local server could not start: {error}. Quit and reopen Specrails, and install it again if that does not help. Your saved projects stay on disk.\n\nLogs: {logs}".into(),
+            exit_code: "exit code {code}".into(),
+            signal: "signal {signal}".into(),
+            unknown_cause: "unknown cause".into(),
+        }
+    }
+}
+
+impl StoppedTexts {
+    pub fn message(&self, exit_code: Option<i32>, signal: Option<i32>, log_dir: &Path) -> String {
+        let exit = match (exit_code, signal) {
+            (_, Some(signal)) => self.signal.replace("{signal}", &signal.to_string()),
+            (Some(code), None) => self.exit_code.replace("{code}", &code.to_string()),
+            (None, None) => self.unknown_cause.clone(),
+        };
+        self.message.replace("{exit}", &exit).replace("{logs}", &log_dir.display().to_string())
+    }
+    pub fn failed(&self, error: &str, log_dir: &Path) -> String {
+        self.failed.replace("{logs}", &log_dir.display().to_string()).replace("{error}", error)
+    }
 }
 
 #[cfg(test)]
@@ -380,13 +420,30 @@ mod tests {
     }
 
     #[test]
-    fn exit_descriptions_and_give_up_message_are_actionable() {
+    fn exit_descriptions_are_readable() {
         assert_eq!(describe_exit(Some(1), None), "exit code 1");
         assert_eq!(describe_exit(None, Some(9)), "signal 9");
         assert_eq!(describe_exit(None, None), "an unknown exit status");
-        let message = give_up_message(3, "signal 9", Path::new("/logs"));
-        for needle in ["signal 9", "3 times", "Try again", "Report a problem", "/logs", "saved projects remain"] {
+    }
+
+    #[test]
+    fn the_dialog_of_a_stopped_server_says_what_happened_and_what_to_do() {
+        let english = StoppedTexts::default();
+        let message = english.message(Some(1), Some(9), Path::new("/logs"));
+        for needle in ["(signal 9)", english.retry.as_str(), "Report a problem", "Logs: /logs", "saved projects stay"] {
             assert!(message.contains(needle), "{needle}");
         }
+        assert!(english.message(Some(1), None, Path::new("/logs")).contains("(exit code 1)"));
+        assert!(english.message(None, None, Path::new("/logs")).contains("(unknown cause)"));
+        assert_eq!(english.failed("port 4200 is still in use", Path::new("/logs")), "The local server could not start: port 4200 is still in use. Quit and reopen Specrails, and install it again if that does not help. Your saved projects stay on disk.\n\nLogs: /logs");
+    }
+
+    #[test]
+    fn the_dialog_of_a_stopped_server_speaks_the_language_that_the_window_gave() {
+        let given = r#"{"title":"El servidor local se ha detenido","message":"Se detuvo ({exit}). Registros: {logs}","retry":"Reintentar","close":"Cerrar","failed":"No arranca: {error}. {logs}","exitCode":"código de salida {code}","signal":"señal {signal}","unknownCause":"causa desconocida"}"#;
+        let texts: StoppedTexts = serde_json::from_str(given).unwrap();
+        assert_eq!(texts.message(Some(1), None, Path::new("/logs")), "Se detuvo (código de salida 1). Registros: /logs");
+        assert_eq!(texts.message(None, Some(6), Path::new("/logs")), "Se detuvo (señal 6). Registros: /logs");
+        assert_eq!(texts.retry, "Reintentar");
     }
 }

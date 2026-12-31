@@ -75,20 +75,20 @@
     "loadFailed": "无法加载故事。",
     "empty": "此文件尚未记录任何 AI 介入。",
     "spec": "Spec #{{ticketId}}",
-    "unknownSpec": "无 spec 的 AI 更改",
-    "openSpec": "打开 spec #{{ticketId}}",
+    "unknownSpec": "无 Spec 的 AI 更改",
+    "openSpec": "打开 Spec #{{ticketId}}",
     "kindLabel": {
       "created": "创建",
       "modified": "修改",
       "deleted": "删除"
     },
     "fallback": {
-      "created": "此文件是在实现该 spec 时创建的。",
-      "modified": "此文件是在实现该 spec 时修改的。",
-      "deleted": "此文件是在实现该 spec 时删除的。",
-      "createdNoSpec": "此文件由一个早期 AI 任务创建。",
-      "modifiedNoSpec": "此文件由一个早期 AI 任务修改。",
-      "deletedNoSpec": "此文件由一个早期 AI 任务删除。"
+      "created": "此文件是在构建该 Spec 时创建的。",
+      "modified": "此文件是在构建该 Spec 时修改的。",
+      "deleted": "此文件是在构建该 Spec 时删除的。",
+      "createdNoSpec": "此文件由早期的 AI 工作创建。",
+      "modifiedNoSpec": "此文件由早期的 AI 工作修改。",
+      "deletedNoSpec": "此文件由早期的 AI 工作删除。"
     },
     "explain": "解释此更改",
     "explaining": "正在解释…",
@@ -111,7 +111,7 @@
     "diff": "Diff",
     "openSpec": "打开 Spec #{{ticketId}}",
     "specChip": "Spec #{{ticketId}}",
-    "loadingDiff": "正在加载 diff...",
+    "loadingDiff": "正在加载 diff…",
     "diffUnavailable": "此早期更改没有可用的 diff：它在 Specrails 保存补丁之前就已记录。"
   },
   "tree": {
@@ -130,8 +130,8 @@
     "folderTouched_one": "此文件夹下有 {{count}} 个 AI 改动过的文件",
     "folderTouched_other": "此文件夹下有 {{count}} 个 AI 改动过的文件",
     "jobTitle": "早期任务 {{jobId}}",
-    "createdBySpec": "在实现 Spec #{{id}} 时创建",
-    "modifiedBySpec": "在实现 Spec #{{id}} 时修改",
+    "createdBySpec": "在构建 Spec #{{id}} 时创建",
+    "modifiedBySpec": "在构建 Spec #{{id}} 时修改",
     "latestTitleCreated": "最近记录的 AI 更改添加了此文件",
     "latestTitleModified": "最近记录的 AI 更改修改了此文件",
     "latestTitleDeleted": "最近记录的 AI 更改删除了此文件",
@@ -167,7 +167,7 @@
     "description": "浏览仓库，查找所需代码，追踪 Specrails 所做的更改。",
     "findCode": "查找代码",
     "viewActivity": "浏览更改",
-    "sourceHint": "“文件”显示当前注册的检出副本。“活动”保留 Specrails 记录的更改，包括从未集成的工作。"
+    "sourceHint": "“文件”显示当前注册的工作副本。“活动”保留 Specrails 记录的更改，包括从未集成的工作。"
   },
   "search": {
     "find": "文件名",
@@ -205,7 +205,7 @@
   "reader": {
     "currentFile": "当前文件",
     "recordedChange": "已记录的更改",
-    "recordedNotice": "此补丁记录的是早期的更改，可能与当前注册的检出副本不同。",
+    "recordedNotice": "此补丁记录的是早期的更改，可能与当前注册的工作副本不同。",
     "diffFailed": "无法加载已记录的更改。",
     "retry": "重试",
     "patchIncomplete": "已保存的补丁不完整。无法根据此记录重建缺失的内容。",

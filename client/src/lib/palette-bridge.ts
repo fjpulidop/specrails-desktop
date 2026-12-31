@@ -19,6 +19,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
 interface PaletteSpec {
   id: number
   title: string
+  /** Where it stands, in words. */
   status: string
 }
 
@@ -31,7 +32,7 @@ export interface PaletteStatusOption {
 /** The board dashboard: its specs and the status move over them. */
 export interface PaletteBoardSurface {
   specs: () => PaletteSpec[]
-  /** Status targets for a spec (manual statuses, or the Jira board's workflow statuses). */
+  /** Where a spec can be moved (what it allows, or the Jira board's workflow statuses). */
   statusOptions: (ticketId: number) => Promise<PaletteStatusOption[]>
   moveStatus: (ticketId: number, optionId: string) => void
 }

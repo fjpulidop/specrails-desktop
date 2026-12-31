@@ -4,6 +4,7 @@ import { Gauge, PlugZap, RefreshCw } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Switch } from '../../../components/ui/switch'
+import { useDesktopMessage } from '../../../hooks/useDesktopMessage'
 import { API_ORIGIN } from '../../../lib/origin'
 import { notifyError } from '../../../lib/notify-error'
 import { cn } from '../../../lib/utils'
@@ -85,6 +86,8 @@ export function MissionConnectorsSection() {
   }, [t])
 
   useEffect(() => { void load(false) }, [load])
+  // Changed on another computer of the same person while this is open. Nothing is being written here: it is just read.
+  useDesktopMessage('desktop.settings_changed', ({ keys }) => { if (Array.isArray(keys) && keys.includes('mission_connectors')) void load(false) })
 
   async function refresh() {
     setBusy('refresh')

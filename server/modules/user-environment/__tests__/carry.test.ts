@@ -1,7 +1,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { claudeAdapter } from '../../../providers/claude-adapter'
 import { codexAdapter } from '../../../providers/codex-adapter'
 import { mergePolicyHook, updateClaudeLocalSettings } from '../../agent-policy'
@@ -31,6 +31,17 @@ function write(file: string, body: string | object): void {
 const readJson = (file: string) => JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
 const linkTarget = (file: string) => path.resolve(path.dirname(file), fs.readlinkSync(file))
 const location = () => ({ env: {}, home: () => home })
+
+/** Windows for somebody who is not its administrator: a folder can be linked, a single file cannot. */
+function withoutRights<T>(run: () => T): T {
+  const { platform } = process, link = fs.symlinkSync
+  Object.defineProperty(process, 'platform', { value: 'win32' })
+  const links = vi.spyOn(fs, 'symlinkSync').mockImplementation((target, at, type) => {
+    if (type !== 'junction') throw Object.assign(new Error(`EPERM: operation not permitted, symlink '${String(target)}' -> '${String(at)}'`), { code: 'EPERM' })
+    link(target, at, type)
+  })
+  try { return run() } finally { links.mockRestore(); Object.defineProperty(process, 'platform', { value: platform }) }
+}
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'sr-carry-home-'))
@@ -95,8 +106,7 @@ describe('the app-owned mission cwd', () => {
     expect(settings.env).toBeUndefined()
     expect(settings.permissions).toBeUndefined()
     expect(linkTarget(path.join(work, '.claude', 'skills', 'alpha'))).toBe(path.join(claude, 'skills', 'alpha'))
-    expect(linkTarget(path.join(work, '.claude', 'agents', 'reviewer.md'))).toBe(path.join(claude, 'agents', 'reviewer.md'))
-    expect(linkTarget(path.join(work, '.claude', 'commands', 'ship.md'))).toBe(path.join(claude, 'commands', 'ship.md'))
+    for (const rel of ['agents/reviewer.md', 'commands/ship.md']) expect(fs.readFileSync(path.join(work, '.claude', rel), 'utf8'), rel).toBe('x')
     expect(fs.existsSync(path.join(work, '.claude', 'skills', '.trash'))).toBe(false)
     expect(fs.readFileSync(path.join(work, '.claude', 'rules', 'specrails-user-instructions.md'), 'utf8')).toContain('Reply in Spanish.')
   })
@@ -133,6 +143,29 @@ describe('the app-owned mission cwd', () => {
     expect(fs.existsSync(path.join(work, '.claude', 'rules', 'specrails-user-instructions.md'))).toBe(false)
     expect(fs.existsSync(path.join(work, APP_OWNED_SIDECAR))).toBe(false)
     expect(fs.readFileSync(path.join(work, '.claude', 'agents', 'reviewer.md'), 'utf8')).toBe('mine')
+  })
+
+  it('copies on Windows the single files that cannot be linked, and the copies follow the person', () => {
+    const dir = path.join(work, 'cwd')
+    const carry = (on = true) => withoutRights(() => carryIntoAppOwnedDir(dir, on ? readCarriedScope(claudeAdapter.userEnvironment, location()) : null))
+    const theirs = path.join(claude, 'commands', 'ship.md'), copy = path.join(dir, '.claude', 'commands', 'ship.md')
+    expect(carry()).toMatchObject({ linked: 4, warnings: [] })
+    expect(linkTarget(path.join(dir, '.claude', 'skills', 'alpha'))).toBe(path.join(claude, 'skills', 'alpha'))
+    expect(fs.lstatSync(copy).isSymbolicLink()).toBe(false)
+    write(theirs, 'x, and what is new')
+    expect(carry()).toMatchObject({ linked: 4, warnings: [] })
+    expect(fs.readFileSync(copy, 'utf8')).toBe('x, and what is new')
+    // One that they no longer have goes; one that somebody changed there stays as it is.
+    fs.rmSync(path.join(claude, 'agents', 'reviewer.md'))
+    fs.writeFileSync(copy, 'changed there')
+    expect(carry()).toMatchObject({ linked: 2, warnings: [] })
+    expect(fs.existsSync(path.join(dir, '.claude', 'agents', 'reviewer.md'))).toBe(false)
+    fs.rmSync(copy)
+    expect(carry()).toMatchObject({ linked: 3 })
+    expect(carry(false)).toMatchObject({ linked: 0, warnings: [] })
+    expect(fs.existsSync(copy)).toBe(false)
+    expect(fs.existsSync(path.join(dir, ...APP_OWNED_SIDECAR.split('/')))).toBe(false)
+    expect(fs.readFileSync(theirs, 'utf8')).toBe('x, and what is new')
   })
 
   it('the carrier follows the app setting and leaves native providers alone', () => {
@@ -205,6 +238,34 @@ describe('an Intent worktree (through the overlay)', () => {
     expect(pass.createdPaths).toContain(MANAGED_LOCAL_SETTINGS)
     expect(managed()).toEqual(mergePolicyHook({ permissions: { allow: ['Bash(make)'] } }, POLICY))
     expect(readOverlayManifest(path.join(worktree, OVERLAY_MANIFEST))!.carried).toBeUndefined()
+  })
+
+  it('copies on Windows the single files that cannot be linked, as its own until somebody changes them', () => {
+    const scope = overlayUserScope(claudeAdapter.userEnvironment, location())!
+    const carry = (on = true) => withoutRights(() => carryIntoWorktree(worktree, '.claude', scope, on ? readCarriedScope(claudeAdapter.userEnvironment, location()) : null))
+    const at = (rel: string) => path.join(worktree, ...rel.split('/'))
+    const carried = ['.claude/agents/reviewer.md', '.claude/commands/ship.md', '.claude/skills/beta']
+    const first = carry()
+    expect(first.warnings).toEqual([])
+    expect(first.linked.sort()).toEqual(carried)
+    expect(fs.lstatSync(at('.claude/skills/beta')).isSymbolicLink()).toBe(true)
+    expect(fs.lstatSync(at('.claude/commands/ship.md')).isSymbolicLink()).toBe(false)
+    // What the project has keeps its place when its folder becomes a real one here.
+    expect(fs.readFileSync(at('.claude/skills/alpha/SKILL.md'), 'utf8')).toBe('project alpha')
+    expect(carry()).toMatchObject({ linked: [], removed: [], warnings: [] })
+    write(path.join(claude, 'commands', 'ship.md'), 'what is new')
+    expect(carry()).toMatchObject({ linked: ['.claude/commands/ship.md'], removed: [], warnings: [] })
+    expect(fs.readFileSync(at('.claude/commands/ship.md'), 'utf8')).toBe('what is new')
+    // A full pass takes it away, although the person changed theirs again.
+    write(path.join(claude, 'commands', 'ship.md'), 'and newer')
+    expect(withoutRights(() => applyWorktreeOverlay(overlayInput())).warnings).toEqual([])
+    for (const rel of carried) expect(fs.existsSync(at(rel)), rel).toBe(false)
+    // What an agent wrote in one of them is not ours to take away.
+    carry()
+    fs.writeFileSync(at('.claude/agents/reviewer.md'), 'the agent wrote this')
+    expect(carry(false).removed).not.toContain('.claude/agents/reviewer.md')
+    expect(fs.readFileSync(at('.claude/agents/reviewer.md'), 'utf8')).toBe('the agent wrote this')
+    expect(fs.existsSync(at('.claude/commands/ship.md'))).toBe(false)
   })
 
   it('keeps the managed settings its own when the person changed their hooks between passes', () => {

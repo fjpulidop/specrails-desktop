@@ -148,10 +148,21 @@ describe('AgentModeSpecsPane', () => {
     const quiet = { amendments: { applied: 0, pending: 0 } }
     expect(specRowTone('intent', { state: 'intent', ...quiet })).toBeNull()
     expect(specRowTone('saved', { state: 'saved', ...quiet })).toBeNull()
+    expect(specRowTone('saved', { state: 'saved', starting: 'live', ...quiet })).toBe('working')
     expect(specRowTone('delivered', { state: 'delivered', ...quiet })).toBeNull()
     expect(specRowTone('closed', undefined)).toBeNull()
     expect(specRowTone('building', { state: 'building', ...quiet })).toBe('working')
+    // Another computer builds it: it works while that one is seen, and what it asks is asked there.
+    expect(specRowTone('building', { state: 'building', ...quiet }, { seen: null })).toBe('working')
+    expect(specRowTone('building', { state: 'building', ...quiet }, { seen: '1 hour ago' })).toBeNull()
+    expect(specRowTone('stopped', { state: 'stopped', ...quiet }, { seen: null })).toBeNull()
     expect(specRowTone('stopped', { state: 'stopped', ...quiet })).toBe('blocked')
+    // It is not in the account any more: nobody answers there, and nobody builds it either.
+    const left = { seen: '', left: true }
+    expect(specRowTone('stopped', { state: 'stopped', ...quiet }, left)).toBe('blocked')
+    expect(specRowTone('building', { state: 'building', amendments: { applied: 0, pending: 1 } }, left)).toBe('needs-input')
+    expect(specRowTone('building', { state: 'building', ...quiet }, left)).toBe('blocked')
+    expect(specRowTone('saved', { state: 'saved', ...quiet }, left)).toBeNull()
     expect(specRowTone('building', { state: 'building', amendments: { applied: 0, pending: 2 } })).toBe('needs-input')
   })
 
@@ -243,8 +254,8 @@ describe('AgentModeSpecsPane', () => {
 
   it('shows the empty state when the project has no specs and closes from the header', () => {
     render(<AgentModeSpecsPane projectId="p1" draftKey="mission-1" />)
-    expect(screen.getByText('No specs yet — ask the agent to create one')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Close specs' }))
+    expect(screen.getByText('No Specs yet — ask the agent to create one')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Close Specs' }))
     expect(state.closeSpecsPane).toHaveBeenCalled()
   })
 

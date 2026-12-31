@@ -16,7 +16,8 @@ import { OPEN_MISSION_EVENT } from '../../../lib/mission-events'
 import { InboxProvider } from '../context/InboxContext'
 import { InboxDialog } from '../components/InboxDialog'
 import { inboxItemText } from '../lib/inbox-item-text'
-import { attentionCategoryOf, primaryLabelKey, type InboxItem } from '../lib/inbox-model'
+import { attentionCategoryOf, primaryLabelKey, readInboxSnapshot, type InboxItem } from '../lib/inbox-model'
+import { inboxAttentionCopy } from '../hooks/useInboxAttention'
 import { inboxItemRunState } from '../lib/inbox-run-state'
 
 const base = { projectId: 'p1', projectName: 'Alpha', detail: null, at: new Date(Date.now() - 60_000).toISOString(), version: 'v' }
@@ -41,13 +42,25 @@ describe('inbox model: chains and mission cards', () => {
     expect(attentionCategoryOf(chainItem())).toBe('failed')
   })
 
+  it('says that a plan ended and is not merged, once for all of it, and opens the plan', async () => {
+    const over = chainItem({ id: 'p1:finished:ch1', kind: 'finished', detail: null, version: 'finished:2026-12-26', chain: { id: 'ch1', name: 'Checkout', standing: 'done', done: 3, total: 3 } })
+    expect(text(over)).toEqual({ title: 'Checkout', kindLabel: 'Plan finished', detail: '3 of 3 Specs done · not merged yet' })
+    expect([primaryLabelKey(over), inboxItemRunState(over), attentionCategoryOf(over), inboxAttentionCopy(over).kind]).toEqual(['actions.openPlan', 'done', 'done', 'done'])
+    // As the server sends it.
+    const { items } = readInboxSnapshot({ items: [{ ...over, projectName: 'Alpha' }], projects: [], generatedAt: '' })
+    expect(items).toEqual([expect.objectContaining({ kind: 'finished', chain: over.chain })])
+    await loadLanguage('es')
+    expect(inboxItemText(over, i18n.getFixedT('es'))).toEqual({ title: 'Checkout', kindLabel: 'Plan terminado', detail: '3 de 3 Specs hechas · sin fusionar todavía' })
+  })
+
   it('words a mission that stopped waiting for its network, in the person\'s language', async () => {
-    // The CLI's words are the detail.
-    expect(text(missionItem())).toEqual({ title: 'Ship the checkout', kindLabel: 'Connection lost · waiting for you', detail: "API Error: Can't reach the API server" })
+    // Never the CLI's own words, which are in English.
+    expect(text(missionItem())).toEqual({ title: 'Ship the checkout', kindLabel: 'Connection lost · waiting for you', detail: 'Waiting ended. Retry when the network is back.' })
     expect(primaryLabelKey(missionItem())).toBe('actions.openMission')
     expect(attentionCategoryOf(missionItem())).toBe('question')
     await loadLanguage('es')
-    expect(inboxItemText(chainItem(), i18n.getFixedT('es'))).toMatchObject({ title: 'Checkout', kindLabel: 'Cadena a la espera de una Spec detenida' })
+    expect(inboxItemText(chainItem(), i18n.getFixedT('es'))).toMatchObject({ title: 'Checkout', kindLabel: 'Cadena a la espera de una Spec parada' })
+    expect(inboxItemText(missionItem(), i18n.getFixedT('es')).detail).toBe('La espera terminó. Reintenta cuando vuelva la red.')
   })
 })
 
@@ -98,6 +111,30 @@ describe('inbox panel: chains and mission cards', () => {
     }
   })
 
+  it('an Intent, or a plan, opens its card where it was defined, and is never agreed to from the list', async () => {
+    window.addEventListener(OPEN_MISSION_EVENT, listener)
+    try {
+      items = [chainItem({ id: 'p1:intent:ch1', kind: 'intent', title: 'Customers', detail: null, chain: null, specId: null, intent: { asks: 0 } })]
+      mount()
+      const row = await openRow('p1:intent:ch1')
+      expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Open plan')
+      await waitFor(() => expect(requests).toEqual(['conv-9']))
+      await waitFor(() => expect(loc.search).not.toContain('inbox'))
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/api/projects/'))).toBe(false)
+    } finally {
+      window.removeEventListener(OPEN_MISSION_EVENT, listener)
+    }
+  })
+  it('an Intent opens over the mission that defines it', async () => {
+    items = [chainItem({ id: 'p1:intent:7', kind: 'intent', title: 'Export the customers', detail: null, chain: null, action: 'open-spec', specId: 7, intent: { asks: 1 } })]
+    mount()
+    const row = await openRow('p1:intent:7')
+    expect(row).toHaveTextContent('One question waits for you')
+    expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Open Intent')
+    await waitFor(() => expect(`${loc.pathname}${loc.search}`).toBe('/?mission=conv-9&spec=7'))
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/api/projects/'))).toBe(false)
+  })
+
   it('a chain no mission holds opens the Spec it waits on', async () => {
     items = [chainItem({ conversationId: null })]
     mount()
@@ -111,6 +148,9 @@ describe('inbox panel: chains and mission cards', () => {
       mount()
       const row = await openRow('p1:mission:network:c1:1:network-wait:0')
       expect(row).toHaveTextContent('Connection lost · waiting for you')
+      // In the words of its card, never the provider's own error.
+      expect(row).toHaveTextContent('Waiting ended. Retry when the network is back.')
+      expect(row).not.toHaveTextContent('API Error')
       expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Open mission')
       await waitFor(() => expect(requests).toEqual(['conv-1']))
       await waitFor(() => expect(loc.search).not.toContain('inbox'))

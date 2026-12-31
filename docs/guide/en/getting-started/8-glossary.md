@@ -5,11 +5,12 @@ Coming from Claude Code or Codex? Specrails keeps the way you already work, a co
 | Specrails | In your CLI | What Specrails adds |
 | --- | --- | --- |
 | Mission | Your chat | Kept per project, with its history and the Specs it defined |
-| Intent | What you tell the agent before it starts | Written down as a problem, an outcome and acceptance criteria, and checked before it is saved |
+| Intent | What you tell the agent before it starts | Written down on one card, with what will be true when it is done, and read with fresh eyes before it is built |
 | Spec | The prompt you would paste | Saved, with criteria that each need a proof before delivery |
 | Rail | A session you leave running | The agent builds a Spec alone, within its rules, until it is delivered |
 | Chain | Several sessions one after another | Specs built in order on one branch, ending in one pull request |
 | Board | Your issue list | Every Spec with its state, and the rails building them |
+| [Cloud profile](../cloud/1-profiles.md) | What you copy by hand to your other computer | The same projects, Specs and missions on all your computers, and on your phone |
 
 ## Mission {#mission}
 
@@ -17,7 +18,7 @@ A mission is your chat: one conversation with an agent, pinned to a project, as 
 
 ## Intent {#intent}
 
-An Intent is what you want, written down before anything is built: the problem, the outcome and the acceptance criteria, plus constraints and what is out of scope. The agent writes it from your conversation; you accept each criterion and answer its open questions. A fresh reader checks it can be built by someone who never saw the conversation. Saved, it becomes a Spec. See [from Intent to Spec](../missions/2-from-intent-to-spec.md).
+An Intent is what you want, written down before anything is built: what will be true when it is done, how each thing is checked and what was decided for you. The agent writes it after looking at your project; you answer what only you can decide and say yes once. Auto Check reads it first, to make sure that someone who never saw the conversation could build it. With your yes it becomes a Spec. See [from Intent to Spec](../missions/2-from-intent-to-spec.md).
 
 ## Spec {#spec}
 

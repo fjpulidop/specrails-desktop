@@ -28,6 +28,8 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useDesktop } from '../hooks/useDesktop'
+import { useCloud } from '../features/cloud-profiles/hooks/useCloud'
+import { useShownProjects } from '../features/cloud-profiles/hooks/useShownProjects'
 import { usePlaceHistory } from '../hooks/usePlaceHistory'
 import { useInbox } from '../features/inbox/context/InboxContext'
 import { useUndo } from '../hooks/useUndo'
@@ -35,6 +37,7 @@ import { useThemeOptional } from '../features/settings/context/ThemeContext'
 import { openAppSettings, openBudgetPanel, openProjectSettings, type AppSettingsSection } from '../lib/app-settings-events'
 import { openDocs } from '../lib/docs-events'
 import { useTicketDetailModal } from '../features/specs/context/TicketDetailModalContext'
+import { STATUS_LABEL_KEY } from '../lib/ticket-status-labels'
 import { usePaletteSurfaces } from '../lib/palette-bridge'
 import { isGlobalRoute } from '../lib/sidebar-layout'
 import { isMacKeyboard, keyboardLabel } from '../lib/keyboard-label'
@@ -88,6 +91,9 @@ import {
   type MissionSearchRow,
   type PaletteGroup,
 } from '../features/missions/lib/mission-search'
+import { MissionElsewhereMark } from '../features/cloud-profiles/components/MissionElsewhere'
+import { useSeenPlaces } from '../features/cloud-profiles/hooks/useLastSeen'
+import { missionPlaceWords } from '../features/cloud-profiles/lib/cloud-words'
 import { absoluteTime, localizedRelativeTime } from '../lib/relative-time'
 import { RunStateDot } from './ui/run-state/run-state-dot'
 import { RunStateGlyph } from './ui/run-state/run-state-glyph'
@@ -195,19 +201,24 @@ function ArgPageList({ frame, search, loaded, onSelect, itemClass, loadingLabel,
 export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: CommandPaletteProps) {
   const { t, i18n } = useTranslation('commands')
   const { t: tAgent } = useTranslation('agent')
-  const { t: tSpecs } = useTranslation('specs')
+  const { t: tCloud } = useTranslation('cloudProfiles')
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   // CD6: a scope prefix (`#`, `@`, `/`, `f:`, `?`) turns into a chip; `search` then holds only the query.
   const [scope, setScope] = useState<SearchScope | null>(null)
   const [serverHits, setServerHits] = useState<ServerHits>({ query: '', hits: EMPTY_HITS })
-  const { projects, activeProjectId, setActiveProjectId } = useDesktop()
+  const { projects: allProjects, activeProjectId, setActiveProjectId } = useDesktop()
+  // Only the projects of the chosen profile are offered, and their missions.
+  const { projects, hidden: hiddenProjects } = useShownProjects()
+  const cloudProfiles = useCloud((cloud) => cloud.enabled)
+  const seenPlace = useSeenPlaces()
   const { leftMode, rightMode, cycleLeftMode, cycleRightMode } = useSidebarPin()
   const { uiMode, setUiMode } = useUiMode()
   const {
-    conversations, selectConversation, open: openAgentPanel, startNewConversation,
+    conversations: allConversations, selectConversation, open: openAgentPanel, startNewConversation,
     unreadConversationIds, attentionConversationIds, attentionKinds, conversationsLoading,
   } = useAgentChat()
+  const conversations = useMemo(() => hiddenProjects.size ? allConversations.filter((c) => !hiddenProjects.has(c.pinned_project_id ?? '')) : allConversations, [allConversations, hiddenProjects])
   const streamingConversationIds = useStreamingConversationIds()
   const leftLabel = leftMode === 'pinned-open' ? t('palette.sidebar.hideLeft') : t('palette.sidebar.showLeft')
   const rightLabel = rightMode === 'pinned-open' ? t('palette.sidebar.hideRight') : t('palette.sidebar.showRight')
@@ -321,10 +332,11 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       return rows
     }
     const titleRows = matchMissionTitles(conversations, q, untitledMission)
-    return mergeMissionResults(titleRows, serverHits.query === q ? serverHits.hits : EMPTY_HITS)
-  }, [conversations, activeProjectId, parsedQuery.explicit, parsedQuery.text, scope, serverHits, untitledMission, jumpKeys])
+    const hits = serverHits.query === q ? serverHits.hits : EMPTY_HITS
+    return mergeMissionResults(titleRows, hiddenProjects.size ? hits.filter((hit) => !hiddenProjects.has(hit.conversation.pinned_project_id ?? '')) : hits)
+  }, [conversations, activeProjectId, parsedQuery.explicit, parsedQuery.text, scope, serverHits, untitledMission, jumpKeys, hiddenProjects])
 
-  const projectNameById = useMemo(() => new Map(projects.map((p) => [p.id, p.name])), [projects])
+  const projectNameById = useMemo(() => new Map(allProjects.map((p) => [p.id, p.name])), [allProjects])
 
   const handleSelectProject = useCallback((projectId: string) => {
     setActiveProjectId(projectId)
@@ -477,10 +489,10 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   const scopes = availableScopes()
   const settingRows = useMemo<SettingsSearchRow[]>(() => {
     if (!open || commandMode) return []
-    if (scope === 'settings') return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: SCOPE_ROW_CAPS.settings })
-    if (scope === null) return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: UNSCOPED_SETTINGS_CAP, strongOnly: true })
+    if (scope === 'settings') return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: SCOPE_ROW_CAPS.settings, cloudProfiles })
+    if (scope === null) return rankSettings(t as PaletteContext['t'], textQuery, { hasProject, cap: UNSCOPED_SETTINGS_CAP, strongOnly: true, cloudProfiles })
     return []
-  }, [open, commandMode, scope, t, textQuery, hasProject])
+  }, [open, commandMode, scope, t, textQuery, hasProject, cloudProfiles])
   const remote = useScopedSearch({ scope, text: textQuery, open, projectId: activeProjectId, lang: i18n.language || 'en' })
 
   const handleSearchChange = (value: string) => {
@@ -627,7 +639,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
             value={`jump:${entry.key}`}
             onSelect={() => handleSelectJump(entry)}
             className={navItemClass}
-            aria-label={[title, stateLabel, projectName, chord.label].filter(Boolean).join(', ')}
+            aria-label={[title, entry.elsewhere && missionPlaceWords(tCloud, seenPlace(entry.elsewhere)), stateLabel, projectName, chord.label].filter(Boolean).join(', ')}
             aria-keyshortcuts={chord.aria}
             data-testid={`palette-jump-${entry.kind}-${entry.id}`}
             data-run-state={entry.state ?? undefined}
@@ -636,6 +648,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
               ? <RunStateGlyph state={entry.state} size="md" />
               : <MessagesSquare className="w-4 h-4 shrink-0 text-muted-foreground" aria-hidden />}
             <span className="min-w-0 flex-1 truncate">{title}</span>
+            <MissionElsewhereMark place={entry.elsewhere} />
             {(stateLabel || projectName) && (
               <span className="min-w-0 shrink truncate text-caption text-muted-foreground" aria-hidden>
                 {[stateLabel, projectName].filter(Boolean).join(' · ')}
@@ -671,7 +684,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   // Scores below 1 are label-prefix matches (see `scoreSetting`).
   const settingsLeads = scope === null && textQuery !== '' && (settingRows[0]?.score ?? Infinity) < 1
 
-  const specStatusLabel = (status: string) => tSpecs(`status.${status.replace(/_([a-z])/g, (_m, c: string) => c.toUpperCase())}`, { defaultValue: status.replace(/_/g, ' ') })
   const specFieldLabel = (field: string) => t(`palette.specs.fields.${field}`, { defaultValue: '' })
 
   const remoteGroup = (() => {
@@ -690,7 +702,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="shrink-0 tabular-nums text-muted-foreground">#{spec.id}</span>
                     <span className="truncate"><SnippetText text={spec.title} ranges={rangesForQuery(spec.title, textQuery)} /></span>
-                    <span className="ml-auto shrink-0 text-caption text-muted-foreground">{specStatusLabel(spec.status)}</span>
+                    <span className="ml-auto shrink-0 text-caption text-muted-foreground">{t(STATUS_LABEL_KEY[spec.status])}</span>
                   </div>
                   {spec.snippet && spec.field !== 'title' && (
                     <div className="truncate text-caption text-muted-foreground" data-testid={`palette-spec-snippet-${spec.id}`}>
@@ -749,7 +761,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       <Command.Group key="missions" heading={t('palette.groups.missions')} data-testid="palette-group-missions">
         {missionRows.map((row) => {
           const { conversation } = row
-          const streaming = streamingConversationIds.has(conversation.id)
+          const streaming = !conversation.elsewhere && streamingConversationIds.has(conversation.id)
           const projectName = conversation.pinned_project_id
             ? projectNameById.get(conversation.pinned_project_id) ?? null
             : null
@@ -772,6 +784,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
                       data-testid={`palette-mission-live-${conversation.id}`}
                     />
                   )}
+                  <MissionElsewhereMark place={conversation.elsewhere} />
                   <span
                     className="ml-auto shrink-0 text-caption tabular-nums text-muted-foreground"
                     title={absoluteTime(conversation.updated_at)}

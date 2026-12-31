@@ -44,7 +44,7 @@ describe('JiraOutboxPanel', () => {
     api.listOutbox.mockResolvedValue({ ops: [op({ jiraKey: 'OPS-7', logicalState: 'todo' })], counts: { ...counts, dead: 1 } })
     rerender(<JiraOutboxPanel {...props} initialCounts={{ ...counts, dead: 1 }} />)
     expect(await screen.findByRole('link', { name: 'OPS-7' })).toBeInTheDocument()
-    expect(screen.getByText('Target: Backlog / To Do')).toBeInTheDocument()
+    expect(screen.getByText('Target: the status for “Saved”')).toBeInTheDocument()
     expect(api.listOutbox).toHaveBeenCalledTimes(2)
   })
 
@@ -63,7 +63,7 @@ describe('JiraOutboxPanel', () => {
   it('shows a load error and retries instead of silently losing the failures', async () => {
     api.listOutbox.mockRejectedValueOnce(new Error('Offline')).mockResolvedValue({ ops: [op()], counts: { ...counts, dead: 1 } })
     render(<JiraOutboxPanel {...props} />)
-    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load pending Jira updates")
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn’t load pending Jira updates")
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Jira issue 10007')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

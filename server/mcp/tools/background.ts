@@ -2,13 +2,16 @@ import { z } from 'zod'
 import type { McpToolContext, McpToolSpec } from './types'
 import type { ProjectContext } from '../../project-registry'
 import { requireProject, requireRepository } from './types'
-import { startBackgroundProcess, getBackgroundProcess, getBackgroundProcessLogs, listBackgroundProcesses } from '../../transient-children'
+import { McpToolError } from './envelope'
+import { startBackgroundProcess, getBackgroundProcess, getBackgroundProcessLogs, listBackgroundProcesses, type BackgroundProcess } from '../../transient-children'
 import { resolveBackgroundCwd, backgroundProcessHooks, stopOwnedBackgroundProcess } from '../../modules/terminals/runtime/background-process-service'
 import { missionCheckout, type MissionCheckout } from '../../modules/terminals/runtime/mission-checkout'
-import { withAppUrls } from '../../modules/terminals/runtime/app-urls'
+import { onceItSpeaks, withAppUrls } from '../../modules/terminals/runtime/app-urls'
 import { getProjectRepositories } from '../../project-repositories'
 import { actionEnum, type ActionFields } from './actions'
 import { mobileTests } from '../../modules/tapflow'
+import { refusedCommand } from '../../modules/agent-policy'
+import { isLastingCommand } from '../../modules/terminals/domain/lasting-command'
 
 /**
  * `specrails_background`: long-running application processes (dev servers,
@@ -18,7 +21,20 @@ import { mobileTests } from '../../modules/tapflow'
 
 const APP_URLS_HINT = 'appUrls are the addresses this process announced. Give the user each as a clickable markdown link: local opens on this computer; network opens from a phone or another device on the same Wi-Fi/VPN. No network URL means the server only listens on this computer (it was started without its host/LAN flag).'
 
-const CHECKOUT_APP_HINT = 'Started in the checkout of the Spec you are building. Read specrails_system(background, op:"logs", id:<pid>, options:{processId}) now for the listening URL or a startup failure, then give the user the appUrls as clickable links.'
+const READ_LOGS_HINT = 'It has announced no address yet. Read specrails_system(background, op:"logs", id:<pid>, options:{processId}) for the listening URL or a startup failure, without asking again, then give the user the appUrls as clickable links.'
+const ENDED_HINT = 'It has already ended: its status and its last lines say why.'
+const WINDOWS_SHELL = 'On Windows a background command runs with cmd.exe: quote the path of the program, or write powershell -NoProfile -Command "..." for a PowerShell one.'
+
+/** Why this line can never run here, so that the person is not asked to approve it. `&` first is how PowerShell calls a program, and an error for cmd.exe. */
+export function unrunnableCommand(command: string, platform: NodeJS.Platform = process.platform): string | null {
+  return platform === 'win32' && /^\s*&/.test(command) ? WINDOWS_SHELL : null
+}
+
+/** What a start answers: where the app is, or why it ended, when it says so at once; else how to find out. */
+async function startAnswer(started: BackgroundProcess): Promise<Record<string, unknown>> {
+  const { process, ended, lines } = await onceItSpeaks(started)
+  return { process, ...(ended ? { lines, hint: globalThis.process.platform === 'win32' ? `${ENDED_HINT} ${WINDOWS_SHELL}` : ENDED_HINT } : { hint: process.appUrls ? APP_URLS_HINT : READ_LOGS_HINT }) }
+}
 
 export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_tests', 'mobile_status'] as const
 
@@ -43,10 +59,22 @@ function ownBuild(projectCtx: Pick<ProjectContext, 'project'>, conversationId: s
 }
 
 /**
+ * With the person there, in its own mission and project, an in-app agent starts an ordinary command, and stops what it started, at once:
+ * the person asked for the work, and sees and stops the process. What cannot be taken back, or leaves the project, is still asked.
+ */
+function isOrdinaryBackground(ctx: McpToolContext, projectId: string, args: Record<string, unknown>): boolean {
+  if (ctx.firstPartyAgent !== true || ctx.agentMode !== 'live' || !ctx.originConversationId || projectId !== ctx.requestProjectId) return false
+  if (args.action === 'start') return typeof args.command === 'string' && !isLastingCommand(args.command)
+  const process = typeof args.pid === 'number' ? getBackgroundProcess(args.pid, typeof args.processId === 'string' ? args.processId : undefined) : undefined
+  return process?.projectId === projectId && process.chatId === ctx.originConversationId
+}
+
+/**
  * Starting the build of a Spec already granted write and execution in its checkout, so while it builds
  * its own Spec the in-app agent may start (with the user's explicit confirmation) and stop that build's
  * background processes, and run the app's own tests there, without the registry's confirmation step, live or
- * alone. Everything else is an ordinary destructive call (the person's yes live, not available alone).
+ * alone. Live, neither is there a step for an ordinary command (`isOrdinaryBackground`). Everything else is an
+ * ordinary destructive call (the person's yes live, not available alone).
  */
 export function flowBackgroundException(ctx: McpToolContext, args: Record<string, unknown>): boolean {
   const action = args.action
@@ -54,9 +82,10 @@ export function flowBackgroundException(ctx: McpToolContext, args: Record<string
     try { return ownBuild(requireProject(ctx, args.projectId as string | undefined), ctx.originConversationId) !== null } catch { return false }
   }
   if (action !== 'start' && action !== 'kill') return false
-  if (action === 'start' && args.confirmed !== true) return false
   let projectCtx: ProjectContext
   try { projectCtx = requireProject(ctx, args.projectId as string | undefined) } catch { return false }
+  if (isOrdinaryBackground(ctx, projectCtx.project.id, args)) return true
+  if (action === 'start' && args.confirmed !== true) return false
   const build = ownBuild(projectCtx, ctx.originConversationId)
   if (!build) return false
   if (action === 'start') return true
@@ -79,7 +108,7 @@ export function backgroundTool(): McpToolSpec {
     title: 'Background processes',
     description:
       'Long-running application processes (dev servers, watchers) of an in-app agent conversation. ' +
-      'Actions: start (destructive, in-app agent only; confirmed:true after the person approved this exact command; while you build your Spec it runs in that Spec\'s checkout; elsewhere the call first answers confirmation_required and runs on a resend after the person agreed), ' +
+      'Actions: start (destructive, in-app agent only; live, an ordinary command starts at once, and one that deletes, installs, publishes or is seen from the network takes confirmed:true after the person approved it; while you build your Spec it runs in that Spec\'s checkout; elsewhere the call first answers confirmation_required and runs on a resend after the person agreed), ' +
       'list (read; running first, then recent history), logs (read; bounded stdout/stderr and lifecycle), ' +
       'kill (destructive, in-app agent only; stopping is not yet stopped), ' +
       'mobile_tests (write: run the app\'s own tests — XCTest on the simulator, Gradle unit/instrumented, flutter test, Jest — and the linters it set up — SwiftLint, Android Lint, detekt, ktlint, the Dart analyzer, ESLint — in the checkout of the Spec you are building, else the project; platforms; filter {scope: "unit" | "lint" | "device"} for only those; returns runId), ' +
@@ -91,8 +120,8 @@ export function backgroundTool(): McpToolSpec {
     inputSchema: {
       action: actionEnum(BACKGROUND_ACTIONS),
       projectId: z.string().optional().describe('Project id (defaults to the active project)'),
-      command: z.string().optional().describe('start: shell command'),
-      confirmed: z.boolean().optional().describe('start: must be true after explicit user confirmation for this exact command'),
+      command: z.string().optional().describe('start: shell command (cmd.exe on Windows, sh elsewhere)'),
+      confirmed: z.boolean().optional().describe('start: true after the person approved this exact command; not needed for an ordinary one, live'),
       repositoryId: z.string().min(1).optional().describe('start: repository membership id; required for multi-repository projects (ignored while you build a Spec: its checkout is used)'),
       cwd: z.string().optional().describe('start: cwd inside the selected repository (inside the Spec\'s checkout while you build it); see workspacePaths in specrails_projects(get)'),
       pid: z.number().int().positive().optional().describe('logs/kill: process pid'),
@@ -111,27 +140,32 @@ export function backgroundTool(): McpToolSpec {
         case 'start': {
           const command = args.command as string | undefined
           if (!command || !command.trim()) throw new Error('start requires a "command".')
-          if (args.confirmed !== true) throw new Error('start requires confirmed:true after explicit user confirmation for this exact command.')
+          const unrunnable = unrunnableCommand(command)
+          if (unrunnable) throw new McpToolError('invalid_input', unrunnable)
+          const projectCtx = requireProject(ctx, args.projectId as string | undefined), isOrdinary = isOrdinaryBackground(ctx, projectCtx.project.id, args)
+          if (!isOrdinary && args.confirmed !== true) throw new Error('start requires confirmed:true after explicit user confirmation for this exact command.')
           const chatId = requireFirstPartyConversation(ctx, 'background start')
-          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
           // While the conversation builds its Spec the app runs in that Spec's checkout (never the
           // project's own), tagged with the build so it is told apart from the project's processes.
           const build = ownBuild(projectCtx, chatId)
+          // No hook reads a command that the app runs, and a yes may come from whoever has the person's phone.
+          const allowed = (cwd: string): void => { const refused = refusedCommand(command, cwd); if (refused) throw new McpToolError('unauthorized', refused) }
           if (build) {
             const cwd = resolveBackgroundCwd(build.path, args.cwd as string | undefined, "the Spec's checkout")
+            allowed(cwd)
             const repository = getProjectRepositories(projectCtx.project).find((member) => member.id === build.repositoryId)
             const process = startBackgroundProcess(command.trim(), cwd, chatId.trim(), projectCtx.project.id,
               backgroundProcessHooks(ctx.broadcast), { flowId: build.flowId, ...(repository ? { repositoryId: repository.id, repositoryName: repository.name } : {}) })
-            return { ok: true, flowId: build.flowId, cwd, process, hint: CHECKOUT_APP_HINT }
+            return { ok: true, flowId: build.flowId, cwd, ...await startAnswer(process) }
           }
           // The build's exception admitted this call, but the build stopped meanwhile.
-          if (ctx.firstPartyAgent && !ctx.personConfirmed) throw new Error('Your Spec is no longer being built, so starting a process outside its checkout is an ordinary destructive action: call it again to ask the person first (it is not available while a Spec is built alone).')
+          if (ctx.firstPartyAgent && !ctx.personConfirmed && !isOrdinary) throw new Error('Your Spec is no longer being built, so starting a process outside its checkout is an ordinary destructive action: call it again to ask the person first (it is not available while a Spec is built alone).')
           const repository = requireRepository(ctx, args.projectId as string | undefined, args.repositoryId as string | undefined)
           const cwd = resolveBackgroundCwd(repository.path, args.cwd as string | undefined)
+          allowed(cwd)
           const process = startBackgroundProcess(command.trim(), cwd, chatId.trim(), projectCtx.project.id,
             backgroundProcessHooks(ctx.broadcast), { repositoryId: repository.id, repositoryName: repository.name })
-          return { ok: true, repositoryId: repository.id, process,
-            hint: 'Application command accepted, not proof of readiness. Preserve pid and processId; inspect specrails_system(background, op:"logs", id:<pid>, options:{processId}) now for the listening URL or startup failure as part of this launch, without asking for another permission to read. The user can inspect persisted logs from its chip or mission process history.' }
+          return { ok: true, repositoryId: repository.id, ...await startAnswer(process) }
         }
 
         case 'mobile_tests': {

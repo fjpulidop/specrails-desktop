@@ -48,3 +48,16 @@ export function isMissionReadOnlyEnabled(): boolean {
 export function isAgentPolicyHookEnabled(): boolean {
   return process.env.SPECRAILS_AGENT_POLICY_HOOK !== 'false'
 }
+
+/**
+ * Cloud profiles (server/modules/cloud-profiles): signing in, the projects of a person in step between
+ * their computers, and their phones. Default ON, and still nothing is asked of the network until the
+ * person signs in. Set SPECRAILS_CLOUD_PROFILES="false" to turn it off (every project is then a local
+ * one), or SPECRAILS_CLOUD_URL to use another server (development).
+ */
+export function isCloudProfilesEnabled(): boolean {
+  return process.env.SPECRAILS_CLOUD_PROFILES !== 'false'
+}
+export function cloudProfilesServer(): string {
+  return (process.env.SPECRAILS_CLOUD_URL || 'https://cloud.specrails.dev').replace(/\/+$/, '')
+}

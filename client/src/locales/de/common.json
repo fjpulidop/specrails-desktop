@@ -12,7 +12,7 @@
     "cancel": "Abbrechen",
     "close": "Schließen",
     "delete": "Löschen",
-    "retry": "Wiederholen",
+    "retry": "Erneut versuchen",
     "copy": "Kopieren",
     "copied": "Kopiert",
     "back": "Zurück",
@@ -28,9 +28,9 @@
     "saving": "Wird gespeichert…",
     "error": "Fehler"
   },
-  "status": {
-    "draft": "Entwurf",
-    "onReview": "In Prüfung"
+  "starting": {
+    "title": "Deine Missionen und Projekte werden vorbereitet",
+    "body": "Beim ersten Start nach einem Update kann das eine Weile dauern, wenn du viele Missionen hast. Du musst nichts tun: Specrails öffnet sich von selbst."
   },
   "runState": {
     "queued": "Wartet auf Start",
@@ -69,7 +69,7 @@
   "repositories": {
     "title": "Repositorys und Ordner",
     "additional": "Zusätzliche Ordner",
-    "sharedBacklog": "Ein Projekt, ein gemeinsames Backlog. Specs können ein oder mehrere Repositorys auswählen.",
+    "sharedBacklog": "Alle Specs des Projekts teilen sich ein Board, und jede kann eines oder mehrere seiner Repositorys ändern.",
     "folderNumber": "Ordner {{number}}",
     "removeFolder": "Ordner entfernen",
     "addFolder": "Ordner hinzufügen",
@@ -77,19 +77,16 @@
     "contextOnly": "Nur Kontext",
     "unavailable": "Nicht verfügbar",
     "detach": "Verknüpfung lösen",
-    "detachHint": "Es wird nur die Verknüpfung entfernt. Die Dateien bleiben auf dem Datenträger. Referenzen von Specs und noch offenen Lieferungen müssen zuerst entfernt werden.",
+    "detachHint": "„Verknüpfung lösen“ nimmt den Ordner aus dem Projekt; seine Dateien bleiben auf der Festplatte. Das geht nicht, solange eine Spec ihn verwendet.",
     "name": "Name",
     "path": "Ordnerpfad",
     "browse": "Ordner auswählen",
-    "integrationBranch": "Integrationsbranch",
+    "integrationBranch": "Integrations-Branch",
     "branchDefault": "Standardbranch des Repositorys verwenden",
-    "pushAfterLocalMerge": "Nach lokaler Integration pushen",
-    "pushAfterLocalMergeHint": "„Lokal integrieren“ pusht den Integrationsbranch auch nach origin, damit neue Missionen und andere Mitwirkende davon ausgehen. Nie erzwungen: Ein abgelehnter Push hinterlässt eine Warnung an der Lieferung.",
-    "pushesToOrigin": "Pusht nach origin",
     "invalidSelection": "Ein ausgewähltes Repository ist nicht mehr registriert. Aktualisiere die Auswahl vor dem Speichern.",
     "select": "Repository",
-    "workspacePath": "Code-Arbeitsverzeichnisse",
-    "workspaceHint": "Optional. Ein Verzeichnis pro Zeile, absolut oder relativ zu diesem Repository. Leer nutzt den Repository-Ordner. Hier gebaute Specs prüfen jeden aufgeführten Code-Arbeitsbereich.",
+    "workspacePath": "Ordner mit dem Code",
+    "workspaceHint": "Optional. Ein Ordner pro Zeile, absolut oder relativ zu diesem Repository; leer bedeutet der Ordner des Repositorys. Eine hier gebaute Spec wird in jedem davon geprüft.",
     "advanced": "Einrichtung mit mehreren Repositorys",
     "clone": {
       "title": "Von GitHub klonen",
@@ -105,22 +102,24 @@
     }
   },
   "estimated": "geschätzt",
+  "labelled": "{{label}}: {{value}}",
   "help": {
     "learnMore": "Mehr erfahren",
     "learnMoreAbout": "Mehr erfahren über {{topic}}",
     "topics": {
-      "themes": "Designs und Erscheinungsbild",
+      "themes": "Designs und Darstellung",
       "codeExplorer": "den Code-Explorer",
       "integratedTerminal": "das integrierte Terminal",
       "aiProviders": "KI-Anbieter",
       "mcpServer": "den MCP-Server",
-      "mobileCompanion": "die mobile Begleit-App",
+      "mobileCompanion": "Mobile Companion",
+      "cloudProfiles": "Cloud-Profile",
       "existingProjects": "die Prüfungen und Regeln deines Projekts",
       "updates": "Updates",
       "dailyBudget": "Ausgabenlimits",
-      "recentlyDeleted": "kürzlich gelöschte Elemente",
+      "recentlyDeleted": "zuletzt gelöschte Elemente",
       "inbox": "die Liste „Offen“",
-      "specsBoard": "Specs und das Dashboard",
+      "specsBoard": "Specs und das Board",
       "accessibility": "Barrierefreiheit und Anpassung",
       "attention": "Benachrichtigungen",
       "serverRecovery": "Wenn der lokale Server stoppt",

@@ -4,7 +4,7 @@ Una Spec è l’accordo per una modifica: il problema, il risultato e i criteri 
 
 ## Da dove viene una Spec
 
-Ogni Spec nasce da una conversazione. **Nuova spec** sul Board (**⌘↵**) apre una nuova missione nel progetto; l’agente definisce l’[Intent](../missions/2-from-intent-to-spec.md) con te e tu lo salvi. Un Intent ancora in definizione compare già sul Board.
+Ogni Spec nasce da una conversazione. **Nuova Spec** sul Board (**⌘↵**) apre una nuova missione nel progetto; l’agente scrive l’[Intent](../missions/2-from-intent-to-spec.md), e il tuo sì lo salva. Un Intent che aspetta il tuo sì compare già sul Board.
 
 ## Il suo stato
 
@@ -12,7 +12,7 @@ Ogni scheda mostra lo stato della sua Spec:
 
 | Stato | Cosa significa |
 | --- | --- |
-| **Intent** | Ancora in definizione |
+| **Intent** | Aspetta il tuo sì |
 | **Salvata** | Pronta da costruire |
 | **In costruzione** | Un agente la costruisce, con te o **Su un rail** |
 | **Fermata** | Costruita da sola, si è fermata; la scheda dice quale regola l’ha fermata |
@@ -38,4 +38,4 @@ Per agire su più Spec insieme, selezionale con `x`, Ctrl/Cmd-clic o Maiusc-clic
 
 Eliminare o rietichettare una Spec avviene subito, senza conferma. Un messaggio **Annulla** compare per qualche secondo, e **Cmd/Ctrl+Z** fa lo stesso.
 
-Una Spec o una missione eliminata resta in **Impostazioni progetto ▸ Eliminati di recente** per 30 giorni. Lì puoi ripristinarla o eliminarla definitivamente. Eliminare non è scartare: una Spec scartata resta sul Board, con il suo lavoro.
+Una Spec o una missione eliminata resta in **Impostazioni del progetto ▸ Eliminati di recente** per 30 giorni. Lì puoi ripristinarla o eliminarla definitivamente. Se elimini una Spec in costruzione, la costruzione si ferma. La sua catena va avanti senza di lei, e se la ripristini torna al suo posto. Eliminare non è scartare: una Spec scartata resta sul Board, con il suo lavoro.

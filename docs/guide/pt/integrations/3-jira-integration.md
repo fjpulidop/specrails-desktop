@@ -14,15 +14,15 @@ Um projeto sincroniza com um projeto Jira; projetos diferentes podem usar projet
 | --- | --- |
 | Um Intent é guardado como Spec | É criado um ticket novo |
 | Começa a ser construída, em direto ou sozinha | Passa para em curso |
-| É entregue | Passa para o seu estado de revisão, com um comentário que liga à pull request |
-| É fechada | Passa para concluído, com a pull request |
+| É entregue | Passa para o seu estado de revisão, com um comentário que liga ao pull request |
+| É fechada | Passa para concluído, com o pull request |
 | É descartada | Passa para o estado definido em **Ao descartar, mover o ticket para**, ou volta ao backlog |
 | É guardada de novo (restaurada, ou com a entrega retirada) | Volta ao backlog |
 
 Um Intent ainda em definição nunca é enviado ao Jira, e uma Spec parada continua em curso. O Specrails também consulta o Jira para obter as alterações feitas no quadro, por isso aparecem dentro do intervalo de consulta e não de imediato.
 
-Para gerir a ligação, abra **Plugins**, escolha **Gerir** no cartão do Jira e escolha o projeto. Aí encontra **Sincronizar agora**, o interruptor **Sincronização ativada**, a lista **Atualizações Jira pendentes** com **Tentar de novo** e **Desligar**. Desligar para a sincronização e mantém as Specs no seu quadro.
+Para gerir a ligação, abra **Plugins**, escolha **Gerir** no cartão do Jira e escolha o projeto. Aí encontra **Sincronizar agora**, o interruptor **Sincronização ativada**, a lista **Atualizações Jira pendentes** com **Tentar novamente** e **Desligar**. Desligar para a sincronização e mantém as Specs no seu quadro.
 
 ## Quando uma atualização falha
 
-O Specrails repete cada atualização, e uma que continue a falhar aparece nas suas [Pendências](../getting-started/7-the-inbox.md) como **Falha na sincronização com o Jira** em vez de se perder. Verifique se o Jira permite essa mudança de estado e prima **Tentar de novo**. Se aparecer **Jira desligado**, o seu token expirou: prima **Voltar a ligar**.
+O Specrails repete cada atualização, e uma que continue a falhar aparece nas suas [Pendências](../getting-started/7-the-inbox.md) como **Falha na sincronização com o Jira** em vez de se perder. Verifique se o Jira permite essa mudança de estado e prima **Tentar novamente**. Se houver atualizações que não saem de **Atualizações Jira pendentes**, o seu token pode ter expirado: prima **Desligar** e volte a ligar o projeto com um token novo.

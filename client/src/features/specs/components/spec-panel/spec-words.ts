@@ -4,37 +4,29 @@
 import type { TFunction } from 'i18next'
 import { formatElapsed } from '../../../../lib/format-duration'
 import { formatUsd } from '../../../../lib/format-usd'
-import type { DeliveryGap, IntentGap, RailLogLine, RailStanding, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecStop } from '../../lib/spec-record'
+import { stopReason } from '../../lib/refusal-words'
+import type { DeliveryGap, PlanStep, RailLogLine, RailStanding, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecStop } from '../../lib/spec-record'
 
 export type SpecT = TFunction<'specPanel'>
 
 export const stateLabel = (t: SpecT, state: SpecState): string => t(`state.${state}`)
 export const standingLabel = (t: SpecT, standing: RailStanding): string => t(`standing.${standing}`)
-export const ruleLabel = (t: SpecT, rule: SpecRuleName | 'person' | 'prClosed'): string => t(`rules.name.${rule}`)
+export const stepWords = (t: SpecT, step: PlanStep): string => t('rails.step', { ...step })
+export const ruleLabel = (t: SpecT, rule: SpecStop['rule']): string => t(`rules.name.${rule}`)
 
-/** Why a Spec stopped: the rule in the person's words, and what was written about it when somebody wrote it. */
-export function stopWords(t: SpecT, stop: SpecStop): { headline: string; detail: string } {
-  // The agent (it needs something only a person has) and the person write their own reason; the supervisor's are worded here.
-  const written = stop.rule === 'personOnly' || stop.rule === 'person' || stop.rule === 'machine' || stop.rule === 'keepTheBar'
-  return { headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: written ? stop.reason : t(`stop.why.${stop.rule}`) }
-}
+/** Why a Spec stopped: the rule in the person's words, and the reason. */
+export const stopWords = (t: SpecT, stop: SpecStop): { headline: string; detail: string } => ({ headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: stopReason(t, stop) })
 
 /** A supervisor line in the person's words; a spent limit adds its own text ("Today's spend of $20.00 has reached…"). */
-export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}` : t(`log.${line.code}`)
+export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}`
+  : line.code === 'finished' && line.checks === 'none' ? t('log.finished-unchecked') : t(`log.${line.code}`)
 
-export function intentGapText(t: SpecT, gap: IntentGap): string {
-  switch (gap.kind) {
-    case 'acceptance': return t('intent.gap.acceptance', { count: gap.ids.length, ids: gap.ids.join(', ') })
-    case 'questions': return t('intent.gap.questions', { count: gap.count })
-    case 'marks': return t('intent.gap.marks', { count: gap.count })
-    default: return t(`intent.gap.${gap.kind}`)
-  }
-}
-
-export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>): string {
+/** `computer`: the other one that has its work. */
+export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>, computer = ''): string {
   const refs = (gap.refs ?? []).join(', ')
+  if (gap.notKnown) return t('gaps.onlyThere', { computer })
   switch (gap.kind) {
-    case 'proof': return t('gaps.proof', { count: gap.refs?.length ?? 0, refs })
+    case 'proof': return t(gap.notAccepted ? 'gaps.notAccepted' : 'gaps.proof', { count: gap.refs?.length ?? 0, refs })
     case 'amendment': return t('gaps.amendment', { count: gap.refs?.length ?? 0, refs })
     case 'findings': return t('gaps.findings', { count: gap.refs?.length ?? 0, refs })
     case 'review': return standing.record.reviews.length ? t('gaps.reviewStale') : t('gaps.reviewNone')

@@ -163,6 +163,17 @@ describe('useBrowserCaptureSession ownership and teardown', () => {
     expect(result.current.errorMsg).toBeTruthy()
   })
 
+  it('opens the browser again after one that did not start', async () => {
+    const { BrowserLaunchFailedError } = await import('../../lib/browser-capture')
+    browser.createBrowserSession.mockRejectedValueOnce(new BrowserLaunchFailedError())
+    const { result } = renderHook(() => useBrowserCaptureSession({ projectId: 'project-a', open: true }))
+    await waitFor(() => expect(result.current).toMatchObject({ status: 'error', errorMsg: 'The browser did not start.' }))
+    expect(browser.openBrowserWs).not.toHaveBeenCalled()
+    act(() => { result.current.retry() })
+    expect(result.current).toMatchObject({ status: 'connecting', errorMsg: null })
+    await waitFor(() => expect(browser.openBrowserWs).toHaveBeenCalledTimes(1))
+  })
+
   it('deletes the old session from its owner project after a project switch', async () => {
     const { rerender } = renderHook(
       ({ projectId }) => useBrowserCaptureSession({ projectId, open: true }),

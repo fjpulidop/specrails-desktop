@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Clock, Gauge } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
+import { TechnicalDetail } from '../../../components/ui/technical-detail'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { notifyError } from '../../../lib/notify-error'
 import { formatResetTime } from '../lib/format-reset'
@@ -60,6 +61,7 @@ export function MissionUsageLimitCard({ row, conversationId, latest, installedPr
           <p className="text-strong text-foreground">{t('mission.title', { provider })}</p>
           <p className="text-body text-muted-foreground">{time ? t('mission.body', { provider, time }) : t('mission.bodyNoReset', { provider })}</p>
           {scheduled && <p className="inline-flex items-center gap-1 text-caption text-foreground" data-testid="mission-usage-limit-scheduled"><Clock className="h-3 w-3" aria-hidden />{t('mission.scheduled', { time: formatResetTime(scheduled, i18n.language) })}</p>}
+          {row.message && <TechnicalDetail summary={t('common:errors.technicalDetails')} className="text-caption">{row.message}</TechnicalDetail>}
         </div>
       </div>
       {latest && (

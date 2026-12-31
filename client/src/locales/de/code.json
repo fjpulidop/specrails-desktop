@@ -83,12 +83,12 @@
       "deleted": "Gelöscht"
     },
     "fallback": {
-      "created": "Diese Datei wurde bei der Umsetzung dieser Spec erstellt.",
-      "modified": "Diese Datei wurde bei der Umsetzung dieser Spec geändert.",
-      "deleted": "Diese Datei wurde bei der Umsetzung dieser Spec gelöscht.",
-      "createdNoSpec": "Diese Datei wurde von einem früheren KI-Job erstellt.",
-      "modifiedNoSpec": "Diese Datei wurde von einem früheren KI-Job geändert.",
-      "deletedNoSpec": "Diese Datei wurde von einem früheren KI-Job gelöscht."
+      "created": "Diese Datei wurde beim Bauen dieser Spec erstellt.",
+      "modified": "Diese Datei wurde beim Bauen dieser Spec geändert.",
+      "deleted": "Diese Datei wurde beim Bauen dieser Spec gelöscht.",
+      "createdNoSpec": "Diese Datei wurde bei früherer KI-Arbeit erstellt.",
+      "modifiedNoSpec": "Diese Datei wurde bei früherer KI-Arbeit geändert.",
+      "deletedNoSpec": "Diese Datei wurde bei früherer KI-Arbeit gelöscht."
     },
     "explain": "Diese Änderung erklären",
     "explaining": "Wird erklärt…",
@@ -111,7 +111,7 @@
     "diff": "Diff",
     "openSpec": "Spec #{{ticketId}} öffnen",
     "specChip": "Spec #{{ticketId}}",
-    "loadingDiff": "Diff wird geladen...",
+    "loadingDiff": "Diff wird geladen…",
     "diffUnavailable": "Für diese frühere Änderung ist kein Diff verfügbar: Sie wurde erfasst, bevor Specrails Patches speicherte."
   },
   "tree": {
@@ -130,8 +130,8 @@
     "folderTouched_one": "{{count}} von KI bearbeitete Datei unterhalb dieses Ordners",
     "folderTouched_other": "{{count}} von KI bearbeitete Dateien unterhalb dieses Ordners",
     "jobTitle": "Früherer Job {{jobId}}",
-    "createdBySpec": "Bei der Implementierung von Spec #{{id}} erstellt",
-    "modifiedBySpec": "Bei der Implementierung von Spec #{{id}} geändert",
+    "createdBySpec": "Beim Bauen von Spec #{{id}} erstellt",
+    "modifiedBySpec": "Beim Bauen von Spec #{{id}} geändert",
     "latestTitleCreated": "Die letzte erfasste KI-Änderung hat diese Datei hinzugefügt",
     "latestTitleModified": "Die letzte erfasste KI-Änderung hat diese Datei geändert",
     "latestTitleDeleted": "Die letzte erfasste KI-Änderung hat diese Datei gelöscht",
@@ -164,7 +164,7 @@
     "refresh": "Aktualisieren",
     "retry": "Erneut versuchen",
     "welcome": "Deinen Code verstehen",
-    "description": "Erkunde deine Repositories, finde den gesuchten Code und verfolge Änderungen von Specrails.",
+    "description": "Erkunde deine Repositorys, finde den gesuchten Code und verfolge Änderungen von Specrails.",
     "findCode": "Code finden",
     "viewActivity": "Änderungen erkunden",
     "sourceHint": "Dateien zeigt die aktuell registrierte Arbeitskopie. Aktivität bewahrt die von Specrails erfassten Änderungen, auch nie integrierte Arbeit."
@@ -176,7 +176,7 @@
     "filePlaceholder": "Name oder Pfad…",
     "contentPlaceholder": "Text im Code…",
     "scope": "Suchbereich",
-    "allRepositories": "Alle Repositories",
+    "allRepositories": "Alle Repositorys",
     "currentRepository": "Aktuelles Repository",
     "withinPath": "Innerhalb eines Pfads suchen",
     "pathPlaceholder": "Ordner oder Datei (optional)",
@@ -188,7 +188,7 @@
     "partial": "Unvollständige Ergebnisse. Grenze Suchtext, Ordner oder Repository weiter ein.",
     "repositoryIncomplete": "{{name}} konnte nicht vollständig durchsucht werden.",
     "noMatches": "Keine Treffer in den untersuchten Dateien.",
-    "noMatchesPartial": "Keine Treffer im untersuchten Teil. Einige Dateien oder Repositories wurden noch nicht durchsucht."
+    "noMatchesPartial": "Keine Treffer im untersuchten Teil. Einige Dateien oder Repositorys wurden noch nicht durchsucht."
   },
   "activity": {
     "description": "Von Specrails erfasste Änderungen, gruppiert nach Repository und nach der Arbeit, die sie gemacht hat.",

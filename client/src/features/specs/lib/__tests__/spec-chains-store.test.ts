@@ -44,15 +44,29 @@ describe('the chains of a project, as every surface holds them', () => {
   it('reads once more, not once each, when many Specs change while a read is running', async () => {
     await specChainsStore.ensure('p1')
     release = () => undefined
-    const running = specChainsStore.reload('p1')
-    for (let again = 0; again < 5; again++) void specChainsStore.reload('p1')
+    void specChainsStore.reload('p1')
+    const asked = Array.from({ length: 5 }, () => specChainsStore.reload('p1'))
     held = [chainOf({ name: 'After the burst' })]
     const first = release as () => void
     release = null
     first()
+    // Whoever asked waits for the read that has what changed.
+    await Promise.all(asked)
+    expect([specChainsStore.read('p1')[0]!.name, reads]).toEqual(['After the burst', 3])
+  })
+
+  it('does not keep an older read over a change that arrived while it was under way', async () => {
+    await specChainsStore.ensure('p1')
+    release = () => undefined
+    // This read left with the chain as it was.
+    const running = specChainsStore.reload('p1')
+    held = [chainOf({ name: 'Ended' })]
+    specChainsStore.apply('p1', 'K1', held[0]!)
+    const first = release as () => void
+    release = null
+    first()
     await running
-    await vi.waitFor(() => expect(specChainsStore.read('p1')[0]!.name).toBe('After the burst'))
-    expect(reads).toBe(3)
+    await vi.waitFor(() => expect([reads, specChainsStore.read('p1')[0]!.name]).toEqual([3, 'Ended']))
   })
 
   it('reads an answer that is not a list as no chains, and keeps what it had when a read fails', async () => {
@@ -68,8 +82,9 @@ describe('the chains of a project, as every surface holds them', () => {
 
 describe('what a chain says in the app\'s own words', () => {
   it('maps where it stands to a state, and knows when it waits for the person', () => {
-    expect((['plan', 'ready', 'working', 'checks', 'stopped', 'held', 'done'] as const).map(chainRunState)).toEqual(['queued', 'queued', 'working', 'working', 'blocked', 'paused', 'done'])
+    expect((['plan', 'ready', 'working', 'asks', 'checks', 'stopped', 'held', 'done'] as const).map(chainRunState)).toEqual(['queued', 'queued', 'working', 'needs-input', 'working', 'blocked', 'paused', 'done'])
     expect(chainNeedsPerson({ standing: 'stopped' })).toBe(true)
+    expect(chainNeedsPerson({ standing: 'asks' })).toBe(true)
     expect(chainNeedsPerson({ standing: 'held', heldReason: 'The checkout could not be cut.' })).toBe(true)
     // Held by the person: they know.
     expect(chainNeedsPerson({ standing: 'held' })).toBe(false)

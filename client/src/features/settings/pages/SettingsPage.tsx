@@ -220,7 +220,7 @@ export default function SettingsPage({ target }: { target?: SettingsTarget } = {
 
       <div className="flex items-start gap-8">
         {/* Section index: sticky side nav from 900px, a select below it. */}
-        <nav aria-label={t('projectDialog.navLabel')} className="hidden min-[900px]:block sticky top-6 w-44 shrink-0 self-start">
+        <nav aria-label={t('projectDialog.navLabel')} className="hidden min-[900px]:block sticky top-6 w-52 shrink-0 self-start">
           <ul className="space-y-0.5">
             {sections.map((section) => {
               const Icon = section.icon

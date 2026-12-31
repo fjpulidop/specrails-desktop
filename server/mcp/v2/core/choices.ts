@@ -40,6 +40,11 @@ export interface ChoicePoint {
    * options); without a call it goes back to the agent, which acts on it with the person.
    */
   other?: { call?: OfferCall; field?: string; title?: string }
+  /**
+   * Shown to the person in the client's own form and never in an answer: something the agent must not hold
+   * (the letters this computer sees, which it could copy instead of asking for the ones it does not).
+   */
+  forPerson?: string
 }
 
 /** What the person picked in the client's form. */
@@ -125,7 +130,7 @@ export function choiceForm(point: ChoicePoint, t: Translate): Record<string, unk
   const choices = orderChoices(point.choices)
   return {
     mode: 'form',
-    message: t('core.choose.ask', { question: point.question }),
+    message: [choices.length ? t('core.choose.ask', { question: point.question }) : point.question, ...(point.forPerson ? [point.forPerson] : [])].join('\n'),
     requestedSchema: {
       type: 'object',
       properties: {
@@ -200,7 +205,9 @@ export function menuOtherOf(lang: string, t: Translate, envelope: { state?: { of
  * question, the moves numbered with the recommended one first, "Something else" last. Agents that composed
  * their own menu often asked in prose instead (a third of the decisions in the live benchmark).
  */
-export function askOf(t: Translate, state: { hold?: { reason?: string | null } | null; offers?: Array<{ id: string; label?: string }>; recommended?: string | null } | undefined): string | undefined {
+export function askOf(t: Translate, state: { status?: string; hold?: { kind?: string; reason?: string | null } | null; offers?: Array<{ id: string; label?: string }>; recommended?: string | null } | undefined): string | undefined {
+  // Another computer is building it and needs nobody: worth saying, not a question to put to the person.
+  if (state?.hold?.kind === 'elsewhere' && state.status !== 'needs_you') return undefined
   const reason = state?.hold?.reason
   const offers = (state?.offers ?? []).filter((offer) => typeof offer.label === 'string' && offer.label)
   if (!reason || !offers.length) return undefined

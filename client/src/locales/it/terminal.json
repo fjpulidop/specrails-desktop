@@ -1,7 +1,7 @@
 {
   "topBar": {
     "title": "Terminale",
-    "openCliMulti": "Apri CLI AI in un nuovo terminale",
+    "openCliMulti": "Apri CLI IA in un nuovo terminale",
     "openCli": "Apri {{cli}} in un nuovo terminale",
     "maxTerminals": "Massimo {{max}} terminali per progetto",
     "openInBrowser": "Apri nel browser",

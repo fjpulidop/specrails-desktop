@@ -17,8 +17,14 @@ stores no provider credentials.
 - Every `/api/*` route needs it (`Authorization: Bearer` or `X-Desktop-Token`),
   except `/api/health`, `/api/token` and `/api/docs`. A WebSocket sends it as
   the `desktop-token.<token>` subprotocol.
-- Only `localhost`, `127.0.0.1`, `tauri.localhost` and `tauri://localhost`
-  origins are accepted.
+- Only the app's own pages may ask, over HTTP and WebSocket
+  ([local-origins.ts](../../server/local-origins.ts)): `localhost` and
+  `127.0.0.1` on the port of the server, the windows of the desktop shell
+  (`tauri://localhost`, `tauri.localhost`) and the development client on
+  `SPECRAILS_DEV_CLIENT_PORT` (`4201` when the server runs from its sources, none
+  in the built app). Any other page gets `403`, also one of this computer on
+  another port. Whoever sends no `Origin` (the CLI, an MCP client) is not a page.
+- No page can show the server inside a frame.
 - MCP clients use a separate scoped token, `~/.specrails/mcp.token`.
 
 To rotate the app token: stop the app, delete `desktop.token`, start again.
@@ -211,6 +217,8 @@ All are on unless set as shown.
 
 | Variable | Effect |
 |---|---|
+| `SPECRAILS_CLOUD_PROFILES=false` | Turns off cloud profiles, and what the in-app guide says of them (on by default; nothing is asked of their server until the person signs in) |
+| `SPECRAILS_CLOUD_URL` | Another Specrails Cloud server, for development |
 | `SPECRAILS_CODEX_BETA=0` | Turns off the Codex provider (legacy name `SPECRAILS_HUB_CODEX_BETA`) |
 | `SPECRAILS_GEMINI_BETA=0` | Turns off the Gemini provider |
 | `SPECRAILS_LOCAL_ENGINES=false` | No local OpenAI-compatible engines |
@@ -225,7 +233,7 @@ All are on unless set as shown.
 | `SPECRAILS_BROWSER_CAPTURE=false` | No embedded browser capture |
 | `SPECRAILS_TERMINAL_PANEL=false` | No terminal panel |
 | `SPECRAILS_WORKTREE_PREPARATION=false` | Checkouts are created with a plain `git worktree add` |
-| `SPECRAILS_WORKTREE_NODE_MODULES=false` | Checkouts do not link the repository's `node_modules` |
+| `SPECRAILS_WORKTREE_NODE_MODULES=false` | Checkouts do not link the repository's `node_modules` (each package is a link; a single file next to them is a copy where Windows lets link none) |
 | `SPECRAILS_LEGACY_MIGRATION=false` | Data an older version kept inside a repository (`.specrails/`) is not moved to the project's workspace |
 | `SPECRAILS_ALLOW_LOCAL_WEBHOOKS=1` | Development only: webhooks may target loopback |
 

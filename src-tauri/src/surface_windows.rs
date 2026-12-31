@@ -25,9 +25,9 @@ const SHOW_FALLBACK: std::time::Duration = std::time::Duration::from_millis(2500
 struct SurfaceSpec { id: &'static str, singleton: bool, title: &'static str, width: f64, height: f64, min_width: f64, min_height: f64, params: &'static [&'static str], commands: &'static [&'static str], permissions: &'static [&'static str] }
 
 const SURFACES: &[SurfaceSpec] = &[
-    // Settings hosts the app-update section: check, download/install, restart.
+    // Settings hosts the app-update section (check, download/install, restart) and the folder a cloud project opens in.
     SurfaceSpec { id: "app-settings", singleton: true, title: "Settings", width: 1100.0, height: 760.0, min_width: 720.0, min_height: 520.0, params: &["section", "settingId", "onboarding"],
-        commands: &["check_app_update", "restart_app"], permissions: &["updater:default", "process:allow-restart"] },
+        commands: &["check_app_update", "restart_app"], permissions: &["updater:default", "process:allow-restart", "dialog:allow-open"] },
     SurfaceSpec { id: "project-settings", singleton: false, title: "Project settings", width: 1100.0, height: 760.0, min_width: 720.0, min_height: 520.0, params: &["projectId", "section", "settingId", "anchor"],
         commands: &[], permissions: &["dialog:allow-open"] },
 ];
@@ -583,6 +583,7 @@ mod tests {
         assert!(validate_params(settings, &control).is_err());
         let app = spec("app-settings").unwrap();
         assert!(app.singleton && validate_params(app, &HashMap::new()).is_ok());
+        assert!(app.permissions.contains(&"dialog:allow-open"));
         assert!(safe_token("req-1_a", 64) && !safe_token("", 64) && !safe_token("a b", 64));
     }
     #[test]
@@ -649,7 +650,7 @@ mod tests {
         assert!(!permits_command("surface-project-settings-test", "check_app_update"));
         assert!(!permits_command("surface-project-settings-test", "restart_app"));
         assert!(permits_command("surface-app-settings-test", "check_app_update"));
-        for command in ["surface_window_open", "plugin_window_open", "browser_open", "mission_window_detach", "set_tray_labels", "desktop_notify", "desktop_set_badge", "desktop_focus_state"] {
+        for command in ["surface_window_open", "plugin_window_open", "browser_open", "mission_window_detach", "set_tray_labels", "set_host_language", "desktop_notify", "desktop_set_badge", "desktop_focus_state"] {
             assert!(!permits_command("surface-app-settings-test", command));
             assert!(!permits_command("surface-project-settings-test", command));
         }

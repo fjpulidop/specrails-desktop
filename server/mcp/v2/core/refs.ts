@@ -26,6 +26,8 @@ export const REF_KINDS = {
   inbox: 'global',
   plugin: 'global',
   clone: 'global',
+  /** Something asked of another computer of the person. */
+  order: 'global',
 } as const
 
 export type RefKind = keyof typeof REF_KINDS
@@ -75,7 +77,9 @@ export function parseRef(value: unknown): ParsedRef | null {
 interface ProjectChoice { project: Ref; id: string; slug: string; name: string }
 
 const choiceOf = (row: ProjectRow): ProjectChoice => ({ project: formatRef('project', row.slug), id: row.id, slug: row.slug, name: row.name })
-const normalizePath = (value: string) => path.resolve(value.replace(/^~(?=$|\/)/, os.homedir())).replace(/\/+$/, '')
+/** A path as somebody writes it: `~` is the person's folder, also in Windows, where no variable says it. */
+export const writtenPath = (value: string): string => path.resolve(value.replace(/^~(?=$|[\\/])/, () => os.homedir()))
+const normalizePath = (value: string) => writtenPath(value).replace(/\/+$/, '')
 
 /**
  * Fuzzy project selector: exact id, slug, `project:<slug>` ref, name

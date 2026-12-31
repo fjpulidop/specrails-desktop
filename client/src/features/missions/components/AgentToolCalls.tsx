@@ -10,7 +10,6 @@ import {
   formatToolDuration,
   languageOf,
   shortPath,
-  summarizeToolCalls,
   toolCallDurationMs,
   toolCallFileEdits,
   toolCallInputText,
@@ -28,8 +27,8 @@ export const DIFF_COLLAPSED_LINES = 12
 /** Live rows shown before the older ones fold into "N earlier tool calls". */
 const LIVE_VISIBLE_CALLS = 8
 
-const STATUS_STATE: Record<ToolCallStatus, RunState> = { running: 'working', done: 'done', error: 'failed', settled: 'stopped' }
-const STATUS_KEY: Record<ToolCallStatus, string> = { running: 'toolRow.status.running', done: 'toolRow.status.done', error: 'toolRow.status.failed', settled: 'toolRow.status.noResult' }
+const STATUS_STATE: Record<ToolCallStatus, RunState> = { running: 'working', done: 'done', asked: 'needs-input', error: 'failed', settled: 'stopped' }
+const STATUS_KEY: Record<ToolCallStatus, string> = { running: 'toolRow.status.running', done: 'toolRow.status.done', asked: 'toolRow.status.asked', error: 'toolRow.status.failed', settled: 'toolRow.status.noResult' }
 
 const MARKER: Record<ToolDiffLine['type'], string> = { add: '+', delete: '−', context: ' ' }
 const LINE_TONE: Record<ToolDiffLine['type'], string> = { add: 'bg-accent-success/10', delete: 'bg-destructive/10', context: '' }
@@ -203,34 +202,6 @@ export const AgentToolCallList = memo(function AgentToolCallList({ calls, live, 
         </button>
       )}
       {calls.slice(hidden).map((call) => <AgentToolCallRow key={call.id} call={call} live={live} />)}
-    </div>
-  )
-})
-
-/**
- * A settled turn's tool calls above its reply: one quiet line ("Used 7 tools ·
- * edited 2 files +12 −3 · 34s") that opens the rows.
- */
-export const AgentTurnToolsSummary = memo(function AgentTurnToolsSummary({ calls }: { calls: readonly ToolCallView[] }) {
-  const { t } = useTranslation('agent')
-  const [open, setOpen] = useState(false)
-  const totals = useMemo(() => summarizeToolCalls(calls), [calls])
-  if (calls.length === 0) return null
-  const parts = [t('toolRow.summary.tools', { count: totals.tools })]
-  if (totals.files > 0) parts.push(t('toolRow.summary.files', { count: totals.files }))
-  return (
-    <div className="min-w-0" data-testid="agent-turn-tools">
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open}
-        className="inline-flex max-w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-caption text-muted-foreground hover:bg-muted/30 hover:text-foreground">
-        <ChevronRight className={cn('h-3 w-3 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
-        <span className="truncate">{parts.join(' · ')}</span>
-        {totals.files > 0 && (
-          <span className="shrink-0 tabular-nums"><span className="text-accent-success">+{totals.added}</span> <span className="text-destructive">−{totals.removed}</span></span>
-        )}
-        {totals.errors > 0 && <span className="shrink-0 text-destructive">· {t('toolRow.summary.failed', { count: totals.errors })}</span>}
-        {totals.durationMs !== null && totals.durationMs > 0 && <span className="shrink-0 tabular-nums">· {formatToolDuration(totals.durationMs)}</span>}
-      </button>
-      {open && <div className="mt-0.5"><AgentToolCallList calls={calls} live={false} visible={Infinity} testId="agent-turn-tool-calls" /></div>}
     </div>
   )
 })

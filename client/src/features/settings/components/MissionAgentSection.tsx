@@ -1,7 +1,8 @@
-import { useEffect, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { Bot, FolderGit2, Globe } from 'lucide-react'
+import { useDesktopMessage } from '../../../hooks/useDesktopMessage'
 import { API_ORIGIN } from '../../../lib/origin'
 import { notifyError } from '../../../lib/notify-error'
 import { Button } from '../../../components/ui/button'
@@ -46,35 +47,50 @@ export function MissionAgentSection() {
   const [publicRepos, setPublicRepos] = useState(false)
   const [saving, setSaving] = useState(false)
 
+  const savedNow = useRef(saved)
+  savedNow.current = saved
+  const read = useCallback(async (cancelled: () => boolean = () => false) => {
+    try {
+      const res = await fetch(`${API_ORIGIN}/api/settings`)
+      const data = res.ok ? await res.json() as MissionAgentSettings : null
+      if (cancelled() || !data) return
+      const before = savedNow.current
+      const now = { instructions: data.missionAgentInstructions ?? '', cloneRoot: data.agentCloneRoot && data.agentCloneRoot !== data.agentCloneRootDefault ? data.agentCloneRoot : '' }
+      setSaved(now)
+      // What the person is writing stays.
+      setInstructions((text) => text.trim() === before.instructions.trim() ? now.instructions : text)
+      setCloneRoot((folder) => folder.trim() === before.cloneRoot.trim() ? now.cloneRoot : folder)
+      setCloneRootDefault(data.agentCloneRootDefault ?? '')
+      setPublicRepos(data.agentPublicGithubRepos === true)
+    } catch { /* the fields keep what they have */ }
+  }, [])
   useEffect(() => {
     let cancelled = false
-    fetch(`${API_ORIGIN}/api/settings`)
-      .then((res) => (res.ok ? res.json() as Promise<MissionAgentSettings> : null))
-      .then((data) => {
-        if (cancelled || !data) return
-        const root = data.agentCloneRoot && data.agentCloneRoot !== data.agentCloneRootDefault ? data.agentCloneRoot : ''
-        setSaved({ instructions: data.missionAgentInstructions ?? '', cloneRoot: root })
-        setInstructions(data.missionAgentInstructions ?? '')
-        setCloneRoot(root)
-        setCloneRootDefault(data.agentCloneRootDefault ?? '')
-        setPublicRepos(data.agentPublicGithubRepos === true)
-      })
-      .catch(() => {})
-      .finally(() => { if (!cancelled) setLoaded(true) })
+    void read(() => cancelled).then(() => { if (!cancelled) setLoaded(true) })
     return () => { cancelled = true }
-  }, [])
+  }, [read])
+  // Changed on another computer of the same person while this is open.
+  useDesktopMessage('desktop.settings_changed', ({ keys }) => {
+    if (Array.isArray(keys) && (keys.includes('mission_agent_instructions') || keys.includes('agent_public_github_repos'))) void read()
+  })
 
-  const dirty = instructions.trim() !== saved.instructions.trim() || cloneRoot.trim() !== saved.cloneRoot.trim()
+  // Only what changed is sent: the other field may say something newer by now.
+  const changes = {
+    ...(instructions.trim() !== saved.instructions.trim() ? { instructions: instructions.trim() } : {}),
+    ...(cloneRoot.trim() !== saved.cloneRoot.trim() ? { cloneRoot: cloneRoot.trim() } : {}),
+  }
+  const dirty = Object.keys(changes).length > 0
   const tooLong = instructions.trim().length > MISSION_AGENT_INSTRUCTIONS_MAX
 
   async function save() {
     if (!dirty || tooLong || saving) return
     setSaving(true)
     try {
-      await putSettings({ missionAgentInstructions: instructions, agentCloneRoot: cloneRoot })
-      setSaved({ instructions: instructions.trim(), cloneRoot: cloneRoot.trim() })
-      setInstructions(instructions.trim())
-      setCloneRoot(cloneRoot.trim())
+      // JSON leaves out what is undefined.
+      await putSettings({ missionAgentInstructions: changes.instructions, agentCloneRoot: changes.cloneRoot })
+      setSaved((before) => ({ ...before, ...changes }))
+      if (changes.instructions !== undefined) setInstructions(changes.instructions)
+      if (changes.cloneRoot !== undefined) setCloneRoot(changes.cloneRoot)
       toast.success(t('missionAgent.saved'))
     } catch (err) {
       notifyError(t('missionAgent.saveFailed'), { detail: (err as Error).message, retry: () => void save() })

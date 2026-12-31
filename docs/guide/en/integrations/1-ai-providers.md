@@ -18,7 +18,7 @@ The status bar shows a small ring per provider that fills as you use your subscr
 
 A local engine is any server with an OpenAI-compatible endpoint.
 
-1. In **Settings ▸ AI providers**, choose **Show provider connections** and then **Add local engine**.
+1. In **Settings ▸ AI providers**, choose **Add local engine**.
 2. Enter an id and the **API base URL**, for example `http://127.0.0.1:11434/v1`.
 3. If the server needs a key, enter the **name** of the environment variable that holds it. Specrails never stores the key.
 4. Press **Test connection**. It lists the models the server offers.
@@ -38,5 +38,7 @@ If the app says the variable is not set, that is because an app opened from the 
 ## What leaves your computer
 
 Specrails keeps its records on your computer. The provider you choose receives the messages, files and references that a request needs. A local engine receives them on your own server.
+
+The projects you put in a cloud profile also go to Specrails Cloud, encrypted. See [what goes and what does not](../cloud/1-profiles.md#what-travels).
 
 Providers differ in what they support, such as reasoning effort or steering a reply in progress. See [connectors and sub-agents in missions](../missions/6-organize-missions.md).

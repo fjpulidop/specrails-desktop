@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor } from '../../../../test-utils'
 
 let wsHandler: ((msg: unknown) => void) | null = null
-vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn((_id: string, fn: (msg: unknown) => void) => { wsHandler = fn }), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
+const heard = new Map<string, (msg: unknown) => void>()
+vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: vi.fn((id: string, fn: (msg: unknown) => void) => { wsHandler = fn; heard.set(id, fn) }), unregisterHandler: vi.fn(), connectionStatus: 'connected' }) }))
 
 import { OPEN_MISSION_EVENT } from '../../../../lib/mission-events'
+import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import { specChainsStore } from '../../../specs/lib/spec-chains-store'
-import type { RailRow, SpecChain } from '../../../specs/lib/spec-record'
+import type { BuildView } from '../../../cloud-profiles/lib/types'
+import type { ArchivedRail, RailRow, SpecChain } from '../../../specs/lib/spec-record'
 import { SpecRailsList } from '../SpecRailsList'
 
 const row = (over: Partial<RailRow> = {}): RailRow => ({ id: 7, title: 'Export customers', standing: 'working', conversationId: 'conv-7', workedMs: 125_000, spentUsd: 1.25, limit: { minutes: 240, spendUsd: null }, criteria: { total: 4, proven: 1 }, last: { at: new Date().toISOString(), code: 'continued' }, updatedAt: '', ...over })
@@ -14,15 +17,16 @@ let rails: RailRow[]
 let limitSpent: string | undefined
 let chains: SpecChain[]
 let opened: string[]
+let archived: ArchivedRail[]
 const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
 
 beforeEach(() => {
-  rails = []; chains = []; opened = []; wsHandler = null; limitSpent = undefined
-  specChainsStore.reset()
-  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : { rails, capacity: 2, ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
+  rails = []; chains = []; archived = []; opened = []; wsHandler = null; heard.clear(); limitSpent = undefined
+  specChainsStore.reset(); cloudStore.reset()
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => new Response(JSON.stringify(String(input).endsWith('/spec-chains') ? { chains } : String(input).endsWith('/spec-rails/archived') ? { archived } : { rails, capacity: 2, records: [], ...(limitSpent ? { limitSpent } : {}) }), { status: 200, headers: { 'content-type': 'application/json' } })))
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
 })
-afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen) })
+afterEach(() => { window.removeEventListener(OPEN_MISSION_EVENT, hearOpen); vi.useRealTimers() })
 
 describe('the rails of a project', () => {
   it('says what will show there while there are none', async () => {
@@ -50,6 +54,161 @@ describe('the rails of a project', () => {
     expect(rows.map((item) => item.getAttribute('data-spec-id'))).toEqual(['9'])
     expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('2 rails')
     expect(screen.getByTestId('spec-chains').compareDocumentPosition(screen.getByTestId('spec-rails-summary')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  describe('what is over', () => {
+    const over = (more: Partial<ArchivedRail>): ArchivedRail => ({ kind: 'chain', id: 'K1', name: 'Milestone 1', outcome: 'completed', at: '2026-12-28T20:30:00.000Z', done: 2, total: 2, members: [{ id: 3, title: 'Cart', state: 'closed', conversationId: 'conv-3' }, { id: 4, title: 'Totals', state: 'closed' }], ...more })
+
+    it('has a tab of its own, which counts it, and each chain unfolds into its Specs', async () => {
+      archived = [over({ prUrl: 'https://example.com/pull/1', merged: true }), over({ id: 'K2', name: 'Given up', outcome: 'cancelled', done: 0 }), over({ kind: 'spec', id: '9', name: 'Built alone', done: 1, total: 1, members: [{ id: 9, title: 'Built alone', state: 'closed', conversationId: 'conv-9' }] })]
+      const onOpenSpec = vi.fn()
+      render(<SpecRailsList projectId="p1" onOpenSpec={onOpenSpec} />)
+      await waitFor(() => expect(screen.getByTestId('spec-rails-tab-archived')).toHaveTextContent('Archived3'))
+      expect(screen.getByTestId('spec-rails-tab-active')).toHaveTextContent('Active0')
+      // Nothing under way is not the same as nothing ever launched.
+      expect(screen.getByTestId('spec-rails-empty')).toHaveTextContent('Nothing under way')
+      fireEvent.click(screen.getByTestId('spec-rails-tab-archived'))
+      const [merged, dropped, alone] = screen.getAllByTestId('archived-rail')
+      for (const words of ['Completed', 'Milestone 1', '2/2', 'Pull request merged']) expect(merged).toHaveTextContent(words)
+      for (const words of ['Cancelled', '0/2', 'You cancelled it']) expect(dropped).toHaveTextContent(words)
+      expect(dropped).not.toHaveTextContent('merged')
+      expect(screen.queryByTestId('archived-rail-spec')).toBeNull()
+      fireEvent.click(merged!.querySelector('button')!)
+      const specs = screen.getAllByTestId('archived-rail-spec')
+      expect(specs.map((item) => item.getAttribute('data-spec-id'))).toEqual(['3', '4'])
+      fireEvent.click(specs[0]!); fireEvent.click(specs[1]!)
+      expect(opened).toEqual(['conv-3'])
+      expect(onOpenSpec).toHaveBeenCalledWith(4)
+      fireEvent.click(alone!.querySelector('button')!)
+      expect(opened).toEqual(['conv-3', 'conv-9'])
+    })
+
+    it('passes from one tab to the other by itself when something ends', async () => {
+      render(<SpecRailsList projectId="p1" />)
+      fireEvent.click(await screen.findByTestId('spec-rails-tab-archived'))
+      expect(await screen.findByTestId('archived-rails-empty')).toHaveTextContent('Nothing archived yet')
+      archived = [over({})]
+      act(() => { for (const hear of heard.values()) hear({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: null }) })
+      expect(await screen.findByTestId('archived-rail')).toHaveTextContent('Milestone 1')
+    })
+  })
+
+  it('says who builds the ones of another computer, and does not count them among the places of this one', async () => {
+    const other = { id: 'd2', name: 'Studio', here: false }
+    cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: other }, { projectId: 'p2', item: { spec: 9 }, computer: other }, { projectId: 'p1', item: { spec: 9 }, computer: { ...other, here: true } }] })
+    rails = [row({ standing: 'queued', conversationId: undefined, last: undefined, workedMs: 0 }), row({ id: 9, title: 'Built here' })]
+    const onOpenSpec = vi.fn()
+    render(<SpecRailsList projectId="p1" onOpenSpec={onOpenSpec} />)
+    const [there, here] = await screen.findAllByTestId('spec-rail-row')
+    expect(there).toHaveTextContent('Being built on Studio')
+    expect(there).toHaveTextContent('1/4 shown')
+    for (const guess of ['Waiting', 'Not started', 'of 4h']) expect(there).not.toHaveTextContent(guess)
+    expect(here).toHaveAttribute('data-standing', 'working')
+    expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('1 rail · 1 working')
+    fireEvent.click(there!)
+    expect(onOpenSpec).toHaveBeenCalledWith(7)
+  })
+
+  describe('one that another computer builds', () => {
+    const NOW = Date.parse('2026-12-22T12:00:00.000Z'), step = { number: 3, of: 7, text: 'Put the total in the cart' }
+    const there = (progress: BuildView['progress'], lastSeenAt = new Date(NOW - 20_000).toISOString()) =>
+      cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here: false, lastSeenAt }, progress }] })
+    const tick = (ms: number): void => act(() => { vi.advanceTimersByTime(ms) })
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW }) })
+
+    it('says how it goes there: its standing, its step, the time that goes on by itself, the spend of everybody and its criteria', async () => {
+      const workingSince = new Date(NOW - 125_000).toISOString()
+      there({ workedMs: 0, spentUsd: 0.5, turns: 1, workingSince, step })
+      rails = [row({ workingSince, step, spentUsd: 0.5, total: { workedMs: 725_000, spentUsd: 1.75, turns: 4 } })]
+      render(<SpecRailsList projectId="p1" />)
+      const shown = await screen.findByTestId('spec-rail-row')
+      for (const words of ['Working alone', 'On Studio', 'Step 3 of 7: Put the total in the cart', '1/4 shown', '12m 5s', '$1.75']) expect(shown).toHaveTextContent(words)
+      // Its limits count only what is done there, and that is not what is said here.
+      expect(shown).not.toHaveTextContent('of 4h')
+      tick(3_000)
+      expect(screen.getByTestId('spec-rail-time')).toHaveTextContent('12m 8s')
+      expect(screen.getByTestId('spec-rails-summary')).toHaveTextContent('0 rails · 0 working')
+    })
+
+    it('says when its computer was last seen, instead of what it was doing, once that is a while ago', async () => {
+      there({ workedMs: 300_000, spentUsd: null, turns: 1, step }, new Date(NOW - 9 * 60_000).toISOString())
+      rails = [row({ step, workedMs: 300_000 })]
+      render(<SpecRailsList projectId="p1" />)
+      expect(await screen.findByTestId('spec-rail-row')).toHaveTextContent('Working alone')
+      // What the server answers from then on.
+      rails = [row({ standing: 'paused-network', workedMs: 300_000 })]
+      tick(2 * 60_000)
+      await waitFor(() => expect(screen.getByTestId('spec-rail-row')).not.toHaveTextContent('Step 3'))
+      const shown = screen.getByTestId('spec-rail-row')
+      expect(shown).toHaveTextContent('Last seen 11 minutes ago')
+      expect(shown).toHaveTextContent('5m 0s of 4h')
+      expect(shown).not.toHaveTextContent(/Working|Paused/)
+      expect(shown.querySelector('[data-run-state="working"]')).toBeNull()
+    })
+
+    it('says what it did, with no step and no time that grows, when its computer is not in the account any more', async () => {
+      const workingSince = new Date(NOW - 125_000).toISOString()
+      cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { spec: 7 }, computer: { id: 'd2', name: 'Studio', here: false, lastSeenAt: null }, progress: { workedMs: 300_000, spentUsd: null, turns: 1 } }] })
+      // As it was read before that was known.
+      rails = [row({ workingSince, step, workedMs: 300_000 })]
+      render(<SpecRailsList projectId="p1" />)
+      const shown = await screen.findByTestId('spec-rail-row')
+      for (const words of ['Paused: no connection', 'On Studio', '5m 0s of 4h']) expect(shown).toHaveTextContent(words)
+      tick(3_000)
+      expect(shown).toHaveTextContent('5m 0s of 4h')
+      expect(shown).not.toHaveTextContent(/Step|Working|Last seen/)
+      expect(shown.querySelector('[data-run-state="working"]')).toBeNull()
+    })
+
+    it('one that is over says so however long ago its computer was seen', async () => {
+      there({ workedMs: 300_000, spentUsd: null, turns: 1 }, '2026-12-01T10:00:00.000Z')
+      rails = [row({ standing: 'stopped', stop: { rule: 'budget', reason: '', at: '' } })]
+      render(<SpecRailsList projectId="p1" />)
+      expect(await screen.findByTestId('spec-rail-row')).toHaveTextContent('Stopped by: Limit.')
+      expect(screen.getByTestId('spec-rail-row')).not.toHaveTextContent('Last seen')
+    })
+
+    it('is said in the row of its chain, with its computer when it is not the one that has the chain', async () => {
+      chains = [{ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'working', total: 1, done: 0, current: 7, createdAt: '', updatedAt: '', members: [{ id: 7, title: 'Export', state: 'building', standing: 'working', criteria: { total: 4, proven: 0 }, finished: false }] }]
+      rails = [row({ step })]
+      there({ workedMs: 0, spentUsd: null, turns: 0, step })
+      render(<SpecRailsList projectId="p1" />)
+      const member = await screen.findByTestId('chain-member')
+      await waitFor(() => expect(member).toHaveTextContent('Step 3 of 7: Put the total in the cart'))
+      expect(member).toHaveTextContent('On Studio')
+      const { builds } = cloudStore.get()
+      act(() => cloudStore.apply({ ...cloudStore.get(), builds: [...builds, { ...builds[0]!, item: { chain: 'K1' }, progress: undefined }] }))
+      expect(member).not.toHaveTextContent('On Studio')
+      expect(screen.getByTestId('built-elsewhere-note')).toHaveTextContent('The chain K1 is being built on Studio.')
+      tick(11 * 60_000)
+      expect(screen.getByTestId('chain-standing')).toHaveTextContent('Last seen 11 minutes ago')
+      expect(member).toHaveTextContent('Last seen 11 minutes ago')
+      expect(member).not.toHaveTextContent('Working alone')
+    })
+  })
+
+  it('says the step a rail of this computer is on, and what it waits for while it is paused', async () => {
+    const step = { number: 1, of: 2, text: 'The form' }
+    rails = [row({ step }), row({ id: 9, step, standing: 'paused-quota', last: { at: new Date().toISOString(), code: 'waiting-quota' } })]
+    render(<SpecRailsList projectId="p1" />)
+    const [working, paused] = await screen.findAllByTestId('spec-rail-row')
+    expect(working).toHaveTextContent('Step 1 of 2: The form')
+    expect(working).toHaveTextContent('2m 5s of 4h')
+    expect(paused).toHaveTextContent('Waiting for the provider')
+    expect(paused).not.toHaveTextContent('Step 1')
+  })
+
+  it('counts one that is built here although another computer moves its chain, and says how it goes', async () => {
+    const member = (id: number): SpecChain['members'][number] => ({ id, title: `Spec ${id}`, state: 'building', criteria: { total: 4, proven: 0 }, finished: false })
+    chains = [{ id: 'K1', name: 'Milestone 1', state: 'running', standing: 'working', total: 2, done: 0, current: 7, createdAt: '', updatedAt: '', members: [member(7), member(8)] }]
+    rails = [row(), row({ id: 8 })]
+    const other = { id: 'd2', name: 'Studio', here: false }
+    cloudStore.apply({ enabled: true, session: 'in', builds: [{ projectId: 'p1', item: { chain: 'K1' }, computer: other }, { projectId: 'p1', item: { spec: 8 }, computer: other }, { projectId: 'p1', item: { spec: 7 }, computer: { ...other, id: 'd1', here: true } }] })
+    render(<SpecRailsList projectId="p1" />)
+    expect(await screen.findByTestId('spec-rails-summary')).toHaveTextContent('1 rail · 1 working')
+    const [here, there] = await screen.findAllByTestId('chain-member')
+    await waitFor(() => expect(here).toHaveTextContent('2m 5s'))
+    expect(there).not.toHaveTextContent('2m 5s')
   })
 
   it('says at the top why the rails wait while a spending limit is used up, with the waiting row paused and its line', async () => {
@@ -120,6 +279,18 @@ describe('the rails of a project', () => {
     expect(reads()).toBe(before)
     act(() => { wsHandler?.({ type: 'spec_record_updated', projectId: 'p1', ticketId: 7, summary: {} }) })
     await waitFor(() => expect(screen.getByTestId('spec-rail-row')).toHaveAttribute('data-standing', 'delivering'))
+  })
+
+  it('takes away the row of a Spec when its card is deleted, and shows it again when it is brought back', async () => {
+    rails = [row()]
+    render(<SpecRailsList projectId="p1" />)
+    await screen.findByTestId('spec-rail-row')
+    rails = []
+    act(() => { wsHandler?.({ type: 'ticket_deleted', projectId: 'p1', ticketId: 7 }) })
+    await waitFor(() => expect(screen.queryByTestId('spec-rail-row')).not.toBeInTheDocument())
+    rails = [row()]
+    act(() => { wsHandler?.({ type: 'ticket_created', projectId: 'p1', ticket: { id: 7 } }) })
+    expect(await screen.findByTestId('spec-rail-row')).toBeInTheDocument()
   })
 })
 

@@ -11,11 +11,12 @@ import { execFileSync } from 'child_process'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
+import { longPaths } from '../../../util/git-invocation'
 
 const CHANGED_FILES_LIMIT = 400
 
 function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = {}): string {
-  return execFileSync('git', ['-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
+  return execFileSync('git', [...longPaths(), '-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] })
 }
 const lines = (text: string): string[] => text.split('\n').map(line => line.trim()).filter(Boolean)
 
@@ -49,12 +50,17 @@ export function changesBetween(repoPath: string, from: string, to: string = snap
   }).filter(file => file.path)
 }
 
+/** Where a file changed between two trees, first and last, in the lines it had in the first of them. What was only put in counts at the line it follows. */
+export function linesChanged(repoPath: string, from: string, to: string, file: string): Array<readonly [number, number]> {
+  const diff = git(repoPath, ['diff', '--unified=0', '--no-color', '--no-ext-diff', '--no-renames', from, to, '--', `:(top,literal)${file}`])
+  return [...diff.matchAll(/^@@ -(\d+)(?:,(\d+))? /gm)].map(([, first, count]) => [Number(first), Number(first) + Math.max(Number(count ?? 1), 1) - 1] as const)
+}
+
 /** A path that reads as a test in the conventions of most stacks. A heuristic: it only decides what the reviewer is asked to look at. */
 const TEST_PATH = /(^|\/)(tests?|__tests__|specs?|e2e|integration[-_]tests?)\/|(^|\/)test_[^/]+\.py$|[._-](test|spec|tests|e2e)\.[a-z0-9]+$|_test\.(go|py|rb|rs|dart|exs?|c|cc|cpp)$|Tests?\.(java|kt|cs|swift)$/i
 export function isTestPath(file: string): boolean { return TEST_PATH.test(file.replace(/\\/g, '/')) }
 
 interface MeasuredChange { files: string[]; truncated: boolean; touchedTests: string[]; tree: string }
-/** What the work in a checkout changed since `baseSha`, with the tests that existed then and were modified or removed. */
 /**
  * The commit a Spec's work is measured from: the one its checkout started from, unless the branch has
  * since taken in its base branch (a merge or a rebase, to clear a conflict another delivery left): then
@@ -74,6 +80,7 @@ export function effectiveBase(checkout: { path: string; baseSha: string; baseBra
   return base
 }
 
+/** What the work in a checkout changed since `baseSha`, with the tests that existed then and were modified or removed. */
 export function measureChange(repoPath: string, baseSha: string, exclude: readonly string[] = []): MeasuredChange {
   const tree = snapshotTree(repoPath, exclude)
   const changed = changesBetween(repoPath, baseSha, tree)

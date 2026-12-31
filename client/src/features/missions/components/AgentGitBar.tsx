@@ -5,6 +5,8 @@ import { motion, AnimatePresence } from 'motion/react'
 import { GitBranch, ChevronDown, Check, Search, Loader2, FolderGit2, Copy } from 'lucide-react'
 import { useIsStreaming } from '../hooks/useAgentLive'
 import { useDesktop } from '../../../hooks/useDesktop'
+import { readProjectCache, writeProjectCache } from '../../../hooks/useProjectCache'
+import { cn } from '../../../lib/utils'
 import { projectRepositories, repositoryApiBase } from '../../projects/lib/project-repositories'
 import { LiveDot } from '../../../components/ui/live-dot'
 
@@ -27,20 +29,27 @@ interface GitInfo {
   worktrees?: GitWorktree[]
 }
 
+/** The row, as tall with one thing in it as with another: what is above it, the composer, never moves. */
+const ROW = 'mt-1.5 flex h-[22px] min-w-0 items-center text-xs text-muted-foreground'
+
 /**
  * Git strip under the composer: current branch (a THEMED dropdown — picking
  * another LOCAL branch checks it out in the project repo) + the last commit
  * subject. Styled with semantic tokens (never the native OS select) so every
- * theme restyles it. Hidden when the pinned project is not a git repo.
- * Refreshes when the mission's turn settles (the agent itself may have
- * switched branches or committed).
+ * theme restyles it. Its row is there from the start and in every mission, and
+ * is empty without a project or when that is not a git repo. What was known of
+ * it is seen while it is asked for again, also when the mission's turn settles
+ * (the agent itself may have switched branches or committed).
  */
-export function AgentGitBar({ projectId, branchOverride = null }: { projectId: string; branchOverride?: { branch: string; label: string } | null }) {
+export function AgentGitBar({ projectId, branchOverride = null }: { projectId: string | null; branchOverride?: { branch: string; label: string } | null }) {
+  if (!projectId) return <EmptyRow />
   // A mission extension (IntentSession) works in its own worktree: show that branch,
   // read-only — checking out branches in the project folder does not apply.
   if (branchOverride) return <AgentGitBranchOverride branch={branchOverride.branch} label={branchOverride.label} />
   return <AgentProjectGitBar projectId={projectId} />
 }
+
+const EmptyRow = () => <div aria-hidden className={ROW} data-testid="agent-git-bar-empty" />
 
 function AgentGitBranchOverride({ branch, label }: { branch: string; label: string }) {
   const { t } = useTranslation('agent')
@@ -48,7 +57,7 @@ function AgentGitBranchOverride({ branch, label }: { branch: string; label: stri
     void navigator.clipboard?.writeText(branch).then(() => toast.success(t('git.branchCopied')), () => undefined)
   }
   return (
-    <div data-testid="agent-git-bar-override" className="mt-1.5 flex min-w-0 items-center gap-1.5 px-2 text-xs text-muted-foreground">
+    <div data-testid="agent-git-bar-override" className={cn(ROW, 'gap-1.5 px-2')}>
       <GitBranch className="h-3 w-3 shrink-0 text-accent-info" aria-hidden />
       <span className="shrink-0 rounded-full border border-accent-info/35 bg-accent-info/10 px-1.5 py-px text-caption font-medium text-accent-info">{label}</span>
       <span className="min-w-0 truncate font-mono text-muted-foreground" title={branch}>{branch}</span>
@@ -83,7 +92,12 @@ function AgentProjectGitBar({ projectId }: { projectId: string }) {
   const scopeRef = useRef({ key: scopeKey, epoch: 0 })
   if (scopeRef.current.key !== scopeKey) scopeRef.current = { key: scopeKey, epoch: scopeRef.current.epoch + 1 }
   const scopeEpoch = scopeRef.current.epoch
-  const info = snapshot?.key === scopeKey ? snapshot.value : null
+  const cached = `git:${scopeKey}`
+  const info = snapshot?.key === scopeKey ? snapshot.value : (!loadFailed && readProjectCache<GitInfo>(projectId, cached)) || null
+  const keep = useCallback((value: GitInfo) => {
+    writeProjectCache(projectId, cached, value)
+    setSnapshot({ key: scopeKey, value })
+  }, [projectId, cached, scopeKey])
   const refreshAbortRef = useRef<AbortController | null>(null)
   const refreshVersionRef = useRef(0)
   const mountedRef = useRef(true)
@@ -100,7 +114,7 @@ function AgentProjectGitBar({ projectId }: { projectId: string }) {
       const next = await res.json() as GitInfo
       if (typeof next.git !== 'boolean' || (repositoryId && next.repositoryId && next.repositoryId !== repositoryId)) throw new Error('repository mismatch')
       if (mountedRef.current && scopeRef.current.epoch === scopeEpoch && refreshVersionRef.current === version && !controller.signal.aborted) {
-        setSnapshot({ key: scopeKey, value: next })
+        keep(next)
         setLoadFailed(false)
       }
     } catch {
@@ -109,7 +123,7 @@ function AgentProjectGitBar({ projectId }: { projectId: string }) {
         setLoadFailed(true)
       }
     }
-  }, [base, repositoryId, scopeKey, scopeEpoch])
+  }, [base, repositoryId, keep, scopeEpoch])
 
   useEffect(() => {
     setSnapshot(null)
@@ -183,7 +197,7 @@ function AgentProjectGitBar({ projectId }: { projectId: string }) {
         setLoadFailed(true)
         return
       }
-      setSnapshot({ key: scopeKey, value: data })
+      keep(data)
       toast.success(t('git.switched', { branch }))
     } catch {
       if (!mountedRef.current || scopeRef.current.epoch !== scopeEpoch) return
@@ -192,7 +206,7 @@ function AgentProjectGitBar({ projectId }: { projectId: string }) {
     } finally {
       if (mountedRef.current && scopeRef.current.epoch === scopeEpoch) setSwitching(false)
     }
-  }, [base, info, repositoryId, scopeKey, scopeEpoch, switching, isStreaming, t, refresh])
+  }, [base, info, repositoryId, keep, scopeEpoch, switching, isStreaming, t, refresh])
 
   const filtered = useMemo(() => {
     if (!info) return []
@@ -201,7 +215,7 @@ function AgentProjectGitBar({ projectId }: { projectId: string }) {
   }, [info, query])
 
   const showRepositories = repositories.length > 1 || (!!repositoryId && !repository)
-  if (!info?.git && !showRepositories && !loadFailed) return null
+  if (!info?.git && !showRepositories && !loadFailed) return <EmptyRow />
 
   const disabled = switching || isStreaming
   const currentLabel = info?.detached ? t('git.detached') : info?.branch ?? t('git.detached')
@@ -253,7 +267,7 @@ function AgentProjectGitBar({ projectId }: { projectId: string }) {
   }
 
   return (
-    <div ref={rootRef} className="relative mt-1.5 flex min-w-0 items-center gap-2 px-1 text-xs text-muted-foreground" data-agent-interactive>
+    <div ref={rootRef} className={cn(ROW, 'relative gap-2 px-1')} data-testid="agent-git-bar" data-agent-interactive>
       {showRepositories && <div className="relative min-w-0 shrink-0">
         <button ref={repositoryTriggerRef} type="button" aria-label={t('git.repository')} aria-haspopup="listbox" aria-expanded={repositoryOpen} disabled={switching}
           onClick={() => { setRepositoryOpen(value => !value); setOpen(false) }}

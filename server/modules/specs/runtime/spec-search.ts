@@ -6,7 +6,7 @@
 // Matching ignores case and diacritics; snippets share the mission highlight
 // shape (text + ranges) so the client renders every scope the same way.
 import { isFlowHeldTicket, type Ticket } from './ticket-store'
-import type { SearchSnippet } from '../../../util/search-snippet'
+import { typedMarks, type SearchSnippet } from '../../../util/search-snippet'
 
 type SpecSearchField = 'id' | 'title' | 'summary' | 'description' | 'label' | 'nonGoal' | 'intent' | 'addendum' | 'comment'
 
@@ -23,13 +23,13 @@ export const SPEC_SEARCH_DEFAULT_LIMIT = 8
 export const SPEC_SEARCH_MAX_LIMIT = 30
 const CONTEXT = 60
 
-/** Fold to lowercase without diacritics, keeping a map back to original offsets. */
+/** Fold to lowercase, without diacritics and with the apostrophe of the keyboard, keeping a map back to original offsets. */
 function foldWithMap(text: string): { folded: string; map: number[] } {
   let folded = ''
   const map: number[] = []
   let offset = 0
   for (const ch of text) {
-    const piece = ch.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    const piece = typedMarks(ch).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
     for (let i = 0; i < piece.length; i++) map.push(offset)
     folded += piece
     offset += ch.length

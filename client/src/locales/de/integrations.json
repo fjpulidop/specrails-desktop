@@ -250,7 +250,7 @@
       "deactivated": "deaktiviert",
       "not-installed": "nicht installiert",
       "orphan": "verwaist",
-      "degraded": "beeinträchtigt"
+      "degraded": "funktioniert nicht"
     },
     "diagnostics": {
       "title": "Headroom-Diagnose",

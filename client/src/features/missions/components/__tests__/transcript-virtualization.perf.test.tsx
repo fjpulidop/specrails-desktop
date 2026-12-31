@@ -71,6 +71,7 @@ vi.mock('../../lib/agent-api', async (orig) => {
 
 import { AgentChatProvider, useAgentChat } from '../../context/AgentChatContext'
 import { AgentConversationView } from '../AgentConversationView'
+import { turnEvents } from '../../lib/__tests__/turn-events'
 
 function lagSampler() {
   const lags: number[] = []
@@ -141,8 +142,9 @@ describe('long transcript (5 000 rows)', () => {
     markdownRenders.count = 0
     const streamLag = lagSampler()
     const FRAMES = 40
+    const turn = turnEvents(wsHandler, 'long')
     for (let i = 0; i < FRAMES; i++) {
-      wsHandler({ type: 'agent_stream', conversationId: 'long', delta: `word${i} ` })
+      turn.say(`word${i} `)
       await tick(16)
     }
     await tick(300)

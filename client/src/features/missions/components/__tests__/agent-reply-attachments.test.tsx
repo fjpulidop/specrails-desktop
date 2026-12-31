@@ -10,7 +10,7 @@ vi.mock('../../lib/agent-api', async (importOriginal) => {
   }
 })
 
-import { AgentReplyAttachments } from '../AgentMessage'
+import { AgentReplyAttachments } from '../AgentAttachments'
 
 const EARTH = { id: 'img-1', filename: 'exec-1.png', mimeType: 'image/png', size: 2048 }
 const REPORT = { id: 'f-1', filename: 'report.pdf', mimeType: 'application/pdf', size: 4096 }

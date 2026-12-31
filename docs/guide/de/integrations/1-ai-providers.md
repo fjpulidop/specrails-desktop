@@ -12,13 +12,13 @@ Angemeldet zu sein garantiert kein Kontingent für den nächsten Aufruf. Schläg
 
 ## Sehen, wie viel von deinem Abo übrig ist
 
-Die Statusleiste zeigt pro Anbieter einen kleinen Ring, der sich füllt, während du dein Abo nutzt. Klicke darauf für jedes Nutzungsfenster und wann es zurückgesetzt wird. **Einstellungen ▸ Abonnementnutzung** zeigt dasselbe ausführlicher. Die Zahlen enthalten auch, was du außerhalb von Specrails nutzt.
+Die Statusleiste zeigt pro Anbieter einen kleinen Ring, der sich füllt, während du dein Abo nutzt. Klicke darauf, um jeden Nutzungszeitraum zu sehen und wann er zurückgesetzt wird. **Einstellungen ▸ Abonnementnutzung** zeigt dasselbe ausführlicher. Die Zahlen enthalten auch, was du außerhalb von Specrails nutzt.
 
 ## Eine lokale Engine hinzufügen
 
 Eine lokale Engine ist jeder Server mit einem OpenAI-kompatiblen Endpunkt.
 
-1. Wähle in **Einstellungen ▸ KI-Anbieter** **Anbieterverbindungen anzeigen** und dann **Lokale Engine hinzufügen**.
+1. Wähle in **Einstellungen ▸ KI-Anbieter** die Schaltfläche **Lokale Engine hinzufügen**.
 2. Gib eine ID und die **API-Basis-URL** ein, zum Beispiel `http://127.0.0.1:11434/v1`.
 3. Braucht der Server einen Schlüssel, gib den **Namen** der Umgebungsvariable ein, die ihn enthält. Specrails speichert den Schlüssel nie.
 4. Drücke **Verbindung testen**. Es listet die Modelle auf, die der Server anbietet.
@@ -38,5 +38,7 @@ Meldet die App, dass die Variable nicht gesetzt ist, liegt das daran, dass eine 
 ## Was deinen Computer verlässt
 
 Specrails behält seine Aufzeichnungen auf deinem Computer. Der Anbieter, den du wählst, erhält die Nachrichten, Dateien und Verweise, die eine Anfrage braucht. Eine lokale Engine erhält sie auf deinem eigenen Server.
+
+Die Projekte, die du in ein Cloud-Profil legst, gehen auch an Specrails Cloud, verschlüsselt. Siehe [was mitgeht und was nicht](../cloud/1-profiles.md#what-travels).
 
 Anbieter unterscheiden sich darin, was sie unterstützen, etwa den Denkaufwand oder das Steuern einer laufenden Antwort. Siehe [Konnektoren und Sub-Agenten in Missionen](../missions/6-organize-missions.md).

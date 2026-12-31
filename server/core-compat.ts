@@ -29,11 +29,11 @@ interface CoreCompatResult {
 
 /**
  * The Core contract schema this Desktop is paired with (`check-core-compat`
- * prints it beside the one found). A 5.x contract (Core 6) is still read: what
- * Desktop uses of it is gated by the capabilities `cli.js api` reports, never
- * by the contract.
+ * prints it beside the one found). An earlier one is still read, 6.0 (Core 7.0
+ * and 7.1) or 5.x (Core 6): what Desktop uses of a Core is gated by the
+ * capabilities `cli.js api` reports, never by the contract.
  */
-export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '6.0'
+export const EXPECTED_CORE_CONTRACT_SCHEMA_VERSION = '6.1'
 
 export async function findCoreContract(): Promise<string | null> {
   const selected = getCoreRuntimeStatus()

@@ -33,7 +33,7 @@ for (const file of files) {
   }
   graph.set(file, edges)
 }
-const entryPoints = ['server/index.ts', 'client/src/main.tsx', 'client/src/demo-mode/demo-entry.tsx', 'cli/specrails-desktop.ts', 'local-runner/src/index.ts', 'mcp-bridge/src/index.ts']
+const entryPoints = ['server/index.ts', 'client/src/main.tsx', 'client/src/demo-mode/demo-entry.tsx', 'client/src/companion-cloud/index.ts', 'cli/specrails-desktop.ts', 'local-runner/src/index.ts', 'mcp-bridge/src/index.ts']
 const reachable = new Set()
 function mark(file) {
   if (reachable.has(file)) return

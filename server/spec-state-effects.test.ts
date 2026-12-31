@@ -1,10 +1,21 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
+import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 import type { SpecRecord } from './modules/specs/domain/spec-record'
 import { specStateEffects, webhookData, webhookEventOf } from './spec-state-effects'
 
 const record = (over: Partial<SpecRecord> = {}): SpecRecord => ({ id: 7, title: 'Export customers', state: 'stopped', mode: 'alone', ...over } as SpecRecord)
 
 describe('what follows a Spec when it moves', () => {
+  afterEach(() => { bindProjectOwnership(null) })
+
+  it('has the person\'s other computers told at once, in the project it belongs to', () => {
+    const shared = new FakeOwnership(), asked: string[] = []
+    bindProjectOwnership(projectId => { asked.push(projectId); return shared })
+    specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, null)({ id: 7, from: 'saved', to: 'building', at: 't', record: record({ state: 'building' }) })
+    expect([asked, shared.asked]).toEqual([['p1'], ['publish']])
+  })
+
   it('tells its Jira issue and the webhooks, with the move named by its own instant', () => {
     const onSpecMoved = vi.fn(), deliver = vi.fn()
     const follow = specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved } }, { deliver })
@@ -23,13 +34,19 @@ describe('what follows a Spec when it moves', () => {
   })
 
   it('names an event for every state a webhook can be told of, and none for an Intent or a Spec saved again', () => {
-    expect(['building', 'delivered', 'stopped', 'closed', 'discarded'].map((state) => webhookEventOf(state as SpecRecord['state'])))
+    const to = (state: string, from = 'delivered') => webhookEventOf({ from: from as SpecRecord['state'], to: state as SpecRecord['state'] })
+    expect(['building', 'delivered', 'stopped', 'closed', 'discarded'].map((state) => to(state)))
       .toEqual(['spec.started', 'spec.delivered', 'spec.stopped', 'spec.closed', 'spec.discarded'])
-    expect(webhookEventOf('intent')).toBeNull()
-    expect(webhookEventOf('saved')).toBeNull()
+    expect([to('intent', 'saved'), to('saved', 'discarded'), to('saved', 'intent')]).toEqual([null, null, null])
     const deliver = vi.fn()
     specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, { deliver })({ id: 7, from: 'discarded', to: 'saved', at: 't', record: record({ state: 'saved' }) })
     expect(deliver).not.toHaveBeenCalled()
+  })
+
+  it('tells a webhook that heard of its start when the person takes that back', () => {
+    const deliver = vi.fn(), follow = specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, { deliver })
+    follow({ id: 7, from: 'building', to: 'intent', at: 't', record: record({ state: 'intent', mode: undefined }) })
+    expect(deliver).toHaveBeenCalledWith('p1', 'spec.stopped', { specId: 7, title: 'Export customers', from: 'building', to: 'intent', stop: { rule: 'person', reason: 'The person took back its start.' } })
   })
 
   it('tells a webhook the pull request of a delivery, never the text or the code of the Spec', () => {

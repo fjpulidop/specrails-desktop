@@ -7,6 +7,8 @@ import { cn } from '../../../lib/utils'
 import { LAYER_CLASS } from '../../../lib/layers'
 import { useUiMode } from '../../../context/UiModeContext'
 import { useDesktop } from '../../../hooks/useDesktop'
+import { useSpecSummaries } from '../../specs/hooks/useSpecSummaries'
+import type { SpecState } from '../../specs/lib/spec-record'
 import { useAnchorRect } from '../hooks/useAnchorRect'
 import { useSampleStatus } from '../hooks/useSampleStatus'
 import { removeSampleProject, SampleApiError } from '../lib/sample-api'
@@ -24,6 +26,8 @@ const ANCHORS: Record<GuideStep, string> = {
   review: '[data-tour="spec-rails"]',
 }
 
+const STANDING: Partial<Record<SpecState, 'started' | 'stopped' | 'delivered'>> = { building: 'started', stopped: 'stopped', delivered: 'delivered', closed: 'delivered' }
+
 interface SampleGuideProps {
   /** Opens the app's Add project dialog ("Now add your own project"). */
   onAddProject: () => void
@@ -32,7 +36,7 @@ interface SampleGuideProps {
 /**
  * The 3-step guide for the sample project: spec, rail, review. A calm, non-modal
  * card at the corner of the Board that points at the real elements, hosts the
- * single "Run the first spec" action and ends with "Now add your own project".
+ * single "Build the first Spec" action and ends with "Now add your own project".
  * Dismissing it (or finishing) collapses it to a pill that keeps "Show guide"
  * and "Remove sample" one click away. Progress is stored per viewer.
  */
@@ -68,6 +72,7 @@ export function SampleGuide({ onAddProject }: SampleGuideProps) {
   const expanded = !!guide && !guide.done && !hidden
   const rect = useAnchorRect(ANCHORS[step], expanded)
   const specId = useMemo(() => sample?.specIds[0] ?? null, [sample])
+  const first = useSpecSummaries(active ? sample.projectId : null).get(specId ?? 0)
 
   if (!active || !sample || !guide || !status || hidden) return null
 
@@ -82,7 +87,7 @@ export function SampleGuide({ onAddProject }: SampleGuideProps) {
       clearGuideState()
       setRemoveOpen(false)
       await refreshProjects()
-      toast.success(t(deleteFolder ? 'toast.removedDeleted' : 'toast.removed'))
+      toast.success(t(deleteFolder ? 'toast.removedDeleted' : 'toast.removed'), { id: `project-removed-${activeProjectId}` })
     } catch (err) {
       setRemoveError(err instanceof SampleApiError ? err.message : t('remove.failed'))
     } finally {
@@ -153,7 +158,7 @@ export function SampleGuide({ onAddProject }: SampleGuideProps) {
             projectId={sample.projectId}
             specId={specId}
             launch={status.launch}
-            launched={guide.launched}
+            standing={(first && STANDING[first.state]) ?? (guide.launched ? 'started' : null)}
             onLaunched={() => update({ launched: true })}
             onWatchRecording={() => setRecordingOpen(true)}
             onRecheck={() => refresh({ providers: true })}

@@ -16,6 +16,13 @@ describe('AgentDeliveryReceipt', () => {
     expect(element.classList.contains('text-accent-success')).toBe(receipt === 'read')
   })
 
+  it('has its place, and nothing to see or to read, while the message is on its way', () => {
+    render(<AgentDeliveryReceipt receipt="sending" />)
+    expect(screen.getByTestId('agent-delivery-receipt')).toHaveClass('h-3.5', 'w-3.5')
+    expect(screen.getByTestId('agent-delivery-receipt')).toBeEmptyDOMElement()
+    expect(screen.queryByRole('img')).toBeNull()
+  })
+
   it('does not mark legacy delivered messages read without an explicit receipt', () => {
     const view = render(<AgentDeliveryReceipt status="delivered" />)
     expect(screen.getByTestId('agent-delivery-receipt')).toHaveAttribute('data-receipt', 'received')

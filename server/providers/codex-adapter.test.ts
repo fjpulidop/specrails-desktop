@@ -62,13 +62,14 @@ describe('codexAdapter — identity', () => {
     expect(codexAdapter.defaultModel()).toBe('gpt-6.2-sol')
   })
 
-  it('catalogs gpt-6.2-sol first, then Terra, Astra 6.3, GPT-6 Sol/Luna and the legacy GPT-5.6 family and the replaced 6.1 Sol / 6 Astra / 6.2 Astra', () => {
+  it('catalogs the newest version of each family, then the archived ones', () => {
     const values = codexAdapter.modelCatalog().map((m) => m.value)
-    expect(values).toEqual(['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.3-astra', 'gpt-6-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-5.6-luna', 'gpt-6.1-sol', 'gpt-6-astra', 'gpt-6.2-astra'])
+    expect(values).toEqual(['gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.3-astra', 'gpt-6-luna', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-5.6-sol', 'gpt-5.6-terra', 'gpt-6.2-astra', 'gpt-6-astra', 'gpt-5.6-luna'])
+    expect(codexAdapter.modelCatalog().filter((m) => m.archived).map((m) => m.value)).toEqual(values.slice(4))
     expect(values).not.toEqual(expect.arrayContaining(['gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-5.3-codex']))
     // The newest Sol model is the default.
     expect(codexAdapter.defaultModel()).toBe('gpt-6.2-sol')
-    expect(codexAdapter.modelCatalog().find((m) => m.value === 'gpt-6.2-astra')).toEqual({ value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' })
+    expect(codexAdapter.modelCatalog().find((m) => m.value === 'gpt-6.2-astra')).toEqual({ value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', archived: true })
     expect(codexAdapter.modelCatalog().find((m) => m.value === 'gpt-6.3-astra')).toEqual({ value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' })
   })
 
@@ -234,6 +235,12 @@ describe('codexAdapter.buildArgs', () => {
     }
   })
 
+  it('leaves no session in the person\'s Codex history for one question, and keeps the ones that go on', () => {
+    const keeps = (action: 'spec-gen' | 'auto-title' | 'chat-turn' | 'chat-resume' | 'rail-job') =>
+      !codexAdapter.buildArgs(action, { prompt: 'p', model: 'gpt-5.4-mini', sessionId: '0199a213-81c0-7800-8aa1-bbab2a035a53' }).includes('--ephemeral')
+    expect((['spec-gen', 'auto-title', 'chat-turn', 'chat-resume', 'rail-job'] as const).filter(keeps)).toEqual(['chat-turn', 'chat-resume', 'rail-job'])
+  })
+
   it('extraArgs append after the model flag', () => {
     const args = codexAdapter.buildArgs('chat-turn', {
       prompt: 'p',
@@ -390,14 +397,15 @@ describe('codexAdapter.parseStreamLine — fixture-based', () => {
 })
 
 describe('codexAdapter.extractResult — from fixture', () => {
-  it('captures usage tokens from say-bye fixture and folds reasoning into output', () => {
+  it('captures usage tokens from say-bye fixture, where output already holds the reasoning', () => {
     // Fixture usage: input_tokens=11923, cached_input_tokens=2432,
-    //                output_tokens=45, reasoning_output_tokens=42
+    //                output_tokens=45, reasoning_output_tokens=42 (three tokens of answer)
     const events = parseFixture('say-bye.jsonl')
     const result = codexAdapter.extractResult(events)
     expect(result.tokens_in).toBe(11923)
     expect(result.tokens_cache_read).toBe(2432)
-    expect(result.tokens_out).toBe(45 + 42) // reasoning folded into output for billing
+    expect(result.tokens_out).toBe(45)
+    expect(result.prompt_range).toBeUndefined() // `codex exec` does not say how long each request was
     expect(result.tokens_cache_create).toBeUndefined()
     expect(result.total_cost_usd).toBeUndefined() // codex does not report cost
     expect(result.num_turns).toBe(1)
@@ -412,7 +420,7 @@ describe('codexAdapter.extractResult — from fixture', () => {
     const result = codexAdapter.extractResult(events)
     expect(result.tokens_in).toBe(13669)
     expect(result.tokens_cache_read).toBe(7552)
-    expect(result.tokens_out).toBe(5 + 0)
+    expect(result.tokens_out).toBe(5)
     expect(result.session_id).toBe('019e37be-c94e-7d72-ad5f-d99c8e6a8828')
   })
 

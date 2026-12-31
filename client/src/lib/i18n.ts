@@ -3,7 +3,7 @@
  *
  * Architecture mirrors the theme system (`lib/themes.ts` + ThemeContext):
  *  - `LANGUAGE_IDS` is the allow-list, duplicated server-side in
- *    `server/desktop-router.ts` (LANGUAGE_ID_ALLOWLIST) to avoid pulling client
+ *    `server/shared/ui-preferences.ts` (LANGUAGE_ID_ALLOWLIST) to avoid pulling client
  *    code into the server bundle.
  *  - Persisted app-wide as `desktop_settings.ui_language`, mirrored to
  *    `localStorage['specrails-desktop:ui-language']` so boot picks the right
@@ -20,7 +20,7 @@
  *  1. Add the id to `LANGUAGE_IDS` and a descriptor to `LANGUAGES`.
  *  2. Create `client/src/locales/<id>/` with the same JSON namespaces as
  *     `locales/en/` (key parity enforced by `lib/__tests__` parity test).
- *  3. Extend `LANGUAGE_ID_ALLOWLIST` in `server/desktop-router.ts`.
+ *  3. Extend `LANGUAGE_ID_ALLOWLIST` in `server/shared/ui-preferences.ts`.
  *  4. Map a date-fns locale in `DATE_FNS_LOCALES` below.
  * No component code changes required (OCP).
  */
@@ -28,6 +28,7 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import type { Locale } from 'date-fns'
 import { enUS, es, fr, de, pt, it, zhCN, ja } from 'date-fns/locale'
+import { shownMarks } from './marks'
 
 export const LANGUAGE_IDS = ['en', 'es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'] as const
 export type LanguageId = (typeof LANGUAGE_IDS)[number]
@@ -81,7 +82,7 @@ const lazyModules = import.meta.glob('../locales/*/*.json') as Record<
 
 const enResources: Record<string, Record<string, unknown>> = {}
 for (const [path, mod] of Object.entries(enModules)) {
-  enResources[nsFromPath(path)] = mod.default
+  enResources[nsFromPath(path)] = shown(DEFAULT_LANGUAGE, mod.default) as Record<string, unknown>
 }
 
 /** Namespace list derived from the files under `locales/en/`. */
@@ -140,6 +141,14 @@ void i18n.use(initReactI18next).init({
   returnNull: false,
 })
 
+/** The words of a namespace as they are shown. */
+function shown(lng: LanguageId, words: unknown): unknown {
+  if (typeof words === 'string') return shownMarks(lng, words)
+  if (Array.isArray(words)) return words.map((word) => shown(lng, word))
+  if (words && typeof words === 'object') return Object.fromEntries(Object.entries(words).map(([key, word]) => [key, shown(lng, word)]))
+  return words
+}
+
 /** Fetch a language's namespaces into memory (no-op when already loaded). */
 export async function loadLanguage(lng: LanguageId): Promise<void> {
   if (loadedLanguages.has(lng)) return
@@ -148,7 +157,7 @@ export async function loadLanguage(lng: LanguageId): Promise<void> {
     entries.map(async ([p, loader]) => [nsFromPath(p), (await loader()).default] as const)
   )
   for (const [ns, data] of bundles) {
-    i18n.addResourceBundle(lng, ns, data, true, true)
+    i18n.addResourceBundle(lng, ns, shown(lng, data), true, true)
   }
   loadedLanguages.add(lng)
 }

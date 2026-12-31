@@ -9,27 +9,31 @@ type SpecProvider = ProviderId
 interface SpecModelOption {
   value: string
   label: string
+  /** An older version of its family: still selectable, listed apart. */
+  archived?: boolean
 }
 
 export const CLAUDE_MODELS: SpecModelOption[] = [
-  { value: 'sonnet', label: 'Claude Sonnet 5.5' },
+  { value: 'sonnet', label: 'Claude Sonnet 5.6' },
   { value: 'fable', label: 'Claude Fable 5.2' },
-  { value: 'opus', label: 'Claude Opus 5.5' },
+  { value: 'opus', label: 'Claude Opus 5.6' },
   { value: 'haiku', label: 'Claude Haiku 5.5' },
+  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', archived: true },
+  { value: 'claude-opus-5-5', label: 'Claude Opus 5.5', archived: true },
 ]
 
 export const CODEX_MODELS: SpecModelOption[] = [
   { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
   { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
   { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
-  { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
   { value: 'gpt-6-luna', label: 'GPT-6 Luna' },
-  { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol' },
-  { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
-  { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna' },
-  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
-  { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
-  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', archived: true },
+  { value: 'gpt-6-sol', label: 'GPT-6 Sol', archived: true },
+  { value: 'gpt-5.6-sol', label: 'GPT-5.6 Sol', archived: true },
+  { value: 'gpt-5.6-terra', label: 'GPT-5.6 Terra', archived: true },
+  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', archived: true },
+  { value: 'gpt-6-astra', label: 'GPT-6 Astra', archived: true },
+  { value: 'gpt-5.6-luna', label: 'GPT-5.6 Luna', archived: true },
 ]
 
 // Mirrors GEMINI_MODELS in server/providers/gemini-adapter.ts.

@@ -11,7 +11,7 @@ Exports JSONL/CSV and applies a per-project retention
 | Change | Owner |
 | --- | --- |
 | Tool → kind mapping, policy-denial rows, redaction, target normalisation, export formats, retention cutoff | [domain.ts](domain.ts) (pure, no imports) |
-| Batched writer, recording a producer's tool calls and denials, export/prune use cases | [application.ts](application.ts) |
+| Batched writer, recording a producer's tool calls and denials, export/prune use cases, what a run did that may have written a file (`mayHaveWritten`, for the [harness](../harness/README.md) to tell its agent's work from everybody else's) | [application.ts](application.ts) |
 | Persistence contract | [ports.ts](ports.ts) |
 | SQL (batch insert in one transaction, queries, delete) | [adapters/sqlite.ts](adapters/sqlite.ts) |
 | Per-project composition: sha256, retention timers, dispose | [adapters/runtime.ts](adapters/runtime.ts) |

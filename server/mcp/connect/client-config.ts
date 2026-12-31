@@ -10,6 +10,7 @@
  * table is kept byte for byte (TOML) or value for value (JSON). No token is
  * ever written: the bridge reads `~/.specrails/mcp.token` itself.
  */
+import { shellQuote } from '../../util/shell-quote'
 
 export type ConnectClient = 'claude' | 'codex'
 export type ConnectScope = 'user' | 'project'
@@ -196,12 +197,6 @@ export function editCodexToml(text: string | null, entry: BridgeEntry | null, op
 }
 
 // ── The command a person can run themselves ─────────────────────────────────
-
-/** POSIX single quotes, or PowerShell single quotes on Windows. */
-export function shellQuote(value: string, platform: NodeJS.Platform = process.platform): string {
-  if (/^[A-Za-z0-9_./:=@%+-]+$/.test(value)) return value
-  return platform === 'win32' ? `'${value.replace(/'/g, "''")}'` : `'${value.replace(/'/g, `'\\''`)}'`
-}
 
 /**
  * The client's own registration command for this entry (no secret in it: the

@@ -15,7 +15,7 @@ import { getAdapter, listAdapters } from './providers'
 import {
   getDetectionSnapshot,
   getSnapshotSync,
-  refreshDetection,
+  onDetectedChange,
   detectionGeneration,
   isCodexBetaDisabled,
   isGeminiBetaDisabled,
@@ -122,6 +122,13 @@ export function registerProviderRoutes(router: Router, deps: {
   broadcast: (msg: WsMessage) => void
 }): void {
   const { broadcast } = deps
+  // Open windows follow the machine: their selectors, and a mission that had no provider to start with.
+  onDetectedChange((snapshot) => broadcast({
+    type: 'providers.detected_changed',
+    detected: snapshot.detected,
+    providers: snapshot.providers,
+    timestamp: new Date().toISOString(),
+  } as unknown as WsMessage))
   // GET /api/provider-models — every registered provider's models, built-in
   // default model and the efforts each model accepts (read by the MCP).
   router.get('/provider-models', (_req, res) => {
@@ -129,24 +136,10 @@ export function registerProviderRoutes(router: Router, deps: {
   })
 
   // GET /api/providers/detected — the app-level detection snapshot (machine
-  // property, not project property). `?refresh=1` bypasses the 60s cache; a
-  // changed usable set broadcasts `providers.detected_changed` app-globally.
+  // property, not project property). `?refresh=1` bypasses the 60s cache.
   router.get('/providers/detected', async (req, res) => {
     try {
-      if (req.query.refresh === '1') {
-        const { snapshot, changed } = await refreshDetection()
-        if (changed) {
-          broadcast({
-            type: 'providers.detected_changed',
-            detected: snapshot.detected,
-            providers: snapshot.providers,
-            timestamp: new Date().toISOString(),
-          } as unknown as WsMessage)
-        }
-        res.json(snapshot)
-        return
-      }
-      res.json(await getDetectionSnapshot())
+      res.json(await getDetectionSnapshot({ refresh: req.query.refresh === '1' }))
     } catch (err) {
       console.error('[provider-detection] snapshot error:', err)
       res.status(500).json({ error: 'provider detection failed' })

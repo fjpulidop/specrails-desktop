@@ -20,7 +20,9 @@ Specrails s'ajoute à la configuration propre du client, garde une sauvegarde du
 
 **Demander avant de dépenser** (dans le même panneau) est le montant au-dessus duquel un assistant doit vous demander avant de lancer un travail payant ; les livraisons, les pull requests et les suppressions demandent toujours. Les assistants reçoivent un seul ensemble compact de 11 outils, avec des étapes suivantes suggérées et des réponses dans votre langue. Vos missions utilisent aussi cet ensemble.
 
-Chaque décision vous arrive sous forme d'un court menu, l'option recommandée en premier. Avant toute action irréversible, ou tout travail payant au-dessus de votre limite, l'assistant montre un aperçu et demande ; votre oui ne vaut que pour cette action précise. Le serveur MCP vit dans l'app et n'écoute que sur votre machine, Specrails doit donc être ouvert ; fermer la fenêtre le laisse tourner dans la zone de notification.
+Chaque décision vous arrive sous forme d'un court menu, l'option recommandée en premier. Avant toute action irréversible, ou tout travail payant au-dessus de votre limite, l'assistant montre un aperçu et demande ; votre oui ne vaut que pour cette action précise. Le serveur MCP vit dans l'app et n'écoute que sur votre machine, Specrails doit donc être ouvert ; fermer la fenêtre le laisse tourner dans la barre des menus sur un Mac, et dans la zone de notification sous Windows et Linux.
+
+Avec un profil dans le cloud, un assistant peut aussi voir ce que font vos autres ordinateurs et leur demander du travail. Il lui faut votre oui à chaque fois pour laisser entrer un ordinateur, pour [demander quelque chose à un autre](../cloud/3-ask-another-computer.md), pour continuer ici ce qu'il construit, pour retirer un projet du cloud et pour supprimer un profil ou le compte. Un ordinateur n'accepte des demandes que si vous l'avez permis dans sa propre fenêtre.
 
 ## Utiliser vos propres serveurs MCP dans les missions
 
@@ -38,7 +40,7 @@ Un projet possède un seul ensemble de Specs. Une Spec peut nommer plusieurs dé
 
 ### Définir et construire une Spec
 
-La conversation d'une mission définit un Intent ; vous l'enregistrez comme Spec avec ses critères d'acceptation. Un seul agent la construit ensuite, en direct dans cette conversation ou seul sur un rail avec ses règles, et la livraison passe par une vérification de chaque critère et une revue indépendante. Un assistant lit une Spec avec `specrails_specs` (`record`) et l'attend avec `specrails_wait` ; modifier une Spec reste votre affaire.
+La conversation d'une mission définit un Intent ; avec votre oui, il devient une Spec. Un seul agent la construit ensuite, en direct dans cette conversation ou seul sur un rail avec ses règles, et la livraison passe par une vérification de chaque critère et une revue indépendante. Un assistant lit une Spec avec `specrails_specs` (`record`) et l'attend avec `specrails_wait` ; le oui, et toute modification de la Spec, restent votre affaire.
 
 ### Lire le résultat
 

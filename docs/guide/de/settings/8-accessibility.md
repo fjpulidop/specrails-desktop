@@ -8,7 +8,7 @@ Specrails passt sich deiner Arbeitsweise an. Alles hier findest du unter **Einst
 
 ## Bewegung reduzieren {#reduce-motion}
 
-**System folgen** respektiert dein Betriebssystem. **Reduzieren** schaltet Animationen und Übergänge in Specrails aus, egal was das System sagt: Live-Punkte hören auf zu pulsieren, und die Effekte des Themes bleiben still. **Volle Bewegung** animiert auch dann, wenn das System um weniger bittet.
+**System folgen** respektiert dein Betriebssystem. **Reduzieren** schaltet Animationen und Übergänge in Specrails aus, egal was das System sagt: Live-Punkte hören auf zu pulsieren, und die Effekte des Designs bleiben still. **Volle Bewegung** animiert auch dann, wenn das System um weniger bittet.
 
 ## Eine Spec mit der Tastatur verschieben {#keyboard-moves}
 

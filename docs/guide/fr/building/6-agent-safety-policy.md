@@ -11,7 +11,7 @@ Les agents qui construisent une Spec, et les agents des missions, travaillent sa
 | Supprimer une branche distante, ou les branches protégées et les branches autres que celle de la Spec | Les branches appartiennent à leur Spec |
 | `git reset --hard` en dehors de la branche propre à la Spec | Il peut détruire le travail de quelqu'un d'autre |
 | Fusionner une pull request | C'est vous qui décidez de ce qui est fusionné |
-| Les suppressions récursives en dehors du checkout de la Spec et des dossiers temporaires, ou avec une cible impossible à connaître | Seuls les fichiers propres à la Spec peuvent être effacés |
+| Les suppressions récursives en dehors de la copie de la Spec et des dossiers temporaires, ou avec une cible impossible à connaître | Seuls les fichiers propres à la Spec peuvent être effacés |
 | Lire ou écrire des identifiants comme `~/.ssh`, `~/.aws`, les trousseaux et le coffre de secrets de Specrails | Les agents n'ont jamais besoin de vos clés |
 | Modifier les propres fichiers de la politique | Pour qu'un agent ne puisse pas la désactiver |
 
@@ -27,7 +27,7 @@ L'agent reçoit la raison et continue sans cette action, ou explique ce dont il 
 
 ## Où elle s'applique
 
-- Les agents qui construisent une Spec, chacun dans son propre checkout, et les missions.
+- Les agents qui construisent une Spec, chacun dans sa propre copie, et les missions.
 - Les agents Claude uniquement. Avec les autres fournisseurs, Specrails voit la commande pendant qu'elle s'exécute et arrête le travail ; la branche et la livraison sont toujours faites par Specrails, pas par l'agent.
 - macOS et Linux ; la politique n'est pas encore installée sous Windows.
 

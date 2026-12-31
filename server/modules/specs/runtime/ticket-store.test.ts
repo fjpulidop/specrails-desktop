@@ -609,7 +609,7 @@ describe('ticket endpoints', () => {
       const corrupt = '{ partial truncated write '
       fs.writeFileSync(filePath, corrupt, 'utf-8')
       expect(() =>
-        mutateStore(filePath, (store) => {
+        mutateStore(null, filePath, (store) => {
           // Would have wiped everything pre-fix; the throw must prevent the write.
           store.tickets = {}
           store.next_id = 1
@@ -680,7 +680,7 @@ describe('ticket endpoints', () => {
       // mutateStore must acquire (reclaiming the dead lock) and complete quickly.
       const started = Date.now()
       let ran = false
-      mutateStore(filePath, () => { ran = true })
+      mutateStore(null, filePath, () => { ran = true })
       expect(ran).toBe(true)
       // Far below the 10s mtime TTL — proves the PID path, not the TTL, freed it.
       expect(Date.now() - started).toBeLessThan(2000)
@@ -695,7 +695,7 @@ describe('ticket endpoints', () => {
       fs.writeFileSync(lockPath, String(process.pid), 'utf-8')
       const now = new Date()
       fs.utimesSync(lockPath, now, now)
-      expect(() => mutateStore(filePath, () => { throw new Error('should-not-run') })).toThrow(/Could not acquire lock/)
+      expect(() => mutateStore(null, filePath, () => { throw new Error('should-not-run') })).toThrow(/Could not acquire lock/)
       // The live lock must survive the failed attempt.
       expect(fs.existsSync(lockPath)).toBe(true)
     })
@@ -708,7 +708,7 @@ describe('ticket endpoints', () => {
       const old = new Date(Date.now() - 60_000) // 60s ago, well past the 10s TTL
       fs.utimesSync(lockPath, old, old)
       let ran = false
-      mutateStore(filePath, () => { ran = true })
+      mutateStore(null, filePath, () => { ran = true })
       expect(ran).toBe(true)
       expect(fs.existsSync(lockPath)).toBe(false)
     })

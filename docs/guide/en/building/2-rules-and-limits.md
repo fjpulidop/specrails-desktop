@@ -17,7 +17,7 @@ The same rules hold live, except that live there is no limit on time or spend un
 
 ## Change them for one Spec
 
-Every rule can be changed for one Spec: in the **Launch on a rail** dialog, with **Relaunch with more margin…**, or with **Change its rules**. Some examples:
+Every rule can be changed for one Spec: before it goes to a rail (**Limits…** on the Intent, **Leave it to build alone…** on a saved Spec), with **Relaunch with more margin…**, or with **Change its rules**. Some examples:
 
 - **Limit**: more, less, or none.
 - **The machine**: **Allowed for this Spec only**, one line per install or access it needs. Allow something specific rather than relaxing the whole rule: it is your computer and nobody is watching.

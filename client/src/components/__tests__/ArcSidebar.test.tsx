@@ -1,7 +1,8 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { useLocation } from 'react-router-dom'
-import { render as baseRender, screen, fireEvent, act } from '../../test-utils'
+import { toast } from 'sonner'
+import { render as baseRender, screen, fireEvent, act, waitFor } from '../../test-utils'
 import { useSidebarPin } from '../../context/SidebarPinContext'
 import { ArcSidebar } from '../ArcSidebar'
 import type { DesktopProject } from '../../hooks/useDesktop'
@@ -183,6 +184,19 @@ describe('ArcSidebar', () => {
 
     fireEvent.click(confirm)
     expect(mockRemoveProject).toHaveBeenCalledWith('proj-2')
+  })
+
+  it('says that a project could not be removed, and tries it again', async () => {
+    const told = vi.spyOn(toast, 'error').mockReturnValue('told')
+    mockRemoveProject.mockRejectedValueOnce(new Error('Failed to remove project: the disk is full'))
+    render(<ArcSidebar {...defaultProps} />)
+    fireEvent.click(screen.getByRole('button', { name: /Remove Project Beta/i }))
+    fireEvent.click(screen.getByRole('button', { name: /Confirm remove Project Beta/i }))
+    await waitFor(() => expect(told).toHaveBeenCalledWith('Failed to remove project', expect.objectContaining({ description: expect.stringContaining('the disk is full') })))
+    const { action } = told.mock.calls[0][1] as unknown as { action: { onClick: () => void } }
+    action.onClick()
+    expect(mockRemoveProject.mock.calls).toEqual([['proj-2'], ['proj-2']])
+    told.mockRestore()
   })
 
   it('keeps the remove confirmation armed for 5 seconds', () => {

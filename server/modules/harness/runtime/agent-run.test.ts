@@ -30,7 +30,7 @@ describe('one agent, one task, one answer', () => {
     const seen: ProjectionOp[] = []
     const { host, calls } = fakeHost()
     const result = await runAgentOnce(host, request({ onOps: (ops: ProjectionOp[]) => seen.push(...ops) }))
-    expect(result).toEqual({ status: 'completed', text: '{"summary":"ok","findings":[]}', error: null, usage })
+    expect(result).toEqual({ status: 'completed', text: '{"summary":"ok","findings":[]}', error: null, usage, context: null })
     expect(calls.map(call => call.method)).toEqual(['session.open', 'session.send', 'session.close'])
     expect(calls[0]!.params).toMatchObject({ sessionId: 'review:7:1', driver: 'claude', model: 'opus', effort: 'high', cwd: '/work/app', systemPrompt: 'You review.', policy: { subagents: 'disabled', permissions: 'bypass', tools: { mode: 'read-only' } } })
     expect(calls[1]!.params).toMatchObject({ sessionId: 'review:7:1', input: { text: 'The Spec…', delivery: 'queue' } })
@@ -55,6 +55,15 @@ describe('one agent, one task, one answer', () => {
     expect(refused.calls.map(call => call.method)).toEqual(['session.open'])
     const down = fakeHost([], { acquire: () => { throw new Error('host exited') } })
     await expect(runAgentOnce(down.host, request())).rejects.toThrow(/session host is not available/)
+  })
+
+  it('says what was not there when that passes, and nothing when nobody knows it', async () => {
+    const needs = (op: ProjectionOp) => runAgentOnce(fakeHost([op]).host, request()).then(() => 'answered', (error: HarnessFailure) => error.needs)
+    const spent = "You've hit your usage limit · resets 3pm"
+    expect(await needs(closedOp({ status: 'failed', error: spent }))).toEqual({ of: 'claude', why: 'quota' })
+    expect(await needs(closedOp({ status: 'failed', error: 'No answer', failure: { kind: 'provider_unavailable', network: true } }))).toMatchObject({ why: 'network' })
+    expect(await needs({ kind: 'session.closed', reason: 'host_restart' } as ProjectionOp)).toMatchObject({ why: 'provider' })
+    expect(await needs(closedOp({ status: 'failed', error: 'The model does not exist' }))).toBeUndefined()
   })
 
   it('stops waiting at its limit, and when it is cancelled', async () => {

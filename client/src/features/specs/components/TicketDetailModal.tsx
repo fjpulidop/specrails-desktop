@@ -20,11 +20,12 @@ import { AttachmentsSection } from './AttachmentsSection'
 import { TicketFilesTouched } from '../../code/components/code-explorer/TicketFilesTouched'
 import { SpecStateBadge } from './SpecStateBadge'
 import { SpecPanel } from './spec-panel/SpecPanel'
+import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { useTicketDetailModal } from '../context/TicketDetailModalContext'
 import { useJiraConnection } from '../../integrations/hooks/useJiraConnection'
 import { jiraApi } from '../../integrations/lib/jira-api'
-import { STATUS_LABEL_KEY, moveJiraSpecToStatus } from '../lib/ticket-status-moves'
+import { moveJiraSpecToStatus } from '../lib/ticket-status-moves'
 import { DiscardSpecDialog } from '../../integrations/components/jira/DiscardSpecDialog'
 import { JiraSpecDetailsPanel } from '../../integrations/components/jira/JiraSpecDetailsPanel'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
@@ -113,6 +114,8 @@ export function TicketDetailModal({
   const { activeProjectId } = useDesktop()
   // A card from before Specs had criteria has no record until its Intent is first changed.
   const hasSpecRecord = useSpecSummaries(activeProjectId).has(ticket.id)
+  // Another computer builds it: the panel says so, and nothing of the card is changed from here.
+  const readOnly = useSpecBuiltElsewhere(activeProjectId, ticket.id) !== null
   const { enterSplit, state: splitState } = useTicketDetailModal()
   const inSplit = splitState.originSide !== null
   const epicParent = useMemo(() => {
@@ -126,9 +129,29 @@ export function TicketDetailModal({
   // Editable state
   // The title is the Spec's own: this dialog shows it, the Spec panel is where an Intent's is corrected.
   const title = ticket.title
-  const [description, setDescription] = useState(ticket.description)
-  const [priority, setPriority] = useState<TicketPriority>(ticket.priority ?? 'medium')
-  const [labels, setLabels] = useState<string[]>([...(ticket.labels ?? [])])
+  // Only what the person touched is kept: the rest follows the card, which another computer may change while it is
+  // open. What is put back as the card has it counts as untouched. A Spec that comes from an Intent has no priority
+  // until somebody gives it one.
+  const cardPriority = ticket.priority ?? null
+  const cardLabels = useMemo(() => ticket.labels ?? [], [ticket.labels])
+  const [draft, setDraft] = useState<{ description?: string; priority?: TicketPriority }>({})
+  /** The labels added (true) and taken off (false). */
+  const [labelEdits, setLabelEdits] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const description = draft.description ?? ticket.description
+  const priority = draft.priority ?? cardPriority
+  const labels = useMemo(() => [
+    ...cardLabels.filter((label) => labelEdits.get(label) !== false),
+    ...[...labelEdits.keys()].filter((label) => labelEdits.get(label) && !cardLabels.includes(label)),
+  ], [cardLabels, labelEdits])
+  const setDescription = (next: string): void => setDraft((prev) => ({ ...prev, description: next === ticket.description ? undefined : next }))
+  const setPriority = (next: TicketPriority): void => setDraft((prev) => ({ ...prev, priority: next === cardPriority ? undefined : next }))
+  const setLabel = useCallback((label: string, on: boolean) => {
+    setLabelEdits((prev) => {
+      const next = new Map(prev)
+      next.delete(label)
+      return on === cardLabels.includes(label) ? next : next.set(label, on)
+    })
+  }, [cardLabels])
 
   // Edit mode toggles
   const [editingDescription, setEditingDescription] = useState(false)
@@ -185,10 +208,10 @@ export function TicketDetailModal({
   const isDirty = useMemo(() => {
     return (
       description !== ticket.description ||
-      priority !== ticket.priority ||
-      JSON.stringify(labels) !== JSON.stringify(ticket.labels)
+      priority !== cardPriority ||
+      JSON.stringify(labels) !== JSON.stringify(cardLabels)
     )
-  }, [description, priority, labels, ticket])
+  }, [description, priority, labels, ticket.description, cardPriority, cardLabels])
 
   useEffect(() => {
     if (editingDescription) {
@@ -228,21 +251,15 @@ export function TicketDetailModal({
 
   const addLabel = useCallback((label: string) => {
     const trimmed = label.trim()
-    if (trimmed && !labels.includes(trimmed)) {
-      setLabels((prev) => [...prev, trimmed])
-    }
+    if (trimmed) setLabel(trimmed, true)
     setLabelInput('')
-  }, [labels])
-
-  const removeLabel = useCallback((label: string) => {
-    setLabels((prev) => prev.filter((l) => l !== label))
-  }, [])
+  }, [setLabel])
 
   const handleSave = useCallback(async () => {
     const changes: Partial<Pick<LocalTicket, 'title' | 'description' | 'priority' | 'labels' | 'repositoryIds' | 'nonGoals'>> & { intent?: SpecIntent | null } = {}
     if (description !== ticket.description) changes.description = description
-    if (priority !== ticket.priority) changes.priority = priority
-    if (JSON.stringify(labels) !== JSON.stringify(ticket.labels)) changes.labels = labels
+    if (priority && priority !== cardPriority) changes.priority = priority
+    if (JSON.stringify(labels) !== JSON.stringify(cardLabels)) changes.labels = labels
 
     if (Object.keys(changes).length === 0) {
       onClose()
@@ -259,7 +276,7 @@ export function TicketDetailModal({
     } else {
       notifyError(t('detailModal.toast.updateFailed'))
     }
-  }, [description, priority, labels, ticket, onSave, onClose, t])
+  }, [description, priority, labels, ticket, cardPriority, cardLabels, onSave, onClose, t])
 
   const handleDelete = useCallback(async () => {
     if (deleting) return
@@ -402,10 +419,15 @@ export function TicketDetailModal({
       : { transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)' }),
     ...panelStyle,
   }
-  const statusLabel = t(STATUS_LABEL_KEY[ticket.status], { ns: 'tickets' })
   const titleHeading = (
     // No `id` key when standalone: Radix's Title (asChild) supplies the id.
     <h2 {...(embedded ? { id: titleId } : {})} className="text-headline text-foreground line-clamp-2 break-words">{title || t('untitled')}</h2>
+  )
+  const standing = (
+    <div className="flex items-center gap-2 mt-1.5">
+      <span className="text-xs text-foreground font-mono">#{ticket.id}</span>
+      <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
+    </div>
   )
   const panelContent = (
     <>
@@ -429,10 +451,7 @@ export function TicketDetailModal({
           <div className="flex-1 min-w-0">
             {/* The title is the Spec's: it is corrected in the Spec itself while it is an Intent. */}
             {embedded ? titleHeading : <DialogPrimitive.Title asChild>{titleHeading}</DialogPrimitive.Title>}
-            <div className="flex items-center gap-2 mt-1.5">
-              <span className="text-xs text-foreground font-mono">#{ticket.id}</span>
-              <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
-            </div>
+            {embedded ? standing : <DialogPrimitive.Description asChild>{standing}</DialogPrimitive.Description>}
           </div>
 
           {canDrag && hasComparable && (
@@ -470,7 +489,7 @@ export function TicketDetailModal({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto min-h-0">
+        <div className="flex-1 scroll-pb-[var(--foot,8rem)] scroll-pt-3 overflow-y-auto min-h-0">
           <div className="flex flex-col sm:flex-row h-full">
             {/* Main content */}
             <div className="flex-1 min-w-0 px-5 py-4 space-y-4 flex flex-col">
@@ -488,7 +507,7 @@ export function TicketDetailModal({
                   <span className="text-label text-muted-foreground flex items-center gap-1.5">
                     {t('fields.description')}
                   </span>
-                  {!editingDescription && (
+                  {!editingDescription && !readOnly && (
                     <button
                       type="button"
                       onClick={() => setEditingDescription(true)}
@@ -500,7 +519,7 @@ export function TicketDetailModal({
                   )}
                 </div>
 
-                {editingDescription ? (
+                {editingDescription && !readOnly ? (
                   <div className="space-y-1.5 flex-1 flex flex-col">
                     <textarea
                       ref={descTextareaRef}
@@ -524,11 +543,12 @@ export function TicketDetailModal({
                 ) : description ? (
                   <DescriptionRender
                     description={description}
-                    onEdit={() => setEditingDescription(true)}
+                    onEdit={readOnly ? undefined : () => setEditingDescription(true)}
                   />
                 ) : (
                   <button
                     type="button"
+                    disabled={readOnly}
                     onClick={() => setEditingDescription(true)}
                     className="w-full rounded-lg border border-dashed border-border/40 bg-muted/10 px-3 py-4 text-xs text-muted-foreground hover:text-foreground hover:bg-muted/20 transition-colors text-center"
                   >
@@ -602,18 +622,16 @@ export function TicketDetailModal({
                   </button>
                 </div>
               )}
-              {/* Status selector — manual transitions from the detail view.
-                  Jira-backed specs offer the board's REAL workflow statuses
-                  (transition rides the outbox); local specs offer the manual
-                  targets (never INTO on_review/draft — pipeline-owned). */}
-              <div>
-                <span className="text-label text-muted-foreground block mb-1.5">
-                  {t('fields.status')}
-                </span>
-                {isJiraBacked ? (
+              {/* A Jira spec moves through the board's REAL workflow statuses (the transition
+                  rides the outbox). Any other only follows its state, which the heading says. */}
+              {isJiraBacked && (
+                <div>
+                  <span className="text-label text-muted-foreground block mb-1.5">
+                    {t('fields.status')}
+                  </span>
                   <Select
                     value={jiraStatusValue || undefined}
-                    disabled={statusMoving || jiraStatuses === null}
+                    disabled={readOnly || statusMoving || jiraStatuses === null}
                     onValueChange={(v) => { void handleJiraStatusMove(v) }}
                   >
                     <SelectTrigger
@@ -632,23 +650,21 @@ export function TicketDetailModal({
                       ))}
                     </SelectContent>
                   </Select>
-                ) : (
-                  <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Priority selector */}
               <div>
                 <span className="text-label text-muted-foreground block mb-1.5">
                   {t('fields.priority')}
                 </span>
-                <Select value={priority} onValueChange={(v) => setPriority(v as TicketPriority)}>
+                <Select value={priority ?? ''} disabled={readOnly} onValueChange={(v) => setPriority(v as TicketPriority)}>
                   <SelectTrigger
                     className="h-7 w-full text-xs"
                     aria-label={t('fields.priority')}
                     data-testid="ticket-priority-select"
                   >
-                    <SelectValue />
+                    <SelectValue placeholder="—" />
                   </SelectTrigger>
                   <SelectContent>
                     {PRIORITY_OPTIONS.map((opt) => (
@@ -673,9 +689,10 @@ export function TicketDetailModal({
                       {label}
                       <button
                         type="button"
-                        onClick={() => removeLabel(label)}
+                        disabled={readOnly}
+                        onClick={() => setLabel(label, false)}
                         aria-label={t('fields.removeLabel', { label })}
-                        className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
+                        className="text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity disabled:hidden"
                       >
                         <XCircle className="w-2.5 h-2.5" />
                       </button>
@@ -727,8 +744,9 @@ export function TicketDetailModal({
                 ) : (
                   <button
                     type="button"
+                    disabled={readOnly}
                     onClick={() => setShowLabelInput(true)}
-                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                    className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors disabled:hidden"
                   >
                     <Plus className="w-2.5 h-2.5" />
                     {t('detailModal.addLabel')}
@@ -779,6 +797,7 @@ export function TicketDetailModal({
               <Button
                 variant="ghost"
                 className="text-accent-info hover:bg-accent-info/10"
+                disabled={readOnly}
                 onClick={() => setShowDiscard(true)}
                 data-testid="jira-move-to-button"
               >
@@ -790,7 +809,7 @@ export function TicketDetailModal({
                 variant="ghost"
                 className="text-destructive hover:text-destructive hover:bg-destructive/10"
                 onClick={() => { void handleDelete() }}
-                disabled={deleting}
+                disabled={readOnly || deleting}
               >
                 <Trash2 className="w-3.5 h-3.5 mr-1" />
                 {t('common:actions.delete')}
@@ -802,7 +821,7 @@ export function TicketDetailModal({
               <span className="bg-muted/30 rounded px-1.5 py-0.5">{t(sourceLabelKey(ticket)!)}</span>
             )}
           </div>
-          {isDirty && (
+          {isDirty && !readOnly && (
             <Button
               onClick={() => { if (isJiraBacked) setShowJiraSaveConfirm(true); else void handleSave() }}
               disabled={saving || !title.trim()}
@@ -887,7 +906,6 @@ export function TicketDetailModal({
             }}
             onCloseAutoFocus={handleCloseAutoFocus}
           >
-            <DialogPrimitive.Description className="sr-only">#{ticket.id} · {statusLabel}</DialogPrimitive.Description>
             <DialogLayerProvider layer="entity">
               {panelContent}
               {dialogs}
@@ -938,7 +956,8 @@ function countContractSubsections(contract: string): number {
 
 interface DescriptionRenderProps {
   description: string
-  onEdit: () => void
+  /** Absent: it is only read. */
+  onEdit?: () => void
 }
 
 function DescriptionRender({ description, onEdit }: DescriptionRenderProps) {
@@ -972,10 +991,9 @@ function DescriptionRender({ description, onEdit }: DescriptionRenderProps) {
       onClick={(e) => {
         // Don't enter edit mode when interacting with the disclosure
         if ((e.target as HTMLElement).closest('details, summary')) return
-        onEdit()
+        onEdit?.()
       }}
-      role="button"
-      style={{ cursor: 'pointer' }}
+      {...(onEdit ? { role: 'button', style: { cursor: 'pointer' } } : {})}
     >
       <div className="prose prose-invert prose-sm text-body leading-relaxed max-w-[75ch] prose-p:my-2.5 prose-headings:text-title prose-headings:mt-5 prose-headings:mb-2 prose-headings:font-semibold prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-code:text-foreground prose-code:text-label [&_code]:!text-label [&_pre]:!text-label prose-code:bg-muted prose-code:px-1 prose-code:py-0.5 prose-code:rounded-control text-foreground">
         <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>{userPart}</ReactMarkdown>

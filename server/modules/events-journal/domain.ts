@@ -11,7 +11,7 @@
  */
 
 /** Entity kinds a row may name. Matches the MCP ref kinds of the same name. */
-export const JOURNAL_REF_KINDS = ['run', 'delivery', 'chain', 'intent', 'spec', 'mission', 'project', 'blueprint', 'milestone', 'clone', 'step'] as const
+export const JOURNAL_REF_KINDS = ['run', 'delivery', 'chain', 'intent', 'spec', 'mission', 'project', 'blueprint', 'milestone', 'clone', 'step', 'order'] as const
 export type JournalRefKind = (typeof JOURNAL_REF_KINDS)[number]
 
 /** Why the person is the next actor. Null on a row = nobody needs to act. */
@@ -49,6 +49,11 @@ export interface JournalData {
   projectId?: string
   slug?: string
   code?: string
+  /** Whose turn it was, when it did not end by itself (`code`: why). */
+  provider?: string
+  /** What refused a building or a yes, for whoever words it: `detail` is that reason as it came. `unstarted`: the Spec of a plan that could not start. */
+  refused?: { code: string; details?: string[] }
+  unstarted?: number
 }
 
 /** What `classifyMessage` produces; the journal assigns `seq` and `at`. */
@@ -153,6 +158,9 @@ export function classifyMessage(message: unknown): JournalDraft[] {
   }
 }
 
+/** Why a turn of a mission did not end by itself, by its code and its provider. */
+const whyOf = ({ code, provider }: Record<string, unknown>): JournalData | null => boundData({ code: clip(code, 40) ?? undefined, provider: clip(provider, 40) ?? undefined })
+
 function classify(type: string, msg: Record<string, unknown>, base: Base): JournalDraft[] {
   switch (type) {
     case 'ticket_created':
@@ -209,9 +217,20 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
         ...(failed ? { attention: 'failed' as const } : {}),
       })]
     }
+    case 'agent_system_row': {
+      // How a turn that did not end by itself ended. When it had said nothing, nothing else says that it is over.
+      const id = str(msg.conversationId)
+      if (!id || msg.kind !== 'turn-end') return []
+      const failed = msg.status === 'failed'
+      return [draft({ ...base, projectId: null }, {
+        refKind: 'mission', refId: id, kind: 'mission.turn', status: failed ? 'failed' : 'cancelled', settled: true, detail: clip(msg.detail),
+        ...(failed ? { attention: 'failed' as const } : {}), data: whyOf(msg),
+      })]
+    }
     case 'agent_error': {
       const id = str(msg.conversationId)
-      return id ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error) })] : []
+      // Its row in the conversation has told it already.
+      return id && !msg.stored ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error), data: whyOf(msg) })] : []
     }
     case 'agent_network_wait': {
       // A mission waiting for its provider's network: it continues by itself, or (manual, paused) the person decides.
@@ -247,4 +266,13 @@ function specVersion(ticket: Record<string, unknown>): string {
   return hash.toString(16).padStart(8, '0')
 }
 
-export const refKey = (kind: string, id: string): string => `${kind}:${id}`
+/** What a row is about. A Spec and a chain are numbered in their project: `projectId` says which one it is. */
+export interface JournalRef { kind: string; id: string; projectId?: string | null }
+/** The kinds whose ids are only of their project: every project has a Spec 1. */
+export const NUMBERED_BY_PROJECT = ['spec', 'chain'] as const satisfies readonly JournalRefKind[]
+const projectOf = ({ kind, projectId }: JournalRef): string | null => (NUMBERED_BY_PROJECT as readonly string[]).includes(kind) && projectId ? projectId : null
+export const refKey = (ref: JournalRef): string => { const project = projectOf(ref); return `${ref.kind}:${project ? `${project}/` : ''}${ref.id}` }
+/** Whether a row is about `ref`. One that says no project is of any. */
+export const isAbout = (ref: JournalRef, event: Pick<JournalEvent, 'refKind' | 'refId' | 'projectId'>): boolean =>
+  ref.kind === event.refKind && ref.id === event.refId && (projectOf(ref) ?? event.projectId) === event.projectId
+export const journalRefOf = (event: Pick<JournalDraft, 'refKind' | 'refId' | 'projectId'>): JournalRef => ({ kind: event.refKind, id: event.refId, projectId: event.projectId })

@@ -1,15 +1,15 @@
 # Keep a mission in its own window
 
-Separate mission windows are a native desktop feature. They let you keep a conversation visible beside the application you are testing without starting another agent.
+A mission can have a window of its own, so that its conversation stays beside the app you are testing. It is the same mission, with the same agent. The desktop app has these windows; Specrails in a browser does not.
 
 ## Move the mission
 
-Choose **Open in separate window** in the mission header, or **Open in a new window** from the arrow next to **New mission**. Specrails transfers the draft, references, attachments and workspace state to the new window. Only one window owns the editable conversation at a time; the original view offers a way to focus it.
+Choose **Open in separate window** in the mission header, or **Open in a new window** from the arrow next to **New mission**. What you were writing goes with it, with its references and attachments. You write in one window at a time: where the mission was, **Show mission window** brings the new one to the front.
 
-Finish the current send, upload, message edit or capture before moving. The transfer waits for the destination to restore the view before acknowledging ownership. If it fails while the source is alive, keep the source draft and retry from the visible error.
+Finish what you are sending, uploading, editing or capturing before you move the mission. If the move fails, your draft stays where it was and you can try again.
 
 ## Bring it back
 
-Choose **Return to main window** or close the mission window. The main window restores the conversation before the child closes. The agent continues in the same backend throughout the transfer.
+Choose **Return to main window**, or close the mission's window. The conversation comes back to the main window, and the agent goes on working all the while.
 
-Closing the main window hides it to the tray; quitting the app is a separate shutdown operation. Browser-hosted Specrails does not provide native mission windows. A complete OS crash is different from a failed window transfer: only the state already persisted or checkpointed can be recovered.
+Closing the main window does not quit Specrails: it keeps running in the menu bar on a Mac, and in the tray on Windows and Linux. To quit, choose **Exit** there. If the whole computer goes down, only what was already saved comes back.

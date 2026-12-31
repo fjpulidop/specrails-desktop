@@ -3,9 +3,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useUiMode } from '../../../context/UiModeContext'
-import { MessageSquare, PanelBottom, PanelRight, PanelsTopLeft, Pencil } from 'lucide-react'
+import { GitFork, MessageSquare, PanelBottom, PanelRight, PanelsTopLeft, Pencil } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useMissionSplitViews, type SplitSide } from '../context/MissionSplitViewsContext'
+import { useForkMission } from '../hooks/useForkMission'
 import { useDragPress, useSplitDrag } from './SplitDropDrag'
 
 const ITEMS: { key: string; side?: SplitSide; Icon: typeof PanelRight }[] = [
@@ -18,15 +19,17 @@ const ITEMS: { key: string; side?: SplitSide; Icon: typeof PanelRight }[] = [
  * Split view (right of the focused pane when it is wide enough, else below),
  * Open to the right and Open below; a mission already in view has none. With
  * `onRename`, Rename follows (for every mission): the row edits its name in
- * place. Arrows, Home/End move; Escape closes. A field inside the row keeps the
+ * place. A mission that another computer has can also be forked. Arrows, Home/End move; Escape closes. A field inside the row keeps the
  * native editing menu and its own text selection.
  * Dragging the row onto the missions in view works as dragging "New mission":
  * the half it would take is previewed edge by edge and release opens it there
  * (a mission already in a pane moves). The mission in the main pane stays put. */
-export function MissionConversationMenu({ conversationId, label, children, onOpen, onRename }: {
+export function MissionConversationMenu({ conversationId, label, children, onOpen, onRename, forkable = false }: {
   conversationId: string; label?: string; children: ReactNode; onOpen?: () => void
   /** Adds Rename to the menu; the row turns its name into a field. */
   onRename?: () => void
+  /** Adds the fork of the whole mission: for one that another computer has, the way to go on with it without taking it. */
+  forkable?: boolean
 }) {
   const { t } = useTranslation('agent')
   const split = useMissionSplitViews()
@@ -34,6 +37,7 @@ export function MissionConversationMenu({ conversationId, label, children, onOpe
   const location = useLocation()
   const { uiMode, toggleUiMode } = useUiMode()
   const { active } = useAgentChat()
+  const fork = useForkMission(() => { if (location.pathname !== '/') navigate('/') })
   const visible = uiMode === 'agent' && location.pathname === '/' && (split.conversationIds.includes(conversationId) || split.primaryVisible && active?.id === conversationId)
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -70,6 +74,7 @@ export function MissionConversationMenu({ conversationId, label, children, onOpe
   const items: { key: string; Icon: typeof PanelRight; run: () => void; separated?: boolean }[] = [
     ...(visible ? [] : ITEMS.map(({ key, side, Icon }) => ({ key, Icon, run: () => openSplit(side) }))),
     ...(onRename ? [{ key: 'header.rename', Icon: Pencil, separated: !visible, run: () => { setPosition(null); onRename() } }] : []),
+    ...(forkable ? [{ key: 'header.fork', Icon: GitFork, separated: !visible && !onRename, run: () => { setPosition(null); onOpen?.(); void fork(conversationId) } }] : []),
   ]
   const inField = (target: EventTarget) => !!(target as HTMLElement).closest?.('input, textarea, [contenteditable="true"]')
   const onMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

@@ -99,7 +99,7 @@ export async function createSample(deps: SampleDeps, input: CreateSampleInput): 
       throw new SampleError('register_failed', `Could not register the sample project: ${(err as Error).message}`, 500)
     }
     // After registration, so the specs land in the store the project reads (outside the repository).
-    const specIds = deps.specs.install(registered, sample, input.locale)
+    const specIds = await deps.specs.install(registered, sample, input.locale)
     const record: SampleRecord = {
       sampleId: sample.id,
       projectId: registered.id,
@@ -108,11 +108,19 @@ export async function createSample(deps: SampleDeps, input: CreateSampleInput): 
       createdAt: (deps.now?.() ?? new Date()).toISOString(),
     }
     deps.state.write(record)
+    deps.projects.announce(registered.id)
     return { project: registered, record, reused: false }
   } catch (err) {
     rollback()
     throw err
   }
+}
+
+/** The Specs of a sample that an older version created were cards alone, and nothing could build them. */
+export async function completeSample(deps: Pick<SampleDeps, 'samples' | 'specs' | 'projects' | 'state'>): Promise<void> {
+  const current = currentSample(deps)
+  const sample = deps.samples.find((s) => s.id === current?.record.sampleId)
+  if (current && sample) await deps.specs.complete(current.project, sample, current.record.specIds)
 }
 
 interface RemoveSampleResult {

@@ -8,13 +8,13 @@ import { dirname, relative, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { findCoreAgentRuntimeCli } from '../../../core-runtime-entry'
 import { resolveCoreNodeRuntime } from '../../../core-node-runtime'
-import { windowsSpawnEnv } from '../../../util/win-spawn'
+import { treeKillSafe, windowsSpawnEnv } from '../../../util/win-spawn'
 import { runPortLeases, withRunPortEnv } from '../../terminals/runtime/run-port-leases'
-import type { BaselineOutcome, VerificationOutcome, VerificationRequest } from '../domain/verification'
+import { silenceLimit, type BaselineOutcome, type VerificationOutcome, type VerificationRequest } from '../domain/verification'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import { HarnessFailure } from './harness-failure'
 
-interface CoreVerificationOptions { onProgress?: (line: string) => void }
+interface CoreVerificationOptions { onProgress?: (line: string) => void; /** Cuts it, with everything it runs: it fails with the signal's reason. */ signal?: AbortSignal }
 export interface CoreVerification {
   verify(request: VerificationRequest, options?: CoreVerificationOptions): Promise<VerificationOutcome>
   baseline(request: VerificationRequest, options?: CoreVerificationOptions): Promise<BaselineOutcome>
@@ -42,20 +42,26 @@ function run<T>(kind: 'verification-result' | 'verification-baseline' | 'verific
   if (!cli) return Promise.reject(new HarnessFailure('The Core package Desktop is paired with was not found, so nothing can be verified.'))
   // The checks run with the checkout's own port block (`PORT`, `SPECRAILS_RUN_PORT_*`), as its build
   // session and its background processes do: two Specs verified at once never fight over one port.
-  const checkout = request.workspace.repositories[0]?.path
+  const checkout = request.workspace.repositories[0]?.path, silence = silenceLimit(request.state)
+  const env = { ...windowsSpawnEnv(process.env), ...(silence && !process.env.SPECRAILS_VERIFY_IDLE_TIMEOUT_MS ? { SPECRAILS_VERIFY_IDLE_TIMEOUT_MS: String(silence) } : {}) }
   return runPortLeases.ensure(checkout).catch(() => null).then(() => new Promise<T>((resolve, reject) => {
-    const child = spawn(resolveCoreNodeRuntime(), [cli, 'verify', '--stdin', ...(kind === 'verification-baseline' ? ['--baseline'] : kind === 'verification-candidate' ? ['--identify'] : [])], { cwd: dirname(cli), env: withRunPortEnv(windowsSpawnEnv(process.env), checkout), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    const { signal } = options
+    if (signal?.aborted) { reject(signal.reason); return }
+    const child = spawn(resolveCoreNodeRuntime(), [cli, 'verify', '--stdin', ...(kind === 'verification-baseline' ? ['--baseline'] : kind === 'verification-candidate' ? ['--identify'] : [])], { cwd: dirname(cli), env: withRunPortEnv(env, checkout), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     let outcome: T | undefined
     let stderr = ''
     // What Core says when it refuses the request itself (`runtime-result`, status failed).
     let refused: string | undefined
     let settled = false
+    const cut = (): void => { if (child.pid) treeKillSafe(child.pid, 'SIGTERM'); finish(signal!.reason as Error) }
     const finish = (error?: Error): void => {
       if (settled) return
       settled = true
+      signal?.removeEventListener('abort', cut)
       if (error) reject(error)
       else resolve(outcome as T)
     }
+    signal?.addEventListener('abort', cut, { once: true })
     child.stderr.on('data', chunk => { stderr = (stderr + String(chunk)).slice(-4000) })
     createInterface({ input: child.stdout, crlfDelay: Infinity }).on('line', line => {
       if (!line.trim()) return

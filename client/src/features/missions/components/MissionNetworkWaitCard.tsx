@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { WifiOff } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
+import { TechnicalDetail } from '../../../components/ui/technical-detail'
 import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
 import { notifyError } from '../../../lib/notify-error'
 import { providerLabel } from '../../provider-quota/lib/labels'
@@ -78,6 +79,7 @@ export function MissionNetworkWaitCard({ row, conversationId, latest = true }: {
           <p className="text-strong text-foreground">{t('networkWait.title', { provider })}</p>
           <p className="text-body text-muted-foreground">{body}</p>
           {live.queued > 0 && <p className="text-caption text-foreground" data-testid="mission-network-wait-held">{t('networkWait.held', { count: live.queued })}</p>}
+          {live.reason && <TechnicalDetail summary={t('common:errors.technicalDetails')} className="text-caption">{live.reason}</TechnicalDetail>}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">

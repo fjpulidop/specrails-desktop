@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import fs from 'fs'
 import os from 'os'
-import { redact, stripHome, scrubAbsolutePaths } from './mobile-redact'
+import { forPhone, redact, stripHome, scrubAbsolutePaths } from './mobile-redact'
 
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -23,6 +24,11 @@ describe('mobile-redact', () => {
     const home = os.homedir()
     expect(stripHome(`${home}/repos/x`)).toBe('~/repos/x')
     expect(stripHome('no home here')).toBe('no home here')
+  })
+
+  it('leaves the pointers of an answer as they are, and nothing that only looks like one', () => {
+    expect(forPhone({ data: { title: 'in /Users/ana/app', token: 'x' }, untrusted: ['/data/title', '/data/items/0', 'C:\\x', 7, '/a b'] })).toEqual({ data: { title: 'in [path]' }, untrusted: ['/data/title', '/data/items/0'] })
+    expect(forPhone({ data: null })).toEqual({ data: null })
   })
 
   it('drops sensitive keys at any depth', () => {
@@ -66,9 +72,22 @@ describe('mobile-redact', () => {
       expect(scrubAbsolutePaths('/srv/app/main and /opt/lib/x')).toBe('[path] and [path]')
     })
 
+    it('leaves whole an address of the project, which is no folder of the computer', () => {
+      const told = 'Add "photo": "/photos/pan-24.jpg" to it, and GET /api/orders/42 answers it (/users/7/orders too).'
+      expect(redact({ content: told })).toEqual({ content: told })
+      expect(scrubAbsolutePaths('see /photos/pan-24.jpg in /Users/ana/shop/public/photos/pan-24.jpg')).toBe('see /photos/pan-24.jpg in [path]')
+    })
+
+    it('scrubs a folder that only this computer has at its top, and the ones of other systems', () => {
+      const [ofThisOne] = fs.readdirSync('/').filter((name) => /^[a-z]+$/i.test(name))
+      expect(scrubAbsolutePaths(`in /${ofThisOne}/secret/x`)).toBe('in [path]')
+      expect(scrubAbsolutePaths('/home/ana/app, /c/Users/ana/app and file:///Volumes/Work/app/index.html')).toBe('[path] [path] and file://[path]')
+    })
+
     it('scrubs Windows drive and UNC paths', () => {
       expect(scrubAbsolutePaths('C:\\Users\\bob\\repo')).toBe('[path]')
       expect(scrubAbsolutePaths('D:/code/project')).toBe('[path]')
+      expect(scrubAbsolutePaths('[a](<C:\\Users\\bob\\a.md>)')).toBe('[a](<[path]>)')
       expect(scrubAbsolutePaths('\\\\server\\share\\x')).toBe('[path]')
     })
 

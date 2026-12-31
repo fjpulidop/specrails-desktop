@@ -6,7 +6,7 @@ Un buen informe de problema identifica la versión de la aplicación, la operaci
 
 Anota tu sistema operativo, la versión de Specrails, el proveedor de IA, la misión o la Spec, el paso que falló y el error exacto. Si la app parece vacía, mira primero la barra de estado: puede que solo haya perdido su servidor local, y tus datos siguen ahí.
 
-En el caso de una Spec, anota su número, su estado y lo que dice su panel en **Última verificación** y **Lo que hizo el supervisor**. Conserva su checkout y su rama hasta entender el fallo. En problemas del navegador, di si usabas la app nativa o la versión de navegador.
+En el caso de una Spec, anota su número, su estado y lo que dice su panel en **Última verificación** y **Lo que hizo el supervisor**. Conserva su copia y su rama hasta entender el fallo. En problemas del navegador, di si usabas la app nativa o la versión de navegador.
 
 ## Guarda un informe del problema
 

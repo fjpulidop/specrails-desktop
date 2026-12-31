@@ -13,7 +13,7 @@
     "agentStudio": "Agent Studio",
     "setup": "Setup",
     "triage": "Triage",
-    "flow": "Intent spec",
+    "flow": "Intent Spec",
     "failureAnalysis": "Failure analysis",
     "mission": "Missions",
     "intent": "Building Specs"
@@ -32,7 +32,7 @@
   "runs_other": "{{count}} invocations",
   "page": {
     "title": "Analytics",
-    "subtitle": "Where the spend goes: cost, tokens and activity by model, spec and engine.",
+    "subtitle": "Where the spend goes: cost, tokens and activity by model, Spec and engine.",
     "all": "All",
     "engine": "Engine",
     "failedToLoad": "Analytics couldn’t be loaded. Try again.",
@@ -43,7 +43,7 @@
     "categoryFilterAria": "Filter by category",
     "surfaceChip": "Surface: {{surface}}",
     "clearSurfaceFilter": "Clear surface filter",
-    "ticketChipLabel": "spec #{{id}}",
+    "ticketChipLabel": "Spec #{{id}}",
     "allEngines": "All engines",
     "period": "Period"
   },
@@ -55,7 +55,7 @@
     "costUnavailableTooltip": "The provider completed these invocations but did not expose enough telemetry to determine their cost.",
     "trackingStarted": "Tracking started {{date}}",
     "trackingStartedFallback": "Tracking started on first invocation",
-    "emptyState": "No invocations yet for this filter window.",
+    "emptyState": "No invocations yet in this period.",
     "segmentTitle": "{{label}}: {{value}}",
     "apiEquivalent": "API-equivalent estimate",
     "statInvocations": "Invocations",
@@ -67,10 +67,22 @@
     "withoutUsage_one": "{{count}} of {{total}} invocations without token usage.",
     "withoutUsage_other": "{{count}} of {{total}} invocations without token usage."
   },
+  "computers": {
+    "title": "By computer",
+    "label": "Which computers",
+    "all": "All computers",
+    "here": "This computer",
+    "another": "Another computer",
+    "others": "Other computers",
+    "hereBefore": "This computer, before",
+    "hereBeforeHint": "Spent on this computer before Specrails or the project was set up on it again. The details are no longer here, only what it cost.",
+    "leftOut": "This is only what this computer spent. Your other computers also spent on this project, but how much of it matches these filters is not known.",
+    "onlyHere": "From here on, only this computer: your other computers share what they spent, not each invocation."
+  },
   "providerCard": {
     "title": "By provider",
     "description": "<tilde>~</tilde> = estimated from local pricing.",
-    "noCost": "No cost recorded yet in this window.",
+    "noCost": "No cost recorded yet in this period.",
     "segmentTitle": "{{label}}: {{value}} ({{count}})",
     "costUnavailable": "cost unavailable",
     "costUnavailableTooltip": "This provider ran but did not expose enough telemetry to determine cost.",
@@ -104,14 +116,14 @@
     "costPartiallyUnavailable_other": "Plot includes priced invocations only; {{count}} invocations have unavailable cost."
   },
   "topTickets": {
-    "title": "Top specs",
-    "empty": "No spec activity in this period.",
+    "title": "Top Specs",
+    "empty": "No Spec activity in this period.",
     "unattributed": "Unattributed",
-    "deletedTicket": "deleted spec #{{id}}",
+    "deletedTicket": "deleted Spec #{{id}}",
     "costUnavailable": "cost unavailable",
-    "costUnavailableTooltip": "None of this spec’s invocations exposed cost telemetry.",
+    "costUnavailableTooltip": "None of this Spec’s invocations exposed cost telemetry.",
     "costPartiallyUnavailable": "{{count}} unavailable",
-    "costPartiallyUnavailableTooltip": "Known subtotal only; some invocations for this spec have unavailable cost."
+    "costPartiallyUnavailableTooltip": "Known subtotal only; some invocations for this Spec have unavailable cost."
   },
   "table": {
     "title": "All invocations",
@@ -180,7 +192,7 @@
     "costPartiallyUnavailable_one": "Known cost subtotal; {{count}} invocation unavailable.",
     "costPartiallyUnavailable_other": "Known cost subtotal; {{count}} invocations unavailable.",
     "homeAndBlueprint": "Without a project",
-    "homeAndBlueprintHint": "Agent turns not pinned to a loaded project: missions without a project, and earlier Blueprint and Builder chats.",
+    "homeAndBlueprintHint": "Agent turns not pinned to a loaded project, such as those of missions without a project.",
     "agentTurns_one": "{{count}} agent turn",
     "agentTurns_other": "{{count}} agent turns"
   },
@@ -194,7 +206,7 @@
   "categories": {
     "implementation": {
       "label": "Implementation",
-      "why": "Building Specs, and earlier jobs and loops"
+      "why": "Building Specs"
     },
     "missions": {
       "label": "Missions",
@@ -202,7 +214,7 @@
     },
     "specs": {
       "label": "Specs",
-      "why": "Writing and refining specs"
+      "why": "Writing and refining Specs"
     },
     "code": {
       "label": "Code",
@@ -281,7 +293,7 @@
       "choose": "Choose a model",
       "runs": "{{n}} invocations",
       "noPricing": "No pricing for {{model}}",
-      "empty": "No recorded model usage in this window.",
+      "empty": "No recorded model usage in this period.",
       "planNote": "This work runs on a plan, so there is no dollar cost per use to compare. Tokens are shown instead.",
       "tokens": "Tokens: {{input}} in · {{output}} out",
       "compare": "≈ {{current}} now → ≈ {{whatIf}} instead",
@@ -298,6 +310,7 @@
     },
     "capsMetered": "Dollar limits (metered providers)",
     "planLimits": "Plan limits",
-    "turnsUnit": "turns"
+    "turnsUnit": "turns",
+    "onlyHere": "Only what this computer spends counts towards these limits. What your other computers spend does not."
   }
 }

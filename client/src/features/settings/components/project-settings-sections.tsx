@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { SlidersHorizontal, Wallet, Activity, TerminalSquare, KeyRound, GitBranch, Bot, Network, ShieldCheck, Trash2, ScrollText, type LucideIcon } from 'lucide-react'
-import { SettingAnchor } from './SettingAnchor'
+import { useDesktop } from '../../../hooks/useDesktop'
+import { LiveSettingAnchor } from './SettingAnchor'
 import { ProjectSubagentsSection } from './SubagentsSettingsSection'
 import { ProjectSessionRenewalSection } from './SessionRenewalSettingsSection'
 import { ProjectAgentInstructionsSection } from './ProjectAgentInstructionsSection'
@@ -76,8 +77,25 @@ export const PROJECT_PANE_ANCHORS: ReadonlyMap<ComponentType, string> = new Map<
   [RecentlyDeletedSection, 'recentlyDeleted'],
 ])
 
-/** A pane wrapped in its ⌘K anchor. */
+/** What of `project.settings_changed` each pane shows. The instructions have a message of their own. */
+const PANE_SETTINGS: ReadonlyMap<ComponentType, readonly string[]> = new Map<ComponentType, readonly string[]>([
+  [ProjectRepositoriesSection, ['repositories']],
+  [AgentRuntimeSettingsSection, ['checks']],
+  [ProjectSubagentsSection, ['allowSubagents', 'subagentRuntime']],
+  [ProjectSessionRenewalSection, ['sessionRenewal']],
+  [ProjectIntegrationBranchSection, ['integrationBranch']],
+  [ProjectWorktreeEnvSection, ['worktreeEnvPassthrough']],
+  [ProjectEnvFilesSection, ['worktreeEnvFiles']],
+  [ProjectAgentEnvModeSection, ['agentEnvMode']],
+  [ProjectBudgetSection, ['budgets']],
+  [ProjectAgentAuditSection, ['agentAuditRetentionDays']],
+  [ProjectSpecRulesSection, ['rules']],
+  [ProjectTerminalSection, ['terminal']],
+])
+
+/** A pane wrapped in its ⌘K anchor, which reads it again when what it shows changes on another computer. */
 export function ProjectSettingsPane({ Pane }: { Pane: ComponentType }) {
   const anchor = PROJECT_PANE_ANCHORS.get(Pane)
-  return anchor ? <SettingAnchor id={anchor}><Pane /></SettingAnchor> : <Pane />
+  const { activeProjectId } = useDesktop()
+  return anchor ? <LiveSettingAnchor id={anchor} shows={PANE_SETTINGS.get(Pane) ?? []} projectId={activeProjectId}><Pane /></LiveSettingAnchor> : <Pane />
 }

@@ -12,5 +12,8 @@
   "error.too_many_refs": "Attendi al massimo {{max}} ref alla volta.",
   "error.kind": "Un'attesa non può seguire ref di tipo {{kind}}. Supportati: {{kinds}}.",
   "notice": "{{ref}} ha bisogno di te. Chiama specrails_wait(until) o aprilo.",
-  "reason.chain_stopped": "Una delle sue Spec si è fermata; quelle dopo aspettano."
+  "reason.chain_stopped": "Una delle sue Spec si è fermata; quelle dopo aspettano.",
+  "reason.intent_asks": "Aspetta una risposta che solo tu puoi dare.",
+  "reason.intent_ready": "È pronto e aspetta il tuo sì.",
+  "reason.intent_failed": "Non è stato possibile leggerlo: accettalo così com’è o fallo rileggere."
 }

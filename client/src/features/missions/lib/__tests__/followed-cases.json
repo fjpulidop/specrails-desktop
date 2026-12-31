@@ -1,0 +1,48 @@
+{
+  "cameWhole": [
+    { "of": "an answer that is given all at once", "length": 2032, "tookMs": 0, "is": true },
+    { "of": "an answer that is given in a moment, in pieces", "length": 2032, "tookMs": 343, "is": true },
+    { "of": "as fast as it is written out", "length": 1500, "tookMs": 1500, "is": true },
+    { "of": "a fast flow", "length": 7776, "tookMs": 12041, "is": false },
+    { "of": "a slow flow", "length": 1712, "tookMs": 9581, "is": false },
+    { "of": "the first words of a flow", "length": 40, "tookMs": 0, "is": true },
+    { "of": "a flow, a moment later", "length": 180, "tookMs": 300, "is": false },
+    { "of": "a text whose beginning was not heard", "length": 5000, "tookMs": 1e12, "is": false }
+  ],
+  "followed": [
+    { "of": "all of it fits", "view": { "top": 0, "height": 600, "length": 500 }, "whole": [], "to": { "top": 0, "isFollowing": true } },
+    { "of": "something comes that is not a text that came whole", "view": { "top": 400, "height": 600, "length": 1400 }, "whole": [], "to": { "top": 800, "isFollowing": true } },
+    { "of": "a whole text that fits", "view": { "top": 400, "height": 600, "length": 1300 }, "whole": [{ "top": 1000, "bottom": 1300 }], "to": { "top": 700, "isFollowing": true } },
+    { "of": "a whole text that is taller than the window, given at once", "view": { "top": 400, "height": 600, "length": 2000 }, "whole": [{ "top": 1000, "bottom": 2000 }], "to": { "top": 1000, "isFollowing": false } },
+    { "of": "one that fits, but not with what is under it to the end", "view": { "top": 400, "height": 600, "length": 1610 }, "whole": [{ "top": 1000, "bottom": 1610 }], "to": { "top": 1000, "isFollowing": false } },
+    { "of": "one that fills the window and no more", "view": { "top": 400, "height": 600, "length": 1600 }, "whole": [{ "top": 1000, "bottom": 1600 }], "to": { "top": 1000, "isFollowing": true } },
+    { "of": "short texts with work between them, together taller than the window", "view": { "top": 400, "height": 600, "length": 1800 }, "whole": [{ "top": 1000, "bottom": 1100 }, { "top": 1500, "bottom": 1800 }], "to": { "top": 1200, "isFollowing": true } },
+    { "of": "several at once: the first one that does not fit", "view": { "top": 400, "height": 600, "length": 4000 }, "whole": [{ "top": 1000, "bottom": 1100 }, { "top": 1200, "bottom": 2200 }, { "top": 2300, "bottom": 4000 }], "to": { "top": 1200, "isFollowing": false } },
+    { "of": "its first line has gone by already: it is not gone back to", "view": { "top": 1100, "height": 600, "length": 2000 }, "whole": [{ "top": 1000, "bottom": 2000 }], "to": { "top": 1400, "isFollowing": true } },
+    { "of": "its first line is at the top already", "view": { "top": 1000, "height": 600, "length": 1700 }, "whole": [{ "top": 1000, "bottom": 1700 }], "to": { "top": 1000, "isFollowing": false } },
+    { "of": "the first thing of a conversation", "view": { "top": 0, "height": 600, "length": 900 }, "whole": [{ "top": 0, "bottom": 900 }], "to": { "top": 0, "isFollowing": false } }
+  ],
+  "written": [
+    {
+      "of": "a whole text of 1,000 that is written out under what was there",
+      "height": 600,
+      "top": 400,
+      "steps": [
+        { "length": 1100, "whole": [{ "top": 1000, "bottom": 1100 }], "to": { "top": 500, "isFollowing": true } },
+        { "length": 1400, "whole": [{ "top": 1000, "bottom": 1400 }], "to": { "top": 800, "isFollowing": true } },
+        { "length": 1590, "whole": [{ "top": 1000, "bottom": 1590 }], "to": { "top": 990, "isFollowing": true } },
+        { "length": 1620, "whole": [{ "top": 1000, "bottom": 1620 }], "to": { "top": 1000, "isFollowing": false } }
+      ]
+    },
+    {
+      "of": "one that seemed to come whole and flows",
+      "height": 600,
+      "top": 400,
+      "steps": [
+        { "length": 1100, "whole": [{ "top": 1000, "bottom": 1100 }], "to": { "top": 500, "isFollowing": true } },
+        { "length": 1400, "whole": [], "to": { "top": 800, "isFollowing": true } },
+        { "length": 2000, "whole": [], "to": { "top": 1400, "isFollowing": true } }
+      ]
+    }
+  ]
+}

@@ -1,11 +1,12 @@
 import type { DbInstance } from '../../../db'
+import type { AgentInvocationStatus } from '../../../desktop-db'
 import type { ContextUsage, SessionPhase, SubagentView, TokenCounts, ToolActivity } from '../../agent-sessions'
 import { parseContextUsageSnapshot, type ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
 
 /**
  * Desktop's projection of a mission's Core sessions (rebuildable from Core's
  * journal). A conversation owns its own session (id = conversation id) and,
- * while in Intent, the Intent's session (`flow:<flowId>`): every projection row is
+ * while it builds a Spec, the build's session (`flow:<flowId>…`): every projection row is
  * keyed by (conversation, Core session) so their usage never mixes.
  */
 interface SessionCursorRow {
@@ -13,6 +14,8 @@ interface SessionCursorRow {
   coreSessionId: string
   scope: string
   lastSeq: number
+  /** The last event whose turns were stored one message each (desktop migration 59): only the later ones are stored in pieces. */
+  transcriptSeq: number
   residentPhase: SessionPhase
   processAlive: boolean
   liveSubagents: number
@@ -38,6 +41,7 @@ function mapCursor(row: Record<string, unknown>): SessionCursorRow {
     coreSessionId: String(row.core_session_id),
     scope: String(row.scope),
     lastSeq: Number(row.last_seq),
+    transcriptSeq: Number(row.transcript_seq),
     residentPhase: row.resident_phase as SessionPhase,
     processAlive: Number(row.process_alive) === 1,
     liveSubagents: Number(row.live_subagents),
@@ -81,9 +85,10 @@ export function listActiveSessionCursors(db: DbInstance): Array<Pick<SessionCurs
   })
 }
 
-export function ensureSessionCursor(db: DbInstance, conversationId: string, coreSessionId: string, scope: string): void {
-  db.prepare(`INSERT INTO agent_session_cursors (conversation_id, core_session_id, scope) VALUES (?, ?, ?)
-    ON CONFLICT(conversation_id, core_session_id) DO UPDATE SET scope = excluded.scope`).run(conversationId, coreSessionId, scope)
+/** `transcriptSeq`: for a new cursor of a session that Core already has, whose messages are in the conversation. It never moves. */
+export function ensureSessionCursor(db: DbInstance, conversationId: string, coreSessionId: string, scope: string, transcriptSeq = 0): void {
+  db.prepare(`INSERT INTO agent_session_cursors (conversation_id, core_session_id, scope, transcript_seq) VALUES (?, ?, ?, ?)
+    ON CONFLICT(conversation_id, core_session_id) DO UPDATE SET scope = excluded.scope`).run(conversationId, coreSessionId, scope, transcriptSeq)
 }
 
 export function advanceSessionCursor(db: DbInstance, conversationId: string, seq: number, coreSessionId: string = conversationId): void {
@@ -98,8 +103,9 @@ export function setResidentState(db: DbInstance, conversationId: string, phase: 
 /**
  * How full one Core session's context was after its last turn (desktop migration 50), per
  * (conversation, Core session): an Intent session's value is its own, never the mission's,
- * and each generation starts unmeasured. Written by the projection (`turn.closed`) and by the
- * mission manager when an Intent user turn settles. No cursor row: nothing is written.
+ * and each generation starts unmeasured, or with what was measured in the provider session it goes
+ * on in. Written by the projection (`turn.closed`) and by the mission manager when an Intent user
+ * turn settles. No cursor row: nothing is written.
  */
 export function setSessionContextUsage(db: DbInstance, conversationId: string, coreSessionId: string, snapshot: ContextUsageSnapshot | null): boolean {
   return db.prepare("UPDATE agent_session_cursors SET context_json = ?, updated_at = datetime('now') WHERE conversation_id = ? AND core_session_id = ?")
@@ -122,18 +128,21 @@ export function getSessionContextUsage(db: DbInstance, conversationId: string, c
  * (archive refused with MISSION_LIVE) forever, since only tracked sessions
  * receive events. The cursor's `last_seq` is kept: a session tracked again
  * replays only newer journal events, which overwrite this state if Core resumes it.
- * Returns how many cursors were settled.
+ * Returns the sessions it settled: what their agents were saying is still to be read from Core's journal.
  */
-export function settleOrphanedSessionCursors(db: DbInstance): number {
-  return db.prepare(`UPDATE agent_session_cursors
+export function settleOrphanedSessionCursors(db: DbInstance): Array<Pick<SessionCursorRow, 'conversationId' | 'coreSessionId'>> {
+  const settled = db.prepare(`UPDATE agent_session_cursors
     SET resident_phase = 'idle', process_alive = 0, live_subagents = 0, updated_at = datetime('now')
-    WHERE resident_phase != 'idle' OR process_alive != 0 OR live_subagents != 0`).run().changes
+    WHERE resident_phase != 'idle' OR process_alive != 0 OR live_subagents != 0
+    RETURNING conversation_id, core_session_id`).all() as Array<{ conversation_id: string; core_session_id: string }>
+  return settled.map((row) => ({ conversationId: row.conversation_id, coreSessionId: row.core_session_id }))
 }
 
 /**
  * Drop a mission's derived session rows so the journal can be replayed into
  * them. Messages and invocations stay: replay recognizes turns it already
- * recorded (see `coreTurnInvocationId`).
+ * recorded (see `coreTurnInvocationId`), and writes the pieces of a turn under
+ * the ids they have. `transcript_seq` stays too.
  */
 export function resetSessionProjection(db: DbInstance, conversationId: string, coreSessionId: string = conversationId): void {
   deleteSessionSnapshot(db, conversationId, coreSessionId)
@@ -150,8 +159,22 @@ export function coreTurnInvocationId(conversationId: string, turnId: string, cor
   return coreSessionId === conversationId ? `core-turn:${conversationId}:${turnId}` : `core-turn:${conversationId}:${coreSessionId}:${turnId}`
 }
 
-export function isCoreTurnRecorded(db: DbInstance, conversationId: string, turnId: string, coreSessionId: string = conversationId): boolean {
+/** Whether the spending of a Core turn is counted. */
+export function isCoreTurnBilled(db: DbInstance, conversationId: string, turnId: string, coreSessionId: string = conversationId): boolean {
   return !!db.prepare('SELECT 1 FROM agent_invocations WHERE id = ?').get(coreTurnInvocationId(conversationId, turnId, coreSessionId))
+}
+
+/** How a counted turn ended for the person: one that Core completed can have said nothing. False: it is not counted. */
+export function settleCoreTurn(db: DbInstance, conversationId: string, turnId: string, coreSessionId: string, status: AgentInvocationStatus): boolean {
+  return db.prepare('UPDATE agent_invocations SET status = ? WHERE id = ?').run(status, coreTurnInvocationId(conversationId, turnId, coreSessionId)).changes > 0
+}
+
+/**
+ * Whether a turn that was stored as one message (see `transcriptSeq`) is counted: its message and its spending were
+ * written together, and the person's own turns had an invocation of another id.
+ */
+export function isCoreTurnRecorded(db: DbInstance, conversationId: string, turnId: string, coreSessionId: string = conversationId): boolean {
+  return isCoreTurnBilled(db, conversationId, turnId, coreSessionId)
     || !!db.prepare('SELECT 1 FROM agent_messages WHERE conversation_id = ? AND core_turn_id = ?').get(conversationId, turnId)
 }
 
@@ -217,11 +240,18 @@ function mapSubagent(row: Record<string, unknown>): SubagentRow {
   }
 }
 
+/**
+ * Core tells a command of the agent's own shell as it tells an agent. It is a step of its turn, and the line of that turn has
+ * it: among the agents there are only the ones left running, in the background or when their turn was over.
+ */
+const AMONG_AGENTS = `(agent_type IS NOT 'shell' OR kind = 'background' OR (phase = 'running' AND EXISTS (SELECT 1 FROM agent_session_cursors AS own
+  WHERE own.conversation_id = agent_subagents.conversation_id AND own.core_session_id = agent_subagents.core_session_id AND own.resident_phase = 'background')))`
+
 /** Sub-agents of a conversation: all its Core sessions, or only `coreSessionId`'s. */
 export function listSubagents(db: DbInstance, conversationId: string, coreSessionId?: string): SubagentRow[] {
   const rows = coreSessionId === undefined
-    ? db.prepare('SELECT * FROM agent_subagents WHERE conversation_id = ? ORDER BY started_at, rowid').all(conversationId)
-    : db.prepare('SELECT * FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ? ORDER BY started_at, rowid').all(conversationId, coreSessionId)
+    ? db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND ${AMONG_AGENTS} ORDER BY started_at, rowid`).all(conversationId)
+    : db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND core_session_id = ? AND ${AMONG_AGENTS} ORDER BY started_at, rowid`).all(conversationId, coreSessionId)
   return (rows as Record<string, unknown>[]).map(mapSubagent)
 }
 
@@ -235,10 +265,10 @@ const RECENT_FINISHED_SUBAGENTS = 50
  * `listSubagents` (GET …/subagents).
  */
 export function listRecentSubagents(db: DbInstance, conversationId: string, recentFinished: number = RECENT_FINISHED_SUBAGENTS): { subagents: SubagentRow[]; total: number } {
-  const rows = db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND (phase = 'running' OR rowid IN (
-      SELECT rowid FROM agent_subagents WHERE conversation_id = ? ORDER BY started_at DESC, rowid DESC LIMIT ?
+  const rows = db.prepare(`SELECT * FROM agent_subagents WHERE conversation_id = ? AND ${AMONG_AGENTS} AND (phase = 'running' OR rowid IN (
+      SELECT rowid FROM agent_subagents WHERE conversation_id = ? AND ${AMONG_AGENTS} ORDER BY started_at DESC, rowid DESC LIMIT ?
     )) ORDER BY started_at, rowid`).all(conversationId, conversationId, recentFinished) as Record<string, unknown>[]
-  const total = Number((db.prepare('SELECT COUNT(*) AS n FROM agent_subagents WHERE conversation_id = ?').get(conversationId) as { n: number }).n)
+  const total = Number((db.prepare(`SELECT COUNT(*) AS n FROM agent_subagents WHERE conversation_id = ? AND ${AMONG_AGENTS}`).get(conversationId) as { n: number }).n)
   return { subagents: rows.map(mapSubagent), total }
 }
 
@@ -268,6 +298,13 @@ interface MissionCoreSessionRow {
   /** Driver the current generation was opened with; null = unknown (pre-generation sessions). */
   provider: string | null
 }
+
+/**
+ * A Core session as this app knows it: whose, and its name (what its cursor is keyed by). The name alone is not enough:
+ * Core keeps a journal per project, and builds that an earlier version started are called only by the number of their
+ * Spec, which two projects can share.
+ */
+export const missionSessionKey = (conversationId: string, coreSessionId: string): string => `${conversationId} ${coreSessionId}`
 
 export function missionCoreSessionId(conversationId: string, generation: number): string {
   return generation > 0 ? `${conversationId}:g${generation}` : conversationId

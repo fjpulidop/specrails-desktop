@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { findAnchor, FRESH_TOURS, nextStep, placeCard, readTours, TOURS, TOURS_KEY, writeTours } from '../lib/tour-model'
+import { countCards, findAnchor, FRESH_TOURS, nextStep, placeCard, readTours, TOURS, TOURS_KEY, writeTours } from '../lib/tour-model'
 import onboarding from '../../../locales/en/onboarding.json'
 
 beforeEach(() => { localStorage.clear(); document.body.innerHTML = '' })
@@ -22,6 +22,16 @@ describe('tours', () => {
     expect(nextStep('mission', beyond, 1, onScreen)).toBe(TOURS.mission.length - 1)
     expect(nextStep('mission', TOURS.mission.length - 1, -1, onScreen)).toBe(beyond)
     expect(nextStep('mission', TOURS.mission.length - 1, 1, onScreen)).toBeNull()
+  })
+
+  it('counts the cards that the person sees, so that the last one is the last', () => {
+    const last = TOURS.mission.length - 1
+    expect(countCards('mission', last, () => true)).toEqual({ current: last + 1, total: last + 1 })
+    // The switch of the two modes, its last stop, is not there until there is a Spec: the one before it ends the tour.
+    const noSwitch = (step: { id: string }) => step.id !== TOURS.mission[last].id
+    expect(nextStep('mission', last - 1, 1, noSwitch)).toBeNull()
+    expect(countCards('mission', last - 1, noSwitch)).toEqual({ current: last, total: last })
+    expect(countCards('mission', 0, noSwitch)).toEqual({ current: 1, total: last })
   })
 
   it('frames the first anchor on screen, or every match of a row', () => {

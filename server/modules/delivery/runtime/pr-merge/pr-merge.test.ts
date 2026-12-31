@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Exec } from '../pr-publisher'
-import { mergeMethodOf, mergePullRequest, readPrMergeability, repositoryOf } from './pr-merge'
+import { mergeMethodOf, mergePullRequest, prMergePorts, readPrMergeability, repositoryOf } from './pr-merge'
 
 const URL_ = 'https://github.com/acme/app/pull/28'
 const HEAD = 'a'.repeat(40)
@@ -94,5 +94,17 @@ describe('mergePullRequest', () => {
     expect(repositoryOf('https://git.example.com/acme/app/pull/3')).toBe('git.example.com/acme/app')
     expect(repositoryOf('https://github.com/acme/app/issues/3')).toBeNull()
     expect(repositoryOf('not a url')).toBeNull()
+  })
+})
+
+describe('prMergePorts: only the pull requests of the project', () => {
+  it('neither reads nor merges one of another repository, whatever it is asked', async () => {
+    const { exec, calls } = gh({ 'pr view': [json(view())], 'pr merge': [{}] })
+    const ports = prMergePorts(exec, '/repo', async url => url !== URL_)
+    expect(await ports.read(URL_)).toEqual({ url: URL_, number: 28, state: 'foreign', draft: false, headSha: null, base: null, failing: [] })
+    expect(await ports.merge(URL_, HEAD)).toEqual({ merged: false, reason: 'foreign' })
+    expect(calls).toEqual([])
+    expect((await ports.read('https://github.com/acme/app/pull/29')).state).toBe('ready')
+    expect(calls).toHaveLength(1)
   })
 })

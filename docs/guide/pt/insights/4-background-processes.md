@@ -8,7 +8,7 @@ Clique em **Processos**, ao lado da caixa de mensagem de uma missão. Lista o qu
 
 Se o processo serve a sua app, **Endereços da app** tem a ligação para este computador e, quando o agente a expôs, a de **A sua rede**, para a poder abrir no telemóvel.
 
-O checkout de cada Spec tem o seu próprio bloco de portas, para que duas Specs construídas ao mesmo tempo possam cada uma correr a sua app sem colidirem. Veja [checkouts e portas](../building/5-checkouts-and-ports.md#ports).
+A cópia de cada Spec tem o seu próprio bloco de portas, para que duas Specs construídas ao mesmo tempo possam cada uma correr a sua app sem colidirem. Veja [cópias de trabalho e portas](../building/5-checkouts-and-ports.md#ports).
 
 O Specrails guarda o histórico até 30 dias, e não sem limite: a saída mais antiga sai primeiro. Apagar uma missão ou um projeto apaga também o respetivo histórico.
 

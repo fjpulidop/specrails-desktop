@@ -73,6 +73,8 @@ describe('confirmation tokens', () => {
     const parts = token.split('.')
     expect(l.verify([...parts.slice(0, 3), 'v2def', parts[4]].join('.'), { ...binding, version: 'v2def' })).toEqual({ ok: false, reason: 'mismatch' })
     expect(l.verify('ct1.nope', binding)).toEqual({ ok: false, reason: 'malformed' })
+    expect(l.verify(token.slice(0, -10) + token.slice(-7), binding)).toEqual({ ok: false, reason: 'malformed' })
+    expect(l.verify(token.replace(parts[2], parts[2].slice(1)), binding)).toEqual({ ok: false, reason: 'malformed' })
     expect(l.verify(true, binding)).toEqual({ ok: false, reason: 'malformed' })
     expect(new ConfirmationLedger().verify(token, binding)).toEqual({ ok: false, reason: 'mismatch' })
   })

@@ -71,7 +71,7 @@ describe('resolveRunStrip (several missions visible)', () => {
     const calls: string[] = []
     const handle = (name: string, el: Element): RunStripHandle => ({
       surface: () => el, hasRuns: () => true, hasFocus: () => false,
-      focus: () => { calls.push(`${name}:focus`) }, togglePanel: () => { calls.push(`${name}:toggle`) }, cycle: (d) => { calls.push(`${name}:cycle${d}`) },
+      focus: () => { calls.push(`${name}:focus`) }, togglePanel: () => { calls.push(`${name}:toggle`) }, closePanel: () => false, cycle: (d) => { calls.push(`${name}:cycle${d}`) },
     })
     const offA = registerRunStrip(handle('a', a))
     const offB = registerRunStrip(handle('b', b))
@@ -86,5 +86,25 @@ describe('resolveRunStrip (several missions visible)', () => {
     offB()
     document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyR', altKey: true, bubbles: true, cancelable: true }))
     expect(calls).toEqual(['a:focus', 'a:cycle1'])
+  })
+
+  it('closes with Esc the details of the mission they were in when nothing has the keyboard, as after a button that is gone', () => {
+    const a = surface(), b = surface(), button = document.createElement('button')
+    a.appendChild(button)
+    const closed: string[] = []
+    const handle = (name: string, el: Element, open: boolean): RunStripHandle => ({
+      surface: () => el, hasRuns: () => true, hasFocus: () => false, focus: () => {}, togglePanel: () => {}, closePanel: () => { if (open) closed.push(name); return open }, cycle: () => {},
+    })
+    const escape = (from: Element): KeyboardEvent => { const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); from.dispatchEvent(event); return event }
+    const offs = [registerRunStrip(handle('a', a, true)), registerRunStrip(handle('b', b, true))]
+    button.focus()
+    // It is still of whoever has the keyboard.
+    expect([escape(button).defaultPrevented, closed]).toEqual([false, []])
+    button.remove()
+    expect([escape(document.body).defaultPrevented, closed]).toEqual([true, ['a']])
+    offs.forEach((off) => off())
+    const off = registerRunStrip(handle('a', a, false))
+    expect(escape(document.body).defaultPrevented).toBe(false)
+    off()
   })
 })

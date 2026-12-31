@@ -11,7 +11,7 @@ Los agentes que construyen una Spec, y los agentes de las misiones, trabajan sin
 | Borrar una rama remota, o ramas protegidas y ramas ajenas a la de la Spec | Las ramas pertenecen a su Spec |
 | `git reset --hard` fuera de la rama propia de la Spec | Puede destruir el trabajo de otra persona |
 | Fusionar una pull request | Tú decides qué se fusiona |
-| Borrados recursivos fuera del checkout de la Spec y las carpetas temporales, o con un destino que no se puede conocer | Solo se pueden borrar los archivos propios de la Spec |
+| Borrados recursivos fuera de la copia de la Spec y las carpetas temporales, o con un destino que no se puede conocer | Solo se pueden borrar los archivos propios de la Spec |
 | Leer o escribir credenciales como `~/.ssh`, `~/.aws`, llaveros y el almacén de secretos de Specrails | Los agentes nunca necesitan tus claves |
 | Modificar los archivos de la propia política | Para que un agente no pueda desactivarla |
 
@@ -27,7 +27,7 @@ El agente recibe el motivo y continúa sin esa acción, o explica lo que necesit
 
 ## Dónde se aplica
 
-- Agentes que construyen una Spec, cada uno en su propio checkout, y misiones.
+- Agentes que construyen una Spec, cada uno en su propia copia, y misiones.
 - Solo agentes de Claude. Con otros proveedores, Specrails ve el comando mientras se hace y detiene el trabajo; la rama y la entrega siempre las hace Specrails, no el agente.
 - macOS y Linux; la política aún no se instala en Windows.
 

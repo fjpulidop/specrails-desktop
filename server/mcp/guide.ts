@@ -11,7 +11,7 @@
 // core embeds the index.
 
 import { TOPIC_PLATFORM_MODEL, TOPIC_MCP_CONVENTIONS, TOPIC_LIVE_USER_UPDATES, TOPIC_PERMISSIONS_AND_CONFIRMATIONS } from './operator-guide/core'
-import { TOPIC_INTENT_AND_FRAMING, TOPIC_SPECS_AND_DRAFTS, TOPIC_EXPLORE_OR_DELEGATE, TOPIC_RAIL_LAUNCH_CARDS, TOPIC_CHAINS, TOPIC_DELIVERING, TOPIC_FAILURE_DIAGNOSIS_AND_RECOVERY } from './operator-guide/specs'
+import { TOPIC_SPECS_AND_DRAFTS, TOPIC_EXPLORE_OR_DELEGATE, TOPIC_RAIL_LAUNCH_CARDS, TOPIC_CHAINS, TOPIC_DELIVERING, TOPIC_FAILURE_DIAGNOSIS_AND_RECOVERY } from './operator-guide/specs'
 import { TOPIC_BACKGROUND_PROCESSES_AND_APPS, TOPIC_MOBILE_APPS, TOPIC_WORKSPACE_SETUP, TOPIC_SPEND_AND_LIMITS, TOPIC_INTEGRATIONS_JIRA, TOPIC_SETTINGS_AND_PROVIDERS, TOPIC_SETUP_AND_PROJECTS, TOPIC_SUPPORT_AND_CORE } from './operator-guide/operations'
 
 interface GuideTopic {
@@ -30,12 +30,11 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   topic('mcp-conventions', 'MCP conventions', 'refs, results and errors, orientation, waiting, code and Git reads', TOPIC_MCP_CONVENTIONS),
   topic('live-user-updates', 'Live user updates', 'messages that arrive mid-turn and how to acknowledge them', TOPIC_LIVE_USER_UPDATES),
   topic('permissions-and-confirmations', 'Permissions and confirmations', 'live or alone, what needs a yes, what only the person does', TOPIC_PERMISSIONS_AND_CONFIRMATIONS),
-  topic('intent-and-framing', 'Defining an Intent', 'BEFORE defining work: the Intent, criteria, the fresh reader, steps of a plan', TOPIC_INTENT_AND_FRAMING),
-  topic('specs-and-drafts', 'Specs on the board', 'reading Specs, older cards, what only the person changes', TOPIC_SPECS_AND_DRAFTS),
-  topic('explore-or-delegate', 'Building: live or alone', 'how a saved Spec is built, with the person or alone', TOPIC_EXPLORE_OR_DELEGATE),
-  topic('rail-launch-cards', 'A Spec built alone on a rail', 'a rail: launching it, its rules, the supervisor, the list of rails', TOPIC_RAIL_LAUNCH_CARDS),
-  topic('chains', 'Chains of Specs', 'several Specs built in order on one branch and one pull request', TOPIC_CHAINS),
-  topic('delivering', 'Proofs, verification and delivery', 'WHILE building: decide, amend, prove, verify, the deliver gate and its review', TOPIC_DELIVERING),
+  topic('specs-and-drafts', 'Specs on the board', 'reading Specs, the card of an Intent, Auto Check, older cards', TOPIC_SPECS_AND_DRAFTS),
+  topic('explore-or-delegate', 'Building: live or alone', 'how a Spec is built, with the person or alone', TOPIC_EXPLORE_OR_DELEGATE),
+  topic('rail-launch-cards', 'A Spec built alone on a rail', 'a rail: its rules, the supervisor, the list of rails', TOPIC_RAIL_LAUNCH_CARDS),
+  topic('chains', 'Chains of Specs', 'several Specs in order, one pull request; BEFORE defining a whole plan', TOPIC_CHAINS),
+  topic('delivering', 'Proofs, verification and delivery', 'WHILE building: the call that ends it, proofs, decisions, the review', TOPIC_DELIVERING),
   topic('failure-diagnosis-and-recovery', 'When a Spec stops or something fails', 'a stopped Spec, a failed verification, a refused delivery, a failure of Specrails', TOPIC_FAILURE_DIAGNOSIS_AND_RECOVERY),
   topic('background-processes-and-apps', 'Background processes and apps', 'dev servers, watchers, app URLs', TOPIC_BACKGROUND_PROCESSES_AND_APPS),
   topic('mobile-apps', 'Mobile apps', 'an iOS or Android app: its tests', TOPIC_MOBILE_APPS),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Plus, X } from 'lucide-react'
 import { cn } from '../../../lib/utils'
@@ -30,6 +30,30 @@ export function useMissionTerminalActions(conversationId: string | null | undefi
     void terminals.kill(projectId, sessionId)
   }, [conversationId, projectId, terminals])
   return { enabled: FEATURE_TERMINAL_PANEL && !!conversationId && !!projectId, openTerminal, addTab, closeTab }
+}
+
+/** The box where the person writes to the agent, or the one that writes to the computer that has the mission. */
+const CHAT_BOX = '[data-mission-composer] [role="textbox"], [data-mission-composer] textarea'
+
+/**
+ * Coming back from a terminal, the person goes on writing to the agent: the chat box of this column takes the
+ * focus. When it is the terminal that ended by itself, nothing is taken from a field somewhere else.
+ */
+function useFocusChatOnReturn(conversationId: string | null, terminal: string | null) {
+  const column = useRef<HTMLDivElement>(null)
+  const before = useRef({ conversationId, terminal })
+  const endedByItself = useRef(false)
+  useLayoutEffect(() => {
+    const was = before.current
+    before.current = { conversationId, terminal }
+    const alone = endedByItself.current
+    endedByItself.current = false
+    if (was.conversationId !== conversationId || was.terminal === null || terminal !== null) return
+    const holder = document.activeElement
+    if (alone && holder && holder !== document.body && !column.current?.contains(holder)) return
+    column.current?.querySelector<HTMLElement>(CHAT_BOX)?.focus({ preventScroll: true })
+  }, [conversationId, terminal])
+  return { column, endedByItself }
 }
 
 /** A tab's label, edited in place on double-click: Enter or leaving saves, Escape discards, an empty name keeps the old one. */
@@ -87,12 +111,15 @@ export function MissionTerminalTabs({ conversationId, projectId, missionName, on
   const { sessions } = useProjectTerminals(projectId)
   const { addTab, closeTab } = useMissionTerminalActions(conversationId, projectId)
   const terminals = useTerminals()
+  const { column, endedByItself } = useFocusChatOnReturn(conversationId, state.active)
 
   // A session that ended on its own (shell exit, killed elsewhere) drops its tab.
   useEffect(() => {
     if (!conversationId || state.tabs.length === 0) return
-    pruneMissionTerminalTabs(conversationId, new Set(sessions.map(s => s.id)))
-  }, [conversationId, sessions, state.tabs.length])
+    const live = new Set(sessions.map(s => s.id))
+    endedByItself.current = state.active !== null && !live.has(state.active)
+    pruneMissionTerminalTabs(conversationId, live)
+  }, [conversationId, sessions, state.tabs.length, state.active, endedByItself])
 
   // One structure whether or not terminal tabs exist, so opening the first or closing the last never remounts the conversation.
   const hasTabs = !!conversationId && !!projectId && state.tabs.length > 0
@@ -100,7 +127,7 @@ export function MissionTerminalTabs({ conversationId, projectId, missionName, on
   // Named after the mission, so split columns tell their tabs apart.
   const missionLabel = missionName?.trim() || t('terminalTabs.mission')
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="mission-terminal-tabs-root">
+    <div ref={column} className="flex h-full min-h-0 flex-col" data-testid="mission-terminal-tabs-root">
       {hasTabs && <div role="tablist" aria-label={t('terminalTabs.label')} className="flex shrink-0 items-center gap-1 border-b border-border/50 bg-surface/30 px-2 pt-1">
         <button
           type="button" role="tab" aria-selected={missionShown}
