@@ -29,6 +29,19 @@ const THERE_MS = 10 * 60_000
 /** The models of a computer hardly change: they are asked again once an hour, and whoever chooses one does not wait. */
 const MODELS_MS = 60 * 60_000
 
+/**
+ * What a computer said of a Spec, with how far it has got by now: the copy has that as soon as it moves, and nobody has to ask for it.
+ * The rest of what was said (its last verification, what can be undone) is only there.
+ */
+function withItsProgress(said: unknown, copied: unknown): unknown {
+  const data = asObject(asObject(said).data), now = asObject(asObject(copied).data), record = asObject(data.record), later = asObject(now.record), { criteria } = asObject(now.summary)
+  const isLater = Date.parse(String(later.updatedAt)) >= Date.parse(String(record.updatedAt))
+  return { ...asObject(said), data: {
+    ...data, ...(now.usage ? { usage: now.usage } : {}),
+    ...(isLater && later.proofs && criteria ? { record: { ...record, proofs: later.proofs }, summary: { ...asObject(data.summary), criteria } } : {}),
+  } }
+}
+
 export interface CallsDeps {
   desk: Desk
   session: Pick<Session, 'identity' | 'known' | 'carries'>
@@ -136,8 +149,9 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
     /**
      * What its computer said of how a Spec stands, when it is of what the copy has. It is asked again without anybody waiting: a yes that
      * waits there moves by itself, and what a computer has on it (its last verification, what can be undone) is not in the copy.
+     * `copied`: what the copy answers.
      */
-    standing(projectId: string, id: number): unknown {
+    standing(projectId: string, id: number, copied: unknown): unknown {
       const project = desk.projects.get(projectId), item = `spec/${id}`
       if (!project) return undefined
       const key = keyOf(project, item), known = stands.get(key), isOfNow = known?.rev === revOf(project, item), isHeld = this.acts(project, item) !== null
@@ -149,9 +163,9 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
           .then(({ status, json }) => { if (status === 200 && asObject(json).ok === true) { keepHow(project, item, json); changed(project, id) } }, () => undefined).finally(() => asking.delete(key)))
       }
       if (!known || isOfNow) return known?.json
-      // It moved. While it is asked, what was said last goes on, unless the copy says that it is somewhere else by now.
-      const stateOf = asObject(asObject(asObject(known.json).data).record).state, copied = asObject(project.specs.get(id)?.content.record).state
-      if (isHeld && stateOf === copied && now() - known.at < MEANWHILE_MS) return known.json
+      // It moved. While it is asked, what was said last goes on but for how far it has got, unless the copy says that it is somewhere else by now.
+      const stateOf = asObject(asObject(asObject(known.json).data).record).state, isNow = asObject(project.specs.get(id)?.content.record).state
+      if (isHeld && stateOf === isNow && now() - known.at < MEANWHILE_MS) return withItsProgress(known.json, copied)
       stands.delete(key)
       return undefined
     },
