@@ -56,6 +56,7 @@
     "intentEmpty": "正在定义 Intent",
     "wentOn": "在另一个任务中继续",
     "building": "正在与你一起构建",
+    "step": "第 {{number}}/{{of}} 步",
     "task": {
       "amendment": "代理请求修订一条标准",
       "deliver": "可以交付：等待你同意",

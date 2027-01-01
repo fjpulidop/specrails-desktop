@@ -82,6 +82,8 @@ export interface CloudProfilesSetup {
   working: (conversationId: string) => string | null
   /** The tools, for what a phone does here through the cloud. */
   mcpCall: () => MobileMcpCall | null
+  /** The agents that can work here, or null while it has not been looked at. */
+  engines: () => string[] | null
   plans: PlanPorts
   /** Until when what works with nobody there tells the phones nothing, or null. */
   quietUntil: () => number | null
@@ -91,7 +93,7 @@ export interface CloudProfilesSetup {
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, plans, quietUntil, scheduledThere }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, engines, plans, quietUntil, scheduledThere }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -172,7 +174,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token, rests }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
-    db, api, session, settings, watched, plans,
+    db, api, session, settings, watched, engines, plans,
     profileName: id => identity.read()?.profiles[id]?.name || null,
     redirectUri: `http://127.0.0.1:${port}/api/cloud/callback`,
     changed: cloud => {

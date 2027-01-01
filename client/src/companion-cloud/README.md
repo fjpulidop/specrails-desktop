@@ -86,6 +86,8 @@ No tool changes anything from here.
   if, the first time that this phone may read the profiles, all have their first keys and none was given to it: one that knows phones changes them before. The person is asked for the letters
   once more, the ones of two that are in, and then it is the turn of that computer, updated and with them compared there too, to give the keys of a phone.
 - The letters of coming in are the ones that the computer shows while it lets this phone in, so only the page that saw it wait shows them. Opened later, it shows the ones of two that are in.
+- The agents of a project are the ones of the computers that have it open, which say them, first the ones of its missions. What an earlier Specrails
+  has is only guessed from the plans that it has read: it adds agents to a project and is never said of that computer (`Place.engines`).
 - What this browser kept opens first, all the profiles together, and only then is the app told anything: `first` is a profile that was never read here,
   and `preparing` one that a computer has to seal. `syncedAt` stays empty until the server has answered.
 - What an earlier key sealed is not opened: a removed computer has that key. The profile is `preparing` while the computers seal

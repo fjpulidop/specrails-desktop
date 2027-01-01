@@ -37,6 +37,7 @@ import { formatElapsed } from '../../../lib/format-duration'
 import { parseTimestampMs } from '../../../lib/relative-time'
 import { useAgentChat } from '../../missions/context/AgentChatContext'
 import { useIsStreaming } from '../../missions/hooks/useAgentLive'
+import { latestPlan } from '../../missions/lib/mission-plan-row'
 import type { MissionConversationMode, MissionConversationRef, MissionConversationSlotProps, MissionExtensions, MissionLiveRun, MissionLiveRunTone } from '../../missions/context/MissionExtensionsContext'
 import type { RunState } from '../../../components/ui/run-state/run-state'
 import { MissionElsewhereMark } from '../../cloud-profiles/components/MissionElsewhere'
@@ -153,7 +154,9 @@ function Worked({ usage, isSeen }: { usage: NonNullable<SpecStanding['usage']>; 
 function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, agreement: Agreement | null, isSeen: boolean): ReactNode {
   if (summary.state === 'intent') return pressed(t, pressedOn(agreement, standing?.kept), lapsedOn(agreement, standing ?? {}), summary.intent?.stage)
   if (summary.state === 'saved') return ''
-  const shown = t('criteria.progress', { proven: summary.criteria.proven, total: summary.criteria.total })
+  const { proven, total } = summary.criteria, step = isSeen && summary.state === 'building' ? standing?.usage?.step : undefined
+  // The proofs come almost all at once, near the end: until then, and while steps are left, its plan says how far it is.
+  const shown = step && (proven === 0 || step.number < step.of) ? t('strip.step', { number: step.number, of: step.of }) : t('criteria.progress', { proven, total })
   return standing?.usage && summary.state === 'building' ? <>{shown} · <Worked usage={standing.usage} isSeen={isSeen} /></> : shown
 }
 
@@ -175,11 +178,19 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const waitsThere = useSpecTurnElsewhere(plan?.standing === 'stopped' ? projectId : null, plan?.current ?? 0)
   // What waited on a computer that is not in the account any more waits here.
   const hasLeft = useHasLeft()
-  const { active } = useAgentChat()
+  const { active, messages } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
   // What there is only once its agent has ended, as where to see what it built, is read then.
   const wasStreaming = useRef(streaming)
   useEffect(() => { if (wasStreaming.current && !streaming) void refresh(); wasStreaming.current = streaming }, [streaming, refresh])
+  // The step its agent is on is no change of the Spec, and nobody tells it: it is read again as the plan of the conversation moves.
+  const planAt = useMemo(() => latestPlan(active?.id === conversationId ? messages : [])?.steps.map(({ status }) => status).join(' '), [active?.id, conversationId, messages])
+  const builds = spec?.state === 'building', planWas = useRef({ conversationId, planAt })
+  useEffect(() => {
+    const was = planWas.current
+    planWas.current = { conversationId, planAt }
+    if (builds && was.conversationId === conversationId && was.planAt !== planAt) void refresh()
+  }, [builds, conversationId, planAt, refresh])
   // Another computer has the mission: it is only read here.
   const place = active?.id === conversationId ? active?.elsewhere : undefined
   return useMemo((): readonly MissionLiveRun[] => {

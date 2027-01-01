@@ -18,7 +18,7 @@ import type { Desk } from './desk/desk'
 import type { DeskProject } from './desk/projects'
 import type { KnownComputer, Session } from './session'
 
-export interface Place { id: string; name: string; platform: string; lastSeenAt: string; /** It says that it does what this phone asks. */ accepts: boolean; compared: boolean; letters?: string; /** It has the project open. */ project: boolean; /** Its version. Null: it says nothing, as one from before orders. */ app: string | null }
+export interface Place { id: string; name: string; platform: string; lastSeenAt: string; /** It says that it does what this phone asks. */ accepts: boolean; compared: boolean; letters?: string; /** It has the project open. */ project: boolean; /** Its version. Null: it says nothing, as one from before orders. */ app: string | null; /** The agents that can work on it. Absent: it does not say them. */ engines?: string[] }
 type What = 'add' | 'change' | 'retire'
 export type Can =
   | { kind: 'spec.start'; seen: string; from?: string; rules: { minutes?: number; spendUsd?: number } }
@@ -64,7 +64,7 @@ export function createAbout({ desk, session }: AboutDeps) {
   }
   function placeOf({ id, name, platform, lastSeenAt, compared, letters }: KnownComputer, project: DeskProject): Place {
     const said = desk.computers.saysOf(id), me = session.identity()?.device
-    return { id, name, platform, lastSeenAt, accepts: !!me && !!said?.accepts.includes(me), compared, ...(letters ? { letters } : {}), project: !!said?.projects.includes(project.row.id), app: said?.app ?? null }
+    return { id, name, platform, lastSeenAt, accepts: !!me && !!said?.accepts.includes(me), compared, ...(letters ? { letters } : {}), project: !!said?.projects.includes(project.row.id), app: said?.app ?? null, ...(said?.engines ? { engines: said.engines } : {}) }
   }
   /** Why that computer cannot be asked for something of the project, as far as is known here. Null: it can. */
   function whyNot({ id, compared }: KnownComputer, project: DeskProject): WhyNotAsked | null {

@@ -7,7 +7,7 @@ import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-re
 import { createAbout, type Before, type Can } from '../about'
 import type { KnownComputer } from '../session'
 import { deskOf, turnsIn } from './desk-of'
-import { at, ATLAS, atlas, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, PLAN_MISSION, RESET_MISSION, STUDIO } from './documents'
+import { at, ATLAS, atlas, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, PLAN_MISSION, plansOf, RESET_MISSION, STUDIO } from './documents'
 
 beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['Date'] }) })
 afterEach(() => { vi.useRealTimers() })
@@ -47,6 +47,10 @@ describe('a Spec', () => {
       { id: LAPTOP, name: 'Laptop', platform: 'win32', lastSeenAt: at(-300), accepts: true, compared: true, project: true, app: '4.2.0' },
       { id: THIRD, name: 'Third', platform: 'linux', lastSeenAt: at(0), accepts: false, compared: false, letters: 'AB12', project: false, app: null },
     ])
+  })
+  it('goes with the agents that each computer has, only when it says them', async () => {
+    const { about } = world({ documents: all => { all[`computer/${STUDIO}`] = says({ calls: true, engines: ['claude', 'codex'] }); all[`computer/${LAPTOP}`] = says({ plans: plansOf(41) }) } })
+    expect((await about.places(ATLAS))!.map(({ name, engines }) => [name, engines])).toEqual([['Studio', ['claude', 'codex']], ['Third', undefined], ['Laptop', undefined]])
   })
   it('has the computers in an order that stays while they are heard of', async () => {
     const seen = async (studio: number, laptop: number): Promise<string[]> => {

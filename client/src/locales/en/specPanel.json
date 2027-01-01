@@ -56,6 +56,7 @@
     "intentEmpty": "Defining the Intent",
     "wentOn": "Goes on in another mission",
     "building": "Building it with you",
+    "step": "step {{number}} of {{of}}",
     "task": {
       "amendment": "The agent asks to amend a criterion",
       "deliver": "Ready to deliver: it waits for your go-ahead",

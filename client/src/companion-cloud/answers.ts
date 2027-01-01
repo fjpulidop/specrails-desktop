@@ -146,7 +146,7 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
       const computer = calls.acts(project, item)
       if (computer) Object.assign(hold, { acts: true, reason: chain ? t('core.hold.elsewhere.acts_chain', { computer, chain }) : t('core.hold.elsewhere.acts', { computer }) })
     }
-    if (op === 'state') { const id = Number(/(\d+)$/.exec(String(args.ref))?.[1]); return { ...reply, json: calls.standing(project.row.id, id) ?? (marks(json.state, `spec/${id}`), json) } }
+    if (op === 'state') { const id = Number(/(\d+)$/.exec(String(args.ref))?.[1]); return { ...reply, json: calls.standing(project.row.id, id, json) ?? (marks(json.state, `spec/${id}`), json) } }
     if (!isObject(json.data)) return reply
     for (const row of [...rowsOf(json.data.records), ...rowsOf(json.data.rails)]) marks(row, `spec/${String(row.id)}`)
     if (op === 'chains') for (const chain of rowsOf(json.data.chains)) marks(chain.state, `chain/${String(chain.id)}`, String(chain.id))

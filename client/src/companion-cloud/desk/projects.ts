@@ -16,6 +16,8 @@ export interface Named { id: string; name: string }
 export interface Paper<Content> { held: Held; content: Content }
 export interface DeskProject {
   row: ProjectRow
+  /** The agents of its missions, the one with the most of them first. */
+  worked: string[]
   repositories: ProjectRepository[]
   profile: Named
   copy: ProfileCopy
@@ -33,7 +35,7 @@ const STORE = 'tickets.json', TRASH = 'tickets.trash.json'
 /** The short name a project has in the address of its things. */
 const shortName = (name: string, id: string): string => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || `project-${id.slice(0, 8)}`
 
-function contentsOf(documents: readonly Held[]): Omit<DeskProject, 'row' | 'repositories' | 'profile' | 'copy' | 'home' | 'store'> & { meta?: ProjectMeta; settings?: JsonObject } {
+function contentsOf(documents: readonly Held[]): Omit<DeskProject, 'row' | 'worked' | 'repositories' | 'profile' | 'copy' | 'home' | 'store'> & { meta?: ProjectMeta; settings?: JsonObject } {
   const project = { specs: new Map(), chains: new Map(), missions: new Map(), spend: [] } as ReturnType<typeof contentsOf>
   for (const held of documents) {
     const { kind, key, local } = parseDocumentName(held.name)!, content = held.content as never
@@ -74,17 +76,19 @@ export function createProjects(files: Files, now: () => number = Date.now) {
     if (!meta) return null
     const engines = new Map<string, number>(), set = (settings?.repositories ?? {}) as Record<string, JsonObject | undefined>
     for (const { content } of contents.missions.values()) engines.set(content.provider, (engines.get(content.provider) ?? 0) + 1)
-    // Which agents a project has is not said by it: the ones that worked in it are known by its missions.
-    const providers = [...engines].sort((a, b) => b[1] - a[1]).map(([provider]) => provider)
+    const worked = [...engines].sort((a, b) => b[1] - a[1]).map(([provider]) => provider)
     const main = meta.repositories.find(({ primary }) => primary) ?? meta.repositories[0], branchOf = (repository: string): string | null => { const branch = set[repository]?.integrationBranch; return typeof branch === 'string' ? branch : null }
     const repositories = meta.repositories.map((repository): ProjectRepository => ({ id: repository.id, projectId: id, name: repository.name, path: '', isPrimary: repository === main, kind: 'git', integrationBranch: branchOf(repository.id), addedAt: '' }))
     files.put(home, filesOf({ ...contents, rules }, ++revision, now()))
-    return { ...contents, ...(rules ? { rules } : {}), row: { id, slug: '', name: meta.name, path: '', db_path: '', provider: providers[0] ?? '', providers, added_at: '', last_seen_at: '' } as ProjectRow, repositories, profile, copy, home, store: `${home}/${STORE}` }
+    return { ...contents, ...(rules ? { rules } : {}), worked, row: { id, slug: '', name: meta.name, path: '', db_path: '', provider: '', providers: [], added_at: '', last_seen_at: '' } as ProjectRow, repositories, profile, copy, home, store: `${home}/${STORE}` }
   }
 
   return {
-    /** What there is now in every profile. `changed`: the only projects whose documents are not the same as the last time. */
-    put(profiles: ReadonlyArray<{ profile: Named; copy: ProfileCopy }>, changed: ReadonlySet<string>): void {
+    /**
+     * What there is now in every profile. `changed`: the only projects whose documents are not the same as the last time. `enginesIn`: the
+     * agents that can work in one of them, which its computers say, and not the project.
+     */
+    put(profiles: ReadonlyArray<{ profile: Named; copy: ProfileCopy }>, changed: ReadonlySet<string>, enginesIn: (projectId: string) => string[]): void {
       const next = new Map<string, DeskProject>()
       for (const { profile, copy } of profiles) {
         const papers = new Map<string, Held[]>()
@@ -99,7 +103,9 @@ export function createProjects(files: Files, now: () => number = Date.now) {
       const taken = new Set<string>()
       for (const project of [...next.values()].sort((a, b) => a.row.id < b.row.id ? -1 : 1)) {
         const { id, name } = project.row, slug = shortName(name, id), own = taken.has(slug) ? `${slug}-${id.slice(0, 8)}` : slug
-        taken.add(own); project.row = { ...project.row, slug: own }
+        // First the ones that it is worked with.
+        const providers = [...new Set([...project.worked, ...enginesIn(id)])]
+        taken.add(own); project.row = { ...project.row, slug: own, provider: providers[0] ?? '', providers }
       }
       projects = new Map([...next].sort(([, a], [, b]) => a.row.name.localeCompare(b.row.name) || (a.row.slug < b.row.slug ? -1 : 1)))
     },

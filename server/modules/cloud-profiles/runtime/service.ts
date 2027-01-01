@@ -89,6 +89,8 @@ export interface CloudProfilesDeps {
   seenPictures: PictureCache
   /** What leaves for the phones of the person while their app is closed. `server`: the cloud of this computer. `isMuted`: a project they want to hear nothing of. */
   notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean; quietUntil?(): number | null }
+  /** The agents that can work on this computer, or null while it has not been looked at. */
+  engines?(): string[] | null
   /** What is left of the plans that the agents run on here. */
   plans?: PlanPorts
   /** These have an hour on another computer now: what waited here for its own is taken off. */
@@ -195,7 +197,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const plans = deps.plans && createPlans(deps.plans, at)
   /** A phone of the person has the app open. */
   const isLooked = (): boolean => session.view().computers.some(({ phone, lastSeenAt }) => phone === true && at() - Date.parse(lastSeenAt) < LOOKED_MS)
-  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving, notices: () => notices.said(), ...(plans && { plans: before => plans.say(before, isLooked()) }) })
+  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving, notices: () => notices.said(), ...(deps.engines && { engines: deps.engines }), ...(plans && { plans: before => plans.say(before, isLooked()) }) })
   const orders = createOrders({
     api: deps.api, session, store, ledger, rests, computers: said, settings, host: deps.orders, now: at, isOurs, isAway: () => away,
     read: asItIs,

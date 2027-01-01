@@ -124,7 +124,7 @@ import { SessionHostRegistry } from './modules/agent-sessions/runtime/session-ho
 import { createSessionHostsRouter } from './modules/agent-sessions/adapters/http'
 import { CoreHostLauncher } from './modules/agent-sessions/adapters/host-process'
 import { coreSessionsAvailability } from './modules/agent-sessions/runtime/core-sessions-availability'
-import { getAdapter, listAdapters } from './providers/registry'
+import { getAdapter, listAdapters, isLocalAdapterId } from './providers/registry'
 import { providerEnvAllowlist } from './providers/runtime'
 import { projectAgentSourceEnv } from './project-env'
 import { revokeAgentCapability } from './mcp/agent-capability'
@@ -1111,7 +1111,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
   let whoHasEach: Promise<unknown> = registry.whenWarm()
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, quietUntil: () => { const quiet = scheduled?.schedule.quiet(), now = Date.now(); return quiet && Date.parse(quiet.from) <= now && now < Date.parse(quiet.to) ? Date.parse(quiet.to) : null }, scheduledThere: items => scheduled?.schedule.takenThere(items), plans: { meters: () => _usageService?.snapshot() ?? null, limits: () => quotaStore.views(), read: () => { _usageService?.refresh(undefined, true) } }, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, quietUntil: () => { const quiet = scheduled?.schedule.quiet(), now = Date.now(); return quiet && Date.parse(quiet.from) <= now && now < Date.parse(quiet.to) ? Date.parse(quiet.to) : null }, scheduledThere: items => scheduled?.schedule.takenThere(items), engines: () => getDetectedIdsSync()?.filter((id) => !isLocalAdapterId(id)) ?? null, plans: { meters: () => _usageService?.snapshot() ?? null, limits: () => quotaStore.views(), read: () => { _usageService?.refresh(undefined, true) } }, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     const inStep = registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))

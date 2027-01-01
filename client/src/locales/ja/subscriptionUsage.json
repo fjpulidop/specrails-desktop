@@ -35,6 +35,7 @@
   "issues": {
     "cli-missing": "CLI が見つかりません",
     "signed-out": "CLI でログインしてから更新してください",
+    "sign-in-expired": "ログインの有効期限が切れています。このコンピューターで Claude が作業すると自動で更新されます",
     "unsupported-auth": "このログインでは利用枠を取得できません",
     "unsupported-cli": "CLI を更新してください",
     "unsupported-platform": "この環境では対応していません",

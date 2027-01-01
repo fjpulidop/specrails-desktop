@@ -23,6 +23,8 @@ export function createComputers(projects: Projects, now: () => number = Date.now
   const nameOf = (id: string): string => known.get(id)?.name ?? ''
   /** Of one that left, nobody says the name any more. */
   const called = (id: string): string => nameOf(id) || 'Another computer'
+  /** The agents that can work on one. An earlier Specrails does not say it: they are then the ones whose plans it has read. */
+  const enginesOf = (id: string): string[] => { const said = says.get(id); return said?.engines ?? said?.plans?.providers.map(({ providerId }) => providerId) ?? [] }
   function holderOf(project: DeskProject, item: Buildable): string | null {
     const paper = 'chain' in item ? project.chains.get(item.chain) : project.specs.get(item.spec)
     return paper ? project.copy.turnOf(paper.held.id) : null
@@ -47,6 +49,8 @@ export function createComputers(projects: Projects, now: () => number = Date.now
       const all = [...known.values()].filter(({ id }) => says.get(id)?.plans).sort((a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt))
       return (all.find(({ id }) => projectId && says.get(id)!.projects.includes(projectId)) ?? all[0])?.id
     },
+    /** The agents that can work in a project, on any of the computers that have it open. */
+    enginesIn: (projectId: string): string[] => [...new Set([...known.keys()].filter(id => says.get(id)?.projects.includes(projectId)).flatMap(enginesOf))],
     ids: (): string[] => [...known.keys()],
     /** What one says of itself. Null: nothing, as one with an older version. */
     saysOf: (id: string): ComputerSays | null => says.get(id) ?? null,

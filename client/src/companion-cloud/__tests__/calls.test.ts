@@ -2,6 +2,7 @@
 import { gzipSync } from 'zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { documentName, type Json, type SpecDocument } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { registerProof, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import type { OrderOf } from '../../../../server/modules/cloud-profiles/domain/orders'
 import { createAccount, type Account } from './account'
 import { ATLAS, atlas, LAPTOP, LOGIN_MISSION, NOW, STUDIO } from './documents'
@@ -134,6 +135,28 @@ describe('what a computer has', () => {
     const asked = account.mail.size
     clock.now += 10 * 60_000
     await look()
+    expect(account.mail.size).toBe(asked)
+  })
+  it('is told as its computer had it while it goes on being built, with the step and the proofs that it has by now', async () => {
+    const all = await world({ held: ['spec/2'] }), { account, phone, clock, write } = all, before = structuredClone(atlas())[named('spec/2')] as unknown as SpecDocument, record = before.record as unknown as SpecRecord
+    const proves = (of: SpecRecord, criterionId: string): SpecRecord => registerProof(of, { criterionId, kind: 'evidence', artifact: `${criterionId}.png` }, new Date(clock.now).toISOString())
+    interface Said { record: { proofs: Array<{ criterionId: string }> }; summary: { criteria: { proven: number } }; usage: { step: { number: number } }; last?: string }
+    const look = async (): Promise<Said> => ((await phone.tool('specs', { action: 'record', project: ATLAS, ref: '2', options: { op: 'state' } })).json as unknown as { data: Said }).data
+    const goesOn = async (number: number, now: SpecRecord): Promise<void> => {
+      await write(named('spec/2'), { ...before, record: now, progress: { ...before.progress, [STUDIO]: { ...before.progress![STUDIO]!, step: { number, of: 5, text: 'Write the page' } } } } as unknown as Json)
+      await phone.door.refresh()
+    }
+    await look()
+    const one = proves(record, 'C1')
+    await answers(all, { status: 200, json: { v: 2, ok: true, summary: '', data: { record: one, summary: { id: 2, criteria: { total: 2, proven: 1 } }, usage: { step: { number: 2, of: 5, text: 'Write the mail' } }, last: 'verified' } } })
+    await vi.waitFor(async () => { expect(await look()).toMatchObject({ last: 'verified', usage: { step: { number: 2 } } }) })
+    const asked = account.mail.size
+    clock.now += 5_000
+    // What comes now is from before the proof that the computer spoke of: that does not go back.
+    await goesOn(3, record)
+    expect(await look()).toMatchObject({ last: 'verified', record: { proofs: [{ criterionId: 'C1' }] }, summary: { criteria: { proven: 1 } }, usage: { step: { number: 3 } } })
+    await goesOn(4, proves(one, 'C2'))
+    expect(await look()).toMatchObject({ last: 'verified', record: { title: 'Password reset', proofs: [{ criterionId: 'C1' }, { criterionId: 'C2' }] }, summary: { id: 2, criteria: { total: 2, proven: 2 } }, usage: { step: { number: 4 } } })
     expect(account.mail.size).toBe(asked)
   })
   it('says on the board where it is, and not that it is only read', async () => {

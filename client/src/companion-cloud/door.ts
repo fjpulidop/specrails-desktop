@@ -114,7 +114,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   const cloud = createCloud({ server, now, ...(fetch ? { fetch } : {}) }), session = createSession({ keep, cloud, redirectUri: options.redirectUri, device: options.device, entering: async () => notices?.undo(), now })
   const desk = createDesk({ now }), profiles = new Map<string, OneProfile>()
   const liveReads = createLiveReads({ desk, live: () => live })
-  const answers = createAnswers({ live: liveReads.read, desk, language: () => language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS, calls: { works: () => calls.works(), acts: (project, item) => calls.acts(project, item), make: (tool, args) => calls.make(tool, args), standing: (project, id) => calls.standing(project, id) } })
+  const answers = createAnswers({ live: liveReads.read, desk, language: () => language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS, calls: { works: () => calls.works(), acts: (project, item) => calls.acts(project, item), make: (tool, args) => calls.make(tool, args), standing: (project, id, copied) => calls.standing(project, id, copied) } })
   /** The server has said which profiles there are. Until then none is known, which is not the same as none. */
   let listed = false, syncedAt: string | null = null, offline = false, isNewer = false, closed = false
   /** What the app knows of the projects and the computers, to tell it when it is something else. */

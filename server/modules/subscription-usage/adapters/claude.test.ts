@@ -26,6 +26,13 @@ describe('read-only Claude usage adapter', () => {
     request.mockResolvedValueOnce(new Response('private', { status: 429, headers: { 'retry-after': '120' } })); await expect(reader.read(signal)).rejects.toMatchObject({ code: 'rate-limited', retryMs: 120_000 })
     request.mockResolvedValueOnce(new Response('invalid')); await expect(reader.read(signal)).rejects.toMatchObject({ code: 'invalid-response' })
   })
+  it('tells a session that Claude Code renews by itself from one that ended', async () => {
+    const NOW = Date.parse('2030-01-01T00:00:00Z'), request = vi.fn().mockImplementation(async () => new Response('private', { status: 401 }))
+    const codeOf = async (oauth: object): Promise<unknown> => createClaudeReader({ configDir: '/test', platform: 'linux', now: () => NOW, request, readFile: vi.fn().mockResolvedValue(JSON.stringify({ claudeAiOauth: { accessToken: 'private-test-token', ...oauth } })) }).read(signal).catch((error: UsageError) => [error.code, error.retryable])
+    expect(await codeOf({ refreshToken: 'private-renewal', expiresAt: NOW - 1 })).toEqual(['sign-in-expired', true])
+    expect(await codeOf({ refreshToken: 'private-renewal', expiresAt: NOW + 60_000 })).toEqual(['signed-out', false])
+    expect(await codeOf({ expiresAt: NOW - 1 })).toEqual(['signed-out', false])
+  })
   it('uses scoped Keychain lookup and fails safely on denied credentials', async () => {
     const keychain = vi.fn().mockResolvedValue(credentials)
     const reader = createClaudeReader({ configDir: '/test-config', platform: 'darwin', readFile: vi.fn().mockResolvedValue(null), keychain })
