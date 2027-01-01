@@ -298,15 +298,15 @@ describe('scopes and the activity observer', () => {
     expect(h.alive()).toBe(0)
   })
 
-  it('holds while something runs, releases when it settles, and keeps the state when a read fails', () => {
+  it('holds while something runs and for a minute more, and keeps the state when a read fails', () => {
     const h = harness()
-    let active: string[] | Error = ['run:demo/a']
+    let active: string[] | Error = ['run:demo/a'], nowMs = 0
     let tickFn: () => void = () => {}
     const cleared: unknown[] = []
     const logs: string[] = []
     const observer = startActivityObserver({
       power: h.controller, read: () => { if (active instanceof Error) throw active; return active },
-      setInterval: (fn, ms) => { tickFn = fn; expect(ms).toBe(5_000); return 'handle' }, clearInterval: (handle) => cleared.push(handle), log: (line) => logs.push(line),
+      setInterval: (fn, ms) => { tickFn = fn; expect(ms).toBe(5_000); return 'handle' }, clearInterval: (handle) => cleared.push(handle), now: () => nowMs, log: (line) => logs.push(line),
     })
     expect(h.alive()).toBe(1)
     expect(h.controller.status().holders).toEqual([`${ACTIVITY_SCOPE}:run:demo/a`])
@@ -314,11 +314,26 @@ describe('scopes and the activity observer', () => {
     tickFn(); tickFn()
     expect(h.alive()).toBe(1)
     expect(logs).toHaveLength(1)
+    // Between a turn and the next one of its rail nothing runs: it is one same stretch of work.
     active = []
+    nowMs += 59_000
+    tickFn()
+    expect(h.alive()).toBe(1)
+    active = ['run:demo/b']
+    tickFn()
+    expect(h.controller.status().holders).toEqual([`${ACTIVITY_SCOPE}:run:demo/b`])
+    active = []
+    nowMs += 59_000
+    tickFn()
+    expect(h.alive()).toBe(1)
+    nowMs += 1_000
     tickFn()
     expect(h.alive()).toBe(0)
-    // The setting flipped between two reads is applied by the next one.
+    expect(h.children).toHaveLength(1)
+    // The setting flipped between two reads is applied by the next one, also while the last work lingers.
     active = ['run:demo/b']
+    observer.tick()
+    active = []
     h.setMode('off')
     observer.tick()
     expect(h.alive()).toBe(0)

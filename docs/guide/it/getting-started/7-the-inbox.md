@@ -16,6 +16,7 @@ Il pulsante **Da gestire** nella barra del titolo (**Cmd+Shift+I**, **Ctrl+Alt+I
 | **Catena in attesa di una Spec fermata**, **Catena trattenuta** | Una [catena](../building/4-chains.md) non può andare avanti finché non agisci |
 | **Non la costruisce più nessuno** | Il computer che stava costruendo una Spec o una catena non è più uno dei tuoi. Puoi [continuarla su questo](../cloud/2-several-computers.md#continue-here) |
 | **Lavoro in pausa** | Un limite di spesa è esaurito: i rail aspettano finché non si azzera o non lo aumenti. Vedi [limiti di spesa](../insights/1-spend-and-limits.md#daily-budget) |
+| **Accesso non effettuato**, **L’agente continua a fallire**, **Git ha bisogno di te** | Alle Spec costruite da sole serve un agente, o Git, e solo tu puoi sistemarlo. La riga dice cosa fare e vale per tutte: fallo, clicca su **Riprova** e [riprendono](../building/1-live-or-alone.md#waits) |
 | **Connessione persa · ti aspetta** | Una missione non è riuscita a raggiungere il suo provider di IA e ha smesso di provare. Aprila per riprovare |
 
 Gli elementi sono raggruppati per progetto. Ogni riga ha un pulsante principale, come **Apri Spec**, **Apri catena**, **Apri missione**, **Riprova** o **Aumenta limite**. **Altre azioni** offre **Posticipa di 1 ora**, **Posticipa a domani**, **Fatto**, **Segna come letto** o **Segna come non letto**, e silenziare il progetto. Un elemento posticipato o fatto torna da solo se il suo stato cambia.
@@ -34,6 +35,6 @@ Specrails ti avvisa quando qualcosa ha bisogno di te. Come ti avvisa dipende da 
 - **Nell’app, da un’altra parte**: un piccolo toast.
 - **Lo stai già guardando**: niente.
 
-In **Impostazioni ▸ Notifiche**, **Avvisami** attiva o disattiva tutto. In **Avvisami per**, scegli di cosa essere avvisato: domande e risposte, revisioni pronte (una consegna che ti aspetta), errori (una Spec che si è fermata), limiti di spesa e lavoro finito mentre sei via.
+In **Impostazioni ▸ Notifiche**, **Avvisami** attiva o disattiva tutto. In **Avvisami per**, scegli di cosa essere avvisato: domande e risposte, revisioni pronte (una consegna che ti aspetta), errori (una Spec che si è fermata o non può proseguire senza di te), limiti di spesa e lavoro finito mentre sei via.
 
 Puoi anche aggiungere un suono, nascondere il **Badge del Dock** (quanti elementi di Da gestire non hai ancora visto) o disattivare un progetto. Gli elementi di un progetto silenziato compaiono comunque in Da gestire.

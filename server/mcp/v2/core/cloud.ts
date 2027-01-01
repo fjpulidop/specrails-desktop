@@ -84,7 +84,7 @@ export const stepLine = (step: SpecProgress['step']): { step?: string } => step 
 /** How a build goes on another computer, in the few words of a list: its step, what all the computers have worked and spent in it, and why it waits. */
 export function progressLine({ progress, gone }: Pick<Elsewhere, 'progress' | 'gone'>, now = Date.now()): Record<string, unknown> {
   if (!progress) return {}
-  const { workedMs, spentUsd, workingSince, held, delivering, limitSpent, step } = progress, waits = held ?? (limitSpent ? 'limit' : undefined)
+  const { workedMs, spentUsd, workingSince, held, why, delivering, limitSpent, step } = progress, waits = why ?? held ?? (limitSpent ? 'limit' : undefined)
   return {
     ...(gone ? {} : { ...(delivering ? { delivering } : workingSince ? { working: true } : waits ? { waits } : {}), ...stepLine(step) }),
     workedMin: Math.round((workedMs + (workingSince && !gone ? Math.max(0, now - Date.parse(workingSince)) : 0)) / 60_000), ...(spentUsd === null ? {} : { spentUsd: rounded(spentUsd) }),

@@ -14,7 +14,7 @@ Cada tarjeta muestra el estado de su Spec:
 | --- | --- |
 | **Intent** | Espera tu sí |
 | **Guardada** | Lista para construir |
-| **En construcción** | Un agente la construye, contigo o **En un rail** |
+| **En construcción** | Un agente la construye contigo. La que construye solo muestra el estado de su [rail](../building/1-live-or-alone.md#rails-list), como **Trabajando sola** |
 | **Parada** | Construida sola, se ha parado; la tarjeta dice qué regla la paró |
 | **Entregada** | Su pull request está abierta |
 | **Cerrada** | Su trabajo ya está dentro: la pull request se fusionó, o la cerraste tú |

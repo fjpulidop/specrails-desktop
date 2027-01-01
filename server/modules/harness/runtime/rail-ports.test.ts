@@ -22,6 +22,17 @@ describe('the supervisor’s eyes and hands', () => {
     expect(createRailPorts(deps({ quotaResumeAt: () => '2026-12-19T08:00:00.000Z' })).conversation('c1', 'since')!.held).toBe('no')
   })
 
+  it('waits no more for the hour of a Spec whose session failed once its engine has answered another, also when nobody works now', () => {
+    const turn = (conversationId: string, minute: number, why: 'signin' | 'provider' | null) => ({ conversationId, startedAt: `2026-12-19T09:${minute - 1}:00.000Z`, endedAt: `2026-12-19T09:${minute}:00.000Z`, ok: !why, why })
+    const held = (why: 'signin' | 'provider', others: ReturnType<typeof turn>[]): string => {
+      const own = [turn('c1', 51, why), turn('c1', 49, why)]
+      return createRailPorts(deps({ now: () => new Date('2026-12-19T09:52:00.000Z'), engineTurns: () => [...others, ...own], turnsOf: () => own })).conversation('c1', 'since')!.held
+    }
+    expect([held('signin', []), held('signin', [turn('c2', 52, null)])]).toEqual(['signin', 'no'])
+    // What its service refused may be of what this one asks: it keeps its own hour.
+    expect(held('provider', [turn('c2', 52, null)])).toBe('provider')
+  })
+
   it('says why nobody can go on in a mission, and nothing of one that is on its way here', () => {
     const of = (mission: object): RailPorts => createRailPorts(deps({ mission: () => ({ provider: 'claude', ...mission }) }))
     const tower = of({ elsewhere: { name: 'Tower' } })
@@ -78,13 +89,30 @@ describe('the supervisor’s eyes and hands', () => {
     expect(d.abort).toHaveBeenCalledWith('c1', 'budget')
   })
 
-  it('reads the checks of the delivered pull request', async () => {
-    expect(await createRailPorts(deps()).ci('p1', delivered('https://example.test/pr/1'))).toEqual({ state: 'passing', head: 'abc' })
-    expect(await createRailPorts(deps({ readCi: async () => ({ state: 'red', failing: ['test', 'lint'], headSha: 'abc' }) })).ci('p1', delivered('https://example.test/pr/1'))).toEqual({ state: 'failing', head: 'abc', detail: 'Failing: test, lint' })
-    expect(await createRailPorts(deps({ readCi: async () => ({ state: 'conflict', failing: [], headSha: null }) })).ci('p1', delivered('https://example.test/pr/1'))).toEqual({ state: 'conflict' })
-    expect(await createRailPorts(deps({ readCi: async () => ({ state: 'unknown', failing: [], headSha: null }) })).ci('p1', delivered('https://example.test/pr/1'))).toEqual({ state: 'pending' })
+  it('reads the checks of the delivered pull request beside the look at the rails: each look answers what was read last', async () => {
+    const read = async (over: Partial<RailPortDeps> = {}): Promise<unknown> => {
+      const ports = createRailPorts(deps(over)), ask = () => ports.ci('p1', delivered('https://example.test/pr/1'))
+      expect(await ask()).toEqual({ state: 'pending' })
+      await new Promise(resolve => setImmediate(resolve))
+      return ask()
+    }
+    expect(await read()).toEqual({ state: 'passing', head: 'abc' })
+    expect(await read({ readCi: async () => ({ state: 'red', failing: ['test', 'lint'], headSha: 'abc' }) })).toEqual({ state: 'failing', head: 'abc', detail: 'Failing: test, lint' })
+    expect(await read({ readCi: async () => ({ state: 'conflict', failing: [], headSha: null }) })).toEqual({ state: 'conflict' })
+    expect(await read({ readCi: async () => ({ state: 'unknown', failing: [], headSha: null }) })).toEqual({ state: 'pending' })
+    // One that cannot be read leaves what was known; one that does not answer stops nothing.
+    expect(await read({ readCi: async () => { throw new Error('offline') } })).toEqual({ state: 'pending' })
+    expect(await read({ readCi: () => new Promise(() => {}) })).toEqual({ state: 'pending' })
     // No pull request: nothing to wait for.
     expect(await createRailPorts(deps()).ci('p1', delivered())).toEqual({ state: 'none' })
+  })
+
+  it('says nothing yet of the checks of what was just delivered to a pull request that had passed', async () => {
+    const ports = createRailPorts(deps()), record = delivered('https://example.test/pr/1')
+    await ports.ci('p1', record)
+    await new Promise(resolve => setImmediate(resolve))
+    expect(await ports.ci('p1', record)).toEqual({ state: 'passing', head: 'abc' })
+    expect(await ports.ci('p1', { ...record, delivery: { ...record.delivery!, commits: ['abc', 'def'] } })).toEqual({ state: 'pending' })
   })
 
   it('asks where a pull request stands, in the project it belongs to', async () => {

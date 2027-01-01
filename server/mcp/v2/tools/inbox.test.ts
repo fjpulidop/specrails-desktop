@@ -16,6 +16,7 @@ import { acceptCriteria, amend, applyReaderPass, applyReview, registerProof, sav
 import { changeSpec, specHash } from '../../../modules/specs/runtime/spec-records'
 import { writeSpecChain } from '../../../modules/specs/runtime/spec-record-store'
 import { storeVerification } from '../../../modules/harness/runtime/spec-workspace'
+import { readRailState, resetRailState, writeRailState } from '../../../modules/harness/runtime/rail-supervisor'
 import { presentIntent } from '../../../modules/harness/runtime/intent-service'
 import { closeReading } from '../../../modules/specs/domain/intent-card'
 import type { BuildEnv } from '../../../modules/harness/runtime/build-service'
@@ -24,6 +25,7 @@ import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2
 import type { DbInstance } from '../../../db'
 import { allAccepted } from '../../../modules/accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../../modules/specs/domain/spec-history'
+import { getAdapter } from '../../../providers'
 
 // specrails_inbox over the REAL inbox route, project databases and Spec records
 // (fake desktop, a temporary Specrails home), so every item, hold and offer comes
@@ -54,6 +56,13 @@ function spec(env: BuildEnv, conversationId: string, mode: SpecMode | null = 'al
 function stopped(env: BuildEnv, conversationId: string, title?: string): number {
   const id = spec(env, conversationId, 'alone', title)
   changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
+  return id
+}
+/** A Spec built alone whose rail waits, and asks the person for all that wait for the same. */
+function asking(env: BuildEnv, conversationId: string, asks: { why: 'signin' | 'engine'; of: string; said: string }): number {
+  const id = spec(env, conversationId)
+  resetRailState(env, id)
+  writeRailState(env, id, { ...readRailState(env, id)!, asks: { ...asks, since: ago(HOUR) } })
   return id
 }
 function amendment(env: BuildEnv, conversationId: string): { id: number; amendmentId: string } {
@@ -161,6 +170,29 @@ describe('specrails_inbox(list)', () => {
     expect(listed[0].choices.map((choice: { id: string }) => choice.id)).toEqual(['chain.launch', 'chain.dissolve'])
     const { envelope } = await inbox({ action: 'open', ref: 'chain:shop-api/K1' })
     expect(envelope).toMatchObject({ ok: true, data: { chain: { id: 'K1', standing: 'held' } }, refs: { subject: 'chain:shop-api/K1' } })
+  })
+
+  it('asks the person to sign in to an engine by its name and with what to type for it, never with what it answered', async () => {
+    const id = asking(shop, 'conv-out', { why: 'signin', of: 'claude', said: 'API Error: 401 {"type":"authentication_error"}' })
+    const { envelope } = await inbox({ action: 'list' }), [item] = envelope.data.items
+    expect(item).toMatchObject({ ref: itemRef('p1', 'engine', 'claude'), kind: 'engine', status: 'needs_you', title: 'Claude Code', subject: `spec:shop-api/${id}`, choices: [{ id: 'engine.retry', recommended: true }] })
+    expect(item.why).toContain('claude auth login')
+    expect(JSON.stringify(envelope)).not.toContain('authentication_error')
+    expect(envelope.summary).toContain('Sign-in needed · Claude Code')
+    expect((await inbox({ action: 'list', filter: { kind: 'engine' } })).envelope.data.total).toBe(1)
+    // What it answered is in the detail, as what others said.
+    const opened = (await inbox({ action: 'open', ref: item.ref })).envelope
+    expect(opened).toMatchObject({ data: { engine: { of: 'claude', why: 'signin', command: 'claude auth login' }, detail: 'API Error: 401 {"type":"authentication_error"}' }, state: { hold: { kind: 'signin' }, offers: [{ id: 'engine.retry' }, { id: 'open' }] } })
+    expect(opened.untrusted).toContain('/data/detail')
+    expect(opened.summary).toMatch(/Sign-in needed.+Claude Code/)
+  })
+
+  it('says of git, and of an engine that fails, what was said: there is nothing better to say', async () => {
+    asking(shop, 'conv-key', { why: 'signin', of: 'git', said: 'gpg failed to sign the data' })
+    asking(blogEnv, 'conv-broken', { why: 'engine', of: 'codex', said: 'spawn codex ENOENT' })
+    const { items } = (await inbox({ action: 'list' })).envelope.data
+    expect(Object.fromEntries(items.map((item: { title: string; why: string }) => [item.title, item.why]))).toEqual({ Git: 'gpg failed to sign the data', [getAdapter('codex').displayName]: 'spawn codex ENOENT' })
+    expect((await inbox({ action: 'list', lang: 'es', filter: { project: 'shop-api' } })).envelope.summary).toContain('Git te necesita')
   })
 
   it('says so when nothing waits', async () => {
@@ -287,6 +319,17 @@ describe('specrails_inbox(act)', () => {
     expect((await inbox({ action: 'act', ref })).envelope.data.question).toBe('Export the customers — Who may export?')
   })
 
+  it('tries an engine again from here, for all that wait for it, and whoever waits for the Spec is told that it asks and what to run', async () => {
+    const id = asking(shop, 'conv-out', { why: 'signin', of: 'claude', said: '401' }), ref = `spec:shop-api/${id}`
+    // Nothing had been told of this Spec since the app was opened: how it stands is read where it is kept.
+    const waited = await call(client, 'specrails_wait', { action: 'until', refs: [ref] })
+    expect(waited.envelope.data).toMatchObject({ timedOut: false, fired: [{ ref, status: 'needs_you', needs: 'blocked', reason: 'Waiting for you to sign in.', next: { tool: 'specrails_specs', args: { action: 'record', ref, options: { op: 'retry' } } } }] })
+    desktop.on('POST', `/projects/p1/tickets/${id}/build/retry`, { retrying: 'claude' })
+    const acted = await inbox({ action: 'act', ref: itemRef('p1', 'engine', 'claude'), offerId: 'engine.retry' })
+    expect(acted.envelope).toMatchObject({ ok: true, data: { retrying: 'claude' }, summary: 'Retrying…' })
+    expect(desktop.calls.at(-1)).toMatchObject({ method: 'POST', path: `/projects/p1/tickets/${id}/build/retry` })
+  })
+
   it('refuses an unknown offer and a stale version', async () => {
     seedMixed()
     const ref = itemRef('p1', 'stopped', ids.stopped)
@@ -333,6 +376,7 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:intent:K8', kind: 'intent', action: 'open-chain', subjectId: 'K8', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may import?' }, lapsed: { then: 'alone', why: 'asks', at: '2026-11-21T10:00:00.000Z' } } }),
       item({ id: 'p1:intent:10', kind: 'intent', intent: { stage: 'ready', asks: 0, lapsed: { then: 'live', why: 'refused', reason: 'It is no Git repository.', code: 'no-repository', at: '2026-11-21T10:00:00.000Z' } } }),
       item({ id: 'p1:finished:K9', kind: 'finished', action: 'open-chain', subjectId: 'K9', chain: { id: 'K9', name: 'Checkout', standing: 'done', done: 2, total: 2 } }),
+      item({ id: 'p1:engine:claude', kind: 'engine', action: 'retry-engine', subjectId: 'claude', title: 'Claude Code', detail: '401', engine: { of: 'claude', why: 'signin', command: 'claude auth login' } }),
     ]
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
@@ -364,12 +408,14 @@ describe('inbox projection against the domain', () => {
     // A plan that ended says so, and that what it delivered is not merged: merging it is confirmed first.
     expect(state(19, 'es')).toMatchObject({ status: 'delivered', appState: 'done', recommended: 'merge_state', hold: { kind: 'merge', reason: 'El plan está terminado, 2 de 2. Lo que ha entregado aún no está fusionado.' } })
     expect(state(19).offers.map((offer) => [offer.id, offer.tier, offer.irreversible ?? false, offer.call.args.options])).toEqual([['merge_state', 'read', false, { op: 'merge_state', chain: 'K9' }], ['merge', 'destructive', true, { op: 'merge', chain: 'K9' }]])
+    expect(state(20, 'es')).toMatchObject({ recommended: 'engine.retry', hold: { kind: 'signin', reason: expect.stringContaining('claude auth login') }, offers: [{ id: 'engine.retry', label: 'Reintentar', tier: 'ai-spawn', call: { args: { ref: 'spec:shop/7', options: { op: 'retry' } } } }, { id: 'open' }] })
   })
 
   it('opening an item leads to its Spec, its chain or its mission', () => {
     expect(subjectRefOf(item({}), 'shop')).toBe('spec:shop/7')
     expect(subjectRefOf(item({ action: 'open-chain', subjectId: 'K1' }), 'shop')).toBe('chain:shop/K1')
     expect(subjectRefOf(item({ action: 'open-mission' }), 'shop')).toBe('mission:conv-1')
+    expect(subjectRefOf(item({ action: 'retry-engine', subjectId: 'claude' }), 'shop')).toBe('spec:shop/7')
   })
 
   it('orders by urgency, then newest', () => {

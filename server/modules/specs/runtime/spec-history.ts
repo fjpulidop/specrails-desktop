@@ -420,6 +420,20 @@ export function createSpecHistory({ db, projectHome, ticketStorePath, now = () =
 }
 
 /** The number of a Spec changed: its history goes with it. Inside whatever changes the rest of the database. */
+/** The last time that a Spec was started on this computer, and who asked for it. Ready to be asked many times. */
+export function lastStartedOf(db: DbInstance): (spec: number) => { at: string; by?: string; isByHand?: true } | undefined {
+  const last = db.prepare("SELECT c.at, c.actor, c.via, c.ref FROM spec_changes c JOIN spec_histories h ON h.id = c.history_id WHERE h.ticket_id = ? AND h.gone = 0 AND c.computer = '' AND c.op = 'started' ORDER BY c.at DESC, c.rowid DESC LIMIT 1")
+  return spec => {
+    const row = last.get(spec) as { at: string; actor: string; via: string; ref: string | null } | undefined
+    return row && { at: row.at, ...(row.via === 'schedule' && row.ref ? { by: row.ref } : row.actor === 'person' ? { isByHand: true as const } : {}) }
+  }
+}
+/** The last time that what a Spec asks for changed, whoever did it and wherever. */
+export function lastEditedOf(db: DbInstance): (spec: number) => string | undefined {
+  const last = db.prepare("SELECT MAX(c.at) AS at FROM spec_changes c JOIN spec_histories h ON h.id = c.history_id WHERE h.ticket_id = ? AND h.gone = 0 AND c.defines = 1 AND c.op IN ('edited', 'amended', 'merged', 'outside')")
+  return spec => (last.get(spec) as { at: string | null }).at ?? undefined
+}
+
 export function moveSpecHistory(db: DbInstance, from: number, to: number): void {
   db.prepare('UPDATE spec_histories SET ticket_id = ?, revision = revision + 1 WHERE ticket_id = ? AND gone = 0').run(to, from)
 }

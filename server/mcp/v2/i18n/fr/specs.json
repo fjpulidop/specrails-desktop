@@ -214,5 +214,6 @@
   "merge.here.uncommitted": "Vous avez des changements non commités dans des fichiers qu’elle modifie aussi : {{files}}. Commitez-les ou mettez-les de côté d’abord.",
   "merge.here.busy": "Un merge ou un rebase est en cours dans ce dépôt. Terminez-le d’abord.",
   "merge.here.gone": "L’une des deux branches n’existe plus. Si le travail est déjà intégré, fermez la Spec depuis son menu.",
-  "merge.here.unknown": "Git n’a pas pu dire si elle s’intègre sans conflit."
+  "merge.here.unknown": "Git n’a pas pu dire si elle s’intègre sans conflit.",
+  "summary.retrying": "Nouvelle tentative…"
 }

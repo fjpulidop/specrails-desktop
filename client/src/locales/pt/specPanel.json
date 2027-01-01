@@ -11,7 +11,7 @@
     "discarded": "Descartada"
   },
   "standing": {
-    "queued": "A aguardar para começar",
+    "queued": "A aguardar vaga",
     "starting": "A começar",
     "working": "A trabalhar sozinho",
     "delivering": "A entregar",
@@ -21,13 +21,19 @@
     "paused-limit": "Em pausa: limite de gasto",
     "watching-ci": "A vigiar os checks",
     "delivered": "Entregue",
-    "stopped": "Parada"
+    "stopped": "Parada",
+    "paused-provider": "Em pausa: serviço indisponível",
+    "paused-signin": "Em pausa: é preciso iniciar sessão",
+    "paused-engine": "Em pausa: o agente está a falhar",
+    "nextTry": "Próxima tentativa: {{time}}",
+    "paused-hour": "À sua espera"
   },
   "mode": {
     "live": "Consigo",
     "alone": "Num rail",
     "goLive": "Trabalhar com ele em direto",
     "goAlone": "Deixá-lo continuar sozinho…",
+    "goesBack": "Se ninguém escrever durante meia hora, o agente continua sozinho.",
     "explain": {
       "live": "O agente pergunta-lhe antes de emendar um critério, de corrigir algo fora da Spec ou de entregar.",
       "alone": "O agente decide, regista cada decisão e entrega sozinho. Escreva na conversa para intervir."
@@ -517,7 +523,8 @@
       "notStarted": "O agente desta Spec nem chegava a arrancar: o programa do seu fornecedor de IA não funciona neste computador. Verifique que está instalado e que abre, e lance a Spec de novo.",
       "silent": "O agente desta Spec terminava sempre sem dizer nem fazer nada. O trabalho está onde estava: lance a Spec de novo ou retome-a em direto.",
       "failed": "O agente desta Spec falhava sempre antes de fazer alguma coisa. Isto é o que dizia: «{{reason}}»"
-    }
+    },
+    "said": "O último turno falhou: {{said}}"
   },
   "stopBuild": {
     "action": "Deixar de a construir…",
@@ -546,7 +553,16 @@
     "waiting-network": "A aguardar que a ligação volte.",
     "waiting-limit": "A aguardar que um limite de gasto seja reposto ou aumentado.",
     "waiting-ci": "A aguardar os checks do pull request.",
-    "waiting-queue": "A aguardar vaga: outros rails estão a trabalhar."
+    "waiting-queue": "A aguardar vaga: outros rails estão a trabalhar.",
+    "waiting-provider": "A aguardar que o serviço do fornecedor volte a funcionar.",
+    "waiting-signin": "A aguardar que inicie sessão.",
+    "waiting-engine": "O agente não arranca ou falha repetidamente.",
+    "resumed": "A espera terminou: o agente voltou a trabalhar.",
+    "rejoined": "Ninguém escreveu durante meia hora: voltou a pôr a Spec no seu rail.",
+    "slept": "Este computador esteve suspenso das {{from}} às {{to}}.",
+    "closed": "O Specrails esteve fechado das {{from}} às {{to}}.",
+    "waiting-delivery": "O trabalho está terminado, mas não foi possível entregá-lo: {{said}}",
+    "waiting-hour": "A hora limite passou: está à sua espera."
   },
   "tasks": {
     "heading": "À sua espera",
@@ -967,7 +983,8 @@
     "via": {
       "mcp": "por MCP",
       "companion": "a partir do seu telemóvel",
-      "order": "pedido a partir de outro computador"
+      "order": "pedido a partir de outro computador",
+      "schedule": "à hora agendada"
     },
     "look": "Ver esta versão",
     "title": "Versão de {{when}}",

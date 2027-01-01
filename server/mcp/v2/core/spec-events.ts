@@ -15,6 +15,8 @@ import type { JournalData, JournalDraft } from '../../../modules/events-journal'
  *   goes on by itself once it is read; when it did not go on after all, it is held
  *   by `lapsed_` and why. A delivery that nothing but the person holds back waits for
  *   them as well (`approval`, held by `deliver`, or by `deliver_findings` with findings still open).
+ *   And so does one of the rails that wait for an engine, or for git, for all of them
+ *   (`blocked`, held by `signin` or `engine`): what it tries again meanwhile writes nothing new.
  * - `chain.standing`: where a chain stands. Stopped, or held by Specrails with
  *   its reason, waits for the person; done and held are settled.
  */
@@ -53,10 +55,12 @@ export function specJournalDrafts(message: unknown): JournalDraft[] {
     const failed = state === 'saved' ? row(summary.notStarted) : null
     const pending = Number(row(summary.amendments)?.pending ?? 0) > 0
     const delivery = summary.waits === 'word' ? 'deliver' : summary.waits === 'findings' ? 'deliver_findings' : null
+    // One of the rails that wait asks the person, for all that wait for the same.
+    const asks = state === 'building' || state === 'delivered' ? text(row(msg.asks)?.why) : null
     return [{
       projectId, refKind: 'spec', refId: String(id), kind: 'spec.state', status: state,
-      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : lapsed ? `lapsed_${String(lapsed.why)}` : waits ?? delivery,
-      attention: state === 'stopped' || failed ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' || (lapsed && !waits) || delivery ? 'approval' : waits,
+      hold: state === 'stopped' && typeof stop?.rule === 'string' ? stop.rule : failed ? 'start' : asks ?? (lapsed ? `lapsed_${String(lapsed.why)}` : waits ?? delivery),
+      attention: state === 'stopped' || failed || asks ? 'blocked' : pending || waits === 'asks' ? 'question' : waits === 'ready' || (lapsed && !waits) || delivery ? 'approval' : waits,
       settled: SETTLED_SPEC.has(state),
       title: text(summary.title, 120), detail: state === 'stopped' ? text(stop?.reason) : text((failed ?? lapsed)?.reason),
       data: typeof row(summary.delivery)?.prUrl === 'string' ? { prUrl: row(summary.delivery)!.prUrl as string } : state === 'stopped' && typeof stop?.code === 'string' ? { code: stop.code } : failed ?? lapsed ? refused(failed ?? lapsed) : null,

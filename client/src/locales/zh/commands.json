@@ -481,5 +481,9 @@
       "missionReplied": "{{title}} 已回复",
       "untitledMission": "你的任务"
     }
+  },
+  "quit": {
+    "desc": "现在退出会停止 {{what}}。",
+    "goOn": "再次打开 Specrails 后，Spec 会继续。"
   }
 }

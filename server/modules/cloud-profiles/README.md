@@ -211,6 +211,10 @@ On by default, and it asks nothing of the network until the person signs in: see
   Whether it has the turn is asked of what is stored (`hasTurn`), never of `ownership`, which reads the files. The others
   read it through `SpecOwnership.told`, and the window through `CloudView.builds`; the windows are told that one Spec
   changed, not the board.
+- **Why a rail waits** goes in the two words that every version reads (`held`), with the better one beside them (`why`:
+  its service, a sign-in, its engine). Of what its supervisor knows (`SpecDocument.rail`) the others get how it stands and
+  what it asks of the person. What this computer goes by to go on with it stays here (`RAIL_STAYS`), and what the others
+  say does not take it away.
 - **Whose work goes on.** A computer that has not been seen for `GONE_AFTER_MS`, that is not in the account any more, or
   that nobody has been asked about yet since the app started counts for what it did, not for what it was doing (one
   `isGone` for Specs, chains and missions). When each one was seen is told by the server's clock and compared with this

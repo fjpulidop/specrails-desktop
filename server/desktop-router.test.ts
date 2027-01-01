@@ -1,4 +1,5 @@
 import * as githubClone from './github-clone'
+import { railCapacity } from './rail-places'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import express from 'express'
 import request from 'supertest'
@@ -1151,6 +1152,16 @@ describe('desktop-router', () => {
         expect((await request(app).put('/api/settings').send({ allowSubagents: false })).status).toBe(200)
         expect(refresh).toHaveBeenCalledTimes(1)
       } finally { setPowerController(null) }
+    })
+
+    it('keeps how many rails work at once, two when nobody said it, from one to four', async () => {
+      const { app } = createApp(), read = async () => (await request(app).get('/api/settings')).body.railCapacity
+      expect(await read()).toBe(2)
+      expect((await request(app).put('/api/settings').send({ railCapacity: 4 })).status).toBe(200)
+      expect([await read(), railCapacity(desktopDb)]).toEqual([4, 4])
+      // What it does not take writes nothing, not even the valid half of the request.
+      for (const wrong of [0, 5, 2.5, '3', null]) expect((await request(app).put('/api/settings').send({ railCapacity: wrong, port: 4300 })).status).toBe(400)
+      expect([await read(), getDesktopSetting(desktopDb, 'port')]).toEqual([4, undefined])
     })
 
     it('no longer reports nor stores the removed run settings', async () => {

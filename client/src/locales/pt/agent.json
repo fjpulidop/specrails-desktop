@@ -1067,7 +1067,8 @@
         "expired": "O fornecedor continuou inacessível durante toda a espera. Tente de novo a partir do cartão quando a rede voltar.",
         "cancelled": "A espera foi cancelada; as mensagens retidas foram entregues."
       }
-    }
+    },
+    "waitOver": "A espera terminou"
   },
   "networkWait": {
     "title": "Ligação a {{provider}} perdida",

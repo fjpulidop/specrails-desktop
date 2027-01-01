@@ -20,7 +20,7 @@ import { PERSON } from '../../specs/domain/spec-history'
 
 let root: string, repo: string, env: BuildEnv
 let prompts: Array<{ system: string; prompt: string; policy: unknown; sessionId: string; cwd: string }>
-let answers: string[]
+let answers: Array<string | { error: string }>
 const git = (...args: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8' })
 const write = (file: string, content: string): void => { fs.mkdirSync(path.dirname(path.join(repo, file)), { recursive: true }); fs.writeFileSync(path.join(repo, file), content) }
 
@@ -41,8 +41,8 @@ function host(): AgentSessionHost {
         }
         if (method === 'session.send') {
           prompts.at(-1)!.prompt = String((params.input as { text: string }).text)
-          const text = answers.shift() ?? '{"summary":"Fine.","findings":[]}'
-          setTimeout(() => { const ops = [{ kind: 'turn.closed', turnId: 't', origin: 'user', status: 'completed', text, error: null, failure: null, usage: { costUsd: 0.1 }, context: { usedTokens: 1200, windowTokens: 200_000, model: null } } as unknown as ProjectionOp]; sink!.apply('s', 1, ops); listener!('s', ops, {} as never) }, 2)
+          const answer = answers.shift() ?? '{"summary":"Fine.","findings":[]}', said = typeof answer === 'string' ? { status: 'completed', text: answer, error: null } : { status: 'failed', text: '', ...answer }
+          setTimeout(() => { const ops = [{ kind: 'turn.closed', turnId: 't', origin: 'user', ...said, failure: null, usage: { costUsd: 0.1 }, context: { usedTokens: 1200, windowTokens: 200_000, model: null } } as unknown as ProjectionOp]; sink!.apply('s', 1, ops); listener!('s', ops, {} as never) }, 2)
         }
         return {} as never
       } })),
@@ -263,6 +263,17 @@ describe('reviewing a Spec’s work', () => {
     expect(calls.map(call => [call.kind, call.specId, call.provider, call.model, call.costUsd, call.ok])).toEqual([['reviewer', id, 'claude', 'opus', 0.1, false], ['reviewer', id, 'claude', 'opus', 0.1, true]])
     // With how long its requests got, which the price of some models goes by.
     expect(calls.map(call => call.context?.usedTokens)).toEqual([1200, 1200])
+  })
+
+  it('tells them too of the ones that failed: what they spent counts for the limits, and no round is used', async () => {
+    const calls: SpecModelCall[] = [], overloaded = { error: 'API Error: 529 Overloaded' }
+    env = { ...env, noteModelCall: call => { calls.push(call) } }
+    const id = building()
+    write('src/export.ts', 'one\n')
+    answers = [overloaded, overloaded]
+    await expect(reviewSpec(env, id, deps())).rejects.toMatchObject({ needs: { of: 'claude', why: 'provider', said: overloaded.error } })
+    expect(calls.map(call => [call.specId, call.costUsd, call.ok])).toEqual([[id, 0.1, false], [id, 0.1, false]])
+    expect(loadSpec(env, id).record.reviews).toEqual([])
   })
 
   it('needs a checkout to look at', async () => {

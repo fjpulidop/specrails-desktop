@@ -126,7 +126,8 @@
       "glossaryMission": "missions",
       "glossarySpec": "Specs",
       "glossaryRail": "rails",
-      "interfaceLevel": "what appears when"
+      "interfaceLevel": "what appears when",
+      "scheduledRails": "scheduled rails"
     }
   },
   "errors": {

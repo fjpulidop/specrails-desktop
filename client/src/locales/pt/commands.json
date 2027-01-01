@@ -481,5 +481,9 @@
       "missionReplied": "{{title}} respondeu",
       "untitledMission": "A sua missão"
     }
+  },
+  "quit": {
+    "desc": "Sair agora interrompe {{what}}.",
+    "goOn": "As Specs continuam quando voltar a abrir o Specrails."
   }
 }

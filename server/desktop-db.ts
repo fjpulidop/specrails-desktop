@@ -1,4 +1,5 @@
 import { renewSearchIndex } from './modules/agents/runtime/search-index'
+import { SCHEDULE_SCHEMA } from './modules/schedule/adapters/schema'
 import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
 import { NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
 import { ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
@@ -1038,6 +1039,14 @@ function applyDesktopMigrations(db: DbInstance): void {
     // each thing said and done, deleting a mission stopped the app for as long as it takes to read the whole index once a row.
     // The messages that are there are put in it once the app answers (server/modules/agents/runtime/search-index.ts).
     () => { renewSearchIndex(db) },
+    // 62: why a turn failed, when it was for something that passes, and what was said (server/turn-failure.ts). Column-guarded.
+    () => {
+      const columns = (db.prepare('PRAGMA table_info(agent_invocations)').all() as { name: string }[]).map(column => column.name)
+      for (const column of ['failed_why', 'failed_with']) if (!columns.includes(column)) db.exec(`ALTER TABLE agent_invocations ADD COLUMN ${column} TEXT`)
+      db.exec('CREATE INDEX IF NOT EXISTS idx_agent_inv_provider ON agent_invocations(provider)')
+    },
+    // 63: Specs left for an hour, and the lists they are in (modules/schedule/README.md).
+    () => { db.exec(SCHEDULE_SCHEMA) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the
@@ -1399,6 +1408,8 @@ interface AgentInvocationInput {
   session_id?: string | null
   /** Who started the turn: the user, Core after sub-agents finished, or a policy handoff. */
   origin?: 'user' | 'subagent' | 'system'
+  /** How it failed (server/turn-failure.ts). */
+  failed?: { why: string | null; said: string } | null
 }
 
 export function recordAgentInvocation(db: DbInstance, input: AgentInvocationInput): void {
@@ -1407,8 +1418,8 @@ export function recordAgentInvocation(db: DbInstance, input: AgentInvocationInpu
       id, conversation_id, project_id, provider, surface, model, status,
       started_at, finished_at, duration_ms, duration_api_ms,
       tokens_in, tokens_out, tokens_cache_read, tokens_cache_create,
-      total_cost_usd, total_cost_usd_estimated, num_turns, session_id, origin
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      total_cost_usd, total_cost_usd_estimated, num_turns, session_id, origin, failed_why, failed_with
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     input.id,
     input.conversation_id,
@@ -1430,6 +1441,8 @@ export function recordAgentInvocation(db: DbInstance, input: AgentInvocationInpu
     input.num_turns ?? null,
     input.session_id ?? null,
     input.origin ?? 'user',
+    input.failed?.why ?? null,
+    input.failed?.said || null,
   )
 }
 

@@ -6,6 +6,7 @@
 import { createHash } from 'crypto'
 import { attachmentManager } from '../../../attachment-manager'
 import type { DbInstance } from '../../../db'
+import { passingFailure } from '../../../turn-failure'
 import type { PieceChange, SaidPiece, TurnOrigin, TurnWork } from '../../agent-sessions'
 import { addAgentMessage, getAgentMessage, type AgentMessage } from '../../agents/runtime/agent-store'
 import { coreTurnInvocationId, getSessionCursor } from './agent-session-store'
@@ -157,6 +158,9 @@ export function onPieceStored(listener: (conversationId: string) => void): () =>
 
 /** Takes one change of a turn everywhere it goes. The caller owns the transaction. The row it stored, if any. */
 export function transcribe(port: TranscriptPort, turn: TranscribedTurn, change: PieceChange, text: CallText = {}): AgentMessage | null {
+  // What an engine says when it cannot answer comes whole, as if the agent said it, right before the turn fails with it (`ended`).
+  // It is told when it closes, or with what comes after it, if it was the agent.
+  if (change.change === 'grew' && change.offset === 0 && passingFailure({ error: change.delta })) return null
   const { conversationId, turnId, origin } = turn
   const id = pieceIdOf(turn, change.piece.index)
   const input = change.change === 'worked' && change.call.endedAt === null ? toolInputPreview(text.input) : undefined

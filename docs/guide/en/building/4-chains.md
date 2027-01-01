@@ -27,6 +27,7 @@ A chain keeps its order. Starting its first Spec by itself, live or on a rail, s
 
 - **A Spec stops**: the ones behind it wait; a chain never skips one. Take it up or relaunch it; once it is delivered, the chain goes on by itself. Discard it and its work is set aside on its own branch; the chain goes on from where it was.
 - **Needs your answer**: the next Spec is still an Intent, because you said yes to the plan before answering what it asks. Answer on its card and the chain goes on.
+- **A Spec waits** for something that comes back, such as the connection: the chain says **Paused** and [why](1-live-or-alone.md#waits), and goes on with it by itself.
 - **Hold** stops new Specs from starting. The one already at work goes on. **Launch again** resumes the chain.
 - Writing in the conversation of the Spec being built takes it live, as always; the chain waits for it.
 

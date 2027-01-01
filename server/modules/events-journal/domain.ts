@@ -229,8 +229,11 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
     }
     case 'agent_error': {
       const id = str(msg.conversationId)
+      if (!id) return []
+      // The turn of a rail that waits: nobody asked for it, and it runs again by itself.
+      if (typeof msg.waits === 'string') return [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'waiting', hold: msg.waits, settled: true })]
       // Its row in the conversation has told it already.
-      return id && !msg.stored ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error), data: whyOf(msg) })] : []
+      return msg.stored ? [] : [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error), data: whyOf(msg) })]
     }
     case 'agent_network_wait': {
       // A mission waiting for its provider's network: it continues by itself, or (manual, paused) the person decides.

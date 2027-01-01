@@ -481,5 +481,9 @@
       "missionReplied": "{{title}} ha risposto",
       "untitledMission": "La tua missione"
     }
+  },
+  "quit": {
+    "desc": "Uscire ora interrompe {{what}}.",
+    "goOn": "Le Spec riprendono quando riapri Specrails."
   }
 }

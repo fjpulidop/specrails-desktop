@@ -163,12 +163,13 @@ export function createBuildTurnContext(deps: BuildTurnDeps): IntentTurnContext {
     const briefing = briefed()
     const first = workspace.repositories[0]!
     const turn: IntentTurn = { flowId: buildFlowId(spec.record), cwd: first.path, branch: first.branch, coreSessionId: sessionName(spec.projectId, spec.record.id, state), systemPrompt: BUILD_INSTRUCTIONS, policy: FLOW_SESSION_BOUNDARY,
-      ...(briefing ? { briefing, told: settledIn(spec.record) } : {}), ...(state.goesOn && !state.briefed && mode === 'live' ? { goesOn: `${GOES_ON_TEXT}\n\n${briefed({ goesOn: true })}` } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
+      ...(briefing ? { briefing, told: settledIn(spec.record) } : {}), ...(state.goesOn && !state.briefed && mode === 'live' ? { goesOn: `${GOES_ON_TEXT}\n\n${briefed({ goesOn: true })}` } : {}), ...(mode === 'alone' ? { alone: true } : {}), ...(state.briefed ? {} : { isNew: true }), ...(workspace.repositories.length > 1 ? { worktrees: workspace.repositories.map(repository => ({ name: repository.name, path: repository.path })) } : {}) }
     if (deps.prepareTurn) { try { deps.prepareTurn({ conversationId, projectId: spec.projectId, turn }) } catch (error) { console.warn(`[harness] could not prepare the build turn of ${conversationId}: ${(error as Error).message}`) } }
     return turn
   }
   return {
     forConversation: turnOf,
+    isAlone: conversationId => { const record = found(conversationId)?.record; return !!record && standingOf(record) === 'alone' },
     async briefingDelivered(conversationId, flowId, told) {
       const spec = found(conversationId)
       // The turn may have built another Spec of this conversation than the one it builds now.

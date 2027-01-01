@@ -50,9 +50,11 @@ import { SpecHistory } from './SpecHistory'
 import { SpecLaunchDialog } from './SpecLaunchDialog'
 import { SpecRepositories } from './SpecRepositories'
 import { SpecOrders } from './SpecOrders'
+import { RailWait } from './RailWait'
 import { SpecPersonTasks } from './SpecPersonTasks'
 import { SpecProgressLine } from './SpecProgressLine'
 import { StandingPill } from './StandingPill'
+import { SpecHourLine } from '../../../schedule/components/SpecHourLine'
 import { MergeRow } from '../spec-merge/MergeRow'
 import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecOutcomeSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
 import { useCommandConsent } from './CommandsElsewhere'
@@ -205,6 +207,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
               {!elsewhere && standing.undoable && undo && <UndoButton busy={busy} testId="spec-undo-agree" onClick={() => takeBack(() => specApi.undoAgree(projectId, record.id))} />}
             </p>
             {!standing.now && <SpecProgressLine standing={standing} there={elsewhere} seen={seen} />}
+            {standing.wait && <RailWait projectId={projectId} specId={record.id} wait={standing.wait} className="mt-1" />}
+            {standing.wait?.said && <p className="mt-0.5 break-words text-caption text-muted-foreground" data-testid="spec-panel-wait-said">{standing.wait.said}</p>}
             <Agreed record={record} solved={record.notStarted?.code === 'repository_has_no_commits' && !standing.noCommits} />
             {/* Its plan says it where there is one already. */}
             {!inChain && standing.summary.rest?.state === 'writing' && <p role="status" className="mt-0.5 text-caption text-muted-foreground" data-testid="spec-rest">{t('card.restWriting')}</p>}
@@ -214,6 +218,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       )}
 
       {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={(asItWas) => setLaunch(asItWas ? 'launch' : 'relaunch')} onStarted={started} />}
+      {/* It starts by itself at an hour: when, with how many, and what is missing before then. Or a night left it, and why. Under the card of its chain, that one says it. */}
+      {!elsewhere && leads && <SpecHourLine projectId={projectId} specId={record.id} />}
       {elsewhere && !left && <SpecOrders projectId={projectId} standing={standing} build={elsewhere} onRelaunch={() => setLaunch('launch')} />}
       {!elsewhere && <OrdersAbout projectId={projectId} item={`spec/${record.id}`} />}
       {/* Delivered to pull requests of its own, or on a branch of this computer: the person merges it here once it can go in. A Spec of a chain is merged with its chain. */}
@@ -279,10 +285,10 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       )}
       {!elsewhere && !standing.now && (record.state === 'building' || (record.state === 'delivered' && standing.standing !== undefined && standing.standing !== 'delivered')) && (
         <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3" data-testid="spec-panel-mode-switch">
-          <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{t(`mode.explain.${mode}`)}</p>
-          {mode === 'alone'
-            ? <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-go-live" onClick={startLive}>{busy === 'live' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <UserRound className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('mode.goLive')}</Button>
-            : <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-go-alone" onClick={() => setLaunch('launch')}><TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('mode.goAlone')}</Button>}
+          {/* They wrote to a rail: it is with them, and goes back to it by itself unless they keep it. */}
+          <p className="mr-auto min-w-[12rem] flex-1 text-body text-muted-foreground">{t(standing.goesBack ? 'mode.goesBack' : `mode.explain.${mode}`)}</p>
+          {(mode === 'alone' || standing.goesBack) && <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-go-live" onClick={startLive}>{busy === 'live' ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : <UserRound className="mr-1.5 h-3.5 w-3.5" aria-hidden />}{t('mode.goLive')}</Button>}
+          {mode === 'live' && <Button type="button" variant="outline" size="sm" disabled={busy !== null} data-testid="spec-go-alone" onClick={() => setLaunch('launch')}><TrainTrack className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t('mode.goAlone')}</Button>}
         </footer>
       )}
       {!elsewhere && record.state === 'discarded' && (

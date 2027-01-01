@@ -15,7 +15,8 @@ import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { goOnWithWhatTheySaid } from './person-acts-host'
-import { buildEnvOf, buildStartDeps, buildingTitle, pullRequestsOf } from './project-router-tickets-build'
+import { buildEnvOf, buildStartDeps, buildingTitle, pullRequestsOf, repeatDelivery } from './project-router-tickets-build'
+import { SPECRAILS } from './modules/specs/domain/spec-history'
 import { decidedIn, type SpecChange } from './modules/specs/runtime/spec-records'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { resolveProjectTicketsPath } from './workspace-resolution'
@@ -23,10 +24,17 @@ import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
 import { readPrCiStatus, readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { closePreparedCheckouts } from './modules/delivery/runtime/worktree-preparation-pool'
-import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { setHarnessConversationFacts, setHarnessGaps, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { withDelivery } from './modules/harness/runtime/delivery-waiting'
 import { buildOfConversation } from './modules/specs/runtime/spec-records'
 import { personJoined } from './modules/harness/runtime/start-build'
+import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { createAwakeLog } from './modules/power/awake'
+import { askedByPerson } from './asked-by-person'
+import { engineTurnsOf, lastSaidIn, turnsOf, workedIn } from './engine-turns'
+import { railWaitRow } from './modules/harness/runtime/rail-view'
+import { railsAtWork, railsKeepingAwake } from './modules/harness/runtime/rails-at-work'
 import { installAppWorktreeProcessReaper } from './worktree-process-reaper'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
 import { createDesktopUsageService } from './modules/subscription-usage/runtime/composition'
@@ -53,7 +61,7 @@ import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
 import { isProviderUsable, setDetectedProvidersSupplier } from './provider-selection'
-import { getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
+import { getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, getSessionRenewal, setDesktopSetting, setProjectProvidersMirror } from './desktop-db'
 import { resolveSessionRenewal } from './shared/session-renewal-settings'
 import { SessionRenewalCoordinator } from './modules/missions/runtime/session-renewal'
 import { getProjectSettings } from './modules/project-settings/adapters/sqlite'
@@ -72,7 +80,7 @@ import {
   loadOrGenerateToken,
   tokenFromUpgradeRequest,
 } from './auth'
-import { shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
+import { endWithSockets, shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
 import { getTerminalManager } from './modules/terminals/runtime/terminal-manager'
 import { cleanupStaleShimDirs } from './terminal-shell-integration'
 import { isBrowserCaptureEnabled, isCloudProfilesEnabled } from './feature-flags'
@@ -967,7 +975,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // An Intent is read around the turns of its mission, and its agent hears of it in them.
   const announceStanding = (projectId: string, record: SpecRecord): void => {
     const env = harnessEnv(projectId)
-    if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } as unknown as WsMessage)
+    if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), asks: readRailState(env, record.id)?.asks, timestamp: new Date().toISOString() } as unknown as WsMessage)
   }
   // That the delivery of a build waits for the person is no change of its Spec: who follows it is told when a turn of
   // its agent begins, and when one is over and only their word is missing. After the turn has let go of its mission.
@@ -1009,22 +1017,32 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     if (change.cardChanged) broadcast({ type: 'ticket_updated', ticket: change.ticket, projectId, timestamp } as unknown as WsMessage)
     broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summaryOf(env, change.record), timestamp } as unknown as WsMessage)
   }
+  const workedOf = workedIn(registry.desktopDb)
+  const awake = createAwakeLog({ load: () => getDesktopSetting(registry.desktopDb, 'awake_log_v1') ?? undefined, save: (value) => setDesktopSetting(registry.desktopDb, 'awake_log_v1', value) })
+  setHarnessGaps(awake.gaps)
   const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
     mission: (conversationId) => getAgentConversation(registry.desktopDb, conversationId) ?? null,
     totals: (conversationId, since) => {
       const row = railTotals.get(conversationId, since) as { turns: number; worked: number; spent: number | null }
-      return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
+      return { turns: row.turns, workedMs: workedOf(conversationId, since, awake.lost), spentUsd: row.spent }
     },
     lastFailure: (conversationId, since) => lastTurnFailure(registry.desktopDb, conversationId, since),
     busy: (conversationId) => agentChatManager.isBusy(conversationId),
+    answered: (conversationId) => { const { streamingText, tool, turn, background } = agentChatManager.conversationLive(conversationId); return !!(streamingText || tool || turn?.piece || background?.turn.piece) },
     // The one that runs now: what another one worked before the person cut it is in the totals already.
     turnStartedAt: (conversationId) => { const { startedAt, turn, background } = agentChatManager.conversationLive(conversationId); return turn?.startedAt ?? startedAt ?? background?.startedAt },
     planStep: currentPlanStep,
     networkWaiting: (conversationId) => agentChatManager.networkWait(conversationId) !== null,
+    engineTurns: engineTurnsOf(registry.desktopDb),
+    turnsOf: turnsOf(registry.desktopDb),
+    lost: awake.lost,
+    lastSaidAt: lastSaidIn(registry.desktopDb),
+    askedByPerson: askedByPerson(registry.desktopDb),
     quotaResumeAt,
-    startTurn: (conversationId, text, key) => { void agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }).catch(logRejection('rail supervisor turn')) },
+    startTurn: async (conversationId, text, key) => agentChatManager.goOnAfterNetwork(conversationId) ? 'started' : agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }),
     abort: (conversationId, by) => { agentChatManager.abort(conversationId, { by }) },
+    deliverAgain: (projectId, id) => { const context = registry.getContext(projectId), env = harnessEnv(projectId); if (context && env) repeatDelivery({ context, env, desktopDb: registry.desktopDb, author: SPECRAILS, announce: (change) => announceSpecChange(projectId, change) }, id) },
     isOurs: async (projectId, prUrl) => { const context = registry.getContext(projectId); return !!context && pullRequestsOf(context.project)(prUrl) },
     readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
     capacity: () => railCapacity(registry.desktopDb),
@@ -1039,6 +1057,13 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     },
     moved: announceStanding,
     delivering: isDelivering,
+  })
+  // What a Spec built alone waits for is one row of its mission, written again with whatever changes the Spec: a stop, or the person who takes it up, ends the wait too.
+  getMobileEventBus().onMessage((message) => {
+    const { type, projectId, ticketId } = message as { type: string; projectId?: string; ticketId?: number }
+    const env = type === 'spec_record_updated' && projectId && ticketId ? harnessEnv(projectId) : null, record = env && readSpecRecord(env.projectHome, ticketId!)
+    const wait = env && record && railWaitRow(record, readRailState(env, record.id))
+    if (wait) agentChatManager.upsertSystemRow(record.conversationId!, wait.row, wait.key)
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
   setHarnessConversationFacts(railPorts.conversation)
@@ -1086,7 +1111,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     whoHasEach = inStep
     agentChatManager.holdRestoredWaits(cloudProfiles.isShared, inStep)
   } else bindMissionHomes('all-here')
-  startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts)
+  startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts, awake.isSettled)
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
   // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
   // missions stay off. App value `sessionRenewal`, a project's override over it.
@@ -1186,8 +1211,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const activeWork = () => {
     const live = agentChatManager.activeTurns()
     const turning = new Set(live.turns.map((turn) => turn.conversationId))
-    const background = live.sessions.filter((session) => session.liveSubagents > 0 && !turning.has(session.conversationId)).length
-    return { missions: turning.size + background }
+    for (const session of live.sessions) if (session.liveSubagents > 0) turning.add(session.conversationId)
+    // A rail goes on by itself also while it waits or is in line: a restart would come under it.
+    const rails = new Set(railsAtWork(railPorts.projects))
+    return { missions: [...turning].filter((id) => !rails.has(id)).length, runs: rails.size }
   }
   registerContinuityRoutes(continuityRouter, {
     continuity,
@@ -1201,6 +1228,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     desktopDb: registry.desktopDb,
     // Turns in flight (Desktop's or the agent's own), Core still working in the background.
     missionTurns: () => agentChatManager.keepAwakeMissions().working,
+    waitingRails: () => railsKeepingAwake(railPorts, (projectId, conversationId, waiting) => waiting === 'quota' ? quotaResumeAt(getAgentConversation(registry.desktopDb, conversationId)?.provider ?? '') : waiting === 'limit' ? registry.getContext(projectId)?.dailyBudgetRejection?.()?.resetsAt ?? null : null),
   })
   _power = power
   registerPowerRoutes(continuityRouter, { power: power.controller })
@@ -1213,7 +1241,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   app.use('/api', createDesktopRouter(registry, broadcast, usageService, {
     missionConnectors,
     quotaStore,
-    coreAutoUpdate: { busy: () => activeWork().missions > 0 },
+    coreAutoUpdate: { busy: () => { const { missions, runs } = activeWork(); return missions + runs > 0 } },
     cloudProfiles: () => _cloudProfiles,
   }))
 
@@ -1365,13 +1393,11 @@ async function shutdown(exitCode = 0): Promise<void> {
     remainingBackground.map(({ pid, processId, error }) => ({ pid, processId, error })))
   try { closeBackgroundProcessPersistence() }
   catch (error) { console.error('[shutdown] background process history could not be flushed:', error) }
-  try { wss.close() } catch { /* ignore */ }
-  try { terminalWss.close() } catch { /* ignore */ }
-  try { browserWss.close() } catch { /* ignore */ }
-  // Force-close lingering keep-alive / WebSocket sockets so server.close()'s
+  // Force-close lingering WebSocket / keep-alive sockets so server.close()'s
   // callback actually fires. The persistent /ws client connection and terminal
   // sockets would otherwise hold the server open, stalling the port release that
   // a relaunching desktop instance is waiting on. (Node 18.2+.)
+  try { endWithSockets([wss, terminalWss, browserWss]) } catch { /* ignore */ }
   try {
     ;(server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.()
   } catch { /* ignore */ }

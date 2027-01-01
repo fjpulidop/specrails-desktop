@@ -4,6 +4,7 @@
 import type { TFunction } from 'i18next'
 import { formatElapsed } from '../../../../lib/format-duration'
 import { formatUsd } from '../../../../lib/format-usd'
+import { shortDay } from '../../../../lib/relative-time'
 import { stopReason } from '../../lib/refusal-words'
 import type { DeliveryGap, PlanStep, RailLogLine, RailStanding, SpecRuleName, SpecRules, SpecStanding, SpecState, SpecStop } from '../../lib/spec-record'
 
@@ -17,9 +18,15 @@ export const ruleLabel = (t: SpecT, rule: SpecStop['rule']): string => t(`rules.
 /** Why a Spec stopped: the rule in the person's words, and the reason. */
 export const stopWords = (t: SpecT, stop: SpecStop): { headline: string; detail: string } => ({ headline: t('stop.by', { rule: ruleLabel(t, stop.rule) }), detail: stopReason(t, stop) })
 
-/** A supervisor line in the person's words; a spent limit adds its own text ("Today's spend of $20.00 has reached…"). */
-export const logLine = (t: SpecT, line: RailLogLine): string => line.code === 'waiting-limit' && line.detail ? `${t('log.waiting-limit')} ${line.detail}`
-  : line.code === 'finished' && line.checks === 'none' ? t('log.finished-unchecked') : t(`log.${line.code}`)
+/** A supervisor line in the person's words. Some say more: a spent limit adds its own text, a finished Spec that waits says what was said to it, and the time that was lost, from when to when. */
+export function logLine(t: SpecT, { code, detail, checks }: Pick<RailLogLine, 'code' | 'detail' | 'checks'>): string {
+  if (code === 'waiting-limit' && detail) return `${t('log.waiting-limit')} ${detail}`
+  if (code === 'finished' && checks === 'none') return t('log.finished-unchecked')
+  const [from, to] = (code === 'slept' || code === 'closed') && detail ? detail.split('/').map(at => shortDay(new Date(at), { withTime: true })) : []
+  return t(`log.${code}`, { said: detail, from, to })
+}
+/** What was said when it began to wait, when its line does not say it already. */
+export const saidUnder = ({ code, detail }: Pick<RailLogLine, 'code' | 'detail'>): string | undefined => code.startsWith('waiting-') && code !== 'waiting-limit' && code !== 'waiting-delivery' ? detail : undefined
 
 /** `computer`: the other one that has its work. */
 export function deliveryGapText(t: SpecT, gap: DeliveryGap, standing: Pick<SpecStanding, 'record' | 'verification' | 'candidateHash'>, computer = ''): string {

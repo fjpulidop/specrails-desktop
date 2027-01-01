@@ -16,7 +16,7 @@
     "title": "Spend limits",
     "description": "Set a daily spend limit for this project. Rails wait while it is used up.",
     "dailyLabel": "Daily limit",
-    "dailyHelper": "Spend is counted over the last 24 hours. Rails wait while the limit is used up.",
+    "dailyHelper": "Spend is counted each day from midnight. Rails wait while the limit is used up.",
     "invalidNumber": "Enter a positive number or leave blank to disable",
     "dailyCurrent": "Currently {{amount}} a day",
     "dailyNone": "No daily limit set"
@@ -67,6 +67,8 @@
     },
     "dailyBudgetCurrent": "Currently {{amount}} a day",
     "dailyBudgetNone": "No daily limit set",
+    "railsLabel": "Rails at once",
+    "railsHelper": "How many Specs work alone at the same time. The others wait for a place.",
     "infoVersion": "Version"
   },
   "webhooks": {
@@ -554,7 +556,7 @@
       },
       "failed": {
         "label": "Failures",
-        "hint": "A Spec built alone stopped"
+        "hint": "A Spec built alone stopped, or cannot go on without you"
       },
       "budget": {
         "label": "Spending limits",
@@ -563,6 +565,10 @@
       "done": {
         "label": "Delivered Specs",
         "hint": "A Spec was delivered (only while you’re away from the app)"
+      },
+      "schedule": {
+        "label": "Scheduled rails",
+        "hint": "Half an hour before, only if something is missing, and one summary in the morning"
       }
     },
     "sound": "Play a sound",

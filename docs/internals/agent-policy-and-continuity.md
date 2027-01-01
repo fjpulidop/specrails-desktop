@@ -208,7 +208,8 @@ Server: `server/modules/continuity` (state file
 - Routes: `GET /api/continuity/resume-offers` (offers, `bootedAt`),
   `POST /api/continuity/resume-offers/settle` (`{conversationIds}`),
   `POST /api/continuity/shutdown-intent` (`{trigger:'update'}`),
-  `GET /api/continuity/active-work` (`missions`, `total`).
+  `GET /api/continuity/active-work` (`missions`; `runs`, the Specs built alone, also
+  while they wait or are in line; `total`).
 
 Client:
 

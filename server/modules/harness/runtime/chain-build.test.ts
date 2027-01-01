@@ -12,6 +12,7 @@ import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-tras
 import { FakeOwnership } from '../__fixtures__/fake-ownership'
 import type { BuildEnv } from './build-service'
 import { dropKept, endKept, keepAgreement } from './kept-agreements'
+import { HarnessFailure } from './harness-failure'
 import { sharedDelivery, startChainMember, storeDeliverySummary, superviseChains, takeBackInChain, type ChainPorts, type ChainStartDeps } from './chain-build'
 import { archivedRails } from './rail-archive'
 import { adoptChainOf, chainNews, chainOf, chainOfConversation, chainStartRefusal, chainView, chainViews, createChain, discardChain, dissolveChain, holdChainByPerson, launchChainByPerson, loadChain, updateChain } from './chain-service'
@@ -312,7 +313,7 @@ describe('the supervisor, running over the chains', () => {
   const ports = (): ChainPorts => ({
     projects: () => [{ projectId: 'p1', env }],
     start: vi.fn(async (_project, chainEnv, _chain, record) => {
-      if (failNext) { const reason = failNext; failNext = undefined; throw new Error(reason) }
+      if (failNext) { const reason = failNext; failNext = undefined; throw new SpecRecordError('invalid-state', reason) }
       started.push(record.id)
       writeSpecWorkspace(chainEnv.projectHome, record.id, { repositories: [{ id: 'app', name: 'App', path: path.join(root, 'wt'), baseSha: 'a', branch: 'feat/m' }], createdAt: NOW })
       return changeSpec(PERSON, chainEnv, record.id, (current, at) => ({ ...current, state: 'building' as const, mode: 'alone' as const, conversationId: `conv-of-${record.id}`, updatedAt: at }))
@@ -518,6 +519,30 @@ describe('the supervisor, running over the chains', () => {
     expect(loadChain(env, 'K1')).toMatchObject({ state: 'running' })
     await superviseChains(p)
     expect(started).toEqual([first])
+  })
+
+  describe('when a Spec of it cannot be started', () => {
+    const ENOSPC = 'ENOSPC: no space left on device'
+    /** A chain of one Spec that cannot be started, looked at each minute. Answers when it was tried. */
+    async function looked(error: Error, minutes: number, each: (minute: number) => void = () => {}): Promise<number[]> {
+      createChain(env, { name: 'M', specs: [spec('First')] }); launchChainByPerson(PERSON, env, 'K1')
+      const tried: number[] = [], p: ChainPorts = { ...ports(), now: () => new Date(clock), start: async () => { tried.push((clock - Date.parse(NOW)) / 60_000); throw error } }
+      for (let minute = 0; minute <= minutes; minute++, clock += 60_000) { each(minute); await superviseChains(p) }
+      return tried
+    }
+    it.each([
+      ['the disk or the repository are in the way', new Error(ENOSPC), [0, 1, 6, 21]],
+      ['Specrails fails', new HarnessFailure('The checkout could not be prepared.'), [0, 1, 6, 21]],
+      ['the Spec itself does not allow it', new SpecRecordError('no-repository', 'It does not say where it is built.'), [0]],
+      ['its chain does not', new SpecChainError('in-another-chain', 'Another chain has it.'), [0]],
+    ])('because %s: again while that may pass, and then the chain is held with the reason', async (_why, error, when) => {
+      expect(await looked(error, 30)).toEqual(when)
+      expect(loadChain(env, 'K1')).toMatchObject({ state: 'held', heldReason: `Spec #1 could not be started: ${error.message}` })
+    })
+    it('at once when the person launches it again, however long it had to wait', async () => {
+      expect(await looked(new Error(ENOSPC), 9, minute => { if (minute === 8) { holdChainByPerson(env, 'K1'); launchChainByPerson(PERSON, env, 'K1') } })).toEqual([0, 1, 6, 8, 9])
+      expect(loadChain(env, 'K1').heldReason).toBeUndefined()
+    })
   })
 
   it('does not write over a chain the person held while a Spec was being started', async () => {

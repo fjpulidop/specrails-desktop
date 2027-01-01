@@ -178,7 +178,8 @@ describe('what a phone hears of what the agent says and does', () => {
     const error = 'API Error: 529 Overloaded. Try again in a moment.'
     say('I look first.'); vi.advanceTimersByTime(210)
     call('Read', { file_path: 'a.ts' }, 'a'); over('a')
-    say(error); vi.advanceTimersByTime(210); say(' '); turn.end(false, error); vi.advanceTimersByTime(2_000)
+    // In pieces: whole, it is never told at all.
+    say(error.slice(0, 6)); vi.advanceTimersByTime(210); say(error.slice(6)); vi.advanceTimersByTime(210); say(' '); turn.end(false, error); vi.advanceTimersByTime(2_000)
     const { messageId } = frames.filter(({ event }) => event === 'agent_stream').at(-1)!
     expect(of('agent_message_withdrawn')).toEqual([{ type: 'mission.updated', projectId: 'p1', conversationId: mission, event: 'agent_message_withdrawn', messageId, timestamp: expect.any(String) }])
     expect(frames.at(-1)!.event).toBe('agent_message_withdrawn')

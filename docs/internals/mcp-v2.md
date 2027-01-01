@@ -292,15 +292,23 @@ Offer { id, label, effect?, call: { tool, args }, tier, irreversible?, external?
     `statusFromSpec` (a card's board status) or `statusFromWord`. Never hand-map in a tool.
 - **Holds** (`HoldKind`): `stopped` (a rule stopped a Spec; `code` is the rule), `amendment`, `delivery` (`code:
   findings` when review findings still block), `chain` (`code` person, specrails or stopped), `limit` (a spend limit
-  is reached), `quota`, `network`, `capacity`, `question` (a mission asks the person), `input` (the person's message
-  waits behind the running turn), `elsewhere` (another of the person's computers is building it, `code: chain` when it
-  has the whole chain).
+  is reached), `quota`, `network`, `provider` (its service is down), `signin` and `engine` (an engine, or git, waits for
+  the person to sign in, or keeps failing), `capacity` (in line for a place), `question` (a mission asks the person),
+  `input` (the person's message waits behind the running turn), `elsewhere` (another of the person's computers is
+  building it, `code: chain` when it has the whole chain).
+  - A rail at rest is `needs_you` for `signin`, `queued` when it only lacks a place and `blocked` for the rest
+    (`projectAtRest`, from its `standing` and `wait`); `resumeAt` is its next try, until it comes. Every place says so:
+    the state of a Spec, `rails`, chains, `overview`, and the plain read of a Spec built alone, whose record only says
+    that it is being built (`core/spec-rail.ts`). Lists carry the hold; the offer `retry` is in the state of the Spec and
+    of its chain, since one press serves all that wait for the same.
+  - What an engine or git said is data, in `untrusted`. It is the reason only where nothing says better what to do: an
+    engine that keeps failing, a key that git cannot use.
 - **Offers come only from domain rules,** through the pure source projectors in `core/decision-sources.ts`
-  (`projectStopped`, `projectAmendment`, `projectDelivery`, `projectChain`, `projectElsewhere`), read from the harness's own records and
-  read models. Every offer is a `specrails_specs(record)` call where the harness applies its rules again. Specs
-  (`projectSpecState` in `tools/specs.ts`, from the record's state) and missions (`projectors/mission-state.ts`:
-  option chips, the workspace-plan card, the network wait, the usage-limit continue) add their own projectors under the
-  same rules.
+  (`projectStopped`, `projectAmendment`, `projectDelivery`, `projectChain`, `projectAtRest`, `projectEngine`,
+  `projectElsewhere`), read from the harness's own records and read models. Every offer is a `specrails_specs(record)`
+  call where the harness applies its rules again. Specs (`projectSpecState` in `tools/specs.ts`, from the record's
+  state) and missions (`projectors/mission-state.ts`: option chips, the workspace-plan card, the network wait, the
+  usage-limit continue) add their own projectors under the same rules.
 - **`ctx.v2.state()`** localizes labels and reasons and fills tier, irreversible, external and needsConfirm from the
   catalog.
   - It throws on an offer whose call is not in the catalog, or on a duplicate id. Tests catch both.

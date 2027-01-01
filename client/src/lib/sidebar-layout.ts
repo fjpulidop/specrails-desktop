@@ -8,9 +8,9 @@ function isProjectSettingsRoute(pathname: string): boolean {
   return pathname === '/settings' || pathname === '/settings/'
 }
 
-/** A route that takes over the centre. Docs is global in both modes. */
+/** A route that takes over the centre. Docs and Scheduled are global in both modes. */
 export function isGlobalRoute(pathname: string, uiMode: string): boolean {
-  if (pathname.startsWith('/docs')) return true
+  if (pathname.startsWith('/docs') || pathname.startsWith('/schedule')) return true
   // Project settings are a route; in Mission mode it replaces the mission surface (no modal twin).
   return uiMode === 'agent' && isProjectSettingsRoute(pathname)
 }

@@ -214,5 +214,6 @@
   "merge.here.uncommitted": "Du hast nicht committete Änderungen in Dateien, die er auch ändert: {{files}}. Committe sie zuerst oder leg sie beiseite.",
   "merge.here.busy": "In diesem Repository ist ein Merge oder Rebase noch nicht abgeschlossen. Schließ ihn zuerst ab.",
   "merge.here.gone": "Einen der beiden Branches gibt es nicht mehr. Ist die Arbeit schon drin, schließ die Spec über ihr Menü.",
-  "merge.here.unknown": "Git konnte nicht sagen, ob er sich ohne Konflikte mergen lässt."
+  "merge.here.unknown": "Git konnte nicht sagen, ob er sich ohne Konflikte mergen lässt.",
+  "summary.retrying": "Neuer Versuch…"
 }

@@ -28,7 +28,10 @@
     "chainStopped": "Catena in attesa di una Spec fermata",
     "chainHeld": "Catena trattenuta",
     "finished": "Piano completato",
-    "abandoned": "Non la costruisce più nessuno"
+    "abandoned": "Non la costruisce più nessuno",
+    "engineSignin": "Accesso non effettuato",
+    "engineFails": "L’agente continua a fallire",
+    "engineGit": "Git ha bisogno di te"
   },
   "actions": {
     "open": "Apri",
@@ -37,8 +40,10 @@
     "openIntent": "Apri Intent",
     "openPlan": "Apri piano",
     "openSpec": "Apri Spec",
-    "openChain": "Apri catena"
+    "openChain": "Apri catena",
+    "retry": "Riprova"
   },
+  "trying": "Nuovo tentativo…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "La stava costruendo {{computer}}, che non è più uno dei tuoi computer. Puoi continuare qui.",
   "lapsed": {
@@ -103,5 +108,15 @@
   },
   "missionCard": {
     "networkWait": "Connessione persa · ti aspetta"
-  }
+  },
+  "engine": {
+    "signIn": "Esegui {{command}} in un terminale di questo computer, poi clicca su «Riprova». Tutte le Spec in attesa riprenderanno.",
+    "signInTo": "Accedi a {{engine}} su questo computer, poi clicca su «Riprova». Tutte le Spec in attesa riprenderanno.",
+    "lastTry": "Ultimo tentativo: {{time}}"
+  },
+  "waitsForThis_one": "{{count}} Spec aspetta che sia risolto",
+  "waitsForThis_other": "{{count}} Spec aspettano che sia risolto",
+  "scheduleHeld": "È rimasta a metà e ti aspetta",
+  "behind_one": "{{count}} dietro di lei nella catena aspetta",
+  "behind_other": "{{count}} dietro di lei nella catena aspettano"
 }

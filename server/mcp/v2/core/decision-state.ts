@@ -22,15 +22,16 @@ import { appState, type AppRunState, type CanonicalStatus } from './status-map'
  * - `chain`: a chain was held (`code: person` or `specrails`) or one of its Specs stopped (`code: stopped`);
  * - `merge`: everything of a plan is built, and what it delivered is not merged yet;
  * - `limit`: a spend limit of the project or the app is reached;
- * - `quota` / `network`: the provider's usage limit or its network; `capacity`: every place is taken;
+ * - `quota` / `network` / `provider`: the provider's usage limit, its network, or its service is down; `capacity`: every place is taken;
+ * - `signin`: an engine, or git, asks the person to sign in; `engine`: it does not start, or keeps failing;
  * - `question`: a mission asks the person (its reply chips or a card wait for an answer);
  * - `input`: what the person sent a mission waits behind the running turn (`code` says why);
  * - `elsewhere`: another of the person's computers has it (`code: chain` when it has the whole chain): here it can only be read.
  */
-type HoldKind = 'stopped' | 'amendment' | 'intent' | 'start' | 'delivery' | 'chain' | 'merge' | 'limit' | 'quota' | 'capacity' | 'network' | 'question' | 'input' | 'elsewhere'
+type HoldKind = 'stopped' | 'amendment' | 'intent' | 'start' | 'delivery' | 'chain' | 'merge' | 'limit' | 'quota' | 'capacity' | 'network' | 'provider' | 'signin' | 'engine' | 'question' | 'input' | 'elsewhere'
 
-/** How a confirmable action is classified (§6 of the design). Null: no confirmation. */
 /**
+ * How a confirmable action is classified. Null: no confirmation.
  * - irreversible: always confirm; it cannot be undone.
  * - risky: always confirm; reversible, but it lowers a safeguard or touches a lot at once until undone.
  * - external: always confirm; it changes a system outside Specrails.
@@ -106,6 +107,8 @@ export interface HoldDraft {
   /** Message key; default `core.hold.<kind>[.<code>]` (falls back to `core.hold.<kind>`). */
   reasonKey?: string
   params?: Params
+  /** What was said, word for word, when that is the reason; wins over reasonKey. */
+  reason?: string
   since: string | null
   waitingFor?: string[]
   resumeAt?: string | null
@@ -178,7 +181,8 @@ export function stateVersion(input: Pick<DecisionStateInput, 'status' | 'phase' 
   })
 }
 
-function holdReason(hold: HoldDraft, translate: Translate): string {
+export function holdReason(hold: HoldDraft, translate: Translate): string {
+  if (hold.reason) return hold.reason
   if (hold.reasonKey) return translate(hold.reasonKey, hold.params)
   if (hold.code) {
     const specific = `core.hold.${hold.kind}.${hold.code}`

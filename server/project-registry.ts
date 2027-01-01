@@ -716,7 +716,7 @@ export class ProjectRegistry {
       if (snapshot.budget == null || !(snapshot.budget > 0)) return
       out.push({ scope: 'desktop', period, budgetUsd: snapshot.budget, spentUsd: snapshot.totalSpend, exhausted: isCapExceeded(snapshot.budget, snapshot.totalSpend), resetsAt })
     }
-    push('day', day, dailyBudgetResetsAt('desktop', at))
+    push('day', day, dailyBudgetResetsAt(at))
     push('week', this._desktopPeriodSnapshot('week', at), periodResetsAtIso('week', at))
     push('month', this._desktopPeriodSnapshot('month', at), periodResetsAtIso('month', at))
     return out

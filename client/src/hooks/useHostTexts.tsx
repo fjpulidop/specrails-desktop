@@ -23,8 +23,22 @@ export function serverStoppedTexts(t: TFunction<'diagnostics'>) {
   }
 }
 
+/** What quitting asks with work running (`QuitWords` in `src-tauri/src/quit.rs`). How much is running is known only when somebody quits: the host puts it where `{{count}}` and `{{what}}` say. */
+export function quitTexts(t: TFunction<'diagnostics'>) {
+  const blank = (key: 'quit.desc' | 'update.work.missions' | 'update.work.runs', count?: number): string => String(t(`commands:${key}`, { count, skipInterpolation: true }))
+  return {
+    title: t('commands:update.title.busy'),
+    stops: blank('quit.desc'),
+    missions: [blank('update.work.missions', 1), blank('update.work.missions', 2)],
+    runs: [blank('update.work.runs', 1), blank('update.work.runs', 2)],
+    goOn: t('commands:quit.goOn'),
+    cancel: t('commands:update.actions.cancelWait'),
+    exit: t('mcp:tray.exit'),
+  }
+}
+
 /**
- * Give the Rust host what it says by itself (the tray menu, and the dialog of a
+ * Give the Rust host what it says by itself (the tray menu, what quitting asks, and the dialog of a
  * local server that stays stopped) whenever the app mounts and whenever the UI
  * language changes. The host starts with English defaults, so both work before
  * the client is ready. It keeps the language too, for what it says before there
@@ -45,8 +59,8 @@ export function useHostTexts(): void {
     const give = (command: string, args: Record<string, unknown>) => void invoke(command, args).catch(() => {
       /* command not registered (older host) or transient failure — ignore */
     })
-    // The Rust command takes (open, exit) — the tray menu has Open + Exit only.
-    give('set_tray_labels', { open: t('mcp:tray.open'), exit: t('mcp:tray.exit') })
+    // The tray menu has Open and Exit only; what quitting asks goes with them.
+    give('set_tray_labels', { open: t('mcp:tray.open'), exit: t('mcp:tray.exit'), quit: quitTexts(t) })
     give('set_server_stopped_texts', { texts: serverStoppedTexts(t) })
     give('set_host_language', { language: i18n.language })
   }, [t, i18n, lang])

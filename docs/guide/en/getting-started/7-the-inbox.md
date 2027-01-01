@@ -16,6 +16,7 @@ The **Inbox** button in the title bar (**Cmd+Shift+I**, **Ctrl+Alt+I** on Window
 | **Chain waiting on a stopped Spec**, **Chain held** | A [chain](../building/4-chains.md) cannot go on until you act |
 | **Nobody is building it any more** | The computer that was building a Spec or a chain is no longer one of yours. You can [continue it on this one](../cloud/2-several-computers.md#continue-here) |
 | **Work paused** | A spending limit is used up: rails wait until it resets or you raise it. See [spending limits](../insights/1-spend-and-limits.md#daily-budget) |
+| **Sign-in needed**, **The agent keeps failing**, **Git needs you** | The Specs built alone need an agent, or Git, and only you can put it right. The row says what to do and stands for all of them: do it, press **Retry** and they [go on](../building/1-live-or-alone.md#waits) |
 | **Connection lost · waiting for you** | A mission could not reach its AI provider and has stopped trying. Open it to try again |
 
 Items are grouped by project. Each row has one main button, such as **Open Spec**, **Open chain**, **Open mission**, **Retry** or **Raise limit**. **More actions** offers **Snooze 1 hour**, **Snooze until tomorrow**, **Done**, **Mark as read** or **Mark as unread**, and muting the project. A snoozed or done item comes back by itself if its state changes.
@@ -34,6 +35,6 @@ Specrails tells you when something needs you. How it tells you depends on where 
 - **In the app, somewhere else**: a small toast.
 - **Already looking at it**: nothing.
 
-In **Settings ▸ Notifications**, **Notify me** turns everything on or off. Under **Tell me about**, choose what you hear about: questions and replies, reviews ready (a delivery that waits for you), failures (a Spec that stopped), spending limits, and finished work while you are away.
+In **Settings ▸ Notifications**, **Notify me** turns everything on or off. Under **Tell me about**, choose what you hear about: questions and replies, reviews ready (a delivery that waits for you), failures (a Spec that stopped, or cannot go on without you), spending limits, and finished work while you are away.
 
 You can also add a sound, hide the **Dock badge** (how many inbox items you have not seen) or turn a project off. Items of a muted project still show in the inbox.

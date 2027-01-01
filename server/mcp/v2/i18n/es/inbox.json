@@ -52,5 +52,11 @@
   "error.gone": "Ese elemento de Pendientes ya no está esperando (puede que ya se haya gestionado).",
   "error.unknown_offer": "\"{{offerId}}\" no es una oferta de este elemento. Ofertas: {{offers}}.",
   "error.stale": "El elemento cambió desde que lo leíste; vuelve a leerlo antes de actuar.",
-  "error.bad_until": "until debe ser una hora ISO futura, o 1h/3h/1d/tomorrow."
+  "error.bad_until": "until debe ser una hora ISO futura, o 1h/3h/1d/tomorrow.",
+  "kinds.engine": "{{count}} cosa(s) que faltan para seguir",
+  "kind.engine_signin": "Falta iniciar sesión",
+  "kind.engine_fails": "El agente no deja de fallar",
+  "kind.engine_git": "Git te necesita",
+  "hold.engine_sign_in": "Ejecuta {{command}} en un terminal de este ordenador y pulsa «Reintentar». Seguirán todas las Specs que lo esperan.",
+  "hold.engine_sign_in_to": "Inicia sesión en {{engine}} en este ordenador y pulsa «Reintentar». Seguirán todas las Specs que lo esperan."
 }

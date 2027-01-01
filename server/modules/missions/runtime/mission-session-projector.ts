@@ -1,3 +1,4 @@
+import { turnFailed, type TurnFailed } from '../../../turn-failure'
 import type { DbInstance } from '../../../db'
 import { recordAgentInvocation } from '../../../desktop-db'
 import type { PromptRange, ProviderAdapter } from '../../../providers/types'
@@ -318,7 +319,7 @@ export class MissionSessionProjector implements ProjectionSink {
             const isCounted = isTranscribed ? isCoreTurnBilled(this.deps.db, conversationId, op.turnId, this.coreSessionId)
               : isFollowed || isCoreTurnRecorded(this.deps.db, conversationId, op.turnId, this.coreSessionId)
             if (conversation && !isCounted && (!isRecovered || isMeasured(op.usage))) {
-              this.recordInvocation(conversation, { id: coreTurnInvocationId(conversationId, op.turnId, this.coreSessionId), providerId: op.driver ?? conversation.provider, model: null, usage: op.usage, prompts, status: op.status, origin: op.origin, startedAt: op.startedAt, finishedAt: op.at })
+              this.recordInvocation(conversation, { id: coreTurnInvocationId(conversationId, op.turnId, this.coreSessionId), providerId: op.driver ?? conversation.provider, model: null, usage: op.usage, prompts, status: op.status, failed: op.status === 'failed' ? turnFailed({ error: op.error, failure: op.failure }) : null, origin: op.origin, startedAt: op.startedAt, finishedAt: op.at })
               if (conversation.pinned_project_id) outbox.push({ type: 'spending.invalidated', projectId: conversation.pinned_project_id })
             }
             this.recordTurnCost(op, seq, conversation)
@@ -517,6 +518,7 @@ export class MissionSessionProjector implements ProjectionSink {
     origin: TurnOrigin
     startedAt: string
     finishedAt: string
+    failed?: TurnFailed | null
   }): void {
     let adapter: ProviderAdapter
     try { adapter = this.deps.adapterFor(invocation.providerId) } catch { return }
@@ -546,6 +548,7 @@ export class MissionSessionProjector implements ProjectionSink {
       total_cost_usd_estimated: estimated,
       origin: invocation.origin,
       surface: this.surface,
+      failed: invocation.failed ?? null,
       ...result,
     })
   }

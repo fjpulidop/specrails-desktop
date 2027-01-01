@@ -214,5 +214,6 @@
   "merge.here.uncommitted": "You have uncommitted changes in files it changes too: {{files}}. Commit them or put them aside first.",
   "merge.here.busy": "A merge or a rebase is halfway in that repository. Finish it first.",
   "merge.here.gone": "One of the two branches is not there any more. If the work is already in, close the Spec from its menu.",
-  "merge.here.unknown": "Git could not say whether it goes in without conflicts."
+  "merge.here.unknown": "Git could not say whether it goes in without conflicts.",
+  "summary.retrying": "Retrying…"
 }

@@ -16,13 +16,14 @@
  * - `finished`: a plan whose Specs are all built, with something it delivered still to be merged;
  * - `abandoned`: a Spec or a chain that was being built on a computer that is not in the person's account any more: nobody goes on with it until it is continued here;
  * - `limit`: a spend limit of the project or the app is reached;
- * - `mission`: a mission that stopped waiting for its provider's network.
+ * - `mission`: a mission that stopped waiting for its provider's network;
+ * - `engine`: Specs on rails wait for an engine (or for git, to deliver) that asks to sign in, or that does not work and does not come back by itself.
  */
-const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'start', 'delivery', 'chain', 'finished', 'abandoned', 'limit', 'mission'] as const
+const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'start', 'delivery', 'chain', 'finished', 'abandoned', 'limit', 'mission', 'engine'] as const
 export type InboxKind = (typeof INBOX_KINDS)[number]
 
 /** Where the item's primary action leads (each surface maps it to its own screen or call). */
-export const INBOX_ACTIONS = ['open-spec', 'open-chain', 'raise-limit', 'open-mission'] as const
+export const INBOX_ACTIONS = ['open-spec', 'open-chain', 'raise-limit', 'open-mission', 'retry-engine'] as const
 export type InboxAction = (typeof INBOX_ACTIONS)[number]
 
 export interface InboxItem {
@@ -66,6 +67,8 @@ export interface InboxItem {
   computer?: string
   /** `limit`: which limit and where it stands. */
   limit?: InboxLimit
+  /** `engine`: what is asked of the person, and of which provider (or `git`). The item is of one of the Specs that wait for it. */
+  engine?: { of: string; why: 'signin' | 'engine'; /** What to type in a terminal to sign in, when there is one. */ command?: string }
   /** `mission`: the mission card that waits for the person's decision. */
   card?: InboxMissionCard
 }

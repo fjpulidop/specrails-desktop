@@ -14,8 +14,7 @@ import type { BuildView } from '../../../cloud-profiles/lib/types'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { useSpecTurnElsewhere } from '../../hooks/useBuiltElsewhere'
 import type { SpecStanding } from '../../lib/spec-record'
-import { AmendmentWords, Task } from './SpecPersonTasks'
-import { stopWords } from './spec-words'
+import { AmendmentWords, StopWords, Task } from './SpecPersonTasks'
 
 export function SpecOrders({ projectId, standing: { record }, build, onRelaunch }: {
   projectId: string
@@ -49,7 +48,6 @@ export function SpecOrders({ projectId, standing: { record }, build, onRelaunch 
   const deliver = (seen: string, acceptFindings: string[]): void => { void ask({ to, kind: 'spec.deliver', seen, acceptFindings }) }
   const close = (open: boolean): void => { if (!open) setConfirm(null) }
   const spinner = (kind: string) => busy === `order:${kind}` ? <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden /> : null
-  const words = stop && stopWords(t, stop)
 
   return (
     <section className="space-y-2" data-testid="spec-orders" aria-label={tc('orders.there.ask', { computer })}>
@@ -78,13 +76,12 @@ export function SpecOrders({ projectId, standing: { record }, build, onRelaunch 
               <p className="mt-0.5 text-muted-foreground">{t('tasks.findings.detail')}</p>
             </Task>
           )}
-          {words && (
+          {stop && (
             <Task state="blocked" testId="spec-order-stopped" actions={<>
               <Button type="button" variant="ghost" size="sm" disabled={busy !== null || isEnding} data-testid="spec-order-discard" onClick={() => setConfirm({ kind: 'discard' })}>{spinner('spec.discard')}{t('tasks.stopped.discard')}</Button>
               <Button type="button" variant="outline" size="sm" disabled={busy !== null || isEnding || asked('spec.start')} data-testid="spec-order-again" onClick={onRelaunch}>{tc('orders.there.again')}</Button>
             </>}>
-              <p className="font-medium">{words.headline}</p>
-              <p className="mt-0.5 break-words text-muted-foreground">{words.detail}</p>
+              <StopWords stop={stop} />
             </Task>
           )}
         </ul>

@@ -33,6 +33,7 @@ describe('useHostTexts', () => {
     await waitFor(() => expect(invokeMock).toHaveBeenCalledWith('set_tray_labels', {
       open: 'Open',
       exit: 'Exit',
+      quit: expect.objectContaining({ cancel: 'Cancel', exit: 'Exit' }),
     }))
     expect(invokeMock).toHaveBeenCalledWith('set_server_stopped_texts', { texts: expect.objectContaining({ title: 'The local server stopped', retry: 'Try again', close: 'Close' }) })
     expect(invokeMock).toHaveBeenCalledWith('set_host_language', { language: 'en' })

@@ -88,7 +88,7 @@ export interface AgentMessage {
 }
 
 /** The cards whose decision is kept on their message. */
-export type AgentMessageIntentKind = 'workspace-plan'
+export type AgentMessageIntentKind = 'workspace-plan' | 'schedule-plan'
 
 /**
  * A persisted card decision. Unique per (kind, proposalIndex) on a message.

@@ -381,9 +381,10 @@ one.)
   process — there is no standalone daemon. The Tauri shell keeps it alive even
   when you close the main window: closing the window **minimizes to the system
   tray / menu bar** and leaves the embedded server running, so your MCP client
-  stays connected. The server stops only when you choose **Exit** from the tray
-  menu (or the OS truly quits the app). If the app isn't running, the bridge
-  tells you to start it.
+  stays connected. The server stops only when you quit the app: **Exit** in the
+  tray menu, or **Quit** in the app's menu or the Dock on a Mac. While something
+  is running, it asks first. If the app isn't running, the bridge tells you to
+  start it.
 
 ## Limitations — what is *not* exposed
 
@@ -442,7 +443,7 @@ bundled runtime, and warns when it can only find a versioned path.
 **My client can't connect / "app is not running"** — start the Specrails
 Desktop app. The MCP server is embedded in the app process; it isn't a separate
 daemon. If the window is hidden, the app is still running in the tray/menu bar —
-look for the Specrails icon there. Only the tray **Exit** stops the server.
+look for the Specrails icon there. Only quitting the app stops the server.
 
 **Every tool is refused with a "permission tier" message** — the action needs a
 tier you haven't enabled. Open **Settings ▸ MCP** and turn on **Write** /

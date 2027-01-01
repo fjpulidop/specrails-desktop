@@ -38,11 +38,10 @@ limit is used up and the rails wait for it.
 - **Two tabs.** Active is all of the above. Archived ([`ArchivedRails`](components/ArchivedRails.tsx), read by
   [`useArchivedRails`](hooks/useArchivedRails.ts) from `GET /spec-rails/archived`) is what was completed or cancelled. The server
   decides what is over (`server/modules/specs/domain/rail-archive.ts`); nothing is archived by hand.
-- **Data.** [`useSpecRails`](hooks/useSpecRails.ts) reads `GET /spec-rails` through `specApi.rails`
-  (`rails`, `capacity`, `limitSpent`), again on every `spec_record_updated` frame of the project and every
-  `RAILS_REFRESH_MS` while a rail still moves (time and spend change without a frame). Rows are
-  `RailRow` from `specs/lib/spec-record.ts`; words come from `specs/components/spec-panel/spec-words.ts`.
+- **Data.** [`useSpecRails`](../specs/hooks/useSpecRails.ts), of [specs](../specs/README.md#data), which the cards of the
+  board read too. Rows are `RailRow` from `specs/lib/spec-record.ts`; words come from `specs/components/spec-panel/spec-words.ts`.
 - **A row opens the Spec's conversation** (`requestOpenMission`): writing there is how the person steps
   in. A Spec without a conversation opens through `onOpenSpec`.
-- Rows never launch, stop or change rules: a Spec goes on a rail from its panel's launch dialog
-  (`SpecLaunchDialog`), a chain from its card (`ChainLaunchDialog`).
+- **One that waits** says when it is tried again and has **Retry** under it
+  ([`RailWait`](../specs/components/spec-panel/RailWait.tsx)). Nothing else is done from a row: a Spec goes on a rail from
+  its panel's launch dialog (`SpecLaunchDialog`), a chain from its card (`ChainLaunchDialog`).

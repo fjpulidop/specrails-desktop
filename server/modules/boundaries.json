@@ -1335,9 +1335,11 @@
         "../../../integration-branch"
       ],
       "runtime/pr-publisher.ts": [
+        "../../../delivery-failure",
         "../../../git-guardrails",
         "../../../util/git-invocation",
         "../../../util/win-spawn",
+        "./pr-repository",
         "child_process"
       ],
       "runtime/pr-repository.ts": [
@@ -1690,6 +1692,7 @@
       ],
       "domain/supervisor.ts": [
         "../../specs/domain/spec-record",
+        "./engine-wait",
         "./instructions"
       ],
       "domain/verification.ts": [],
@@ -1936,6 +1939,7 @@
         "../../../turn-failure"
       ],
       "runtime/harness-hosts.ts": [
+        "../../power/awake",
         "./agent-run",
         "./rail-view"
       ],
@@ -2112,6 +2116,7 @@
         "../../specs/domain/spec-progress",
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-records",
+        "../domain/engine-wait",
         "../domain/supervisor",
         "./build-service",
         "./chain-build",
@@ -2139,6 +2144,7 @@
         "../../specs/domain/spec-record",
         "../../specs/runtime/spec-record-store",
         "../../specs/runtime/spec-records",
+        "../domain/engine-wait",
         "./build-service",
         "./rail-supervisor"
       ],
@@ -2230,6 +2236,7 @@
         "../../specs/runtime/spec-records",
         "./build-service",
         "./build-turns",
+        "./rail-supervisor",
         "./running-jobs",
         "./spec-workspace",
         "./taken-back"
@@ -2292,6 +2299,12 @@
         "./build-service",
         "fs",
         "path"
+      ],
+      "domain/engine-wait.ts": [],
+      "runtime/rails-at-work.ts": [
+        "../../specs/domain/spec-record",
+        "../../specs/runtime/spec-record-store",
+        "./rail-supervisor"
       ]
     }
   },
@@ -2303,8 +2316,10 @@
     ],
     "dependencies": {
       "adapters/http.ts": [
+        "../../../delivery-failure",
         "../../../project-registry",
         "../../../project-router-tickets-build",
+        "../../../providers",
         "../../../util/event-loop-slices",
         "../../../workspace-resolution",
         "../../agents/runtime/agent-store",
@@ -2543,6 +2558,7 @@
       "runtime/agent-session-store.ts": [
         "../../../db",
         "../../../desktop-db",
+        "../../../turn-failure",
         "../../agent-sessions",
         "../../agents/runtime/conversation-context-usage"
       ],
@@ -2667,6 +2683,7 @@
         "../../../db",
         "../../../desktop-db",
         "../../../providers/types",
+        "../../../turn-failure",
         "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/result-event",
         "../../accounting/runtime/session-cost",
@@ -2894,6 +2911,7 @@
       "activity.ts",
       "adapters/http.ts",
       "adapters/process.ts",
+      "awake.ts",
       "index.ts",
       "settings.ts"
     ],
@@ -2916,6 +2934,7 @@
         "./domain",
         "./ports"
       ],
+      "awake.ts": [],
       "domain.ts": [],
       "index.ts": [
         "./application",
@@ -3536,6 +3555,121 @@
       ],
       "ports.ts": [
         "../repository-access/domain"
+      ]
+    }
+  },
+  "schedule": {
+    "publicEntries": [
+      "adapters/schema.ts",
+      "adapters/store.ts",
+      "domain/limits.ts",
+      "domain/moment.ts",
+      "domain/pass.ts",
+      "domain/schedule.ts",
+      "domain/seen.ts",
+      "index.ts"
+    ],
+    "dependencies": {
+      "adapters/http.ts": [
+        "../../../caller",
+        "../application",
+        "../domain/changes",
+        "../domain/schedule",
+        "../ports",
+        "express"
+      ],
+      "adapters/schema.ts": [],
+      "adapters/store.ts": [
+        "../../../db",
+        "../../../desktop-db",
+        "../domain/schedule",
+        "../ports"
+      ],
+      "application.ts": [
+        "./domain/changes",
+        "./domain/hours",
+        "./domain/limits",
+        "./domain/moment",
+        "./domain/night",
+        "./domain/pass",
+        "./domain/schedule",
+        "./domain/view",
+        "./ports"
+      ],
+      "domain/changes.ts": [
+        "./hours",
+        "./limits",
+        "./moment",
+        "./schedule",
+        "./seen",
+        "./view",
+        "crypto"
+      ],
+      "domain/hour-said.ts": [
+        "./hours"
+      ],
+      "domain/hours.ts": [
+        "./schedule"
+      ],
+      "domain/limits.ts": [
+        "./moment",
+        "./schedule",
+        "./seen"
+      ],
+      "domain/looks.ts": [
+        "./hours",
+        "./schedule"
+      ],
+      "domain/moment.ts": [
+        "./schedule",
+        "./seen"
+      ],
+      "domain/night.ts": [
+        "./hours",
+        "./limits",
+        "./moment",
+        "./schedule",
+        "./seen",
+        "./view"
+      ],
+      "domain/pass.ts": [
+        "./limits",
+        "./looks",
+        "./moment",
+        "./schedule",
+        "./seen"
+      ],
+      "domain/schedule.ts": [],
+      "domain/seen.ts": [
+        "./schedule"
+      ],
+      "domain/view.ts": [
+        "./hours",
+        "./limits",
+        "./moment",
+        "./schedule",
+        "./seen"
+      ],
+      "index.ts": [
+        "./application",
+        "./domain/changes",
+        "./domain/hour-said",
+        "./domain/hours",
+        "./domain/limits",
+        "./domain/moment",
+        "./domain/night",
+        "./domain/pass",
+        "./domain/schedule",
+        "./domain/seen",
+        "./domain/view",
+        "./ports"
+      ],
+      "ports.ts": [
+        "./domain/moment",
+        "./domain/pass",
+        "./domain/schedule",
+        "./domain/seen",
+        "./domain/view"
       ]
     }
   }

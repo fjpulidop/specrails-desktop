@@ -239,6 +239,11 @@ jobs:
         timeout-minutes: 5
         working-directory: src-tauri
         run: ./target/debug/examples/native-browser-multiwindow-smoke
+      - name: Native quit smoke
+        if: ${{ !cancelled() && steps.native-build.outcome == 'success' }}
+        timeout-minutes: 5
+        working-directory: src-tauri
+        run: ./target/debug/examples/native-quit-smoke
 
   quality:
     runs-on: ubuntu-latest

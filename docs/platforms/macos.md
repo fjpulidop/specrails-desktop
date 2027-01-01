@@ -44,7 +44,7 @@ When you add a project, the **prerequisites panel** in the `Add Project` dialog 
 
 | Provider | Install | Minimum CLI | Auth |
 |---|---|---|---|
-| **Claude Code** | from [claude.com/download](https://claude.com/download) | none pinned | `claude login` |
+| **Claude Code** | from [claude.com/download](https://claude.com/download) | none pinned | `claude auth login` |
 | **Codex** | `brew install codex` | `0.128.0` | `codex login` |
 
 ## PATH resolution

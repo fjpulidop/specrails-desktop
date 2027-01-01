@@ -1,5 +1,5 @@
 import type { DbInstance } from '../../../db/types'
-import { dailyBudgetResetsAt, isDailyBudgetExceeded, localDayStartIso, type BudgetSnapshot, type DailyBudgetRejection, type DailyBudgetScope } from '../domain/daily-budget'
+import { isDailyBudgetExceeded, localDayStartIso, type BudgetSnapshot, type DailyBudgetRejection, type DailyBudgetScope } from '../domain/daily-budget'
 import { capRejection, firstExhaustedCap, isCapExceeded, periodResetsAtIso, periodStartIso, tightestCap, type CapPeriod, type CapStatus } from '../domain/spend-caps'
 import { createQueueBudgetStorage } from '../adapters/budget-storage'
 
@@ -33,7 +33,7 @@ export function readCapStatuses(options: DailyBudgetGateOptions, at: Date): CapS
       budgetUsd: snapshot.budget,
       spentUsd: snapshot.totalSpend,
       exhausted: period === 'day' ? isDailyBudgetExceeded(snapshot) : isCapExceeded(snapshot.budget, snapshot.totalSpend),
-      resetsAt: period === 'day' ? dailyBudgetResetsAt(scope, at) : periodResetsAtIso(period, at),
+      resetsAt: periodResetsAtIso(period, at),
     })
   }
   push('project', 'day', storage.project(options.projectId, () => localDayStartIso(at)))

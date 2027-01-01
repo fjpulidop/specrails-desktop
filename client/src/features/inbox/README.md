@@ -2,7 +2,8 @@
 
 The "needs you" inbox: one panel, across every project, of what waits for the person (a stopped
 Spec, an amendment, a delivery, an Intent to agree to, a waiting chain, what a computer that left the account was building,
-a reached limit, a mission waiting for its network), plus its notifications, unseen state and Dock badge. The model is
+a reached limit, a mission waiting for its network, an agent that the Specs built alone need and that only
+the person can put right), plus its notifications, unseen state and Dock badge. The model is
 [`lib/inbox-model.ts`](lib/inbox-model.ts), the wording [`lib/inbox-item-text.ts`](lib/inbox-item-text.ts),
 the shared state [`context/InboxContext.tsx`](context/InboxContext.tsx).
 
@@ -22,6 +23,7 @@ load every UI component. Changes to this surface require updating the boundary m
 ## Feature dependencies
 
 - [cloud-profiles](../cloud-profiles/README.md)
+- [providers](../providers/README.md)
 - [specs](../specs/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
@@ -48,16 +50,20 @@ project**, grouped by project, newest first.
   never agrees to it from the list, where nobody has read it, a `chain` that waits (on a stopped Spec, or held by Specrails), a plan that `finished` and is not merged yet (told once:
   the last of its Specs gives no notice of its own, `isLastOfPlan` of [specs](../specs/README.md)), a Spec or a chain `abandoned` by the computer that
   was building it (it is not in the account any more; it is continued where the item leads), a spend `limit` that is reached (daily, weekly or
-  monthly), and a `mission` that stopped waiting for its provider's network.
+  monthly), a `mission` that stopped waiting for its provider's network, and an `engine`
+  (or git, to deliver) that the Specs built alone wait for: one item for all of them, whose title is its name.
+  The server says which (`engine.of`), and [`lib/inbox-api.ts`](lib/inbox-api.ts) puts the name.
 - **Primary action**: *Open Spec* (`open-spec`) opens the Spec panel (`?spec=<id>`, over the Spec's mission in Mission
   mode, over the board in Board mode) after switching project when needed; *Open chain* (`open-chain`) and *Open mission*
   (`open-mission`) close the inbox and ask the missions feature to show the mission that holds the chain's plan or the
   card, through `requestOpenMission` (`lib/mission-events.ts`, answered by `MissionOpenRequests`); a chain no mission
-  holds opens the Spec it waits on. *Raise limit* (`raise-limit`) opens the limits panel.
+  holds opens the Spec it waits on. *Raise limit* (`raise-limit`) opens the limits panel; *Retry* of an engine (`retry-engine`) tries everything that waits for it, as
+  the one of a rail does ([specs](../specs/README.md#the-spec-panel)): its row says that it is being tried, and goes by itself.
 - **One wording per item.** `lib/inbox-item-text.ts` (`inboxItemText`, pure; `useInboxItemText` binds it in React) is
   the only place an item's title, kind words and detail are chosen: the inbox row and its notification
   (`inboxAttentionText`) both read it. A reached limit is named by the limit (*Project daily limit reached* ·
-  *Work paused* · *$5.12 of $5.00 spent*), never by the server's raw title; any other item says why in the server's
+  *Work paused* · *$5.12 of $5.00 spent*), never by the server's raw title; an engine that asks to sign in says how
+  (*Run claude auth login in a terminal on this computer…*), never what its provider answered; any other item says why in the server's
   one plain line (a chain without one says how far it got). The command palette lists no inbox item (one
   *N things need you* row opens the inbox).
 - **Row actions.** One primary button per row; everything else is in its **More actions** menu (`⋯`,
@@ -77,7 +83,7 @@ project**, grouped by project, newest first.
   while the app was closed shows through the unseen dot and the Dock badge instead). Snoozed / done items
   are recorded, not announced. Title: the kind (*Spec stopped*, *Ready: waits for your word*…); body: project ·
   item · plain cause. Categories: `question` (amendment, an Intent that asks something, mission card), `review` (delivery, an Intent that is ready), `failed` (stopped,
-  chain, abandoned), `budget` (limit reached). A provider-limit alert opens the inbox (`lib/inbox-events.ts`).
+  chain, abandoned, engine: once for each time it is needed, whichever Spec asks), `budget` (limit reached). A provider-limit alert opens the inbox (`lib/inbox-events.ts`).
 - **Back from away.** A native notification in the desktop app cannot be clicked through, so when the main
   window regains focus one toast sums up what was announced meanwhile (*3 things need you*): **Open** for a
   single item (the row's primary open handler; a Retry item opens the inbox instead), **Open inbox**

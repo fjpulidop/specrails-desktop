@@ -141,7 +141,7 @@ describe('glossary: the product as it is now (Specs, live or alone)', () => {
 
   /** What each language could also call a rail. */
   const ANOTHER_RAIL: Record<string, RegExp> = {
-    es: /\braíl/i, de: /\bschienen?\b/i, pt: /\btrilhos?\b/i, it: /\bbinari\b|\bun binario\b/i, zh: /轨道/, ja: /(?<![a-z])rails?(?![a-z])/i,
+    es: /\brails?\b/i, de: /\bschienen?\b/i, pt: /\btrilhos?\b/i, it: /\bbinari\b|\bun binario\b/i, zh: /轨道/, ja: /(?<![a-z])rails?(?![a-z])/i,
   }
   for (const [lang, re] of Object.entries(ANOTHER_RAIL)) {
     it(`${lang}: a rail has one name, the one on its button`, () => {

@@ -53,6 +53,16 @@ describe('the rows of a turn', () => {
     expect(parseTurnWork(row!)).toMatchObject({ calls: 1, running: 1, endedAt: expect.any(String) })
   })
 
+  it('do not take the failure of an engine for the beginning of an answer until the agent goes on', () => {
+    const quoted = 'API Error: 529 Overloaded'
+    move(said(pieces, { delta: quoted, at: at(1) }))
+    expect(told).toEqual([])
+    move(said(pieces, { delta: ' is what the log says.', at: at(2) }))
+    expect(told).toEqual([expect.objectContaining({ type: 'agent_stream', offset: quoted.length })])
+    keepOpenPiece(port, turn)
+    expect(told.at(-1)).toMatchObject({ type: 'agent_message', message: { content: `${quoted} is what the log says.` } })
+  })
+
   it('never hold a command, a path or an output', () => {
     move(callStarted(pieces, { id: 'a', tool: 'Bash', input: { command: 'cat /private/thing' }, at: at(1), seq: 7 }))
     move(said(pieces, { delta: 'Done.', at: at(2) }))

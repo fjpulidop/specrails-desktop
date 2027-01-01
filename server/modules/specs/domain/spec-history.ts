@@ -40,7 +40,7 @@ export const DEFINITION_FIELDS: readonly DefinitionField[] = ['title', 'descript
 
 // `jira` is only in what was written while Specrails was connected to it.
 const ACTORS = ['person', 'agent', 'specrails', 'jira', 'unknown'] as const
-const WAYS = ['app', 'mcp', 'companion', 'order', 'merge', 'outside'] as const
+const WAYS = ['app', 'mcp', 'companion', 'schedule', 'order', 'merge', 'outside'] as const
 /**
  * `baseline`: what was there when its history began. `outside`: found changed without anybody having said so (another
  * program, or an older Specrails). `merged`: what two computers had written, made one.

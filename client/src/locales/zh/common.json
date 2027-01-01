@@ -126,7 +126,8 @@
       "glossaryMission": "任务",
       "glossarySpec": "Spec",
       "glossaryRail": "Rail",
-      "interfaceLevel": "什么时候出现什么"
+      "interfaceLevel": "什么时候出现什么",
+      "scheduledRails": "定时 Rail"
     }
   },
   "errors": {

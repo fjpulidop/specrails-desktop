@@ -32,7 +32,7 @@ import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime/ownership-handover'
 import { listAgentMessages } from './modules/agents/runtime/agent-store'
 import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from './modules/agents/runtime/mission-home'
-import type { RailPorts } from './modules/harness/runtime/rail-supervisor'
+import { readRailState, type RailPorts } from './modules/harness/runtime/rail-supervisor'
 import { deliveryWaiting } from './modules/harness/runtime/delivery-waiting'
 import { specProgress } from './modules/harness/runtime/rail-view'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
@@ -162,7 +162,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   }
   function progressOf(projectId: string, record: SpecRecord): ReturnType<typeof specProgress> {
     const env = envOf(projectId), delivering = rails.delivering(projectId, record.id), asks = env ? specAsks(record, deliveryWaiting(env, rails.conversation, record, delivering)) : undefined
-    const progress = specProgress(record, rails.conversation, { delivering, limitSpent: () => !!rails.limitSpent?.(projectId) })
+    const progress = specProgress(record, rails.conversation, { delivering, limitSpent: () => !!rails.limitSpent?.(projectId), ...(env ? { deliver: readRailState(env, record.id)?.deliver } : {}) })
     return progress && asks ? { ...progress, asks } : progress
   }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token, rests }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })

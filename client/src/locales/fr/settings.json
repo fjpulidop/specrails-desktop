@@ -67,7 +67,9 @@
     },
     "dailyBudgetCurrent": "Actuellement {{amount}} par jour",
     "dailyBudgetNone": "Aucune limite quotidienne",
-    "infoVersion": "Version"
+    "infoVersion": "Version",
+    "railsLabel": "Rails simultanés",
+    "railsHelper": "Combien de Specs travaillent seules en même temps. Les autres attendent une place."
   },
   "webhooks": {
     "heading": "Webhooks sortants",
@@ -554,7 +556,7 @@
       },
       "failed": {
         "label": "Échecs",
-        "hint": "Une Spec construite seule s’est arrêtée"
+        "hint": "Une Spec construite seule s’est arrêtée ou ne peut pas continuer sans vous"
       },
       "budget": {
         "label": "Limites de dépense",
@@ -563,6 +565,10 @@
       "done": {
         "label": "Specs livrées",
         "hint": "Une Spec a été livrée (seulement quand vous n’êtes pas dans l’app)"
+      },
+      "schedule": {
+        "label": "Rails programmés",
+        "hint": "Une demi-heure avant, seulement s’il manque quelque chose, et un résumé le matin"
       }
     },
     "sound": "Jouer un son",

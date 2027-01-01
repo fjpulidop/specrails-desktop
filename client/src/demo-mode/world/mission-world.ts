@@ -164,6 +164,8 @@ export const missionWorld = {
   /** Tool calls and replies so far: the length of the work, in the units a scene knows. */
   work: (id: string): number => done.get(id) ?? 0,
   busy: (id: string): boolean => turns.has(id),
+  /** Its agent is at work when the scene opens. */
+  stand(id: string): void { live.set(id, turnVoice(id, { id: nextId('turn'), startedAt: new Date().toISOString() }, row => append(id, row), broadcast)) },
   /** What its agent is doing now, on this computer. */
   live: (id: string): AgentLive => live.get(id)?.live() ?? { streamingText: '', isStreaming: false },
   /** What GET …/conversations/:id answers. What waits on another computer is only known there. */

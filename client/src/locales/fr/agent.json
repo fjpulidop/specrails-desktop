@@ -1067,7 +1067,8 @@
         "expired": "Le fournisseur est resté injoignable pendant toute l'attente. Réessayez depuis la carte quand le réseau revient.",
         "cancelled": "L'attente a été annulée ; les messages retenus ont été envoyés."
       }
-    }
+    },
+    "waitOver": "L’attente est terminée"
   },
   "networkWait": {
     "title": "Connexion à {{provider}} perdue",

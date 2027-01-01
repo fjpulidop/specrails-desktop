@@ -16,6 +16,7 @@ O botão **Pendências** na barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I** no
 | **Cadeia à espera de uma Spec parada**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar sem que você intervenha |
 | **Já ninguém a constrói** | O computador que estava a construir uma Spec ou uma cadeia já não é um dos seus. Pode [continuá-la neste](../cloud/2-several-computers.md#continue-here) |
 | **Trabalho em pausa** | Esgotou-se um limite de gasto: os rails aguardam até ser reposto ou o aumentar. Veja [os limites de gasto](../insights/1-spend-and-limits.md#daily-budget) |
+| **É preciso iniciar sessão**, **O agente está sempre a falhar**, **O Git precisa de si** | As Specs construídas sozinhas precisam de um agente, ou do Git, e só você pode resolver o problema. A linha diz o que fazer e vale por todas: faça-o, clique em **Tentar novamente** e elas [continuam](../building/1-live-or-alone.md#waits) |
 | **Ligação perdida · à sua espera** | Uma missão não conseguiu chegar ao seu fornecedor de IA e deixou de tentar. Abra-a para tentar de novo |
 
 Os itens estão agrupados por projeto. Cada linha tem um botão principal, como **Abrir Spec**, **Abrir cadeia**, **Abrir missão**, **Tentar novamente** ou **Aumentar limite**. **Mais ações** oferece **Adiar 1 hora**, **Adiar até amanhã**, **Concluído**, **Marcar como lido** ou **Marcar como não lido**, e silenciar o projeto. Um item adiado ou concluído volta sozinho se o seu estado mudar.
@@ -34,6 +35,6 @@ O Specrails avisa-o quando algo precisa de si. A forma depende de onde está:
 - **Na app, noutro sítio**: um aviso pequeno.
 - **Já a ver o assunto**: nada.
 
-Em **Definições ▸ Notificações**, **Avisar-me** liga ou desliga tudo. Em **Avisar-me sobre**, escolha aquilo de que quer ser avisado: perguntas e respostas, revisões prontas (uma entrega que espera por si), falhas (uma Spec que parou), limites de gasto e trabalho terminado enquanto está fora.
+Em **Definições ▸ Notificações**, **Avisar-me** liga ou desliga tudo. Em **Avisar-me sobre**, escolha aquilo de que quer ser avisado: perguntas e respostas, revisões prontas (uma entrega que espera por si), falhas (uma Spec que parou ou não pode continuar sem si), limites de gasto e trabalho terminado enquanto está fora.
 
 Também pode acrescentar um som, ocultar o **Selo do Dock** (quantos itens das Pendências ainda não viu) ou desligar um projeto. Os itens de um projeto silenciado continuam a aparecer nas Pendências.

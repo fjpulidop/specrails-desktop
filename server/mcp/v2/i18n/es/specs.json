@@ -214,5 +214,6 @@
   "merge.here.uncommitted": "Tienes cambios sin commit en archivos que también cambia: {{files}}. Antes, guárdalos en un commit o apártalos.",
   "merge.here.busy": "En ese repositorio hay un merge o un rebase a medias. Termínalo antes.",
   "merge.here.gone": "Una de las dos ramas ya no existe. Si el trabajo ya está dentro, cierra la Spec desde su menú.",
-  "merge.here.unknown": "Git no ha podido decir si entra sin conflictos."
+  "merge.here.unknown": "Git no ha podido decir si entra sin conflictos.",
+  "summary.retrying": "Reintentando…"
 }

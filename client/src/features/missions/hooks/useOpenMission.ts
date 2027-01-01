@@ -7,7 +7,7 @@ import { useDesktop } from '../../../hooks/useDesktop'
 import { resolveMissionProjectSwitch } from '../lib/resolve-mission-project-switch'
 
 /** Routes that take over the Mission-mode centre. */
-const CENTRE_ROUTES = ['/docs', '/settings']
+const CENTRE_ROUTES = ['/docs', '/schedule', '/settings']
 
 /**
  * Open a mission so it is actually visible: focus an existing split pane or show the

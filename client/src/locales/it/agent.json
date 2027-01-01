@@ -1054,6 +1054,7 @@
       "limit": "La sua sessione ha raggiunto il limite di tempo in background; ha ripreso il piano aperto da dove si era fermata.",
       "stalled": "La sua sessione non faceva più progressi; ha ripreso il piano aperto da dove si era fermata."
     },
+    "waitOver": "L’attesa è finita",
     "show": "Mostra perché",
     "hide": "Nascondi",
     "network": {

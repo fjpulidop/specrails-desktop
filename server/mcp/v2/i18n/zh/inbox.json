@@ -52,5 +52,11 @@
   "error.gone": "该待处理项已不再等待（可能已被处理）。",
   "error.unknown_offer": "\"{{offerId}}\" 不是此项的选项。可用选项：{{offers}}。",
   "error.stale": "自你读取以来此项已发生变化；请在操作前重新读取。",
-  "error.bad_until": "until 必须是未来的 ISO 时间，或 1h/3h/1d/tomorrow。"
+  "error.bad_until": "until 必须是未来的 ISO 时间，或 1h/3h/1d/tomorrow。",
+  "kinds.engine": "{{count}} 项缺少的条件",
+  "kind.engine_signin": "需要登录",
+  "kind.engine_fails": "代理一直出错",
+  "kind.engine_git": "Git 需要你处理",
+  "hold.engine_sign_in": "请在这台电脑的终端中运行 {{command}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
+  "hold.engine_sign_in_to": "请在这台电脑上登录 {{engine}}，然后点击“重试”。所有等待中的 Spec 都会继续。"
 }

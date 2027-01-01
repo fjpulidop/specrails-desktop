@@ -21,10 +21,15 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/spec-chain/ChainChip.tsx](components/spec-chain/ChainChip.tsx)
 - [components/spec-panel/ProjectSpecRulesSection.tsx](components/spec-panel/ProjectSpecRulesSection.tsx)
 - [components/spec-panel/RailFacts.tsx](components/spec-panel/RailFacts.tsx)
+- [components/spec-panel/RailWait.tsx](components/spec-panel/RailWait.tsx)
 - [components/spec-panel/StandingPill.tsx](components/spec-panel/StandingPill.tsx)
+- [components/spec-panel/spec-actions.ts](components/spec-panel/spec-actions.ts)
+- [components/spec-panel/spec-words.ts](components/spec-panel/spec-words.ts)
 - [context/TicketDetailModalContext.tsx](context/TicketDetailModalContext.tsx)
+- [hooks/useRetry.ts](hooks/useRetry.ts)
 - [hooks/useSpecChains.ts](hooks/useSpecChains.ts)
 - [hooks/useSpecNotifications.ts](hooks/useSpecNotifications.ts)
+- [hooks/useSpecRails.ts](hooks/useSpecRails.ts)
 - [hooks/useSpecSummaries.ts](hooks/useSpecSummaries.ts)
 - [hooks/useTickets.ts](hooks/useTickets.ts)
 - [lib/bulk-actions.ts](lib/bulk-actions.ts)
@@ -34,6 +39,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/spec-intent.ts](lib/spec-intent.ts)
 - [lib/spec-record-api.ts](lib/spec-record-api.ts)
 - [lib/spec-record.ts](lib/spec-record.ts)
+- [lib/spec-retries.ts](lib/spec-retries.ts)
 - [lib/spec-sort.ts](lib/spec-sort.ts)
 - [lib/spec-summaries-store.ts](lib/spec-summaries-store.ts)
 - [lib/specs-view-tier.ts](lib/specs-view-tier.ts)
@@ -110,6 +116,14 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
   ([`WhereToBuild`](components/spec-panel/WhereToBuild.tsx)). What is being built on another one can be answered, delivered, stopped, discarded and
   built again there from its panel ([`SpecOrders`](components/spec-panel/SpecOrders.tsx)) and its chain held or launched
   ([`ChainOrders`](components/spec-chain/ChainOrders.tsx)). How that works is in [cloud-profiles](../cloud-profiles/README.md#asking-another-computer).
+- **A rail that waits** for what its agent needs (`SpecStanding.wait`, `RailRow.wait`) says when it is tried again and has
+  **Retry**, which tries everything that waits for the same ([`RailWait`](components/spec-panel/RailWait.tsx)): in its panel,
+  in Rails, in its chain and, when only the person can put it right, in the [inbox](../inbox/README.md). What was asked is kept
+  by Spec ([`lib/spec-retries.ts`](lib/spec-retries.ts), [`useRetry`](hooks/useRetry.ts)), so each of them says the same: that it
+  is being tried, for a minute, and then when it was. What its provider answered is shown as it came, under the wait and under
+  the stop, and decides nothing here.
+- **A Spec that left its rail** because the person wrote to its agent goes back by itself (`goesBack`): the foot of the panel
+  says when, and has both ways, to keep it with them and to give it back now.
 - **Stop.** The person stops a build from the menu of its panel, live or alone. What its agent did stays.
 - **Commands from elsewhere.** What another computer or a phone wrote and a launch would run is listed in the launch dialog
   of a Spec or a chain, and launching accepts it; so does the panel of a Spec whose proof is not accepted yet
@@ -139,9 +153,13 @@ of a Spec, for the person and for the agent alike, wherever it opens: above the 
 - Shared stores, one read per Spec or project for every surface, kept current by `spec_record_updated` /
   `spec_chain_updated` frames: [`spec-standing-store.ts`](lib/spec-standing-store.ts)
   ([`useSpecStanding`](hooks/useSpecStanding.ts)), [`spec-summaries-store.ts`](lib/spec-summaries-store.ts)
-  ([`useSpecSummaries`](hooks/useSpecSummaries.ts)) and [`spec-chains-store.ts`](lib/spec-chains-store.ts)
-  ([`useSpecChains`](hooks/useSpecChains.ts)). Keep React out of the stores. The chains of a project where another
+  ([`useSpecSummaries`](hooks/useSpecSummaries.ts)), [`spec-chains-store.ts`](lib/spec-chains-store.ts)
+  ([`useSpecChains`](hooks/useSpecChains.ts)) and [`spec-rails-store.ts`](lib/spec-rails-store.ts)
+  ([`useSpecRails`](hooks/useSpecRails.ts)). Keep React out of the stores. The chains of a project where another
   computer builds are read again too when what the cloud says of it changes: whether they work depends on it being seen.
+  What moves without a frame (time, spend, the last line of a supervisor) is read again on a slow clock, by whoever shows it
+  ([`useKeptCurrent`](hooks/useKeptCurrent.ts)).
+- [`SpecStateBadge`](components/SpecStateBadge.tsx), the lamp of a card, says of a Spec built alone what Rails says of it.
 - [`useSpecNotifications`](hooks/useSpecNotifications.ts): tells the person when a rail delivered, a Spec
   stopped or an amendment waits for them (the wording is pure and tested alone).
 - [`lib/spec-intent.ts`](lib/spec-intent.ts) is a byte-identical copy of `server/modules/specs/domain/intent.ts`
@@ -161,7 +179,8 @@ Spec and a chain say so before they press, and make the first commit
 ([`use-cannot-build.ts`](components/spec-panel/use-cannot-build.ts),
 [`use-chain-cannot-build.ts`](components/spec-chain/use-chain-cannot-build.ts)). A conversation's plan is its newest unfinished chain, or its newest one once it is finished: its mission
 goes on saying how it ended, what is not merged and where it is, until the conversation goes on with another Spec. What
-the conversation goes on with while the plan is not finished has an entry of its own in the strip, beside it.
+the conversation goes on with while the plan is not finished has an entry of its own in the strip, beside it. While the Spec that a chain is at waits, the chain
+says for what, in its card and in the strip of its mission (`chainPause`): nothing of it goes on meanwhile.
 
 ## Board toolbar
 

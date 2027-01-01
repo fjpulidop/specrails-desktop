@@ -55,7 +55,7 @@ import { isToBeRead, isWaiting, pressedOn, type Agreement, type Pressed } from '
 import { firstUnanswered, unanswered } from '../lib/intent-card'
 import { agreeLabel, lapsedInShort, lapsedOn } from '../lib/lapsed-yes'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, goesOnIn, personTasks, planStage, specRunState, summaryNeedsPerson, type IntentStage, type LapsedYes, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainPause, chainRunState, goesOnIn, personTasks, planStage, railRunState, specRunState, summaryNeedsPerson, type IntentStage, type LapsedYes, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { changedWords, stageWords, STAGE_STATE } from './intent-card/CardState'
 import { WentOn } from './intent-card/WentOn'
 import { PlanPanel } from './spec-chain/PlanPanel'
@@ -96,21 +96,21 @@ const stoppedBy = (records: Iterable<SpecRecord>): string | null => { for (const
  */
 function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, agreement: Agreement | null, asks: { count: number; first: string | null }, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean, failed: string | undefined): MissionLiveRun {
   const draft = chain.state === 'draft', view = draft ? chain.intent : undefined, stage = view && planStage(view), lapsed = draft ? lapsedOn(agreement, chain) : null, stop = stoppedAt(agreement, lapsed, stage, asks.first)
-  const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
+  const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks', pause = chainPause(chain)
   // Nobody goes on with it.
   const abandoned = !!there?.left && moves
   const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined, starting = draft ? chain.starting : undefined
   // How it stands is said by the card too: beside the title of the open panel there is only what they pressed.
   const stands = !view || !stage || walk ? '' : stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, { ...view, stage }, null)
-  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : starting ? 'launching' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
+  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : starting ? 'launching' : pause || chain.standing === 'held' ? 'paused' : moves ? 'running' : 'info'
   return {
     key: planRunKey(chain.id),
     label: t('chain.label'),
     title: chain.name,
     tone,
-    state: starting ? 'working' : stage ? (walk ? 'working' : STAGE_STATE[stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
-    working: chain.standing === 'working' && (!there || there.seen === null),
-    headline: <span data-testid="spec-plan-headline">{starting ? `${chain.name} · ${t('standing.starting')}` : draft ? [t('chain.strip.headline', { count: chain.total }), stands].filter(Boolean).join(' · ') : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
+    state: starting ? 'working' : stage ? (walk ? 'working' : STAGE_STATE[stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : pause ? 'paused' : chainRunState(chain.standing),
+    working: chain.standing === 'working' && !pause && (!there || there.seen === null),
+    headline: <span data-testid="spec-plan-headline">{starting ? `${chain.name} · ${t('standing.starting')}` : draft ? [t('chain.strip.headline', { count: chain.total }), stands].filter(Boolean).join(' · ') : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(pause ? `standing.${pause}` : `chain.standing.${chain.standing}`)}`}</span>,
     meta: starting ? undefined : walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
       : view && stage ? pressed(t, pressedOn(agreement, chain.kept), lapsed, stage, true) || undefined
         : draft ? t('chain.strip.ready') : [t('chain.progress', { done: chain.done, total: chain.total }), ...(isUnmerged(chain) ? [t('chain.strip.unmerged')] : [])].join(' · '),
@@ -139,7 +139,7 @@ function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null,
   if (startingOf(summary)) return t('standing.starting')
   if (tasks[0]) return t(`strip.task.${tasks[0].kind}`)
   if (summary.state === 'intent') return summary.intent && summary.criteria.total ? stageWords(t, summary.intent, standing?.record ?? null) : t('strip.intentEmpty')
-  if (summary.state === 'building' || summary.state === 'delivered') return standing?.standing ? standingLabel(t, standing.standing) : summary.state === 'building' ? t('strip.building') : stateLabel(t, 'delivered')
+  if (summary.state === 'building' || summary.state === 'delivered') return standing?.standing ? standingLabel(t, standing.standing) : summary.state === 'building' ? t(summary.mode === 'alone' ? 'board.onRail' : 'strip.building') : stateLabel(t, 'delivered')
   return stateLabel(t, summary.state)
 }
 
@@ -226,7 +226,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     // Half built, and nobody goes on with it.
     const abandoned = left && building && !summaryNeedsPerson(summary)
     const watching = !left && summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
-    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : starting ? 'launching' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
+    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : starting ? 'launching' : building || watching ? (known?.standing && railRunState(known.standing) === 'paused' ? 'paused' : 'running') : 'info'
     const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked' : starting ? 'working'
       : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : stageState(summary) ?? specRunState(summary.state, left ? undefined : known?.standing)
     const working = (building || watching) && seen === null && ((streaming && !built && !away) || known?.usage?.turnLive === true || known?.delivering === true)

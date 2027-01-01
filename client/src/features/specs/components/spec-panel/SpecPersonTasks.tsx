@@ -16,7 +16,7 @@ import { cn } from '../../../../lib/utils'
 import { PRIMARY_ACTION, RunPrimaryButton } from '../../../missions/components/run-primary'
 import { specApi, untilDone } from '../../lib/spec-record-api'
 import { notDeliveredWords } from '../../lib/refusal-words'
-import { abandonedTasks, personTasks, type PersonTask, type SpecAmendment, type SpecStanding } from '../../lib/spec-record'
+import { abandonedTasks, personTasks, type PersonTask, type SpecAmendment, type SpecStanding, type SpecStop } from '../../lib/spec-record'
 import { stopWords } from './spec-words'
 import { useCommandConsent } from './CommandsElsewhere'
 import { startInConversation } from './spec-conversation'
@@ -43,6 +43,17 @@ export function AmendmentWords({ amendment }: { amendment: SpecAmendment }) {
       {amendment.after && <p className="mt-0.5 break-words">{amendment.after}</p>}
       {amendment.shown && <p className="mt-0.5 break-words text-muted-foreground">{t('card.shown', { how: amendment.shown })}</p>}
       <p className="mt-0.5 break-words text-caption text-muted-foreground">{amendment.reason}</p>
+    </>
+  )
+}
+
+/** Why it stopped. */
+export function StopWords({ stop }: { stop: SpecStop }) {
+  const { t } = useTranslation('specPanel'), { headline, detail } = stopWords(t, stop)
+  return (
+    <>
+      <p className="font-medium">{headline}</p>
+      <p className="mt-0.5 break-words text-muted-foreground">{detail}</p>
     </>
   )
 }
@@ -158,7 +169,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
         </Task>
       )
     }
-    const words = stopWords(t, task.stop), asItWas = !!task.stop.code
+    const asItWas = !!task.stop.code
     const relaunch = <Button type="button" variant={asItWas ? 'default' : 'outline'} size="sm" disabled={busy !== null} data-testid="spec-stopped-relaunch" onClick={() => onRelaunch(asItWas)}>{asItWas ? `${t('launch.confirm.relaunch')}…` : t('tasks.stopped.relaunch')}</Button>
     const resume = <Button type="button" variant={asItWas ? 'outline' : 'default'} size="sm" disabled={busy !== null} data-testid="spec-stopped-resume" onClick={resumeLive}>{spinner('resume')}{t('tasks.stopped.resume')}</Button>
     return (
@@ -166,8 +177,7 @@ export function SpecPersonTasks({ projectId, standing, conversationId, readOnly 
         <Button type="button" variant="ghost" size="sm" disabled={busy !== null} data-testid="spec-stopped-discard" onClick={() => setConfirm('discard')}>{t('tasks.stopped.discard')}</Button>
         {asItWas ? <>{resume}{relaunch}</> : <>{relaunch}{resume}</>}
       </>}>
-        <p className="font-medium">{words.headline}</p>
-        <p className="mt-0.5 break-words text-muted-foreground">{words.detail}</p>
+        <StopWords stop={task.stop} />
       </Task>
     )
   }

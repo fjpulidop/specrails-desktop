@@ -33,9 +33,9 @@
   "hold.provider_limit": "Das Nutzungslimit des Anbieters ist erreicht.",
   "hold.provider_limit_until": "Das Nutzungslimit des Anbieters ist erreicht; er nimmt wieder Anfragen an: {{at}}.",
   "hold.question": "Die Mission fragt dich etwas.",
-  "hold.quota": "Wartet auf Anbieterkontingent.",
-  "hold.capacity": "Wartet auf freie Kapazität auf diesem Rechner.",
-  "hold.network": "Wartet auf das Netz des Anbieters.",
+  "hold.quota": "Wartet darauf, dass das Nutzungslimit des Anbieters zurückgesetzt wird.",
+  "hold.capacity": "Wartet auf einen Platz: Andere Rails arbeiten.",
+  "hold.network": "Wartet darauf, dass die Verbindung zurückkommt.",
   "hold.chain": "Die Kette wartet.",
   "offer.chain.launch": "Kette starten",
   "offer.chain.merge": "Plan mergen",
@@ -105,7 +105,7 @@
   "hold.chain.held": "Specrails hat die Kette angehalten: {{reason}}",
   "hold.chain.stopped": "Spec #{{spec}} der Kette wurde angehalten; die folgenden warten.",
   "hold.chain.person": "Du hast die Kette angehalten; keine weitere Spec startet.",
-  "hold.limit": "Ein Ausgabenlimit ist erreicht; allein gebaute Specs und Ketten warten.",
+  "hold.limit": "Wartet darauf, dass ein Ausgabenlimit zurückgesetzt oder erhöht wird.",
   "hold.input": "Deine Nachricht wartet auf den laufenden Zug.",
   "offer.spec.open": "Spec öffnen",
   "offer.spec.build_alone": "Allein bauen lassen",
@@ -181,5 +181,10 @@
   "start.built-elsewhere": "Sie wird auf {{computer}} gebaut. Öffne sie, um hier weiterzumachen.",
   "start.delivered-elsewhere": "Sie wurde von {{computer}} aus geliefert: Dort kannst du sie mergen oder ändern. Öffne sie, um hier weiterzumachen.",
   "start.mission-elsewhere": "Die Mission ist jetzt auf {{computer}}. Öffne sie, um hier weiterzumachen.",
-  "start.earlier-work-elsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Merge ihren Pull Request und versuche es noch einmal."
+  "start.earlier-work-elsewhere": "Die Arbeit der Spec #{{number}} ist noch nicht auf diesem Computer. Merge ihren Pull Request und versuche es noch einmal.",
+  "hold.provider": "Wartet darauf, dass der Dienst des Anbieters wieder läuft.",
+  "hold.signin": "Wartet darauf, dass du dich anmeldest.",
+  "hold.engine": "Der Agent startet nicht oder scheitert immer wieder.",
+  "offer.retry": "Wiederholen",
+  "choice.retry": "Versucht es jetzt erneut, statt zu warten."
 }

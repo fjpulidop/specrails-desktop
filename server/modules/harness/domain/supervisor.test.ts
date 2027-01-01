@@ -32,8 +32,8 @@ describe('the supervisor of a rail', () => {
   it('gives the agent its first turn, unless the places there are already full', () => {
     expect(superviseRail(facts({ started: false }))).toEqual({ kind: 'tell', about: 'start', text: RAIL_TEXTS.start })
     expect(superviseRail(facts({ started: false, queued: true }))).toEqual({ kind: 'wait', why: 'queue' })
-    // A rail that already started is never sent back to the queue.
-    expect(superviseRail(facts({ queued: true }))).toMatchObject({ kind: 'tell', about: 'continue' })
+    // One that waited gave its place to another: it asks for one as the others do.
+    expect(superviseRail(facts({ queued: true }))).toEqual({ kind: 'wait', why: 'queue' })
   })
 
   it('with nobody to go on in its mission, what is being built stops, and a delivery is looked after until somebody would have to put it right', () => {
@@ -45,6 +45,14 @@ describe('the supervisor of a rail', () => {
     expect(delivered({ state: 'pending', wokenForThis: false })).toEqual({ kind: 'wait', why: 'ci' })
     for (const ci of [undefined, { state: 'passing' as const, wokenForThis: false }]) expect(delivered(ci)).toEqual({ kind: 'finish', why: 'passing', interrupt: false })
     for (const state of ['failing', 'conflict'] as const) for (const wokenForThis of [false, true]) expect(delivered({ state, wokenForThis })).toEqual({ kind: 'finish', why: 'mission', interrupt: false })
+  })
+
+  it('cuts a turn for what its list leaves free of the plan, and for nothing else that only holds it', () => {
+    expect(superviseRail(facts({ held: 'plan', turnLive: true }))).toEqual({ kind: 'wait', why: 'plan', interrupt: true })
+    expect(superviseRail(facts({ held: 'plan' }))).toEqual({ kind: 'wait', why: 'plan' })
+    for (const held of ['quota', 'limit', 'hour', 'network'] as const) expect(superviseRail(facts({ held, turnLive: true })), held).toEqual({ kind: 'none' })
+    // What the person asks for goes on.
+    expect(superviseRail(facts({ held: 'plan', turnLive: true, isAsked: true }))).toEqual({ kind: 'none' })
   })
 
   it('waits while the provider or the network holds the work', () => {
@@ -66,6 +74,8 @@ describe('the supervisor of a rail', () => {
     expect(superviseRail(facts({ ...near, turnLive: true, told: { budget: true } }))).toEqual({ kind: 'none' })
     expect(superviseRail(facts({ workedMs: 240 * 60_000, turnLive: true }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: true, reason: 'The 240 minutes of work set for this Spec are used up.' })
     expect(superviseRail(facts({ workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: false })
+    // Launched again without more room, it does not begin a turn that would be cut at once.
+    expect(superviseRail(facts({ workedMs: 241 * 60_000, started: false }))).toMatchObject({ kind: 'stop', rule: 'budget', interrupt: false })
     expect(superviseRail(facts({ rules: { ...DEFAULT_SPEC_RULES, budget: { minutes: 1, spendUsd: null } }, workedMs: 61_000 }))).toMatchObject({ reason: 'The 1 minute of work set for this Spec is used up.' })
     const spend = { ...DEFAULT_SPEC_RULES, budget: { minutes: null, spendUsd: 10 } }
     expect(superviseRail(facts({ rules: spend, workedMs: 9_999 * 60_000, spentUsd: 9 }))).toMatchObject({ kind: 'tell', about: 'continue' })
@@ -138,5 +148,14 @@ describe('the supervisor of a rail', () => {
     }
     // While it is still being built the same rules stop it, with the rule named.
     expect(superviseRail(facts({ workedMs: 241 * 60_000 }))).toMatchObject({ kind: 'stop', rule: 'budget' })
+  })
+
+  it('neither cuts nor speaks into a turn that the person asked for, whatever ran out', () => {
+    const delivered = { state: 'delivered' as const }, over = { workedMs: 241 * 60_000 }
+    for (const ranOut of [over, { workedMs: 200 * 60_000 }, { ...delivered, ...over }, { ...delivered, harnessFailures: 2 }, { ...over, undelivered: { why: 'network' as const, isDue: false } }]) {
+      const about = JSON.stringify(ranOut), live = facts({ ...ranOut, turnLive: true })
+      expect(superviseRail(live), about).not.toEqual({ kind: 'none' })
+      expect(superviseRail({ ...live, isAsked: true }), about).toEqual({ kind: 'none' })
+    }
   })
 })

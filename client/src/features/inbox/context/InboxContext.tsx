@@ -11,6 +11,8 @@ import { OPEN_INBOX_EVENT } from '../../../lib/inbox-events'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { INBOX_PARAM, PLACE_PUSH_STATE } from '../../../lib/places'
 import { useComputersLeft } from '../../cloud-profiles/hooks/useLastSeen'
+import { useTellRefusal } from '../../specs/components/spec-panel/spec-actions'
+import { specRetries } from '../../specs/lib/spec-retries'
 import { fetchInbox } from '../lib/inbox-api'
 import {
   doneDismissal, groupByProject, inboxItemKey, inboxTarget, isDismissed, isUnseen, markSeen, markUnseen, nextSnoozeExpiry, readDismissals,
@@ -57,7 +59,7 @@ export interface InboxValue {
   /** Badge number: the items that currently need the person. */
   count: number
   refresh: () => Promise<void>
-  /** The primary action of the row: open the Spec, the chain or the mission, raise the limit. */
+  /** The primary action of the row: open the Spec, the chain or the mission, raise the limit, try the engine again. */
   runPrimary: (item: InboxItem) => void
   snooze: (item: InboxItem, choice: SnoozeChoice) => void
   done: (item: InboxItem) => void
@@ -216,6 +218,7 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   }, [activeProjectId])
 
   // ── Primary action: open where the decision is made, or the same call the existing buttons make
+  const tellRefusal = useTellRefusal()
   const runPrimary = useCallback((item: InboxItem) => {
     markReadRef.current(item)
     // A mission card, and a chain (its plan lives in the mission that holds it), are seen in their mission:
@@ -225,8 +228,13 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
       requestOpenMission(item.conversationId)
       return
     }
+    if (item.action === 'retry-engine') {
+      // Its row says that it is being tried, and it goes by itself when it is there again.
+      if (item.specId) void specRetries.ask(item.projectId, item.specId).catch((error: unknown) => tellRefusal('retry', error))
+      return
+    }
     openItem(item)
-  }, [openItem, closePlace])
+  }, [openItem, closePlace, tellRefusal])
 
   // ── Seen / unseen (per viewer, keyed by id and version like Snooze / Done)
   const persistSeen = useCallback((updater: (current: SeenMarks) => SeenMarks) => {
@@ -307,7 +315,12 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   }, [persist, undoDismissal, t])
 
   // ── Announcements: new item versions go through the attention pipeline once.
-  useInboxAttention({ status, snapshot: snapshotItems, visible: items, locationRef, open: runPrimary })
+  const openFromAttention = useCallback((item: InboxItem) => {
+    // An open-type item lands on its place; one whose primary acts (Retry) opens the inbox instead.
+    if (item.action === 'retry-engine') openPlace('1')
+    else runPrimary(item)
+  }, [runPrimary, openPlace])
+  useInboxAttention({ status, snapshot: snapshotItems, visible: items, locationRef, open: openFromAttention })
 
   const value = useMemo<InboxValue>(() => ({
     isOpen, openInbox, closeInbox, toggleInbox, status, stale, items, groups, count: items.length, refresh, runPrimary, snooze, done,

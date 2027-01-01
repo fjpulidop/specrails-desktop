@@ -52,5 +52,11 @@
   "error.gone": "That inbox item is no longer waiting (it may have been handled).",
   "error.unknown_offer": "\"{{offerId}}\" is not an offer of this item. Offers: {{offers}}.",
   "error.stale": "The item changed since you read it; read it again before acting.",
-  "error.bad_until": "until must be a future ISO time, or 1h/3h/1d/tomorrow."
+  "error.bad_until": "until must be a future ISO time, or 1h/3h/1d/tomorrow.",
+  "kinds.engine": "{{count}} thing(s) missing to go on",
+  "kind.engine_signin": "Sign-in needed",
+  "kind.engine_fails": "The agent keeps failing",
+  "kind.engine_git": "Git needs you",
+  "hold.engine_sign_in": "Run {{command}} in a terminal on this computer, then press “Retry”. Every Spec that waits for it goes on.",
+  "hold.engine_sign_in_to": "Sign in to {{engine}} on this computer, then press “Retry”. Every Spec that waits for it goes on."
 }

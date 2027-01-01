@@ -11,7 +11,7 @@
     "discarded": "已丢弃"
   },
   "standing": {
-    "queued": "等待开始",
+    "queued": "等待名额",
     "starting": "正在开始",
     "working": "独自工作中",
     "delivering": "交付中",
@@ -21,13 +21,19 @@
     "paused-limit": "已暂停：支出上限",
     "watching-ci": "正在监控检查",
     "delivered": "已交付",
-    "stopped": "已停止"
+    "stopped": "已停止",
+    "paused-provider": "已暂停：服务不可用",
+    "paused-signin": "已暂停：需要登录",
+    "paused-engine": "已暂停：代理出错",
+    "nextTry": "下次重试：{{time}}",
+    "paused-hour": "在等你"
   },
   "mode": {
     "live": "与你一起",
     "alone": "在 Rail 上",
     "goLive": "与代理实时协作",
     "goAlone": "让它独自继续…",
+    "goesBack": "如果半小时内没有人留言，代理会独自继续。",
     "explain": {
       "live": "代理在修订标准、修复 Spec 之外的问题或交付之前，都会先问你。",
       "alone": "代理自行决定、记录每项决定并独自交付。在对话中输入即可介入。"
@@ -517,7 +523,8 @@
       "notStarted": "它的代理根本没能启动：你的 AI 提供商的程序在这台电脑上无法运行。请检查是否已安装并能打开，然后重新启动它。",
       "silent": "它的代理每次都没说什么也没做什么就结束了。它的工作还在原处：重新启动它，或实时接手。",
       "failed": "它的代理每次还没做任何事就失败了。它给出的信息是：“{{reason}}”"
-    }
+    },
+    "said": "上一轮失败：{{said}}"
   },
   "stopBuild": {
     "action": "停止构建…",
@@ -546,7 +553,16 @@
     "waiting-network": "正在等待连接恢复。",
     "waiting-limit": "正在等待支出上限重置或提高。",
     "waiting-ci": "正在等待拉取请求的检查。",
-    "waiting-queue": "正在等待名额：其他 Rail 正在工作。"
+    "waiting-queue": "正在等待名额：其他 Rail 正在工作。",
+    "waiting-provider": "正在等待提供商的服务恢复。",
+    "waiting-signin": "正在等待你登录。",
+    "waiting-engine": "代理无法启动或一直出错。",
+    "resumed": "等待结束：代理已恢复工作。",
+    "rejoined": "半小时内无人留言：它让这个 Spec 重新回到 Rail 上。",
+    "slept": "这台电脑从 {{from}} 到 {{to}} 处于睡眠状态。",
+    "closed": "Specrails 从 {{from}} 到 {{to}} 处于关闭状态。",
+    "waiting-delivery": "工作已完成，但未能交付：{{said}}",
+    "waiting-hour": "已过最晚时间：它在等你。"
   },
   "tasks": {
     "heading": "等待你处理",
@@ -967,7 +983,8 @@
     "via": {
       "mcp": "通过 MCP",
       "companion": "从你的手机",
-      "order": "来自另一台电脑的请求"
+      "order": "来自另一台电脑的请求",
+      "schedule": "在安排的时间"
     },
     "look": "查看此版本",
     "title": "{{when}} 的版本",

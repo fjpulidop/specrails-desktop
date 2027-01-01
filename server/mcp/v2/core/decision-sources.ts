@@ -4,7 +4,7 @@ import type { DecisionStateInput, HoldDraft, OfferDraft } from './decision-state
 import type { Params } from './lang'
 import { formatRef, type Ref } from './refs'
 import { startWords } from './start-words'
-import { statusFromChain, statusFromSpec, statusFromSpecState, type CanonicalStatus } from './status-map'
+import { statusFromChain, statusFromRail, statusFromSpec, statusFromSpecState, type CanonicalStatus } from './status-map'
 import { asRecord, type Row } from './text'
 
 /**
@@ -140,12 +140,46 @@ export function projectStopped(ref: Ref, stop: { rule: string; reason: string; c
   return { status: 'needs_you', hold: { kind: 'stopped', code: stop.rule, ...stoppedWhy(stop), since }, offers }
 }
 
+const AT_REST = /^paused-(quota|network|provider|signin|engine|limit)$/
+/**
+ * A rail at rest, from how it stands: it waits for a place, the person signs in, or it goes on by itself once what it waits for
+ * is back. All that waits for the same is tried now if they say so; a spending limit is not: it resets, or they raise it. Null:
+ * it works, or is over.
+ */
+export function projectAtRest(ref: Ref, rail: Row): (Projected & { hold: HoldDraft }) | null {
+  const standing = String(rail.standing), kind = standing === 'queued' ? 'capacity' : AT_REST.exec(standing)?.[1] as HoldDraft['kind'] | undefined
+  if (!kind) return null
+  const wait = kind === 'limit' ? undefined : rail.wait as { since: string; next?: string } | undefined
+  return {
+    status: statusFromRail(standing),
+    // Once its hour comes it is being tried, and there is no other hour until that ends.
+    hold: { kind, since: wait?.since ?? null, ...(Date.parse(wait?.next ?? '') > Date.now() ? { resumeAt: wait!.next } : {}) },
+    offers: wait ? [{ id: 'retry', labelKey: 'core.offer.retry', call: record(ref, { op: 'retry' }) }] : [],
+    ...(kind === 'signin' ? { recommended: 'retry' } : {}),
+  }
+}
+
+/**
+ * What the Specs that wait for an engine, or for git, ask the person: to sign in, with what to type for it when that is
+ * known. What was said is the reason only where nothing says better what to do: an engine that fails, a key of git.
+ */
+export function projectEngine(ref: Ref, { at, title, detail, engine: { of, why, command } }: Pick<InboxItem, 'at' | 'title' | 'detail'> & { engine: NonNullable<InboxItem['engine']> }): Projected {
+  const signIn = why === 'signin' && (command ? { reasonKey: 'inbox.hold.engine_sign_in', params: { command } } : of !== 'git' && { reasonKey: 'inbox.hold.engine_sign_in_to', params: { engine: title } })
+  return {
+    status: 'needs_you',
+    hold: { kind: why, since: at, ...(signIn || { reason: detail ?? '' }) },
+    offers: [{ id: 'engine.retry', labelKey: 'core.offer.retry', call: record(ref, { op: 'retry' }) }, open(ref)],
+    recommended: 'engine.retry',
+  }
+}
+
 /**
  * What a Spec can do next, from its record's state (spec-record.ts): an Intent is agreed to; a saved Spec is built (alone
  * here: a live build starts from its mission); a stopped one is built again or discarded; a delivered one is closed, once
  * what only the person can give is filled in; a discarded one restored. Every offer is a `record` call, where the harness's rules apply again. A card with no record
  * yet reads as an Intent; without a summary it falls back to the board (`ticket`: its card, when it is at hand). One that
- * another computer has (`there`) offers none of it: only taking it over.
+ * another computer has (`there`) offers none of it: only taking it over. A summary that also says how its rail stands
+ * (`standing`, `wait`) says why it is at rest.
  */
 export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Elsewhere | null = null): DecisionStateInput {
   const state = typeof summary.state === 'string' ? summary.state : null
@@ -158,7 +192,7 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
     return { ...projected, versionFacts }
   }
   if (summary.waits === 'word' || summary.waits === 'findings') return { ...projectDelivery(ref, summary.waits, null), versionFacts: { ...versionFacts, w: summary.waits } }
-  const offers: OfferDraft[] = []
+  const rest = projectAtRest(ref, summary), offers: OfferDraft[] = [...rest?.offers ?? []]
   let recommended: string | null = null, hold: HoldDraft | undefined
   switch (state) {
     case 'intent': {
@@ -189,7 +223,7 @@ export function projectSpec(ref: Ref, summary: Row, ticket: Row = {}, there: Els
   // What they agreed to can still be taken back.
   if (summary.undoable === true) offers.push({ id: 'undo', labelKey: 'specs.offer.undo', call: record(ref, { op: 'undo' }) })
   offers.push(open(ref))
-  return { status: statusFromSpecState(state === 'saved' && summary.starting ? 'building' : state), ...(hold ? { hold } : {}), offers, recommended: recommended ?? 'open', versionFacts: hold ? { ...versionFacts, l: hold.since } : versionFacts }
+  return { status: rest?.status ?? statusFromSpecState(state === 'saved' && summary.starting ? 'building' : state, state === 'building' ? summary.standing as string | undefined : null), ...(rest ? { hold: rest.hold } : hold ? { hold } : {}), offers, recommended: rest?.recommended ?? recommended ?? 'open', versionFacts: hold ? { ...versionFacts, l: hold.since } : versionFacts }
 }
 
 /** An amendment that waits: the person accepts it or says no. */

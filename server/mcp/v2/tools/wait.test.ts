@@ -156,6 +156,23 @@ describe('specrails_wait(until)', () => {
     expect(envelope.untrusted).toEqual(['/data/fired/*/title', '/data/fired/*/detail', '/data/fired/*/question'])
   })
 
+  it('wakes once for the Spec that asks the person to sign in, with what tries it again, and not for what is tried meanwhile', async () => {
+    const { client, publish } = await setup()
+    const atRest = (extra: Record<string, unknown> = {}) => ({ ...spec(12, 'building'), ...extra }), asks = { why: 'signin', of: 'claude', said: '401', since: '2026-12-22T01:00:00Z' }
+    // At rest for something that passes: nobody is needed.
+    publish(atRest())
+    await tick()
+    const pending = wait(client, { action: 'until', refs: [specRef(12)], timeoutMs: 10_000 })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    publish(atRest({ asks }))
+    const { envelope } = await pending
+    expect(envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(12), status: 'needs_you', from: 'running', needs: 'blocked', reason: 'Waiting for you to sign in.', next: { tool: 'specrails_specs', args: { action: 'record', ref: specRef(12), options: { op: 'retry' } } } })])
+    // Each try that fails moves its rail again.
+    publish(atRest({ asks: { ...asks, said: 'something else' } }))
+    await tick()
+    expect((await wait(client, { action: 'until', refs: [specRef(12)], since: envelope.data.cursor, timeoutMs: 1_000 })).envelope.data.timedOut).toBe(true)
+  })
+
   it('tells how the reading of an Intent ended, and what it waits for now', async () => {
     const { client, publish } = await setup()
     const read = (id: number, stage: string, extra: Record<string, unknown> = {}) => spec(id, 'intent', { intent: { stage, asks: 0, version: 'v1' }, ...extra })
@@ -352,6 +369,8 @@ describe('wake-up wording and offers', () => {
     expect(canonicalOf(row('spec', 'stopped', 'spec.state', 'noProgress'))).toBe('needs_you')
     expect(canonicalOf(row('spec', 'closed', 'spec.state'))).toBe('integrated')
     expect(canonicalOf(row('spec', 'saved', 'spec.state', 'start'))).toBe('needs_you')
+    // One of the rails that wait asks for all of them: of whoever waits for it, it needs the person.
+    for (const hold of ['signin', 'engine']) expect(canonicalOf(row('spec', 'building', 'spec.state', hold)), hold).toBe('needs_you')
     // A card's own status when only the card changed.
     expect(canonicalOf(row('spec', 'in_progress'))).toBe('running')
     expect(canonicalOf(row('spec', 'deleted'))).toBe('discarded')
@@ -364,7 +383,7 @@ describe('wake-up wording and offers', () => {
   it('only ever points at catalog actions', () => {
     const catalog = v2Catalog()
     const kinds = ['spec', 'chain', 'mission', 'clone'] as const
-    const holds = [null, 'provider_limit', 'specrails', 'person', 'noProgress'] as const
+    const holds = [null, 'provider_limit', 'specrails', 'person', 'noProgress', 'signin'] as const
     for (const refKind of kinds) for (const hold of holds) for (const kind of ['x', 'spec.state', 'chain.standing']) {
       const next = nextOf({ refKind, hold, attention: 'blocked', kind }, refKind === 'chain' ? `chain:${SHOP}/K1` : `${refKind}:x`)
       expect(catalog.byName.get(next.tool)?.actions[String(next.args.action)], `${next.tool}(${next.args.action})`).toBeDefined()

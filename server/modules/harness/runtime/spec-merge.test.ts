@@ -353,9 +353,10 @@ describe('asking the agent to put a delivery right', () => {
   it('asks it once, in its own conversation, with what to do and the yes to deliver again; it is at it until the pull request moves', async () => {
     const id = spec('Conflicted'); deliver(id, PR(1)); withConversation(id, 'conv-1')
     const { ports, said, later } = ask({ [PR(1)]: 'conflict' })
-    expect(await resolveSpec(env, 'p1', id, ports)).toMatchObject({ resolving: { reason: 'conflict', spec: id } })
+    // Pressed twice at once, too.
+    for (const view of await Promise.all([resolveSpec(env, 'p1', id, ports), resolveSpec(env, 'p1', id, ports)])) expect(view).toMatchObject({ resolving: { reason: 'conflict', spec: id } })
     expect(said).toHaveLength(1)
-    expect(said[0]).toMatchObject({ conversationId: 'conv-1', key: `resolve:p1:${id}:conflict:${HEAD(1)}` })
+    expect(said[0]).toMatchObject({ conversationId: 'conv-1', key: `resolve:p1:${id}:conflict:${HEAD(1)}:2026-12-20T00:00:00.000Z` })
     expect(said[0]!.text).toContain(PR(1))
     expect(said[0]!.text).toContain('with a merge (never a rebase')
     expect(said[0]!.text).toContain('call deliver')
@@ -366,9 +367,11 @@ describe('asking the agent to put a delivery right', () => {
     // The supervisor watches what it delivers next, and the automatic wake knows it was asked.
     expect(readRailState(env, id)).toMatchObject({ resolving: { reason: 'conflict', head: HEAD(1) }, conflictFor: HEAD(1), finished: false, log: [{ code: 'woken-conflict', detail: 'Asked by the person (conflict).' }] })
     expect((await specMergeView(env, id, ports)).resolving).toEqual({ reason: 'conflict', spec: id })
-    // Its turn ended long ago and nothing moved: it can be asked again.
+    // Its turn ended long ago and nothing moved: it can be asked again, and it is told again.
     later(21 * 60 * 1000)
     expect((await specMergeView(env, id, ports)).resolving).toBeUndefined()
+    await resolveSpec(env, 'p1', id, ports)
+    expect(new Set(said.map(({ key }) => key)).size).toBe(2)
     // It pushed: whatever holds it now is the new head's, not the old ask.
     const pushed = ask({ [PR(1)]: 'checks-failing' }, { [PR(1)]: 'f'.repeat(40) })
     expect((await specMergeView(env, id, pushed.ports)).resolving).toBeUndefined()

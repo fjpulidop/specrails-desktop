@@ -52,10 +52,11 @@ export function inboxItemOnScreen(item: InboxItem, location: { pathname: string;
 /**
  * What an item is about: of the same subject only one notice is given. A Spec that stopped, or that asks to change a criterion,
  * is named as in `useSpecNotifications`, which tells of it too. Every project numbers its own Specs and chains; a limit of the
- * whole app is one, whichever project tells of it.
+ * whole app is one, whichever project tells of it, and so is an engine.
  */
 function subjectOf(item: InboxItem, category: string): string {
   if (item.kind === 'stopped' || item.kind === 'amendment') return `${item.kind === 'stopped' ? 'stopped' : 'question'}:spec:${item.projectId}:${item.subjectId}`
+  if (item.engine) return `${category}:engine:${item.engine.of}`
   return `${category}:${item.kind}:${item.limit?.scope === 'desktop' ? '' : `${item.projectId}:`}${item.subjectId}`
 }
 

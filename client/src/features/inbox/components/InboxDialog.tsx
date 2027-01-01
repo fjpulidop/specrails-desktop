@@ -9,8 +9,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../components/ui/tooltip'
 import { DIALOG_LAYER_CLASS } from '../../../lib/layers'
 import { RailTrack } from '../../../components/brand/RailTrack'
-import { compactRelativeTime, localizedRelativeTime } from '../../../lib/relative-time'
+import { compactRelativeTime, localizedRelativeTime, shortTime } from '../../../lib/relative-time'
 import { cn } from '../../../lib/utils'
+import { useRetry } from '../../specs/hooks/useRetry'
 import { useInbox, type InboxValue } from '../context/InboxContext'
 import { primaryLabelKey, type InboxItem } from '../lib/inbox-model'
 import { inboxItemRunState } from '../lib/inbox-run-state'
@@ -45,6 +46,7 @@ function useProjectMute(projectId: string, projectName: string) {
 function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
   const { t } = useTranslation('inbox')
   const state = inboxItemRunState(item)
+  const { isTrying, askedAt } = useRetry(item.projectId, item.engine ? item.specId : null, item.at)
   const age = compactRelativeTime(item.at)
   // Why it waits, in plain words (the server's one line, a limit's figures, a chain's progress).
   const { title, kindLabel, detail: detailText } = useInboxItemText(item)
@@ -65,25 +67,27 @@ function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
             )}
             <span className="truncate" title={title}>{title}</span>
           </p>
-          {/* Read whole: it may be what they have to put right before anything goes on. */}
-          <p className="line-clamp-3 break-words text-caption text-muted-foreground">
+          {/* Read whole: it may be what they have to put right before anything goes on, or what is to be typed to sign in. */}
+          <p className={cn('break-words text-caption text-muted-foreground', !item.engine && 'line-clamp-3')}>
             <span className={runStateLook(state).text}>{kindLabel}</span>
             {detailText && <span>{` · ${detailText}`}</span>}
             {age ? ` · ${age === 'now' ? t('age.now') : t('age.ago', { age: localizedRelativeTime(item.at) })}` : ''}
           </p>
         </div>
-        <div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <Button
             size="sm"
             variant="outline"
             className="focus-visible:border-primary focus-visible:bg-primary focus-visible:text-primary-foreground"
+            disabled={isTrying}
             data-inbox-primary=""
             data-testid="inbox-primary"
             aria-label={t('rowLabel', { action: t(primaryLabelKey(item)), title })}
             onClick={() => { void inbox.runPrimary(item) }}
           >
-            {t(primaryLabelKey(item))}
+            {isTrying ? t('trying') : t(primaryLabelKey(item))}
           </Button>
+          {askedAt !== null && !isTrying && <span className="num text-caption text-muted-foreground" data-testid="inbox-last-try">{t('engine.lastTry', { time: shortTime(askedAt) })}</span>}
         </div>
       </div>
       <DropdownMenu>
