@@ -101,7 +101,7 @@
   "hold.chain.held": "Specrails 暂停了该链:{{reason}}",
   "hold.chain.stopped": "链中的 Spec #{{spec}} 已停止;后面的 Spec 在等待。",
   "hold.chain.person": "你暂停了该链;不会再启动新的 Spec。",
-  "hold.limit": "已达到支出上限;单独构建的 Spec 和链都在等待。",
+  "hold.limit": "正在等待支出上限重置或提高。",
   "hold.input": "你的消息在等待当前轮次。",
   "offer.spec.open": "打开 Spec",
   "offer.spec.build_alone": "让它单独构建",

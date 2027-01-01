@@ -46,6 +46,7 @@
     "hold.provider": "specPanel:log.waiting-provider",
     "hold.signin": "specPanel:log.waiting-signin",
     "hold.engine": "specPanel:log.waiting-engine",
+    "hold.limit": "specPanel:log.waiting-limit",
     "offer.retry": "inbox:actions.retry"
   },
   "specs": {
@@ -119,11 +120,13 @@
     "order.why.elsewhere": "cloudProfiles:orders.why.elsewhere",
     "order.why.interrupted": "cloudProfiles:orders.why.interrupted",
     "order.why.changed": "cloudProfiles:orders.why.changed",
+    "order.why.not_to_start": "cloudProfiles:orders.why.not_to_start",
     "order.why.more_comes": "cloudProfiles:orders.why.more_comes",
     "order.why.commands": "cloudProfiles:orders.why.commands",
     "order.why.agent": "cloudProfiles:orders.why.agent",
     "order.why.repository": "cloudProfiles:orders.why.repository",
     "order.why.fetch": "cloudProfiles:orders.why.fetch",
+    "order.why.no_access": "cloudProfiles:orders.why.no_access",
     "order.why.base_branch": "cloudProfiles:orders.why.base_branch",
     "order.why.findings": "cloudProfiles:orders.why.findings",
     "order.why.only_there": "cloudProfiles:orders.why.only_there",

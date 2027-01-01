@@ -369,5 +369,6 @@
   "order.where.notAccepting": "Não aceita pedidos deste computador. Ativa-se lá, em Definições > Perfis.",
   "order.where.noProject": "Não tem este projeto aberto.",
   "order.where.begun": "{{computer}} deixa de a construir assim que souber. O que ainda não tinha enviado fica nele. Lá continua-se a partir da última coisa enviada.",
-  "order.where.begunHere": "Este computador deixa de a construir. O que ainda não tinha enviado fica aqui, para decidir. Lá continua-se a partir da última coisa enviada."
+  "order.where.begunHere": "Este computador deixa de a construir. O que ainda não tinha enviado fica aqui, para decidir. Lá continua-se a partir da última coisa enviada.",
+  "order.why.no_access": "Esse computador não tem acesso ao repositório do projeto: inicie sessão no Git nele."
 }

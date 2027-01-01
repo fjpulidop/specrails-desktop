@@ -51,3 +51,30 @@ describe('a Spec, read by an assistant', () => {
     expect((await call(client = await h.connect(), 'specrails_specs', { action: 'record', ref: 'spec:shop-api/7' })).envelope.data).toMatchObject({ record: { marks: intent.marks, counters: intent.counters }, rules: { keepTheBar: true } })
   })
 })
+
+describe('what a project builds with nobody there, read by an assistant', () => {
+  const said = 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}', wait = { since: AT, next: AT, said }
+  const conversationId = '3f0b2c56-7d3e-4c0e-9a35-0b1d5b3f1a40', title = intent.title
+
+  it('has every rail in the answer when a dozen of them wait for the same, which has no pages to go on with', async () => {
+    const rails = Array.from({ length: 12 }, (_, n) => ({
+      id: n + 1, title, standing: 'paused-provider', conversationId, workedMs: 3_541_234, spentUsd: 4.2134, limit: { minutes: 120, spendUsd: 25 }, wait,
+      step: { number: 3, of: 7, text: 'Say it beside the total.' }, criteria: { total: 5, proven: 2 }, last: { at: AT, code: 'waiting-provider', detail: said }, updatedAt: AT,
+    }))
+    desktop.on('GET', '/projects/p1/spec-rails', { rails, capacity: 4 })
+    const { data, page, warnings } = await read({ ref: undefined, project: 'shop-api', options: { op: 'rails' } })
+    expect([page, warnings]).toEqual([undefined, undefined])
+    expect(data.rails.map(({ id, hold }: { id: number; hold: { kind: string } }) => [id, hold.kind])).toEqual(rails.map(({ id }) => [id, 'provider']))
+  })
+
+  it('has every chain, with all its Specs, when the one that each is at waits', async () => {
+    const chains = Array.from({ length: 4 }, (_, n) => ({
+      id: `K${n + 1}`, name: title, standing: 'working', total: 6, done: 0, current: n * 6 + 1, conversationId, createdAt: AT, updatedAt: AT, launchedAt: AT, branch: 'feat/how-much-is-missing', builtBy: { provider: 'claude', model: 'opus', effort: 'high' }, kept: null,
+      members: Array.from({ length: 6 }, (_, m) => ({ id: n * 6 + m + 1, title, criteria: { total: 5, proven: 0 }, finished: false, ...(m ? { state: 'saved', waitsFor: n * 6 + 1 } : { state: 'building', mode: 'alone', conversationId, standing: 'paused-provider', wait }) })),
+    }))
+    desktop.on('GET', '/projects/p1/spec-chains', { chains })
+    const { data, page, warnings } = await read({ ref: undefined, project: 'shop-api', options: { op: 'chains' } })
+    expect([page, warnings]).toEqual([undefined, undefined])
+    expect(data.chains.map(({ id, state, members }: { id: string; state: { hold: { kind: string } }; members: unknown[] }) => [id, state.hold.kind, members.length])).toEqual(chains.map(({ id }) => [id, 'provider', 6]))
+  })
+})

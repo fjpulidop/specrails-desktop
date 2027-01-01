@@ -26,7 +26,9 @@ import { closePreparedCheckouts } from './modules/delivery/runtime/worktree-prep
 import { setHarnessConversationFacts, setHarnessGaps, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { personJoined } from './modules/harness/runtime/start-build'
 import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { createAwakeLog } from './modules/power/awake'
+import { askedByPerson } from './asked-by-person'
 import { engineTurnsOf, lastSaidIn, turnsOf, workedIn } from './engine-turns'
 import { railWaitRow } from './modules/harness/runtime/rail-view'
 import { railsAtWork, railsKeepingAwake } from './modules/harness/runtime/rails-at-work'
@@ -76,7 +78,7 @@ import {
   loadOrGenerateToken,
   tokenFromUpgradeRequest,
 } from './auth'
-import { shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
+import { endWithSockets, shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
 import { getTerminalManager } from './modules/terminals/runtime/terminal-manager'
 import { cleanupStaleShimDirs } from './terminal-shell-integration'
 import { isBrowserCaptureEnabled, isCloudProfilesEnabled } from './feature-flags'
@@ -1054,6 +1056,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     turnsOf: turnsOf(registry.desktopDb),
     lost: awake.lost,
     lastSaidAt: lastSaidIn(registry.desktopDb),
+    askedByPerson: askedByPerson(registry.desktopDb),
     quotaResumeAt,
     startTurn: async (conversationId, text, key) => agentChatManager.goOnAfterNetwork(conversationId) ? 'started' : agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }),
     abort: (conversationId, by) => { agentChatManager.abort(conversationId, { by }) },
@@ -1070,11 +1073,17 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainView(env, chain), timestamp: new Date().toISOString() })
     },
     moved: (projectId, record) => {
-      const env = harnessEnv(projectId), rail = env && readRailState(env, record.id), wait = rail && railWaitRow(rail)
-      if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), asks: rail?.asks, timestamp: new Date().toISOString() } as unknown as WsMessage)
-      if (wait) agentChatManager.upsertSystemRow(record.conversationId!, wait.row, wait.key)
+      const env = harnessEnv(projectId)
+      if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), asks: readRailState(env, record.id)?.asks, timestamp: new Date().toISOString() } as unknown as WsMessage)
     },
     delivering: isDelivering,
+  })
+  // What a Spec built alone waits for is one row of its mission, written again with whatever changes the Spec: a stop, or the person who takes it up, ends the wait too.
+  getMobileEventBus().onMessage((message) => {
+    const { type, projectId, ticketId } = message as { type: string; projectId?: string; ticketId?: number }
+    const env = type === 'spec_record_updated' && projectId && ticketId ? harnessEnv(projectId) : null, record = env && readSpecRecord(env.projectHome, ticketId!)
+    const wait = env && record && railWaitRow(record, readRailState(env, record.id))
+    if (wait) agentChatManager.upsertSystemRow(record.conversationId!, wait.row, wait.key)
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
   setHarnessConversationFacts(railPorts.conversation)
@@ -1399,13 +1408,11 @@ async function shutdown(exitCode = 0): Promise<void> {
   try {
     await _headroomManager?.shutdown()
   } catch { /* ignore */ }
-  try { wss.close() } catch { /* ignore */ }
-  try { terminalWss.close() } catch { /* ignore */ }
-  try { browserWss.close() } catch { /* ignore */ }
-  // Force-close lingering keep-alive / WebSocket sockets so server.close()'s
+  // Force-close lingering WebSocket / keep-alive sockets so server.close()'s
   // callback actually fires. The persistent /ws client connection and terminal
   // sockets would otherwise hold the server open, stalling the port release that
   // a relaunching desktop instance is waiting on. (Node 18.2+.)
+  try { endWithSockets([wss, terminalWss, browserWss]) } catch { /* ignore */ }
   try {
     ;(server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.()
   } catch { /* ignore */ }

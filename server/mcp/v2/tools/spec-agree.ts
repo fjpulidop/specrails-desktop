@@ -24,7 +24,7 @@ import { optionsOf } from '../core/views'
 
 type Target = (ctx: V2CallContext, args: Row) => { row: ProjectRow; id: number; ref: Ref }
 /** How a Spec, or a chain, is answered with. */
-export interface AgreeViews { spec(ctx: V2CallContext, ref: Ref, body: Row, more: Row, said: ResultMeta): V2Result; chain(row: ProjectRow, chain: Row, more: Row, said: ResultMeta): V2Result }
+export interface AgreeViews { spec(ctx: V2CallContext, ref: Ref, body: Row, more: Row, said: ResultMeta): V2Result; chain(ctx: V2CallContext, row: ProjectRow, chain: Row, more: Row, said: ResultMeta): V2Result }
 
 export const AGREE_OPS = ['agree', 'undo', 'ask_agent', 'sketch', 'agree_chain', 'undo_chain'] as const
 type AgreeOp = typeof AGREE_OPS[number]
@@ -134,7 +134,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
     const waiting = started.mode ? await leftOut(ctx, commands) : []
     const more: Row = { ...(waiting.length ? { notAccepted: waiting } : {}), ...Object.fromEntries(['agreed', 'started', 'queued', 'notStarted', 'took', 'careful', 'setAside'].flatMap((key) => body[key] === undefined ? [] : [[key, body[key]]])) }
     const meta: ResultMeta = { ...leftWaiting(ctx, waiting), summary: t(`specs.summary.agreed.${how}`, { target: ref, ...(notStarted.reason ? { reason: said(notStarted.reason) } : {}) }) }
-    if (op === 'agree_chain') return views.chain(row, asRecord(body.chain), { ...more, kept: body.kept ?? null }, meta)
+    if (op === 'agree_chain') return views.chain(ctx, row, asRecord(body.chain), { ...more, kept: body.kept ?? null }, meta)
     return views.spec(ctx, ref, body, more, { ...meta, refs: { spec: ref, ...(started.conversationId ? { mission: formatRef('mission', String(started.conversationId)) } : {}) } })
   }
   const undone = async (ctx: V2CallContext, args: Row, op: 'undo' | 'undo_chain'): Promise<unknown> => {
@@ -147,7 +147,7 @@ export function specAgreeOps(target: Target, views: AgreeViews) {
       t(isOpen ? 'specs.summary.undone' : 'specs.summary.undone_start', { target: ref }),
       ...(keptIn.length ? [t('specs.summary.undone_kept', { places: keptIn.join(', ') })] : []), ...(held ? [t('specs.summary.undone_held', { name: said(held) })] : []),
     ].join(' ') }
-    return op === 'undo' ? views.spec(ctx, ref, body, more, meta) : views.chain(row, asRecord(body.chain), more, meta)
+    return op === 'undo' ? views.spec(ctx, ref, body, more, meta) : views.chain(ctx, row, asRecord(body.chain), more, meta)
   }
 
   return {

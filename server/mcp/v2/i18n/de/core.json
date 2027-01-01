@@ -101,7 +101,7 @@
   "hold.chain.held": "Specrails hat die Kette angehalten: {{reason}}",
   "hold.chain.stopped": "Spec #{{spec}} der Kette wurde angehalten; die folgenden warten.",
   "hold.chain.person": "Du hast die Kette angehalten; keine weitere Spec startet.",
-  "hold.limit": "Ein Ausgabenlimit ist erreicht; allein gebaute Specs und Ketten warten.",
+  "hold.limit": "Wartet darauf, dass ein Ausgabenlimit zurückgesetzt oder erhöht wird.",
   "hold.input": "Deine Nachricht wartet auf den laufenden Zug.",
   "offer.spec.open": "Spec öffnen",
   "offer.spec.build_alone": "Allein bauen lassen",

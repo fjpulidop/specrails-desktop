@@ -369,5 +369,6 @@
   "order.where.notAccepting": "It does not accept orders from this computer. That is turned on there, in Settings > Profiles.",
   "order.where.noProject": "It does not have this project open.",
   "order.where.begun": "{{computer}} stops building it as soon as it finds out. What it had not uploaded yet stays on it. There it continues from the last thing that was uploaded.",
-  "order.where.begunHere": "This computer stops building it. What it had not pushed yet stays here, for you to decide. There it continues from the last thing that was pushed."
+  "order.where.begunHere": "This computer stops building it. What it had not pushed yet stays here, for you to decide. There it continues from the last thing that was pushed.",
+  "order.why.no_access": "That computer has no access to the project's repository: sign in to Git there."
 }

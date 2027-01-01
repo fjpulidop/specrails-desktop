@@ -101,7 +101,7 @@
   "hold.chain.held": "Specrails a retenu la chaîne : {{reason}}",
   "hold.chain.stopped": "La Spec #{{spec}} de la chaîne s’est arrêtée ; les suivantes attendent.",
   "hold.chain.person": "Vous avez retenu la chaîne ; aucune autre Spec ne démarre.",
-  "hold.limit": "Une limite de dépense est atteinte ; les Specs construites seules et les chaînes attendent.",
+  "hold.limit": "En attente de la réinitialisation ou du relèvement d’une limite de dépenses.",
   "hold.input": "Votre message attend le tour en cours.",
   "offer.spec.open": "Ouvrir la Spec",
   "offer.spec.build_alone": "La construire seule",

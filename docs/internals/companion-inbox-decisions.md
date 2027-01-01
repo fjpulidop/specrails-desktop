@@ -31,6 +31,7 @@ The inbox is fed by Specs, read through the harness's own records and read model
 | `limit` | A spend limit of the project or the app is reached, with what waits behind it | `raise-limit` |
 | `jira` | A write to Jira that failed for good | `retry-jira` |
 | `mission` | A mission that stopped waiting for its provider's network | `open-mission` |
+| `engine` | What only the person can put right for the Specs that wait for an engine, or for git: signing in, or one that does not open (`engine`: which, why, and what to type) | `retry-engine` |
 
 `specrails_inbox(open)` returns the item with its decision state: the offers are the Spec's own
 `specrails_specs(record)` calls (agree to an Intent, answer what it asks, build again alone or live, accept or reject

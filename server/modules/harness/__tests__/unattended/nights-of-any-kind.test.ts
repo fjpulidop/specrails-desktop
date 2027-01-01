@@ -15,7 +15,7 @@ const FAILS: Answer[] = [{ kind: 'fails', ...WORDS.overloaded }, { kind: 'fails'
 const HAPPENS = [['network', 0.12], ['engine', 0.3], ['engine is back', 0.42], ['git', 0.5], ['app', 0.58], ['lid', 0.66], ['writes', 0.74], ['stops', 0.79], ['launches', 0.84]] as const
 
 describe('a night of any kind', () => {
-  it.each([2, 7, 15, 21, 33, 60])('number %i', { timeout: 60_000 }, async seed => {
+  it.each([2, 7, 15, 21, 33, 60])('number %i', async seed => {
     const next = dice(seed), places = 1 + Math.floor(next() * 3), stopped = new Set<string>(), isAway = new Map<string, Answer>()
     app = await unattended({ places, everyMs: 60_000, projects: ['shop', 'blog'] })
     const specs = Array.from({ length: 3 + Math.floor(next() * 4) }, () => { const project = next() < 0.6 ? 'shop' : 'blog'; return { project, id: app.rail(project, { provider: next() < 0.75 ? 'claude' : 'codex' }) } })

@@ -179,13 +179,13 @@ saved with the old `job.*` names are read as their `spec.*` equivalents.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `intent` (its card, or a plan's, waits for their word), `start` (they agreed to have it built and it could not start), `delivery`, `chain`, `abandoned` (nobody builds it any more: its computer left the account), `limit`, `jira`, `mission` |
+| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `intent` (its card, or a plan's, waits for their word), `start` (they agreed to have it built and it could not start), `delivery`, `chain`, `abandoned` (nobody builds it any more: its computer left the account), `engine` (the Specs built alone wait for the person to sign in to an engine, or to git, or for one that keeps failing: one item for all that wait for the same, whose `title` is the id of the engine), `limit`, `jira`, `mission` |
 | GET | `/execution-slots` | Core execution slots: classes, holders, queue |
 | POST | `/execution-slots/release` | `{ mode: 'stale' }` or `{ mode: 'force', class, slot, pid }`, with `confirmed: true` |
 | GET | `/continuity/resume-offers` | Mission turns a previous server process left interrupted |
 | POST | `/continuity/resume-offers/settle` | The person resumed or dismissed them |
 | POST | `/continuity/shutdown-intent` | `{ trigger: 'update' }` just before an update restart |
-| GET | `/continuity/active-work` | Work in flight (used before installing an update) |
+| GET | `/continuity/active-work` | Work in flight (used before installing an update): `{ missions, runs, total }`. `runs` are the Specs built alone, also while they wait or are in line |
 
 ### Diagnostics (`/api/diagnostics`)
 
@@ -393,20 +393,21 @@ for there (`server/person-words.ts`), and without them it is `403 person-only`. 
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
 | POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted: with the same provider, model and effort when that provider can be used here. The answer's `record.conversationId` is the mission that builds it; the session of another one that built it before is closed |
-| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then }` when a yes of theirs waits for the reading, else `null` |
+| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then }` when a yes of theirs waits for the reading, else `null`. Of one built alone: `standing`, `wait` (`{ since, next?, said? }`: when it tries again, unless only the person can end it, and what was said), `goesBack: true` when it goes back to its rail by itself once the person says nothing more, and `supervisor` (its log, with the hours the computer slept) |
 | POST | `/tickets/:id/build/decisions` | The agent records what it decided: `{ decisions: [{ text, reason, criteria?, outsideSpec? }] }`, or one. Answers `{ decisions }` (`{ decision }` for one); one that is written already is not written twice |
 | POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion, or several at once (`amendments`: all of them or none). With `words`, what the person wrote asking for it, copied: it is theirs, and it applies at once |
 | POST | `/tickets/:id/build/proofs` | Prove criteria: `{ proofs: [{ criterionId, kind, command?, artifact?, note? }] }`, or one. The proofs run first, a command once however many criteria it shows. Answers `{ proven, refused: [{ criterionId, error, detail, details? }] }`: each stands by itself. One sent alone answers 409 when it does not pass |
 | POST | `/tickets/:id/build/verify` | Verify on the host through Core |
 | POST | `/tickets/:id/build/review` | Run the next independent review |
-| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, with what was not sent before: a proof that does not pass is kept, and runs with the next delivery unless its criterion changed. A criterion added or changed while all this runs stops it at `proofs`. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied. `remarks` in the answer is what the review left that does not block; `stillOpen`, what the reviewer says of a finding that is still open once it was put right; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at |
+| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, with what was not sent before: a proof that does not pass is kept, and runs with the next delivery unless its criterion changed. A criterion added or changed while all this runs stops it at `proofs`. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied. `remarks` in the answer is what the review left that does not block; `stillOpen`, what the reviewer says of a finding that is still open once it was put right; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at. `409 not-now` when it lacks something that passes (the network, git, the engine of its reviewer): what is done is kept, and one built alone goes out later by itself |
+| POST | `/tickets/:id/build/retry` | The person says that what it waits for is back, whatever that is: every Spec that waits for the same tries again within 15 seconds. Answers `{ retrying }`, the id of the engine or `git`; `409 invalid-state` when it waits for nothing. Not for an agent |
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds |
 | GET | `/conversations/:conversationId/agreements` | What the person can be saying yes to in it: `{ yes: [{ spec \| chain, title }], undo? }`, `undo` being what they agreed to last |
-| GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
-| GET | `/spec-chains` | Chains of Specs |
+| GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, what it waits for while it is at rest (`wait`, as in `build/state`), the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
+| GET | `/spec-chains` | Chains of Specs. Each Spec has its `standing` and its `wait`, as in `/spec-rails` |
 | GET/PUT/DELETE | `/spec-chains/:chainId` | Read, change, remove a chain |
 | POST | `/spec-chains` | Create a chain |
 | POST | `/spec-chains/:chainId/auto-check` | Settle and save every Intent of the plan, one after another (answers 202 and goes on; `chain.autoCheck` has its progress) |

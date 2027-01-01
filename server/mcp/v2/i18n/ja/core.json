@@ -101,7 +101,7 @@
   "hold.chain.held": "Specrails がチェーンを保留しました: {{reason}}",
   "hold.chain.stopped": "チェーンの Spec #{{spec}} が停止し、後続が待っています。",
   "hold.chain.person": "あなたがチェーンを保留しました。次の Spec は始まりません。",
-  "hold.limit": "支出の上限に達しました。単独で作る Spec とチェーンは待機します。",
+  "hold.limit": "支出上限のリセットまたは引き上げを待っています。",
   "hold.input": "あなたのメッセージは実行中のターンを待っています。",
   "offer.spec.open": "Spec を開く",
   "offer.spec.build_alone": "単独で作る",

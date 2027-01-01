@@ -5,6 +5,7 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
 
 - [Defining an Intent](#defining-an-intent), below: its files and how it is read.
 - [The person's yes](#the-persons-yes), below: agreeing to it, starting it and taking it back.
+- [With nobody there](#with-nobody-there), below: what a Spec built alone waits for, and who ends it.
 - [runtime/auto-check-service.ts](runtime/auto-check-service.ts): Auto Check, the readings
   settled for the person up to the save. It runs here, one per Spec, and writes each step
   in the record (`autoCheck`). A change that is not its own stops it. The rules of what it
@@ -62,14 +63,15 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
 - [domain/delivery-answer.ts](domain/delivery-answer.ts): what the agent is told of a delivery,
   and what comes next. [runtime/unheard-delivery.ts](runtime/unheard-delivery.ts): one that ended when
   nobody was waiting for its answer is told in a turn of its own, so a finding is never left unsaid.
-- [runtime/harness-hosts.ts](runtime/harness-hosts.ts): the reference to the server's
-  agent session hosts, set at start.
+- [runtime/harness-hosts.ts](runtime/harness-hosts.ts): what the harness reads of the app it
+  runs in, set at start: its agent session host, what a conversation has worked and spent, the
+  hours the computer slept and the missions where Intents are defined.
 - [domain/supervisor.ts](domain/supervisor.ts): what the supervisor of a rail decides,
   given what it sees. Pure. A rail is a Spec built with nobody present; the supervisor
   is code, not a model. It gives the agent its first turn, tells it to go on when a turn
-  ends without a delivery, warns and then stops on the budget and on no progress, stops
-  when Specrails itself keeps failing, and after a delivery wakes the agent once per
-  failure of the pull request's checks. Every stop names the rule that caused it. When one
+  ends without a delivery, waits out what passes, warns and then stops on the budget and on
+  no progress, stops when Specrails itself keeps failing, and after a delivery wakes the agent
+  once per failure of the pull request's checks. Every stop names the rule that caused it. When one
   runs out after the delivery, the delivery stands and the rail is over: with its checks
   passing, or none, it is as ready as any other; otherwise the last line of its log says
   which rule it was and what they said (`checks`), read once the running turn is cut. If they
@@ -88,7 +90,11 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   over every rail through ports (the conversation, the checks of a pull request), every few
   seconds and as soon as one is launched (`wake`). What
   it knows between passes and one line per thing it did are in the Spec's folder
-  (`supervisor.json`), so a restart loses nothing.
+  (`supervisor.json`), so a restart loses nothing. One that cannot be read or written stops
+  none of the others. Reading what changed takes seconds: the Spec is read again after it, since
+  the person may have stopped it, written to it or launched it meanwhile, and nothing they or a
+  delivery left in its state is written over (`writtenBeside`). GitHub is never waited for: a pass
+  goes by the last reading of the checks, and chains and merges are looked at beside it.
 - [runtime/change-measure.ts](runtime/change-measure.ts): what the work changed,
   measured from git and never taken from what the agent says. A snapshot is a tree
   built through a temporary index: the working tree and its index are not touched.
@@ -145,7 +151,11 @@ Specrails' own and not the agent's, and the tools the agent calls to reach them.
   Spec when the one before it has finished, on the branch the chain shares, ending in
   one pull request. A Spec that stopped holds the ones behind it. Once that pull request
   is merged it takes nothing more: what comes after opens another one, from a branch name
-  the chain has not delivered on, whichever computer did.
+  the chain has not delivered on, whichever computer did. A start that fails is tried again after
+  1, 5 and 15 minutes, and then the chain is held with its reason; what the Spec itself refuses
+  holds it at once.
+- [runtime/spec-merge.ts](runtime/spec-merge.ts): the person merges what is delivered, from here:
+  what holds a pull request back, and having the agent of its Spec put it right in a turn of its own.
 - [runtime/checkout-release.ts](runtime/checkout-release.ts): a day after a Spec is
   over, its checkouts are taken off the disk unless another Spec still needs them.
   Uncommitted work goes to a branch of its own first, so nothing is lost.
@@ -261,6 +271,49 @@ acts in [`person-acts-host.ts`](../../person-acts-host.ts). They are the person'
 from an assistant they use. The agent of a mission gets through only with the words the person wrote in that mission,
 and [`person-words.ts`](../../person-words.ts) looks for them there, after what they answer was put in front of them.
 
+## With nobody there
+
+A Spec built alone has to get through hours in which nobody looks. What passes never stops it.
+
+- **Whether an engine takes work is read, not remembered.** [domain/engine-wait.ts](domain/engine-wait.ts), pure,
+  reads how its last turns ended, in missions and in Specs ([`engine-turns.ts`](../../engine-turns.ts)). Why one
+  failed was written when it ended ([`turn-failure.ts`](../../turn-failure.ts)): `quota`, `network`, `provider`
+  (its service), `signin`, `engine` (it does not start, or keeps failing) or nothing that anybody recognises. So a
+  wait goes through a restart, and any answer ends it, also one to the person in a mission of theirs.
+- **One tries for all.** After 1, 2, 5, 10 and 15 minutes and then every 30, or at the hour the plan says, and each
+  time the one that tried longest ago. As soon as one is answered all go on, also what is finished and waits for that
+  engine to review it; and once a review that waited gets through, so do the turns. A try that nobody answered is neither
+  time worked nor a turn without progress. A Spec stops only when its engine refuses it while it answers others of the
+  same model, or when it fails six times alone for something nobody recognises; the stop keeps what was said (`said`).
+- **One that waits has no place.** `hasPlace` is the one account of who has one, added up for all the projects by
+  [`rail-places.ts`](../../rail-places.ts), the same for the supervisor and for whoever launches or shows them. When it can
+  go on it goes in line, before what has not begun. What is delivered takes none; the ones whose checks fail share one more.
+- **What is finished is not given back to its agent.** A delivery that lacked something (`HarnessFailure.needs`: the
+  network, git, the engine of its reviewer) is noted in the state of its rail (`noteDelivery`) and asked for again by the
+  supervisor (`deliverAgain`), with no turn of its agent. While it goes out nothing else is decided of it.
+- **What only the person can put right is asked once** (`asks`), by one of the Specs that wait for the same: a sign-in from
+  its second failure, an engine that keeps failing after half an hour. It is one item of the [inbox](../inbox/README.md),
+  one notice, and the one thing of a wait that wakes whoever listens to the [events](../events-journal/README.md).
+  `tryAgain` is their Retry: all that waits for the same is tried in the next pass.
+- **The limit of a Spec rules what it does by itself.** A turn that the person asked for
+  ([`asked-by-person.ts`](../../asked-by-person.ts): they wrote to it, from any of their computers or their phone, or
+  pressed the button that has its pull request put right) goes on until it ends, and is counted. The rules speak again
+  at the next pass.
+- **Writing to it takes it off its rail for a while.** It is live from then on (`personJoined`), and half an hour after the
+  last word there it goes back in line (`returnToRail`). Not one that they started live or took over, nor one already
+  delivered.
+- **Hours asleep are not hours of work.** The marks that [power](../power/README.md) leaves each minute say when the
+  computer slept or the app was closed; it is taken off what each turn worked, and the log shows it when it is
+  read (`railLog`). [runtime/rails-at-work.ts](runtime/rails-at-work.ts) says which rails keep the computer awake (six hours
+  for each wait, and never for a sign-in) and which ones an update asks about.
+- **A wait is told once in each place**: one line of the log, one row of the conversation, written again when it is over
+  (`railWaitRow`), one item of the inbox. [runtime/rail-view.ts](runtime/rail-view.ts) is the only one that turns a reason
+  into a standing, with since when and when it is tried again (`railNow`): only what is paused has them.
+
+Whole nights are in `__tests__/unattended/`: the real supervisor, missions and database, with a clock, a network and an engine
+that are made up ([`__fixtures__/unattended.ts`](__fixtures__/unattended.ts)). One file for each thing that a person
+would suffer; its first lines say which. What can go wrong with nobody there begins as one of them.
+
 ## What a build costs its agent
 
 The guarantees are whole for a change of one line too (a checkout of its own, a proof that the
@@ -345,8 +398,8 @@ every question it is asked answers yes at once.
 The Spec itself is in [`../specs/`](../specs/) (`domain/spec-record.ts`).
 
 Routes: [`project-router-tickets-build.ts`](../../project-router-tickets-build.ts)
-(`/tickets/:id/build/*`, `/spec-rails`). Starting a build is the person's; the rest is
-what the agent asks for, and is recorded as the agent's. Chains:
+(`/tickets/:id/build/*`, `/spec-rails`). Starting a build, stopping it and trying again what it
+waits for are the person's; the rest is what the agent asks for, and is recorded as the agent's. Chains:
 [`project-router-spec-chains.ts`](../../project-router-spec-chains.ts)
 (`/spec-chains/*`). The agent's actions are in
 [`server/mcp/v2/tools/mission-spec.ts`](../../mcp/v2/tools/mission-spec.ts).

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { v2Catalog } from '../index'
 import { translator } from './lang'
 import { buildDecisionState, stateVersion, type DecisionEnv, type OfferDraft } from './decision-state'
-import { projectStopped } from './decision-sources'
+import { projectAtRest, projectEngine, projectStopped } from './decision-sources'
 
 const env = (lang: 'en' | 'es' = 'en', confirmAboveUsd = 0.5): DecisionEnv => ({ translate: translator(lang), policyFor: v2Catalog().policyFor, confirmAboveUsd })
 const build: OfferDraft = { id: 'build.alone', labelKey: 'core.offer.spec.build_alone', call: { tool: 'specrails_specs', args: { action: 'record', ref: 'spec:shop/1', options: { op: 'start', mode: 'alone' } } } }
@@ -25,6 +25,39 @@ describe('buildDecisionState', () => {
     const hold = (rule: string, lang: 'en' | 'es'): unknown => buildDecisionState(projectStopped('spec:shop/1', { rule, reason: 'Its mission goes on in Tower, so nobody builds it here.' }, ''), env(lang)).hold
     expect(hold('missionElsewhere', 'es')).toMatchObject({ kind: 'stopped', code: 'missionElsewhere', reason: expect.stringMatching(/^Otro ordenador sigue con su misión.*lánzala de nuevo/) })
     expect(hold('missionArchived', 'en')).toMatchObject({ kind: 'stopped', code: 'missionArchived', reason: expect.stringMatching(/^Its mission was archived or deleted.*restore the mission/) })
+  })
+
+  it('says why a rail is at rest and since when, when it tries again, and offers to do it now', () => {
+    const state = (standing: string, wait?: object): ReturnType<typeof buildDecisionState> => buildDecisionState(projectAtRest('spec:shop/1', { standing, wait })!, env())
+    const wait = { since: '2026-12-22T01:00:00Z', next: new Date(Date.now() + 900_000).toISOString(), said: 'API Error: 529' }
+    expect(state('paused-provider', wait)).toMatchObject({ status: 'blocked', hold: { kind: 'provider', reason: "Waiting for the provider's service to work again.", since: wait.since, resumeAt: wait.next }, offers: [{ id: 'retry', tier: 'ai-spawn', call: { args: { action: 'record', ref: 'spec:shop/1', options: { op: 'retry' } } } }] })
+    for (const kind of ['quota', 'network', 'engine']) expect(state(`paused-${kind}`, wait).hold).toMatchObject({ kind, resumeAt: wait.next })
+    // Its hour came: it is being tried, and there is no other one until that ends.
+    const tried = state('paused-provider', { ...wait, next: '2026-12-22T01:15:00Z' })
+    expect([tried.hold!.resumeAt, tried.offers.map(({ id }) => id)]).toEqual([undefined, ['retry']])
+    // Nothing is tried by itself until the person signs in: it is they who say when.
+    const signin = state('paused-signin', { since: wait.since })
+    expect(signin).toMatchObject({ status: 'needs_you', hold: { kind: 'signin', reason: 'Waiting for you to sign in.' }, recommended: 'retry' })
+    expect(signin.hold).not.toHaveProperty('resumeAt')
+    // A spending limit is not tried again: it resets, or they raise it.
+    expect(state('paused-limit', wait)).toMatchObject({ status: 'blocked', hold: { kind: 'limit', since: null }, offers: [] })
+    // In line, it goes on by itself when a place is free.
+    expect(state('queued')).toMatchObject({ status: 'queued', hold: { kind: 'capacity', reason: 'Waiting for a place: other rails are working.', since: null }, offers: [] })
+    for (const standing of ['working', 'delivering', 'stopped', 'delivered', 'watching-ci', undefined]) expect(projectAtRest('spec:shop/1', { standing }), standing).toBeNull()
+  })
+
+  it('asks the person to sign in with what they type for it, and repeats what was said only where nothing says better what to do', () => {
+    const state = (of: string, why: 'signin' | 'engine', said: string, command?: string, lang: 'en' | 'es' = 'en'): ReturnType<typeof buildDecisionState> =>
+      buildDecisionState(projectEngine('spec:shop/1', { at: '2026-12-22T01:00:00Z', title: 'Claude Code', detail: said, engine: { of, why, ...(command ? { command } : {}) } }), env(lang))
+    const signin = state('claude', 'signin', '401 {"type":"error"}', 'claude auth login')
+    expect(signin).toMatchObject({ status: 'needs_you', hold: { kind: 'signin' }, recommended: 'engine.retry', offers: [{ id: 'engine.retry', call: { args: { options: { op: 'retry' } } } }, { id: 'open' }] })
+    expect(signin.hold?.reason).toContain('claude auth login')
+    expect(state('claude', 'signin', '401', 'claude auth login', 'es').hold?.reason).toMatch(/claude auth login/)
+    expect(state('gemini', 'signin', '401 {"type":"error"}').hold?.reason).toContain('Claude Code')
+    for (const lang of ['en', 'es'] as const) for (const { hold } of [state('claude', 'signin', '401', 'claude auth login', lang), state('gemini', 'signin', '401', undefined, lang)]) expect(hold?.reason).not.toMatch(/401|\{\{/)
+    // git said what its key needs, and an engine that fails, what it fails with.
+    expect(state('git', 'signin', 'gpg failed to sign the data').hold?.reason).toBe('gpg failed to sign the data')
+    expect(state('codex', 'engine', 'spawn codex ENOENT').hold).toMatchObject({ kind: 'engine', reason: 'spawn codex ENOENT' })
   })
 
   it('decides needsConfirm for costly offers from their cost hint and the threshold', () => {

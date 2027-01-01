@@ -8,8 +8,8 @@ import { LOCAL_OWNERSHIP, type ToldOfSpec } from '../../specs/domain/spec-owners
 import type { BuildEnv } from './build-service'
 import { presentIntent } from './intent-service'
 import { restoreTicket, softDeleteTicket } from '../../specs/runtime/ticket-trash'
-import { onRail, railRows, railStanding, railWaitRow, specProgress, specUsage, waitsFor, type ConversationFactsReader } from './rail-view'
-import { noteDelivery, resetRailState, superviseRails, type ConversationFacts, type RailLogLine, type RailPorts } from './rail-supervisor'
+import { onRail, railRows, railStanding, railStandingThere, railWaitRow, specProgress, specUsage, waitsFor, type ConversationFactsReader } from './rail-view'
+import { noteDelivery, readRailState, resetRailState, superviseRails, writeRailState, type ConversationFacts, type RailLogLine, type RailPorts, type RailState } from './rail-supervisor'
 import { allAccepted, onlyAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../specs/domain/spec-history'
 
@@ -57,6 +57,11 @@ describe('where a rail stands', () => {
     // Its pull request's checks failed and the agent is putting it right.
     expect(railStanding({ state: 'delivered' }, { started: true }, working, false)).toBe('working')
     expect(railStanding({ state: 'delivered' }, { started: true, finished: true }, idle, false)).toBe('delivered')
+    // Its engine takes no work: what was delivered needs it only once its checks ask for something.
+    const signedOut = { turnLive: false, held: 'signin' as const }
+    expect([undefined, 'ci', 'signin'].map(waiting => railStanding({ state: 'delivered' }, { started: true, waiting }, signedOut, false))).toEqual(['watching-ci', 'watching-ci', 'paused-signin'])
+    // The limit, as its rail wrote it, for whoever does not read it again.
+    expect([idle, working].map(usage => railStanding({ state: 'building' }, { started: true, waiting: 'limit' }, usage, false))).toEqual(['paused-limit', 'working'])
     expect(railStanding({ state: 'stopped' }, { started: true }, working, true)).toBe('stopped')
   })
 
@@ -122,17 +127,44 @@ describe('the rails of a project, as rows', () => {
     expect(shown()).toEqual(['paused-network', { since: SAVED, next: '2026-12-18T10:01:00.000Z', said: 'Could not resolve host: github.com' }, 'git'])
   })
 
+  it('says nothing of a wait of one that is not paused, whatever its engine does, nor of what a spending limit holds: nobody tries it again', () => {
+    const id = spec('conv-1'), failing = { why: 'signin' as const, since: SAVED, last: SAVED, tries: 2, next: SAVED, said: 'API Error: 401', engine: 'claude' }
+    const shown = (delivering = false) => { const { standing, wait } = railRows(env, { facts, delivering: () => delivering })[0]!; return [standing, wait?.said] }
+    const written = (state: Partial<RailState>): void => writeRailState(env, id, { ...readRailState(env, id)!, ...state })
+    conversations['conv-1'] = base({ held: 'signin', wait: failing })
+    resetRailState(env, id)
+    noteDelivery(env, id, { of: 'git', why: 'signin', said: 'gh auth login' }, Date.parse(SAVED))
+    expect([shown(), shown(true)]).toEqual([['paused-signin', 'gh auth login'], ['delivering', undefined]])
+    written({ waiting: 'limit' })
+    expect(shown()).toEqual(['paused-limit', undefined])
+    noteDelivery(env, id, 'delivered')
+    changeSpec(PERSON, env, id, (record, at) => markDelivered(record, { prUrl: 'https://example.test/pr/1', commit: 'c'.repeat(40) }, at))
+    expect(shown()).toEqual(['watching-ci', undefined])
+    written({ waiting: undefined, finished: true })
+    expect(shown()).toEqual(['delivered', undefined])
+    const stopped = spec('conv-2')
+    noteDelivery(env, stopped, { of: 'git', why: 'signin', said: 'gh auth login' }, Date.parse(SAVED))
+    changeSpec(PERSON, env, stopped, (record, at) => stopBuilding(record, { rule: 'person', reason: 'Not now.' }, at))
+    expect(railRows(env, { facts, delivering: () => false }).find(row => row.id === stopped)).not.toHaveProperty('wait')
+  })
+
   it('has one row for a wait in its mission, whatever it waits for meanwhile, which says afterwards that it is over', () => {
+    const { record } = loadSpec(env, spec('conv-1'))
     const line = (minute: number, code: RailLogLine['code'], detail?: string): RailLogLine => ({ at: `2026-12-18T10:0${minute}:00.000Z`, code, ...(detail ? { detail } : {}) })
     const log = [line(0, 'waiting-queue'), line(1, 'started')]
-    expect(railWaitRow({ log })).toBeNull()
+    expect([railWaitRow(record, { log }), railWaitRow(record, undefined)]).toEqual([null, null])
     log.push(line(2, 'waiting-network', 'No route to host'))
     const key = `rail-wait:${log[2]!.at}`, row = { kind: 'rail-wait', v: 1, since: log[2]!.at }
-    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-network', said: 'No route to host' } })
+    expect(railWaitRow(record, { log })).toEqual({ key, row: { ...row, code: 'waiting-network', said: 'No route to host' } })
     log.push(line(3, 'waiting-provider', 'It answers 529.'))
-    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.' } })
+    expect(railWaitRow(record, { log })).toEqual({ key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.' } })
+    const over = { key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.', isOver: true } }
+    // Nobody waits any more for a Spec that stopped, or that the person has taken up.
+    expect([railWaitRow({ ...record, state: 'stopped' }, { log }), railWaitRow({ ...record, mode: 'live' }, { log })]).toEqual([over, over])
+    // Its start was taken back: the mission it has now is the one that defined it.
+    expect(railWaitRow({ ...record, state: 'intent', mode: undefined }, { log })).toBeNull()
     log.push(line(4, 'resumed'))
-    expect(railWaitRow({ log })).toEqual({ key, row: { ...row, code: 'waiting-provider', said: 'It answers 529.', isOver: true } })
+    expect(railWaitRow(record, { log })).toEqual(over)
   })
 
   it('shows no usage when the conversation is gone or nobody can read it, instead of failing', () => {
@@ -173,6 +205,8 @@ describe('a Spec that more than one computer has worked on', () => {
     const standing = (there: ToldOfSpec['there']): string => { told({ there }); return railRows(env, { facts, delivering: () => true, limitSpent: () => 'spent' })[0]!.standing }
     expect([standing({ ...others, held: 'quota' }), standing({ ...others, limitSpent: true }), standing({ ...others, delivering: true }), standing(null)]).toEqual(['paused-quota', 'paused-limit', 'delivering', 'queued'])
     expect(railRows(env, { facts, delivering: () => false })[0]).toMatchObject({ workedMs: 0, spentUsd: null })
+    // Which of them it is, when that computer says it better.
+    expect((['provider', 'signin', 'engine'] as const).map(why => standing({ ...others, held: 'network', why }))).toEqual(['paused-provider', 'paused-signin', 'paused-engine'])
   })
 
   it('does not say that one works when its computer has not been seen for a while', async () => {
@@ -180,6 +214,11 @@ describe('a Spec that more than one computer has worked on', () => {
     await superviseRails(ports())
     const standing = (what: ToldOfSpec): string => { told(what); return railRows(env, { facts, delivering: () => false })[0]!.standing }
     expect([standing({ there: { ...others, workingSince: SAVED } }), standing({ there: others, gone: true }), standing({ there: null, gone: true })]).toEqual(['working', 'paused-network', 'paused-network'])
+  })
+
+  it('nobody watches the checks of what a computer delivered before it left, whatever its rail was doing', () => {
+    const standing = (rail?: { started: boolean; waiting: string }): string => railStandingThere({ state: 'delivered' }, rail, { there: { ...others, held: 'network' } })
+    expect([standing(), standing({ started: true, waiting: 'ci' }), railStandingThere({ state: 'delivered' }, { started: true }, { there: others })]).toEqual(['paused-network', 'paused-network', 'watching-ci'])
   })
 })
 

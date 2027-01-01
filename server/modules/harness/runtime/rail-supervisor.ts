@@ -47,7 +47,7 @@ export interface RailState {
   conflictFor?: string
   harnessFailures: number
   finished?: boolean
-  /** Why it is waiting, so the same wait is written once. */
+  /** Why it is waiting. */
   waiting?: string
   /** The work is done and its delivery waits for something that passes. */
   deliver?: DeliveryWait
@@ -99,6 +99,8 @@ export interface RailPorts {
   say(conversationId: string, text: string, key: string): void | Promise<'started' | 'skipped'>
   /** When the last thing was said in a conversation, by anybody. */
   lastSaidAt?(conversationId: string): string | null
+  /** Whether the person asked for what the agent of a conversation is at, wherever they were (server/asked-by-person.ts). */
+  askedByPerson?(conversationId: string): boolean
   /** A note into the turn that is running. */
   note(conversationId: string, text: string): void
   /** Cuts the turn that is running. `by`: the rule that ran out, or another computer, which goes on with it. */
@@ -139,17 +141,21 @@ export function readRailState(env: Pick<BuildEnv, 'projectHome'>, id: number): R
 /** Nothing of a Spec another computer has is written: what is remembered of its rail is that one's. */
 export function writeRailState(env: Pick<BuildEnv, 'projectHome' | 'ownership'>, id: number, state: RailState): void {
   if (env.ownership?.elsewhere({ spec: id })) return
-  const file = stateFile(env, id), temp = `${file}.${randomUUID()}.tmp`
+  const file = stateFile(env, id), temp = `${file}.${randomUUID()}.tmp`, text = JSON.stringify(state, null, 2) + '\n'
+  // One that waits is looked at four times a minute, for hours: what says the same is not written again.
+  try { if (fs.readFileSync(file, 'utf8') === text) return } catch { /* Nothing is remembered of it yet. */ }
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-  try { fs.writeFileSync(temp, JSON.stringify(state, null, 2) + '\n', { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
+  try { fs.writeFileSync(temp, text, { flag: 'wx', mode: 0o600 }); fs.renameSync(temp, file) }
   finally { fs.rmSync(temp, { force: true }) }
 }
 /** The lines of a wait that ends when something outside answers. A place, and the checks of a pull request, are not one. */
 export const WAITS = /^waiting-(?!queue$|ci$)/
 const launches = new Set<() => void>()
-/** What is said to be there again: the next pass tries it once, without waiting for its hour. For the turns that wait for it, and for the deliveries. */
+/** What is there again: the next pass tries it once, without waiting for its hour. For the turns that wait for it, and for the deliveries. */
 const again = { turns: new Set<string>(), deliveries: new Set<string>() }
-/** The person says that what was missing is there. `of`: an engine, or git. */
+/** The engines that took no work in the last look. */
+let refusing: ReadonlySet<string> = new Set()
+/** The person says that what was missing is there, or somebody got past it. `of`: an engine, or git. */
 export const tryAgain = (of: string): void => { again.turns.add(of); again.deliveries.add(of) }
 /** Tells `listener` each time a Spec is launched. Returns how to stop telling it. */
 export function onRailLaunched(listener: () => void): () => void { launches.add(listener); return () => { launches.delete(listener) } }
@@ -180,9 +186,11 @@ export function noteDelivery(env: BuildEnv, id: number, ended: 'delivered' | 're
   if (!state) return
   const { deliver } = state
   if (typeof ended === 'string') {
-    // It got past what it waited for: the next one that waits for the same follows.
-    if (deliver && ended !== 'failed') again.deliveries.add(deliver.of)
-    writeRailState(env, id, { ...state, deliver: undefined, harnessFailures: ended === 'failed' ? state.harnessFailures + 1 : 0 })
+    // It got past what it waited for: whatever waits for the same follows, a turn too.
+    if (deliver && ended !== 'failed') tryAgain(deliver.of)
+    // One that waited has no turn running: what it waited for is over, and its checks are watched from now on, if it has any.
+    const waited = ended === 'delivered' && !!state.waiting, isWatched = waited && !!readSpecRecord(env.projectHome, id)?.delivery?.prUrl
+    writeRailState(env, id, { ...state, deliver: undefined, harnessFailures: ended === 'failed' ? state.harnessFailures + 1 : 0, ...(waited ? { waiting: undefined } : {}), ...(isWatched ? { waiting: 'ci', log: kept([...state.log, { at: new Date(at).toISOString(), code: 'waiting-ci' }]) } : {}) })
     return
   }
   const isSame = deliver?.of === ended.of, tries = isSame ? deliver!.tries + 1 : 1, pause = Math.min(tryAfter(tries), ended.why === 'network' ? SOON_MS : Infinity)
@@ -250,15 +258,16 @@ function returnToRail(ports: RailPorts, projectId: string, env: BuildEnv, record
   const quietSince = Math.max(Date.parse(state.leftAt), Date.parse(ports.lastSaidAt?.(record.conversationId) ?? '') || 0), now = ports.now()
   if (now.getTime() - quietSince < BACK_AFTER_MS) return record
   const change = changeSpec(SPECRAILS, env, record.id, (current, at) => current.state === 'building' ? startBuilding(current, 'alone', at) : current)
-  writeRailState(env, record.id, { ...state, leftAt: undefined, asks: undefined, log: kept([...state.log, { at: now.toISOString(), code: 'rejoined' }]) })
+  // Its place may be another one's by now: it goes in line.
+  writeRailState(env, record.id, { ...state, leftAt: undefined, asks: undefined, waiting: 'queue', log: kept([...state.log, { at: now.toISOString(), code: 'rejoined' }]) })
   ports.changed(projectId, change)
   return change.record
 }
 
-/** What a delivery that ends, or a person who writes, leaves in the state of a rail. A look takes seconds: it reads this again and never writes over it. */
+/** What a delivery that ends, or the person, leaves in the state of a rail. A look takes seconds: it reads this again and never writes over it. */
 function writtenBeside(env: BuildEnv, id: number): Partial<RailState> {
   const now = readRailState(env, id)
-  return now ? { harnessFailures: now.harnessFailures, deliver: now.deliver, leftAt: now.leftAt, launchedAt: now.launchedAt } : {}
+  return now ? { harnessFailures: now.harnessFailures, deliver: now.deliver, leftAt: now.leftAt, launchedAt: now.launchedAt, resolving: now.resolving } : {}
 }
 const writeSeen = (env: BuildEnv, id: number, state: RailState): void => writeRailState(env, id, { ...state, ...writtenBeside(env, id) })
 
@@ -283,7 +292,7 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
   const isPlaced = (rail: Rail): boolean => { const state = states.get(rail)!; return isRail(rail.record) && state.started && !state.waiting }
   let working = rails.filter(isPlaced).length
   // What failed is tried by one at a time: the others wait until it answers that one. Whoever works is read first: they say whether an engine does.
-  const trying = new Set<string>(), delivering = new Set<string>(), read = ({ record }: Rail) => ports.conversation(record.conversationId!, record.savedAt ?? record.createdAt)
+  const trying = new Set<string>(), delivering = new Set<string>(), refused = new Set<string>(), read = ({ record }: Rail) => ports.conversation(record.conversationId!, record.savedAt ?? record.createdAt)
   /** When each one that waits for its engine tried it last in this wait, and which engines were tried in it. */
   const triedAt = new Map<Rail, number>(), tried = new Set<string>()
   // The one that asks the person for all of them, and since when they wait: whoever asks next keeps that hour.
@@ -294,16 +303,20 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
     if (asks && !asking.has(asks.of)) { asking.set(asks.of, rail); since.set(`${asks.why}:${asks.of}`, asks.since) }
     if (deliver && ports.delivering(rail.projectId, rail.record.id)) delivering.add(deliver.of)
     if (!facts?.wait) continue
+    refused.add(facts.wait.engine)
     if (facts.turnLive) trying.add(facts.wait.engine)
     if (facts.own && facts.own.last >= facts.wait.since) { tried.add(facts.wait.engine); triedAt.set(rail, Date.parse(facts.own.last)) }
   }
+  // An engine that takes work again, whoever it answered: what is finished and waits for its reviewer goes out too.
+  for (const engine of refusing) if (!refused.has(engine)) again.deliveries.add(engine)
+  refusing = refused
   // Who has a place, then who gave it up while it waited, then who never began: within each, in the order they were saved.
   // Who already tried in this wait goes behind them all, and first who did it longest ago: the Specs that an engine refuses must not be the only ones that ask.
   const turn = (rail: Rail): number => isPlaced(rail) ? 0 : triedAt.has(rail) ? 3 : states.get(rail)!.started ? 1 : 2
   for (const rail of rails.sort((a, b) => turn(a) - turn(b) || (triedAt.get(a) ?? 0) - (triedAt.get(b) ?? 0) || (a.record.savedAt ?? '').localeCompare(b.record.savedAt ?? ''))) {
     const { env, projectId, record } = rail
+    const { launchedAt, resolving } = states.get(rail)!
     let state: RailState = { ...states.get(rail)!, ...writtenBeside(env, record.id) }
-    const { launchedAt } = state
     try {
       if (onlyWaiting && (state.started || !isRail(record))) continue
       const unattended = ports.unattended?.(record.conversationId!) ?? undefined
@@ -328,10 +341,10 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
         return { ci: { state: checks.state, wokenForThis: head !== undefined && state.wokenFor === head && !(isRail(record) && conversation.isLastCut), ...('detail' in checks && checks.detail ? { detail: checks.detail } : {}) }, head }
       }
       let { ci, head }: Awaited<ReturnType<typeof readChecks>> = record.state === 'delivered' && !conversation.turnLive ? await readChecks() : {}
-      // While that was read the person may have written, stopped it or launched it again, or another computer taken it: the next look sees it as it is.
+      // Since this look began the person may have written, stopped it, launched it again or asked for its pull request to be put right, or another computer taken it: the next look sees it as it is.
       const current = readSpecRecord(env.projectHome, record.id)
       state = { ...state, ...writtenBeside(env, record.id) }
-      if (!buildsHere(env, { spec: record.id }) || current?.state !== record.state || current.mode !== record.mode || current.conversationId !== record.conversationId || state.launchedAt !== launchedAt) continue
+      if (!buildsHere(env, { spec: record.id }) || current?.state !== record.state || current.mode !== record.mode || current.conversationId !== record.conversationId || state.launchedAt !== launchedAt || state.resolving?.at !== resolving?.at) continue
       // Only a rail takes one of the places: a live delivery is watched beside them. What is delivered and has something to put right has one more for all of them.
       const isPlacedNow = isPlaced(rail)
       const queued = isRail(record) && !isPlacedNow && working >= ports.capacity() + (record.state === 'delivered' ? 1 : 0)
@@ -350,7 +363,9 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
       // What is finished and only waits for git has nothing left to pay for.
       const isHeldToo = !!deliver && !!limit && deliver.of !== GIT
       const undelivered = deliver && { why: isHeldToo ? 'limit' as const : deliver.why, isDue: !isHeldToo && !delivering.has(deliver.of) && !ports.delivering(projectId, record.id) && (again.deliveries.has(deliver.of) || isDue(deliver.next, now)) }
-      const decide = (turnLive: boolean): RailAction => superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive, started: state.started, queued, held, ...(undelivered && isRail(record) ? { undelivered } : {}), workedMs: conversation.workedMs + (state.cut?.workedMs ?? 0), spentUsd: conversation.spentUsd,
+      // What they had asked for before they left it alone is, from then on, what it does by itself.
+      const isAsked = conversation.turnLive && isRail(record) && (conversation.workingSince ?? '') > (launchedAt ?? '') && !!ports.askedByPerson?.(record.conversationId!)
+      const decide = (turnLive: boolean): RailAction => superviseRail({ state: record.state, mode: record.mode, rules: specRules(env, record).rules, turnLive, ...(isAsked ? { isAsked } : {}), started: state.started, queued, held, ...(undelivered && isRail(record) ? { undelivered } : {}), workedMs: conversation.workedMs + (state.cut?.workedMs ?? 0), spentUsd: conversation.spentUsd,
         idleTurns: state.idleTurns, sameFailure: standing && standing.candidateHash === state.lastContent && !standing.deliverable ? standing.repeats : 0, harnessFailures: state.harnessFailures, told: state.told, ...(own?.said ? { failedWith: own.said } : {}), ...(conversation.isUnheard ? { isUnheard: true } : {}), ...(unattended ? { unattended } : {}), ...(ci ? { ci } : {}) })
       let action = decide(conversation.turnLive)
       const at = ports.now().toISOString()
@@ -361,12 +376,14 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
       if (need && (asking.get(need.of) ?? rail) === rail) { asking.set(need.of, rail); if (asks?.of !== need.of || asks.why !== need.why) state = { ...state, asks: { ...need, since: since.get(`${need.why}:${need.of}`) ?? need.since } } }
       else if (asks) state = { ...state, asks: undefined }
       if (asks && asks.of !== state.asks?.of && asking.get(asks.of) === rail) asking.delete(asks.of)
-      // Its engine answers: the wait is over, or it begins now if it waited since it was launched. The last line says whether there was one. That of a delivery ends when it goes out.
-      if (conversation.turnLive && conversation.held === 'no' && !deliver && WAITS.test(state.log.at(-1)?.code ?? '')) state = { ...state, log: log(state.log.some(line => line.code === 'started' && line.at >= (launchedAt ?? '')) ? 'resumed' : 'started') }
+      // One that has only waited since it was launched begins with the first turn that its engine answers, whatever it was told.
+      const hasBegun = state.log.some(line => line.at >= (launchedAt ?? '') && !line.code.startsWith('waiting-'))
+      // Its engine answers: the wait is over. The last line says whether there was one. That of a delivery ends when it goes out.
+      if (conversation.turnLive && conversation.held === 'no' && !deliver && WAITS.test(state.log.at(-1)?.code ?? '')) state = { ...state, log: log(hasBegun ? 'resumed' : 'started') }
       const conversationId = record.conversationId!
       // A delivery in flight is Specrails' own work (verification, review, commit), not the agent's, and it may be
-      // about to succeed: nothing is stopped or cut under it. The next pass decides, on what the delivery left.
-      if ((action.kind === 'stop' || (action.kind === 'finish' && action.interrupt)) && ports.delivering(projectId, record.id)) {
+      // about to succeed: nothing is stopped, cut or ended under it. The next pass decides, on what the delivery left.
+      if ((action.kind === 'stop' || action.kind === 'finish') && ports.delivering(projectId, record.id)) {
         states.set(rail, state)
         writeSeen(env, record.id, state)
         done.push({ projectId, id: record.id, action: { kind: 'none' } })
@@ -387,7 +404,7 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
         // A try of a wait says nothing new: that it is over is written when the engine answers.
         const isWorth = !(wait && conversation.held !== 'no') && !WAITS.test(state.log.at(-1)?.code ?? '')
         if (action.about === 'start') state = { ...state, started: true, waiting: undefined, ...(isWorth ? { log: log('started') } : {}) }
-        else if (action.about === 'continue') state = { ...state, waiting: undefined, ...(isWorth ? { log: log('continued') } : {}) }
+        else if (action.about === 'continue') state = { ...state, waiting: undefined, ...(isWorth ? { log: log(hasBegun ? 'continued' : 'started') } : {}) }
         else if (action.about === 'budget') state = { ...state, told: { ...state.told, budget: true }, log: log('warned-budget') }
         else if (action.about === 'noProgress') state = { ...state, told: { ...state.told, noProgress: true }, waiting: undefined, log: log('warned-no-progress') }
         else state = { ...state, ...(head ? { wokenFor: head, ...(action.about === 'conflict' ? { conflictFor: head } : {}) } : {}), waiting: undefined, ...(isWorth ? { log: log(action.about === 'ci' ? 'woken-ci' : 'woken-conflict', ci?.detail?.slice(0, 300)) } : {}) }
@@ -397,11 +414,9 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
         ports.deliverAgain?.(projectId, record.id)
       } else if (action.kind === 'wait') {
         if (action.interrupt) await ports.interrupt(conversationId, 'budget').catch(() => undefined)
-        if (state.waiting !== action.why) {
-          const code: RailLogCode = deliver && action.why === deliver.why ? 'waiting-delivery' : `waiting-${action.why}`
-          const detail = action.why === 'limit' ? limit : code === 'waiting-delivery' ? deliver!.said : action.why === own?.why ? own.said : undefined
-          state = { ...state, waiting: action.why, ...(state.log.at(-1)?.code === code ? {} : { log: log(code, detail ?? undefined) }) }
-        }
+        const code: RailLogCode = deliver && action.why === deliver.why ? 'waiting-delivery' : `waiting-${action.why}`
+        const detail = action.why === 'limit' ? limit : code === 'waiting-delivery' ? deliver!.said : action.why === own?.why ? own.said : undefined
+        state = { ...state, waiting: action.why, ...(state.log.at(-1)?.code === code ? {} : { log: log(code, detail ?? undefined) }) }
       } else if (action.kind === 'stop') {
         if (action.interrupt) await ports.interrupt(conversationId, action.rule).catch(() => undefined)
         if (!buildsHere(env, { spec: record.id })) continue
@@ -411,8 +426,8 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
         if (change.record.state === 'stopped') {
           ports.changed(projectId, change)
           state = { ...state, waiting: undefined, log: log('stopped', `${rule}: ${reason}`) }
-          // A clean stop: one last short turn to leave written where the work is. Said once per stop, if there is somebody to say it to.
-          if (!unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
+          // A clean stop: one last short turn to leave written where the work is, if it went on since it was launched and there is somebody to say it to. Said once per stop.
+          if (state.started && !unattended) ports.say(conversationId, `The work on this Spec has been stopped: ${reason} In one short turn, record with decide where you are leaving it: what is done and what would come next. Change nothing else.`, `rail:${projectId}:${record.id}:stopped:${state.turnsSeen}`)
         }
       } else if (action.kind === 'finish') {
         if (action.interrupt) {
@@ -420,8 +435,8 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
           // Its checks are not read while a turn runs, and how it ended depends on them.
           ;({ ci, head } = await readChecks())
           if (!buildsHere(env, { spec: record.id })) continue
-          const again = decide(false)
-          if (again.kind === 'finish') action = again
+          const ended = decide(false)
+          if (ended.kind === 'finish') action = ended
         }
         state = { ...state, finished: true, waiting: undefined, log: log(action.why === 'passing' ? 'finished' : action.why === 'budget' ? 'ended-budget' : action.why === 'mission' ? 'ended-mission' : 'ended-failure', undefined, action.why === 'passing' ? undefined : ci?.state) }
       }
@@ -506,19 +521,18 @@ export async function noteLateChecks(ports: Pick<RailPorts, 'projects' | 'ci' | 
 
 /** How long after its delivery a pull request that stops merging cleanly still wakes its agent. */
 const CONFLICT_WATCH_MS = 7 * 24 * 60 * 60 * 1000
+/** Whether `record` was delivered after `other`; within the same millisecond the later Spec (a chain's next one) is. */
+export function deliveredLater(record: SpecRecord, other: SpecRecord): boolean {
+  const at = record.delivery?.deliveredAt ?? '', otherAt = other.delivery?.deliveredAt ?? ''
+  return at === otherAt ? record.id > other.id : at > otherAt
+}
 /**
  * A delivered pull request that no longer merges cleanly (another one went in first) wakes the agent that
  * delivered it, once per head: on a rail it brings its branch up to date and delivers again; with the person
  * present it tells them first. The CI of what it then delivers is watched again. Specs that share a pull
  * request (a chain) wake only the one that delivered last. Looked at with the merges, far less often than the rails.
  */
-/** Whether `record` was delivered after `other`; within the same millisecond the later Spec (a chain's next one) is. */
-export function deliveredLater(record: SpecRecord, other: SpecRecord): boolean {
-  const at = record.delivery?.deliveredAt ?? '', otherAt = other.delivery?.deliveredAt ?? ''
-  return at === otherAt ? record.id > other.id : at > otherAt
-}
-
-export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects' | 'ci' | 'say' | 'moved' | 'now' | 'unattended'>): Promise<Array<{ projectId: string; id: number }>> {
+export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects' | 'conversation' | 'ci' | 'say' | 'moved' | 'now' | 'unattended'>): Promise<Array<{ projectId: string; id: number }>> {
   const woken: Array<{ projectId: string; id: number }> = []
   const now = ports.now().getTime()
   for (const { projectId, env } of ports.projects()) {
@@ -532,8 +546,8 @@ export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects'
       }
     }
     for (const record of new Set(latest.values())) {
-      // It is woken when its mission is back.
-      if (ports.unattended?.(record.conversationId!)) continue
+      // It is woken when its mission is back, and once it ends what it is at: the person may have asked for just that.
+      if (ports.unattended?.(record.conversationId!) || ports.conversation(record.conversationId!, record.savedAt ?? record.createdAt)?.turnLive) continue
       const checks = await ports.ci(projectId, record).catch(() => null)
       if (checks?.state !== 'conflict' || !workedHere(env, record)) continue
       const head = checks.head ?? record.delivery?.commits.at(-1) ?? ''

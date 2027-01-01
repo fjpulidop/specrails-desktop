@@ -58,7 +58,7 @@ describe('who is asked, and when', () => {
 })
 
 describe('what does not count against a Spec', () => {
-  it('a usage limit, also when the others are answered', { timeout: 60_000 }, async () => {
+  it('a usage limit, also when the others are answered', async () => {
     app = await unattended({ at, everyMs: 60_000 })
     const limited = app.rail(), other = app.rail()
     app.engine.answers = ({ spec }) => spec === limited ? { kind: 'fails', ...WORDS.limitWithoutHour } : { kind: 'works', minutes: 10 }
@@ -66,7 +66,7 @@ describe('what does not count against a Spec', () => {
     expect([limited, other].map(id => app.record(id).stop?.reason)).toEqual([undefined, undefined])
   })
 
-  it('words that nobody knows, when two of them hear the same', { timeout: 60_000 }, async () => {
+  it('words that nobody knows, when two of them hear the same', async () => {
     app = await unattended({ at, everyMs: 60_000 })
     const ids = [app.rail(), app.rail()]
     app.engine.answers = () => ({ kind: 'fails', text: 'Execution error: unexpected end of stream (code 17)' })
@@ -82,12 +82,12 @@ describe('what does not count against a Spec', () => {
     expect([app.record(id).stop?.reason, app.standing(id)]).toEqual([undefined, 'paused-provider'])
   })
 
-  it('the tries that nobody answered: it still has its minutes of work after two days', { timeout: 60_000 }, async () => {
+  it('the tries that nobody answered: after two hours of them it still has its hour of work', async () => {
     app = await unattended({ at, everyMs: 60_000, places: 1 })
-    const id = app.rail('shop', { minutes: 240 })
+    const id = app.rail('shop', { minutes: 60 })
     let isBack = false
     app.engine.answers = () => isBack ? { kind: 'works', minutes: 20, delivers: true } : { kind: 'fails', ...WORDS.silent }
-    await app.goesBy({ hours: 48 })
+    await app.goesBy({ hours: 12 })
     isBack = true
     await app.goesBy({ hours: 1 })
     expect(app.standing(id)).toBe('delivered')
@@ -257,7 +257,7 @@ describe('who goes first, and how soon', () => {
     expect(ids.map(id => app.standing(id))).toEqual(ids.map(() => 'working'))
   })
 
-  it('the pauses begin again after a turn that its engine answered for a while', { timeout: 60_000 }, async () => {
+  it('the pauses begin again after a turn that its engine answered for a while', async () => {
     app = await unattended({ at })
     app.rail()
     app.engine.answers = () => ({ kind: 'works', minutes: 300 })

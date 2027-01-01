@@ -112,6 +112,22 @@ describe('what leaves', () => {
     for (const [local, content] of Object.entries(first)) expect(a.files.readOne(local, none)).toEqual(content)
   })
 
+  it('has of a rail how it stands and what it asks for, and nothing of what this computer goes by to go on with it', () => {
+    const a = computer('ana'); workedIn(a)
+    const file = path.join(specRecordDir(a.projectHome, 1), 'supervisor.json'), asks = { why: 'signin', of: 'claude', said: 'API Error: 401', since: AT }
+    const told = { started: true, told: { budget: true }, harnessFailures: 1, waiting: 'signin', asks, log: [{ at: AT, code: 'waiting-signin', detail: 'API Error: 401' }] }
+    const kept = {
+      turnsSeen: 3, idleTurns: 1, lastContent: 'tree-1', launchedAt: AT, leftAt: AT, cut: { turns: 1, workedMs: 5 },
+      said: { about: 'continue', turns: 3, run: 'r', at: AT }, deliver: { of: 'git', why: 'network', said: 'Could not resolve host', since: AT, tries: 1, next: AT },
+    }
+    writeText(file, JSON.stringify({ ...told, ...kept }))
+    const document = spec(a, 1)
+    expect(document.rail).toEqual(told)
+    // Nor is any of it lost when the others say something of it.
+    a.files.write('spec/1', { ...document, rail: { ...document.rail, harnessFailures: 0 } } as unknown as Json)
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ ...told, ...kept, harnessFailures: 0 })
+  })
+
   it('has nothing that is private or of this computer', () => {
     const a = computer('ana'); workedIn(a)
     // Which mission a Spec has is said on purpose, and only there.

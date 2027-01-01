@@ -14,6 +14,7 @@ import { shortHash } from '../core/canonical'
 import type { DecisionStateInput } from '../core/decision-state'
 import { projectSpec } from '../core/decision-sources'
 import { cloudOf, cloudPointers, elsewhereHold, profileField, type CloudProject, type Elsewhere } from '../core/cloud'
+import { withRail } from '../core/spec-rail'
 import { apiCall, mcpCaller } from '../../tools/types'
 import { refusedFile } from '../../../modules/agent-policy'
 import { internalHeaders } from '../../../internal-api'
@@ -127,11 +128,11 @@ async function readTicket(ctx: V2CallContext, row: ProjectRow, id: number): Prom
   return asRecord(asRecord(await apiCall(ctx, 'GET', `${base(row)}/tickets/${id}`)).ticket)
 }
 
-/** The summary of a card's Spec (state, mode, stop, criteria, amendments), and whether it has a record yet. */
+/** The summary of a card's Spec (state, mode, stop, criteria, amendments, how its rail stands), and whether it has a record yet. */
 async function readSpecSummary(ctx: V2CallContext, row: ProjectRow, id: number): Promise<{ summary: Row; persisted: boolean } | null> {
   try {
     const body = asRecord(await apiCall(ctx, 'GET', `${base(row)}/tickets/${id}/record`))
-    return { summary: asRecord(body.summary), persisted: body.persisted === true }
+    return { summary: await withRail(ctx, row, asRecord(body.summary)), persisted: body.persisted === true }
   } catch { return null }
 }
 
@@ -304,7 +305,7 @@ async function getSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
     created: minute(ticket.created_at),
     ...profileField(cloud.profile),
   }
-  const untrustedPaths = [...cloudPointers(cloud, ...(there ? ELSEWHERE_STATE : [])), '/data/title', '/data/summary', '/data/excerpt', '/data/body', '/data/criteria', '/data/intent', '/data/nonGoals', '/data/spec/title', '/data/spec/stop/reason']
+  const untrustedPaths = [...cloudPointers(cloud, ...(there ? ELSEWHERE_STATE : [])), '/data/title', '/data/summary', '/data/excerpt', '/data/body', '/data/criteria', '/data/intent', '/data/nonGoals', '/data/spec/title', '/data/spec/stop/reason', '/data/spec/wait/said']
   const section = async (name: string, read: () => Promise<unknown>) => {
     try { data[name] = await read() } catch (err) { warnings.push(ctx.v2.t('specs.warning.section_failed', { section: name, error: err instanceof Error ? clip(err.message, 160) : String(err) })) }
   }

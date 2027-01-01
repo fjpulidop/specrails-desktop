@@ -16,6 +16,8 @@ export interface RailFacts {
   rules: SpecRules
   /** A turn of the agent is running now. */
   turnLive: boolean
+  /** The person asked for it: the rail did not begin it by itself. */
+  isAsked?: boolean
   /** The agent has been given its first turn on this rail. */
   started: boolean
   /** Other rails already fill the places there are: this one waits its turn. */
@@ -111,6 +113,8 @@ export function superviseRail(facts: RailFacts): RailAction {
     return ci.state === 'conflict' ? { kind: 'tell', about: 'conflict', text: RAIL_TEXTS.conflictLive(ci.detail ?? '') } : { kind: 'tell', about: 'ci', text: RAIL_TEXTS.ciLive(ci.detail ?? '') }
   }
   if (facts.mode !== 'alone' || !(building || delivered)) return { kind: 'none' }
+  // The rules are for what it does by itself: what the person asks for goes on until it ends. What it took counts then like the rest.
+  if (facts.turnLive && facts.isAsked) return { kind: 'none' }
   const budget = budgetUsed(facts)
   if (facts.undelivered) {
     // Nothing is left to do in it but to go out: no limit of the work stops it, and it does not need its agent.
@@ -147,9 +151,9 @@ export function superviseRail(facts: RailFacts): RailAction {
   if (facts.held !== 'no') return { kind: 'wait', why: facts.held }
   // One that waited gave its place to another: it asks for one again, as one that begins does.
   if (facts.queued) return { kind: 'wait', why: 'queue' }
-  if (!facts.started) return { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }
   if (facts.harnessFailures > facts.rules.specrailsFailure.retries) return { kind: 'stop', rule: 'specrailsFailure', reason: `Specrails itself failed ${facts.harnessFailures} times in a row.`, interrupt: false }
   if (budget.over) return { kind: 'stop', rule: 'budget', reason: budget.over, interrupt: false }
+  if (!facts.started) return { kind: 'tell', about: 'start', text: RAIL_TEXTS.start }
   const stuck = facts.rules.noProgress
   if (stuck) {
     const repeats = Math.max(facts.sameFailure, facts.idleTurns)

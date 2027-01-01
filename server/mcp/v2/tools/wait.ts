@@ -18,6 +18,7 @@ import { settleInterruptedClones } from '../core/clone-jobs'
 import { projectHomeDir } from '../../../install-config-path'
 import { readSpecRecord } from '../../../modules/specs/runtime/spec-record-store'
 import { chainViews } from '../../../modules/harness/runtime/chain-service'
+import { readRailState } from '../../../modules/harness/runtime/rail-supervisor'
 import { summaryOf as specSummaryOf } from '../../../modules/harness/runtime/intent-shown'
 import { buildEnvOf } from '../../../project-router-tickets-build'
 import { resolveProjectTicketsPath } from '../../../workspace-resolution'
@@ -85,12 +86,15 @@ function resolveRefs(ctx: V2CallContext, raw: unknown): WatchedRef[] {
 
 // ── Status and wording ───────────────────────────────────────────────────────
 
+/** What one of the rails that wait asks the person, for all of them: to sign in to an engine or to git, or to see to an engine that keeps failing. */
+const ASKS: ReadonlySet<string | null> = new Set(['signin', 'engine'])
+
 /** Journal row → the catalog's status vocabulary (core status-map; never hand-mapped beyond journal-only words). */
 export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'status' | 'hold' | 'attention'>): CanonicalStatus {
   switch (event.refKind) {
     case 'chain': return event.status === 'dissolved' ? 'cancelled' : statusFromChain(event.status, event.hold === 'specrails')
     // A Spec's own state, or its card's status when only the card changed.
-    case 'spec': return event.kind === 'spec.state' ? event.hold === 'start' ? 'needs_you' : statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
+    case 'spec': return event.kind === 'spec.state' ? event.hold === 'start' || ASKS.has(event.hold) ? 'needs_you' : statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
     case 'order': return statusFromOrder(event.status)
     default: return statusFromWord(event.status)
   }
@@ -100,6 +104,7 @@ function reasonOf(event: JournalEvent, t: Translate): string | undefined {
   if (event.refKind === 'spec' && event.kind === 'spec.state') {
     if (event.status === 'stopped') return t('core.hold.stopped', { reason: event.detail ?? '' })
     if (event.hold === 'start') return t('inbox.hold.not_started', { reason: event.detail ?? '' })
+    if (ASKS.has(event.hold)) return t(`core.hold.${event.hold}`)
     if (event.status === 'intent') return event.hold ? t(`wait.reason.intent_${event.hold}`) : undefined
     if (event.attention === 'question') return t('core.hold.amendment')
   }
@@ -116,7 +121,7 @@ interface NextCall { tool: string; args: Record<string, unknown>; needs?: string
 /** The call that opens or acts on the entity (always a catalog tool/action; wait.test.ts checks it). */
 export function nextOf(event: Pick<JournalEvent, 'refKind' | 'hold' | 'attention' | 'kind'>, ref: string): NextCall {
   switch (event.refKind) {
-    case 'spec': return event.kind === 'spec.state' ? { tool: 'specrails_specs', args: { action: 'record', ref } } : { tool: 'specrails_specs', args: { action: 'get', ref } }
+    case 'spec': return event.kind === 'spec.state' ? { tool: 'specrails_specs', args: { action: 'record', ref, ...(ASKS.has(event.hold) ? { options: { op: 'retry' } } : {}) } } : { tool: 'specrails_specs', args: { action: 'get', ref } }
     case 'chain': return { tool: 'specrails_specs', args: { action: 'record', project: ref.replace(/^chain:/, '').split('/')[0], options: { op: 'chains' } } }
     case 'mission':
       if (event.hold === 'provider_limit') return { tool: 'specrails_missions', args: { action: 'limit_continue', ref } }
@@ -247,7 +252,6 @@ function filterFor(mode: WaitFor, refs: readonly WatchedRef[], projectId: string
   }
 }
 
-/** Run refs the journal has never seen: their durable job row (finished before the journal knew them). */
 /** Where a Spec, a chain or an order stands right now, for a ref the journal has not seen yet (it was last touched before this process started). */
 async function currentState(ctx: V2CallContext, ref: WatchedRef): Promise<JournalEvent | null> {
   if (ref.kind === 'order') {
@@ -261,7 +265,8 @@ async function currentState(ctx: V2CallContext, ref: WatchedRef): Promise<Journa
     let message: Record<string, unknown> | null = null
     if (ref.kind === 'spec') {
       const record = env && readSpecRecord(projectHomeDir(project.slug), Number(ref.id))
-      if (record) message = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: specSummaryOf(env, record) }
+      const asks = record && !env.ownership?.elsewhere({ spec: record.id }) ? readRailState(env, record.id)?.asks : undefined
+      if (record) message = { type: 'spec_record_updated', projectId: project.id, ticketId: record.id, summary: specSummaryOf(env, record), asks }
     } else {
       const chain = env && chainViews(env).find((candidate) => candidate.id === ref.id)
       if (chain) message = { type: 'spec_chain_updated', projectId: project.id, chainId: chain.id, chain }
@@ -432,7 +437,7 @@ export const waitTool = defineTool({
       tier: 'read',
       // A wake is small; one that carries a mission's reply has room for it whole.
       maxTokens: 6_000,
-      doc: 'Blocks ≤ timeoutMs (default 25 s, max 45 s). refs: a Spec (spec:<project>/<id>: wakes when it is delivered, closed, discarded or stopped, or an amendment waits), a chain (chain:<project>/K1), a mission (wakes with its reply), a clone, what was asked of another computer (order:<id>, of specrails_projects(profiles) op order). for: settled (default with refs: finished or needs you), needs_you (default without refs: app-wide), changed (any transition of refs), any (changes of refs plus anything that needs you). Already-settled refs return at once. Re-call with since:<cursor>; timedOut:true is not a failure.',
+      doc: 'Blocks ≤ timeoutMs (default 25 s, max 45 s). refs: a Spec (spec:<project>/<id>: wakes when it is delivered, closed, discarded or stopped, when an amendment waits, and when it asks the person to sign in to an engine or to git, or to see to an engine that fails), a chain (chain:<project>/K1), a mission (wakes with its reply), a clone, what was asked of another computer (order:<id>, of specrails_projects(profiles) op order). for: settled (default with refs: finished or needs you), needs_you (default without refs: app-wide), changed (any transition of refs), any (changes of refs plus anything that needs you). Already-settled refs return at once. Re-call with since:<cursor>; timedOut:true is not a failure.',
       handler: untilHandler,
     },
     events: {

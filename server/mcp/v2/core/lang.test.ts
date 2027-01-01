@@ -28,7 +28,7 @@ describe('language resolution', () => {
 
   it('falls back to English, then to the key, and interpolates {{params}}', () => {
     expect(t('es', 'core.status.running')).toBe('En curso')
-    expect(t('es', 'core.hold.limit')).toBe('Se alcanzó un límite de gasto; las Specs que se construyen solas y las cadenas esperan.')
+    expect(t('es', 'core.hold.limit')).toBe('Esperando a que se renueve o se suba un límite de gasto.')
     // A language without the key (none is missing today) falls back to English.
     expect(t('xx' as never, 'core.hold.limit')).toBe(t('en', 'core.hold.limit'))
     expect(t('en', 'core.nope.missing')).toBe('core.nope.missing')

@@ -47,6 +47,7 @@ export interface RailPortDeps {
   quotaResumeAt: (providerId: string) => string | null
   startTurn: (conversationId: string, text: string, key: string) => void | Promise<'started' | 'skipped'>
   lastSaidAt?: (conversationId: string) => string | null
+  askedByPerson?: (conversationId: string) => boolean
   abort: (...cut: Parameters<RailPorts['interrupt']>) => void
   /** Asks again for a delivery that could not go out, without a turn of its agent (`repeatDelivery`, project-router-tickets-build.ts). */
   deliverAgain?: (projectId: string, id: number) => void
@@ -112,8 +113,8 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
       if (start === undefined) { seenLive.delete(conversationId); answered.delete(conversationId) }
       else if (deps.answered?.(conversationId)) answered.set(conversationId, { engine: mission.provider, since: start })
       const failing = engineWait(ofEngine), wait = failing && isBack(mission.provider, failing) ? null : failing, itsOwn = engineWait(turns, true)
-      // Neither a session nor a line is of one Spec: when its engine answers another, it waits no more for its own hour.
-      const own = itsOwn && (itsOwn.why === 'signin' || itsOwn.why === 'network') && isBack(mission.provider, itsOwn) ? null : itsOwn
+      // Neither a session nor a line is of one Spec: once its engine has answered another, it waits no more for its own hour.
+      const own = itsOwn && (itsOwn.why === 'signin' || itsOwn.why === 'network') && (ofEngine.some(({ ok, endedAt }) => ok && endedAt > itsOwn.last) || isBack(mission.provider, itsOwn)) ? null : itsOwn
       // A turn that its engine answers is work, whatever happened to the others; one that only tries again still waits.
       const live = answered.get(conversationId), isAnswered = !!live && [failing, itsOwn].every(item => !item || isOver(live, item))
       const held = isAnswered ? 'no' as const : resumeAt && Date.parse(resumeAt) > now().getTime() ? 'quota' as const : wait ? wait.why : own && !isDue(own.next, now().getTime()) ? own.why : deps.networkWaiting(conversationId) ? 'network' as const : 'no' as const
@@ -132,10 +133,10 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     note: (conversationId, text) => { void deps.startTurn(conversationId, text, `rail-note:${conversationId}:${text.length}:${text.slice(0, 24)}`) },
     async interrupt(...cut) { deps.abort(...cut) },
     ...(deps.deliverAgain ? { deliverAgain: deps.deliverAgain } : {}),
-    /** What was read last: the answer of now is for the next look. */
+    /** What was read last of this same delivery: the answer of now is for the next look. */
     async ci(projectId, record) {
       if (!record.delivery?.prUrl) return { state: 'none' }
-      const key = `${projectId}:${record.id}:${record.delivery.prUrl}`, known = readings.get(key)
+      const key = `${projectId}:${record.id}:${record.delivery.prUrl}:${record.delivery.commits.at(-1)}`, known = readings.get(key)
       if (!known?.asking) {
         const value = known?.value ?? { state: 'pending' as CiState }
         readings.set(key, { value, asking: true })
@@ -145,6 +146,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     },
     capacity: deps.capacity,
     ...(deps.lastSaidAt ? { lastSaidAt: deps.lastSaidAt } : {}),
+    ...(deps.askedByPerson ? { askedByPerson: deps.askedByPerson } : {}),
     async pullRequest(projectId, prUrl) {
       const project = deps.projects().find(item => item.projectId === projectId)
       return project && await deps.isOurs(projectId, prUrl) ? deps.readPullRequest(project.path, prUrl) : 'unknown'

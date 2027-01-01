@@ -14,7 +14,7 @@ function speaks({ spec, conversationId }: Turn): void {
 }
 
 describe('the service answers the first words of each turn and refuses the rest', () => {
-  it.each([1, 4])('one tries now and then, and all go on when it is back (turns of %i minutes)', { timeout: 60_000 }, async minutes => {
+  it.each([1, 4])('one tries now and then, and all go on when it is back (turns of %i minutes)', async minutes => {
     app = await unattended({ places: 3, everyMs: 30_000 })
     const ids = Array.from({ length: 4 }, () => app.rail('shop', { minutes: 240 }))
     let isBack = false

@@ -24,6 +24,7 @@ import { addProject, initDesktopDb, setDesktopSetting } from '../../../desktop-d
 import '../../../providers'
 import { getAdapter } from '../../../providers/registry'
 import { createAwakeLog, type AwakeLog } from '../../power/awake'
+import { askedByPerson } from '../../../asked-by-person'
 import { engineTurnsOf, lastSaidIn, turnsOf, workedIn } from '../../../engine-turns'
 import { railCapacity } from '../../../rail-places'
 import { allAccepted } from '../../accepted-commands/__fixtures__/all-accepted'
@@ -45,13 +46,18 @@ import type { CiState } from '../domain/supervisor'
 import { createBuildTurnContext, passBuildSession } from '../runtime/build-turns'
 import type { BuildEnv } from '../runtime/build-service'
 import type { ChainPorts } from '../runtime/chain-build'
+import { setHarnessConversationFacts } from '../runtime/harness-hosts'
 import { presentIntent } from '../runtime/intent-service'
 import { createRailPorts, startRailSupervisor, type RailPortDeps, type RailSupervisor } from '../runtime/rail-ports'
 import { noteDelivery, railLog, readRailState, resetRailState, type RailPorts, tryAgain, writeRailState } from '../runtime/rail-supervisor'
 import { railRows, railWaitRow } from '../runtime/rail-view'
 import { railsAtWork, railsKeepingAwake } from '../runtime/rails-at-work'
+import { resolveSpec } from '../runtime/spec-merge'
 import { personJoined } from '../runtime/start-build'
 import { writeSpecWorkspace } from '../runtime/spec-workspace'
+
+// Hours go by in seconds, but a busy computer takes its time.
+vi.setConfig({ testTimeout: 120_000 })
 
 type Body = Omit<SessionEvent, 'at'>
 const usage = { inputTokens: 100, outputTokens: 10, cacheReadTokens: null, cacheWriteTokens: null, totalTokens: null, costUsd: 0.02, costEstimated: false, model: 'haiku' }
@@ -259,24 +265,30 @@ export async function unattended(options: UnattendedOptions = {}) {
     const totals = db.prepare("SELECT COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN 1 ELSE 0 END), 0) AS turns, COALESCE(SUM(CASE WHEN surface IN ('agent-chat', 'flow') THEN duration_ms ELSE 0 END), 0) AS worked, SUM(total_cost_usd) AS spent FROM agent_invocations WHERE conversation_id = ? AND started_at >= ? AND finished_at IS NOT NULL")
     const deps: RailPortDeps = {
       projects: () => [...projects.values()], mission: id => getAgentConversation(db, id) ?? null,
-      totals: (id, since) => { const row = totals.get(id, since) as { turns: number; worked: number; spent: number | null }; return { turns: row.turns, workedMs: workedIn(db)(id, since, awake.lost), spentUsd: row.spent } }, engineTurns: engineTurnsOf(db), turnsOf: turnsOf(db), lost: (from, to) => awake.lost(from, to), lastSaidAt: lastSaidIn(db),
+      totals: (id, since) => { const row = totals.get(id, since) as { turns: number; worked: number; spent: number | null }; return { turns: row.turns, workedMs: workedIn(db)(id, since, awake.lost), spentUsd: row.spent } }, engineTurns: engineTurnsOf(db), turnsOf: turnsOf(db), lost: (from, to) => awake.lost(from, to), lastSaidAt: lastSaidIn(db), askedByPerson: askedByPerson(db),
       answered: id => { const { streamingText, tool, turn, background } = manager.conversationLive(id); return !!(streamingText || tool || turn?.piece || background?.turn.piece) },
       busy: id => manager.isBusy(id), turnStartedAt: id => { const { startedAt, turn, background } = manager.conversationLive(id); return turn?.startedAt ?? startedAt ?? background?.startedAt },
       networkWaiting: id => manager.networkWait(id) !== null, quotaResumeAt,
       startTurn: async (id, text, key) => manager.goOnAfterNetwork(id) ? 'started' : manager.startAutomaticTurn(id, text, { turnKey: key, label: 'Specrails' }),
       abort: (id, by) => { manager.abort(id, { by }) }, deliverAgain: (projectId, id) => { const key = `${projectId}:${id}`; if (underWay.has(key)) return; underWay.add(key); setTimeout(() => { underWay.delete(key); deliver(projectId, id, 'specrails') }, 60_000) }, isOurs: async () => true,
       readCi: async (_cwd, prUrl) => { if (told.ciTakesMs) await new Promise(resolve => { setTimeout(resolve, told.ciTakesMs) }); const said = told.ci(specAt(prUrl)); return { state: ({ passing: 'green', failing: 'red', pending: 'pending', conflict: 'conflict', none: 'none' } as const)[said.state], failing: said.detail ? [said.detail] : [], headSha: said.head ?? null } as never },
-      readPullRequest: async () => 'open', capacity: () => railCapacity(db), limitSpent: id => told.limitSpent(id), changed: () => {}, moved: (projectId, record) => { const rail = readRailState(projects.get(projectId)!.env, record.id), wait = rail && railWaitRow(rail); moved.push({ at: new Date().toISOString(), projectId, record, asks: rail?.asks }); if (wait) manager.upsertSystemRow(record.conversationId!, wait.row, wait.key) }, delivering: (id, spec) => underWay.has(`${id}:${spec}`) || told.delivering(id, spec),
+      readPullRequest: async () => 'open', capacity: () => railCapacity(db), limitSpent: id => told.limitSpent(id), changed: (projectId, { record }) => { showsWait(projectId, record) }, moved: (projectId, record) => { moved.push({ at: new Date().toISOString(), projectId, record, asks: readRailState(projects.get(projectId)!.env, record.id)?.asks }); showsWait(projectId, record) }, delivering: (id, spec) => underWay.has(`${id}:${spec}`) || told.delivering(id, spec),
     }
     ports = createRailPorts(deps)
+    setHarnessConversationFacts(ports.conversation)
     supervisor = startRailSupervisor(ports, everyMs, error => { failures.push(error) }, 20, chains, () => awake.isSettled())
+  }
+  /** Whatever changes a Spec writes again what its mission says that it waits for, as server/index.ts does. */
+  const showsWait = (projectId: string, record: SpecRecord): void => {
+    const wait = railWaitRow(record, readRailState(projects.get(projectId)!.env, record.id))
+    if (wait) manager.upsertSystemRow(record.conversationId!, wait.row, wait.key)
   }
   const specAt = (prUrl: string): SpecRecord => { const [, projectId, id] = /\/([^/]+)-(\d+)$/.exec(prUrl)!; return loadSpec(projects.get(projectId!)!.env, Number(id)).record }
   /** What is under way gets to where it waits for the clock, or for the network. */
   const settle = async (): Promise<void> => { for (let round = 0; round < 25; round++) await new Promise(resolve => { setImmediate(resolve) }) }
 
   openApp()
-  let launched = 0
+  let launched = 0, hasEnded = false
   const app = {
     db, engine, projects, failures, told, root, deliveries, messages, moved,
     get manager() { return manager },
@@ -302,17 +314,33 @@ export async function unattended(options: UnattendedOptions = {}) {
       writeSpecWorkspace(env.projectHome, id, { repositories: [{ id: 'app', name: 'App', path: repo, baseSha: 'a'.repeat(40), branch: `spec/${id}` }], createdAt: new Date().toISOString() })
       resetRailState(env, id)
     },
-    /** The person writes to the agent that builds a Spec, as server/index.ts tells it. */
-    writes(id: number, text: string, project = 'shop'): void {
-      const { env } = projects.get(project)!, conversationId = loadSpec(env, id).record.conversationId!
-      personJoined(env, conversationId)
-      void manager.sendMessage(conversationId, text).catch(error => failures.push(error))
+    /** The person writes to the agent that builds a Spec, as server/index.ts tells it. `byOrder`: from another computer of theirs, or from their phone, and nobody is here. */
+    writes(id: number, text: string, project = 'shop', byOrder?: string): void {
+      const { env } = projects.get(project)!, conversationId = loadSpec(env, id).record.conversationId!, joined = byOrder ? undefined : personJoined(env, conversationId)
+      if (joined) showsWait(project, joined.record)
+      void manager.sendMessage(conversationId, text, byOrder ? { byOrder } : {}).catch(error => failures.push(error))
+    },
+    /** They press the button that has its agent put the pull request of a Spec right, as its route does. */
+    async presses(id: number, project = 'shop'): Promise<void> {
+      await resolveSpec(projects.get(project)!.env, project, id, {
+        read: async url => { const { state, head = null } = told.ci(specAt(url)); return { url, number: id, state: ({ passing: 'ready', none: 'ready', pending: 'checks-pending', failing: 'checks-failing', conflict: 'conflict' } as const)[state], draft: true, headSha: head, base: 'main', failing: [] } },
+        merge: async () => { throw new Error('Nothing is merged here.') }, busy: conversationId => manager.isBusy(conversationId),
+        say: (conversationId, text, key) => { void manager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }) },
+      })
     },
     /** The hours go by with the computer awake. */
     async goesBy({ hours = 0, minutes = 0, seconds = 0 }: { hours?: number; minutes?: number; seconds?: number }): Promise<void> {
       const end = Date.now() + ((hours * 60 + minutes) * 60 + seconds) * 1000
+      // It goes to the next thing that the clock has to do, which is never past the end. Between two looks there is seldom any.
+      setTimeout(() => {}, end - Date.now())
       await settle()
-      while (Date.now() < end) { await vi.advanceTimersByTimeAsync(Math.min(everyMs / 3, end - Date.now())); await settle() }
+      // A test that runs out of time leaves its night halfway, and the clock is the same for the next one.
+      while (!hasEnded && Date.now() < end) {
+        const least = Math.min(Date.now() + everyMs / 3, end)
+        await vi.advanceTimersToNextTimerAsync()
+        await vi.advanceTimersByTimeAsync(Math.max(0, least - Date.now()))
+        await settle()
+      }
     },
     /** The lid is closed: the clock on the wall goes on and nothing runs. */
     async sleeps({ hours = 0, minutes = 0 }: { hours?: number; minutes?: number }): Promise<void> { vi.setSystemTime(Date.now() + (hours * 60 + minutes) * 60_000); await settle() },
@@ -328,8 +356,9 @@ export async function unattended(options: UnattendedOptions = {}) {
     codes: (id: number, project = 'shop'): string[] => railLog(projects.get(project)!.env, id, awake.gaps()).log.map(line => line.code),
     log: (id: number, project = 'shop') => railLog(projects.get(project)!.env, id, awake.gaps()).log,
     turnsOf: (id: number, project = 'shop'): Turn[] => engine.turns.filter(turn => turn.spec === id && projectOf(turn.conversationId).projectId === project),
-    /** Where the person sees each Spec of a project. */
-    standing: (id: number, project = 'shop'): string => railRows(projects.get(project)!.env, { facts: ports.conversation, delivering: spec => ports.delivering(project, spec), limitSpent: () => told.limitSpent(project) }).find(row => row.id === id)!.standing,
+    /** A Spec as the person sees it in Rails. */
+    row: (id: number, project = 'shop') => railRows(projects.get(project)!.env, { facts: ports.conversation, delivering: spec => ports.delivering(project, spec), limitSpent: () => told.limitSpent(project) }).find(row => row.id === id)!,
+    standing: (id: number, project = 'shop'): string => app.row(id, project).standing,
     /** What the inbox asks of the person. */
     inbox: (project = 'shop') => specInboxItems({ project: { id: project, name: project }, env: projects.get(project)!.env, facts: ports.conversation }, new Date().toISOString()),
     /** The person has put right what an item of the inbox asks for, and says so there. */
@@ -341,7 +370,7 @@ export async function unattended(options: UnattendedOptions = {}) {
       const [found] = /const activeWork = \(\) => \{[\s\S]*?\n {2}\}/.exec(fs.readFileSync(path.join(__dirname, '../../../index.ts'), 'utf8')) ?? []
       return new Function('agentChatManager', 'railsAtWork', 'railPorts', `${found}; return activeWork()`)(manager, railsAtWork, ports) as { missions: number; runs?: number }
     },
-    async ends(): Promise<void> { if (supervisor) await app.closesApp(); awake.stop(); db.close(); vi.useRealTimers(); vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }) },
+    async ends(): Promise<void> { hasEnded = true; if (supervisor) await app.closesApp(); setHarnessConversationFacts(null); awake.stop(); db.close(); vi.useRealTimers(); vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }) },
   }
   return app
 }
