@@ -78,6 +78,12 @@ export async function fetchOrigin(
   return result
 }
 
+/** Whether a repository has where to bring from and where to push to: `origin`, and no other remote. Without an answer from Git it is taken as if it had. */
+export async function hasOrigin(git: GitRunner, repoDir: string): Promise<boolean> {
+  const { code, stdout } = await git.run(['remote'], repoDir)
+  return code !== 0 || stdout.split('\n').some((remote) => remote.trim() === 'origin')
+}
+
 interface ResolveIntegrationBranchInput {
   repoDir: string
   /** Explicit branch chosen at launch time (rare). */

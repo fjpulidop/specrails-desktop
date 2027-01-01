@@ -1226,6 +1226,7 @@
         "../../../git-guardrails",
         "../../../util/git-invocation",
         "../../../util/win-spawn",
+        "./pr-repository",
         "child_process"
       ],
       "runtime/pr-repository.ts": [

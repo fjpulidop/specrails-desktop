@@ -36,7 +36,6 @@ export async function readPrCiStatus(exec: Exec, cwd: string, prUrl: string): Pr
   return { ...base, state: summary.total === 0 ? 'none' : 'green' }
 }
 
-/** Whether a pull request was merged. False when it was not, and when GitHub cannot be asked. */
 /** Where a pull request stands on GitHub: merged, closed without being merged, open, or not known (a reading that failed). */
 export type PrLifecycle = 'merged' | 'closed' | 'open' | 'unknown'
 export async function readPrLifecycle(exec: Exec, cwd: string, prUrl: string): Promise<PrLifecycle> {

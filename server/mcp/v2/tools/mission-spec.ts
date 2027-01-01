@@ -69,10 +69,10 @@ async function ask(ctx: McpToolContext, method: 'POST' | 'PUT', path: string, bo
     const data = (error.data ?? {}) as { error?: unknown; detail?: unknown; details?: unknown }
     const detail = typeof data.detail === 'string' ? data.detail : typeof data.error === 'string' ? data.error : error.message
     if (error.status >= 500) throw new McpToolError('provider_unavailable', `${detail} ${SPECRAILS_FAILURE}`)
-    // It carries the name the person gave that computer: said on one line, as everything from elsewhere.
     const elsewhere = typeof data.error === 'string' && Object.hasOwn(ELSEWHERE, data.error) ? ELSEWHERE[data.error] : null
     const details = Array.isArray(data.details) ? ' ' + data.details.filter((item): item is string => typeof item === 'string').join(' ') : ''
-    throw new McpToolError(error.status === 404 ? 'not_found' : 'conflict', elsewhere ? `Rejected: ${inLine(detail, 300)}${elsewhere}` : `Rejected: ${detail}${details}`)
+    // It carries the name the person gave that computer, or what git said: on one line, as everything from elsewhere.
+    throw new McpToolError(error.status === 404 ? 'not_found' : 'conflict', `Rejected: ${elsewhere || data.error === 'not-now' ? inLine(detail, 300) : detail}${elsewhere ?? details}`)
   }
 }
 

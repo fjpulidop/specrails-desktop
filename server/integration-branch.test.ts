@@ -5,6 +5,7 @@ import {
   currentBranch,
   isValidBranchName,
   fetchOrigin,
+  hasOrigin,
   resolveWorktreeBaseRef,
   __resetFetchOriginCache,
   FETCH_ORIGIN_TTL_MS,
@@ -102,6 +103,18 @@ describe('resolveIntegrationBranch precedence', () => {
       projectSetting: '  ',
     })
     expect(r).toEqual({ branch: 'main', source: 'repo-default' })
+  })
+})
+
+describe('hasOrigin', () => {
+  it.each([
+    ['origin\nupstream\n', 0, true],
+    // Nothing is brought from another remote, nor pushed to it.
+    ['upstream\n', 0, false],
+    ['', 0, false],
+    ['', 128, true],
+  ])('%j, exit %i', async (stdout, code, has) => {
+    expect(await hasOrigin({ run: async () => ({ code, stdout, stderr: '' }) }, '/repo')).toBe(has)
   })
 })
 

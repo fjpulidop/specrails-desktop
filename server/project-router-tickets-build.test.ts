@@ -19,6 +19,7 @@ vi.mock('./modules/delivery/runtime/pr-publisher', async original => {
   return { ...actual, defaultExec: { run: (command: string, args: string[], cwd: string) => command === 'gh' ? ghMock(args, cwd) : actual.defaultExec.run(command, args, cwd) } }
 })
 
+import { NOT_NOW } from './delivery-failure'
 import { createProjectRouter } from './project-router'
 import { addAgentMessage, archiveAgentConversation, createAgentConversation, deleteAgentConversation, getAgentConversation, softDeleteAgentConversation, unarchiveAgentConversation } from './modules/agents/runtime/agent-store'
 import { setMissionHome } from './modules/agents/runtime/mission-home'
@@ -34,7 +35,9 @@ import { OwnershipError } from './modules/specs/domain/spec-ownership'
 import { createChain } from './modules/harness/runtime/chain-service'
 import { mergePortsFor, readProjectChecks, readReviewer } from './project-router-tickets-build'
 import { setDetectedProvidersSupplier } from './provider-selection'
+import { HarnessFailure } from './modules/harness/runtime/harness-failure'
 import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { readRailState } from './modules/harness/runtime/rail-supervisor'
 import { personJoined } from './modules/harness/runtime/start-build'
 import { loadSpec, changeSpec } from './modules/specs/runtime/spec-records'
 import { markDelivered, stopBuilding } from './modules/specs/domain/spec-record'
@@ -74,6 +77,9 @@ const result = (checks: Array<Record<string, unknown>>, over: Record<string, unk
   return { apiVersion: 1, status: failing ? 'failed' : 'passed', deliverable: !failing, reused: false, scoped: false, candidateHash: 'hash-1', planHash: 'p', receiptId: 'r', completedAt: NOW, checks,
     counts: { passed: checks.filter(item => item.class === 'passed').length, new: checks.filter(item => item.class === 'new').length, preexisting: checks.filter(item => item.class === 'preexisting').length, flaky: 0, environment: 0, 'not-run': 0 }, summary: 's', fingerprint: 'f', repeats: failing ? 1 : 0, ...over }
 }
+/** What a delivery needs may not be there: its remote, or the cloud that knows whose turn it is. */
+const OFFLINE = new HarnessFailure('The branch could not be pushed: Could not resolve host: github.com', undefined, { of: 'git', why: 'network', said: 'Could not resolve host: github.com' })
+const NO_CLOUD = new OwnershipError('cloud-offline', 'Specrails Cloud cannot be reached.')
 const envNow = () => ({ projectHome: projectHomeDir('proj'), ticketStorePath: path.join(tmpDir, '.specrails', 'local-tickets.json') })
 /** A saved Spec, ready to be built. */
 async function savedSpec(): Promise<number> {
@@ -278,6 +284,28 @@ describe('building a Spec', () => {
     expect([later.status, later.body.error]).toEqual([409, 'not-now'])
   })
 
+  it.each<[string, Error, string]>([
+    ['its remote', OFFLINE, 'Could not resolve host: github.com'],
+    ['whether it is still its turn', NO_CLOUD, NO_CLOUD.message],
+  ])('says of a delivery that cannot reach %s that it cannot be now: alone it goes out by itself later, and live the person is told', async (_what, error, said) => {
+    for (const mode of ['live', 'alone'] as const) {
+      const id = await savedSpec()
+      await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode, conversationId: 'conv-1' })
+      deliverMock.mockRejectedValueOnce(error)
+      const { status, body } = await request(app).post(`${api}/tickets/${id}/build/deliver`).set(callerMark({ kind: 'agent', mission: 'conv-1' })).send({})
+      expect([status, body]).toEqual([409, { error: 'not-now', detail: error.message, details: [NOT_NOW[mode]] }])
+      if (mode === 'alone') expect(readRailState(envNow() as never, id)?.deliver).toMatchObject({ of: 'git', why: 'network', said, tries: 1 })
+    }
+  })
+
+  it('tells the person why the cloud did not let it go out by its own code, which their window has words for', async () => {
+    const id = await savedSpec()
+    await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'live', conversationId: 'conv-1' })
+    deliverMock.mockRejectedValueOnce(NO_CLOUD)
+    const { status, body } = await request(app).post(`${api}/tickets/${id}/build/deliver`).send({ byPerson: true })
+    expect([status, body.error]).toEqual([409, 'cloud-offline'])
+  })
+
   it('tells the windows how a delivery ended also when nobody waits for its answer, and what it was let out with', async () => {
     const id = await savedSpec()
     await request(app).post(`${api}/tickets/${id}/build/start`).send({ mode: 'alone', conversationId: 'conv-1' })
@@ -398,6 +426,18 @@ describe('building a Spec', () => {
       expect(startAutomaticTurn.mock.calls[0]!.slice(0, 2)).toEqual([mission, expect.stringContaining('R1: It fails with no clients')])
     })
 
+    it.each<[string, Error, string]>([
+      ['its remote cannot be reached', OFFLINE, NOT_NOW.live],
+      ['the cloud cannot', NO_CLOUD, NOT_NOW.live],
+      ['Specrails fails', new HarnessFailure('The commit could not be read.'), 'Call deliver again once; if it ends the same way, tell the person.'],
+    ])('is told to it too when it could not go out because %s, with what to do about it', async (_why, error, next) => {
+      await asked()
+      busy = false
+      end(Promise.reject(error))
+      await vi.waitFor(() => expect(startAutomaticTurn).toHaveBeenCalledTimes(1), { timeout: 5_000 })
+      expect(startAutomaticTurn.mock.calls[0]![1]).toBe(`The delivery you asked for ended without a result: ${error.message} ${next}`)
+    })
+
     it('is not told to one that asked again and has it, nor on a rail, whose supervisor makes it go on', async () => {
       const id = await asked()
       const again = ask(id, { waitMs: 5_000 }).then(response => response)
@@ -513,6 +553,10 @@ describe('building a Spec', () => {
       expect((await request(app).get(`${api}/tickets/${id}/build/state`)).body).toMatchObject(shown)
       expect((await retry().set(callerMark({ kind: 'agent', mission: 'conv-1' }))).body).toMatchObject({ error: 'person-only' })
       expect((await retry().set(callerMark({ kind: 'order', device: 'd1' }))).body).toEqual({ retrying: 'claude' })
+      // One that is over waits for nothing, whatever its engine does.
+      changeSpec(PERSON, envNow(), id, (record, at) => stopBuilding(record, { rule: 'personOnly', reason: 'No key.' }, at))
+      const { standing, wait: left } = (await request(app).get(`${api}/tickets/${id}/build/state`)).body
+      expect([standing, left]).toEqual(['stopped', undefined])
     } finally { setHarnessConversationFacts(null) }
   })
 

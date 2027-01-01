@@ -4,9 +4,9 @@
  */
 import fs from 'fs'
 import type { DbInstance } from './db'
-import { passingDeliveryFailure } from './delivery-failure'
 import { getProjectSettings } from './db'
-import { fetchOrigin, resolveIntegrationBranch } from './integration-branch'
+import { passingDeliveryFailure } from './delivery-failure'
+import { fetchOrigin, hasOrigin, resolveIntegrationBranch } from './integration-branch'
 import { createInternalApi } from './internal-api'
 import { getProjectRepositories } from './project-repositories'
 import { acceptShownCommands, builderEngine } from './project-router-tickets-build'
@@ -69,7 +69,7 @@ export function createOrderHost({ registry, db, port, version, envOf, git = defa
       // One after another, and all of them before anything begins: what is built here has to start from what the other computers have.
       for (const { path, name, isPrimary, integrationBranch } of repositories) {
         // One that is only on this computer starts from what is here, as its checkout and its delivery do.
-        const isShared = (await git.run(['remote'], path)).stdout.split('\n').some(remote => remote.trim() === 'origin')
+        const isShared = await hasOrigin(git, path)
         const fetched = isShared ? await fetchOrigin(git, path) : { ok: true as const }
         if (!fetched.ok) return { code: passingDeliveryFailure(fetched.error ?? '') === 'signin' ? 'no_access' : 'fetch', detail: name }
         const { branch } = await resolveIntegrationBranch(git, { repoDir: path, projectSetting: integrationBranch ?? (isPrimary ? getProjectSettings(context.db).integrationBranch : undefined) })

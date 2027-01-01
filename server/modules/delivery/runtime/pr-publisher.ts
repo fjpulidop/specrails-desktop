@@ -21,6 +21,7 @@ import { gitInvocationEnv, isGitCommand } from '../../../util/git-invocation'
 import { assertGitAllowed } from '../../../git-guardrails'
 import { passingDeliveryFailure } from '../../../delivery-failure'
 import { windowsSpawnEnv } from '../../../util/win-spawn'
+import { isOnGithub } from './pr-repository'
 
 export interface ExecResult {
   code: number
@@ -239,11 +240,10 @@ export async function publishDraftPr(exec: Exec, input: PublishDraftPrInput): Pr
     // request. Resolve every ambiguous outcome by exact head/base identity.
     const existing = await findExactOpenPr(exec, { repoDir, branch, baseBranch })
     if (existing) return { state: 'pr-created', branch, ...existing }
-    return {
-      state: 'pushed',
-      branch,
-      reason: pr.code === 0 ? 'pr-created-no-url' : reasonFrom(pr),
-    }
+    const reason = pr.code === 0 ? 'pr-created-no-url' : reasonFrom(pr)
+    // `gh` asks for a session of a repository that is somewhere else too, where signing in opens nothing: its branch is all there is to deliver.
+    const isElsewhere = passingDeliveryFailure(reason) === 'signin' && !await isOnGithub(exec, repoDir, remote)
+    return { state: 'pushed', branch, reason: isElsewhere ? 'the repository is not on GitHub' : reason }
   }
   return { state: 'pr-created', branch, prUrl }
 }

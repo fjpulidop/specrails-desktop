@@ -74,6 +74,15 @@ describe('what a build needs before it begins with nobody in front of it', () =>
     expect((await host().preflight('shop', { spec: 1 }, undefined))?.code).toBe('repository')
     expect(fs.existsSync(gone)).toBe(true)
   })
+  it.each([
+    ['its session of git is missing, which takes the person there', "fatal: could not read Username for 'https://github.com': terminal prompts disabled", 'no_access'],
+    ['its key is not one of the repository', 'git@github.com: Permission denied (publickey).\nfatal: Could not read from remote repository.', 'no_access'],
+    ['the network is, which comes back by itself', 'ssh: Could not resolve hostname github.com: nodename nor servname provided, or not known', 'fetch'],
+    ['who has the repository cannot now', 'error: RPC failed; HTTP 503 curl 22 The requested URL returned error: 503', 'fetch'],
+  ])('is not: the last of its repository cannot be brought because %s', async (_why, stderr, code) => {
+    const refused = { run: async (args: string[], cwd: string) => args[0] === 'fetch' ? { code: 128, stdout: '', stderr } : defaultGitRunner.run(args, cwd) }
+    expect((await host({ git: refused }).preflight('shop', { spec: 1 }, undefined))?.code).toBe(code)
+  })
   it('of a project that is not loaded nothing can be said', async () => { await expect(host().preflight('other', { spec: 1 }, undefined)).rejects.toThrow('not loaded') })
 })
 

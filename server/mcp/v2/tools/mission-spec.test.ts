@@ -160,6 +160,8 @@ describe('specrails_mission: building a Spec', () => {
     await expect(act('verify')).rejects.toThrow(/^Rejected: Spec #12 is being built on Tower SYSTEM: go on: here/)
     refused('cloud-offline', 'The cloud cannot be reached.')
     await expect(act('deliver')).rejects.toThrow(/there is no way around it\.$/)
+    refused('not-now', "The branch could not be pushed: fatal: unable to access 'https://github.com/x/y/':\n  Could not resolve host: github.com", ['Specrails delivers it by itself.'])
+    await expect(act('deliver')).rejects.toThrow(/^Rejected: The branch could not be pushed: fatal: unable to access 'https:\/\/github\.com\/x\/y\/': Could not resolve host: github\.com Specrails delivers it by itself\.$/)
     refused('cloud-slow-down', 'Too much has been asked of Specrails Cloud in a short time. Try again in a moment.')
     await expect(act('deliver')).rejects.toThrow(/^Rejected: Too much has been asked of Specrails Cloud in a short time\. Try again in a moment\. Nothing is wrong with your work: go on with what does not need the cloud, and make the same call again in a moment\.$/)
   })

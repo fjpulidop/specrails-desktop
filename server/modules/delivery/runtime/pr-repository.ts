@@ -28,16 +28,34 @@ function repositoryOfRemote(url: string): Repository | null {
 /** The host of an address that SSH opens, as it is written: the names in its settings do tell upper case from lower case. Null over https. */
 const sshHostOf = (url: string): string | null => /^(?:git\+)?https?:/i.test(url) ? null : /^(?:[a-z+]+:\/\/)?(?:[^@/]*@)?([^:/]+)/i.exec(url)?.[1] ?? null
 
+type Read = (command: string, args: string[], folder: string) => Promise<string>
+/** What a command says, and nothing when it fails. */
+const readWith = (exec: Exec): Read => async (command, args, folder) => {
+  try { const { code, stdout } = await exec.run(command, args, folder); return code === 0 ? stdout : '' } catch { return '' }
+}
+/** A host may be a name of the person's own in the settings of SSH (one for each account), or GitHub's door for networks that close the usual one. */
+async function hostBehind(read: Read, host: string, folder: string): Promise<string> {
+  const real = /^[a-z0-9][a-z0-9._-]*$/i.test(host) && /^hostname (\S+)$/m.exec(await read('ssh', ['-G', host], folder))?.[1] || host
+  return hostOf(real).replace(/^ssh\.(?=github\.com$)/, '')
+}
+
+/**
+ * Whether `gh` can open the pull requests of a repository, by where its branches are pushed: GitHub, or the server of a company
+ * that has GitHub in its name. One whose address cannot be read is taken as if it could.
+ */
+export async function isOnGithub(exec: Exec, folder: string, remote: string): Promise<boolean> {
+  const read = readWith(exec), url = (await read('git', ['remote', 'get-url', remote], folder)).trim(), sshHost = sshHostOf(url)
+  const [host] = normalizeRemote(url)?.split('/') ?? []
+  return !url || (!!host && /github|\.ghe\.com$/.test(sshHost ? await hostBehind(read, sshHost, folder) : host))
+}
+
 /** How long what GitHub says a repository is called now is kept: the supervisor asks every few seconds. No answer is asked again. */
 const CALLED_NOW_MS = 10 * 60 * 1000
 
 export type PullRequestIsOf = (folders: readonly string[], prUrl: string) => Promise<boolean>
 /** Whether a pull request is of one of the repositories in those folders. When it cannot be known, it is not. */
 export function pullRequestRepositories(exec: Exec, now: () => number = Date.now): PullRequestIsOf {
-  const calledNow = new Map<string, { at: number; is: Promise<Repository | null> }>()
-  const read = async (command: string, args: string[], folder: string): Promise<string> => {
-    try { const { code, stdout } = await exec.run(command, args, folder); return code === 0 ? stdout : '' } catch { return '' }
-  }
+  const calledNow = new Map<string, { at: number; is: Promise<Repository | null> }>(), read = readWith(exec)
 
   /** All the remotes: the pull requests of a fork are of the repository it comes from. */
   async function remotesOf(folder: string): Promise<Array<Repository & { sshHost: string | null }>> {
@@ -53,11 +71,6 @@ export function pullRequestRepositories(exec: Exec, now: () => number = Date.now
       return remote && path ? [{ ...remote, path: path.toLowerCase() }] : []
     })
     return [...remotes, ...chosen]
-  }
-  /** A host may be a name of the person's own in the settings of SSH (one for each account), or GitHub's door for networks that close the usual one. */
-  async function hostBehind(host: string, folder: string): Promise<string> {
-    const real = /^[a-z0-9][a-z0-9._-]*$/i.test(host) && /^hostname (\S+)$/m.exec(await read('ssh', ['-G', host], folder))?.[1] || host
-    return hostOf(real).replace(/^ssh\.(?=github\.com$)/, '')
   }
   /** One that was renamed, or given to another owner, answers to its old name, and its pull requests carry the new one. */
   function whatIsCalledNow({ host, path }: Repository, folder: string): Promise<Repository | null> {
@@ -75,7 +88,7 @@ export function pullRequestRepositories(exec: Exec, now: () => number = Date.now
     if (!wanted) return false
     const remotes = (await Promise.all([...new Set(folders)].map(async folder => (await remotesOf(folder)).map(remote => ({ ...remote, folder }))))).flat()
     if (remotes.some(remote => isSame(remote, wanted))) return true
-    const behind = await Promise.all(remotes.map(async remote => remote.sshHost && remote.host !== wanted.host ? { ...remote, host: await hostBehind(remote.sshHost, remote.folder) } : remote))
+    const behind = await Promise.all(remotes.map(async remote => remote.sshHost && remote.host !== wanted.host ? { ...remote, host: await hostBehind(read, remote.sshHost, remote.folder) } : remote))
     if (behind.some(remote => isSame(remote, wanted))) return true
     for (const remote of behind) {
       if (remote.host !== wanted.host) continue
