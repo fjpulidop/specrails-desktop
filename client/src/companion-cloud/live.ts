@@ -51,7 +51,7 @@ const SILENT_MS = 6 * SECOND_MS, AWAITED_MS = 3 * SECOND_MS, AWAKE_MS = 1_500
 const BEAT_MS = 2 * SECOND_MS
 
 interface Line {
-  to: string; peer: PagePeer | null; isOpen: boolean; isOver: boolean; openedAt: number; /** How many times it has said something. */ heard: number; join: ReturnType<typeof createJoiner>
+  to: string; peer: PagePeer | null; isOpen: boolean; isOver: boolean; openedAt: number; join: ReturnType<typeof createJoiner>
   /** The orders that went over it and have not ended. */ going: Set<string>
   gots: Map<string, (isThere: boolean) => void>; reads: Map<number, (reply: Reply | null) => void>; probe?: ReturnType<typeof setTimeout>; askedAt: number; opens?: ReturnType<typeof setTimeout>
 }
@@ -88,18 +88,19 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
 
   /** It says something within that time, or it is not there any more. */
   function probe(line: Line, within: number): void {
-    const { heard } = line
     clearTimeout(line.probe)
     line.askedAt = now()
     say(line, { t: 'ping', n: number++ })
-    line.probe = setTimeout(() => { line.probe = undefined; if (line.heard === heard) end(line) }, within)
+    line.probe = setTimeout(() => end(line), within)
   }
   /** Each one is asked now and then whether it is there. */
   function look(): void {
     if (isHidden()) return
     for (const line of [...lines.values()]) {
       if (!line.isOpen || line.probe) continue
-      if (line.going.size || line.reads.size) probe(line, AWAITED_MS); else if (Math.abs(now() - line.askedAt) >= LIVE_LIMITS.pingMs) probe(line, SILENT_MS)
+      if (line.going.size || line.reads.size) probe(line, AWAITED_MS)
+      // With a mission on the screen, what its agent writes would stand still.
+      else if (watched.length || Math.abs(now() - line.askedAt) >= LIVE_LIMITS.pingMs) probe(line, SILENT_MS)
     }
   }
 
@@ -107,7 +108,7 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
     if (line.isOver) return
     let whole: string | null
     try { whole = line.join(text) } catch { return end(line) }
-    line.heard++
+    clearTimeout(line.probe); line.probe = undefined
     const said = whole === null ? null : readComputer(whole)
     if (!said) return
     if (said.t === 'welcome' && !line.isOpen) {
@@ -132,7 +133,7 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
   }
 
   async function begin(to: string): Promise<void> {
-    const line: Line = { to, peer: null, isOpen: false, isOver: false, openedAt: 0, heard: 0, join: createJoiner(LIVE_LIMITS.fromComputer), askedAt: 0, going: new Set(), gots: new Map(), reads: new Map() }
+    const line: Line = { to, peer: null, isOpen: false, isOver: false, openedAt: 0, join: createJoiner(LIVE_LIMITS.fromComputer), askedAt: 0, going: new Set(), gots: new Map(), reads: new Map() }
     let pass = ''
     lines.set(to, line)
     tries.push(now())

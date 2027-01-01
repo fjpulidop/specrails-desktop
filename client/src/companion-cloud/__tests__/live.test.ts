@@ -107,6 +107,16 @@ describe('a line that is open', () => {
     await after(9_000)
     expect(lines.last().said.filter(({ t }) => t === 'ping')).toHaveLength(0)
   })
+  it('is asked often while a mission is on the screen', async () => {
+    const { live, lines, told } = await opened()
+    live.watch(['m1'])
+    await after(8_100)
+    expect(lines.last().said.filter(({ t }) => t === 'ping').length).toBeGreaterThanOrEqual(3)
+    expect(told.cut).toEqual([])
+    lines.isDeaf = true
+    await after(9_000)
+    expect(told.cut).toEqual(['studio'])
+  })
   it('is asked at once when the browser is not sure of it', async () => {
     const { lines, told } = await opened()
     lines.last().doubt()

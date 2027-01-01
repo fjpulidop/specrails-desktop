@@ -21,6 +21,8 @@ Das Telefon kann einem Computer auch Aufträge geben, wenn du es dort erlaubst. 
 
 Solange ein Computer eingeschaltet ist, der Aufträge von diesem Telefon annimmt, kannst du auch eine Spec schreiben oder bearbeiten, eine Mission beginnen und wählen, [auf welchem Computer](2-several-computers.md#continue-here) sie weitergeht. Einen Computer hereinlassen oder entfernen und das Konto löschen geht nur an einem Computer. Du kannst das Telefon auch [mit einem koppeln](../integrations/4-mobile-companion.md) und direkt mit ihm arbeiten.
 
+Solange die App offen ist und ein solcher Computer läuft, finden sich die beiden über die Cloud und sprechen dann direkt miteinander, über eine verschlüsselte Verbindung. Was du verlangst, wird sofort beantwortet, du siehst den Agenten beim Schreiben, und die App zeigt **Live**. Lassen eure Netze das nicht zu oder bricht die Verbindung ab, geht alles über die Cloud weiter, etwas langsamer. Um sich zu finden, fragt jeder einen öffentlichen Server von Cloudflare, welche Internetadresse er hat: Nichts von dir läuft über diesen Server.
+
 ## Benachrichtigungen einschalten {#notices}
 
 Geh in der App zu **Einstellungen ▸ Cloud ▸ Benachrichtigungen** und wähle **Benachrichtigungen einschalten**. Dein Telefon bittet dich, sie zu erlauben.

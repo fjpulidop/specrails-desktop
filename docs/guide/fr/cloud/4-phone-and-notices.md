@@ -21,6 +21,8 @@ Le téléphone peut aussi demander quelque chose à un ordinateur, si vous l'aut
 
 Tant qu'un ordinateur qui accepte les demandes de ce téléphone est allumé, vous pouvez aussi écrire ou modifier une Spec, commencer une mission et choisir [sur quel ordinateur](2-several-computers.md#continue-here) elle continue. Laisser entrer ou retirer un ordinateur et supprimer le compte se fait sur un ordinateur. Vous pouvez aussi [appairer le téléphone avec l'un d'eux](../integrations/4-mobile-companion.md) et travailler directement avec lui.
 
+Tant que l'app est ouverte et qu'un de ces ordinateurs est allumé, les deux se trouvent par le cloud, puis se parlent directement, par une connexion chiffrée. Ce que tu demandes reçoit une réponse aussitôt, tu vois l'agent écrire et l'app indique **En direct**. Si vos réseaux ne le permettent pas, ou si la connexion se coupe, tout continue par le cloud, un peu plus lentement. Pour se trouver, chacun demande à un serveur public de Cloudflare quelle est son adresse internet : rien de toi ne passe par ce serveur.
+
 ## Activer les notifications {#notices}
 
 Dans l'app, allez dans **Paramètres ▸ Cloud ▸ Notifications** et choisissez **Activer les notifications**. Votre téléphone vous demande de les autoriser.
