@@ -182,6 +182,11 @@ function named<T extends { id: string; name: string | null }>(ctx: V2CallContext
   if (found.length === 1) return found[0]
   throw new V2ToolError(found.length ? 'ambiguous' : 'not_found', ctx.v2.t(found.length ? 'cloud.error.which' : 'cloud.error.unknown', { field, value: clip(wanted, 80) }), choices)
 }
+/** The computer that `options.computer` names, by id or by name. Null: it is this one. */
+export async function computerNamed(ctx: V2CallContext, value: unknown): Promise<{ id: string; name: string } | null> {
+  const { id, name, here } = named(ctx, (await signedIn(ctx)).computers.filter(({ phone, state }) => !phone && state === 'approved'), value, 'options.computer', 'computer', false)
+  return here ? null : { id, name: cloudName(name, id) }
+}
 const profile = (ctx: V2CallContext, cloud: CloudView, args: Args, implied = false): ProfileView => named(ctx, cloud.profiles, optionsOf(args).profile, 'options.profile', 'profile', implied)
 const profileName = (cloud: CloudView, id: string): string => cloudName(cloud.profiles.find((item) => item.id === id)?.name, id)
 

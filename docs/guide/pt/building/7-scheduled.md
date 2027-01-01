@@ -8,6 +8,7 @@ Deixe as suas Specs prontas e elas começam sozinhas à hora que escolher, neste
 
 Escolha **Agendar**, ou selecione várias Specs no Quadro e escolha **Agendar…**. A janela pede-lhe:
 
+- **Onde**: este computador ou [outro dos seus](../cloud/3-ask-another-computer.md#schedule-there), se tiver algum no Specrails Cloud.
 - **Que Specs**: as que já podem ser lançadas e ainda não têm hora. **Ver porquê** diz-lhe o que falta às outras. Uma Spec de uma [cadeia](4-chains.md) traz o resto da sua cadeia, por ordem.
 - **Quando**: esta noite, amanhã ou outro dia, e a hora.
 - **Nada começa depois de**: a hora limite. A Spec que estiver a meio termina. Para uma noite são as 7:00, se não a alterar.

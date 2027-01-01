@@ -8,7 +8,7 @@ import { useSignIn } from '../../cloud-profiles/hooks/useSignIn'
 import { useWords } from '../hooks/useSchedule'
 import { SETTINGS } from '../lib/acts'
 import { firstLack, lackWords } from '../lib/said'
-import { scheduleApi } from '../lib/schedule-api'
+import { HERE } from '../lib/places'
 import type { Lack, Scheduled } from '../lib/view'
 
 /** `agent`: who builds it, when the dialog lets the person choose. `onLeave`: it is put right in another place, and the dialog gives way to it. */
@@ -20,7 +20,7 @@ export function LaunchCheck({ projectId, target, agent, onLeave }: { projectId: 
     let live = true
     setLooking(true)
     // While it is looked at nothing is said, and one that could not be looked at says nothing either.
-    void scheduleApi.missing(...JSON.parse(asked) as Parameters<typeof scheduleApi.missing>).then(firstLack).catch(() => undefined).then((found) => { if (live) { setLack(found); setLooking(false); setBack(false) } })
+    void HERE.api.missing(...JSON.parse(asked) as Parameters<typeof HERE.api.missing>).then(firstLack).catch(() => undefined).then((found) => { if (live) { setLack(found); setLooking(false); setBack(false) } })
     return () => { live = false }
   }, [asked, turn])
   if (!lack) return null

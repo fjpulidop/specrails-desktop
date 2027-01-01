@@ -168,7 +168,16 @@ export function createSchedule(ports: SchedulePorts) {
       else aside(Promise.all(items.filter(({ state, lookedAt }) => state === 'waiting' && !lookedAt).map(lookAt)))
       return { ...outcome, groupId: outcome.groupId ?? groups[0]?.id ?? items[0]?.groupId ?? '' }
     },
-    restore(ids: readonly string[]): void { save({ items: restore(current(), ids, iso(ports.now())) }) },
+    /** They have an hour on another computer of the person now: what waited here for its own does not begin twice. */
+    takenThere(chosen: readonly Chosen[]): void {
+      const taken = new Set(chosen.map(keyOf)), ids = store.read().items.filter(item => item.state === 'waiting' && taken.has(keyOf(item))).map(({ id }) => id)
+      if (ids.length) save({ items: agreed({ do: 'remove', ids }).items })
+    },
+    /** `only`: of these projects, as `view`. What was taken off is in no list that whoever asks could have seen it in. */
+    restore(ids: readonly string[], only?: ReadonlySet<string>): void {
+      const all = current()
+      save({ items: restore(only ? { ...all, items: all.items.filter(({ projectId }) => only.has(projectId)) } : all, ids, iso(ports.now())) })
+    },
     reorder(groupId: string, order: readonly string[]): void { save({ items: reorder(current(), groupId, order) }) },
     async buildWith(ids: readonly string[], { engine, ownLimits }: { engine?: ScheduledEngine | null; ownLimits?: OwnLimits }): Promise<void> {
       const rows = buildWith(current(), ids, engine ?? null)

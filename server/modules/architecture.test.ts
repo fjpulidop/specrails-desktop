@@ -66,6 +66,7 @@ const coreDependencies: Record<string, string[]> = {
   'cloud-profiles/domain/pictures.ts': ['./encryption', 'zod'],
   'cloud-profiles/domain/phone-calls.ts': [],
   'cloud-profiles/domain/plans.ts': ['../../accounting/runtime/mission-usage', '../../provider-quota/domain', '../../subscription-usage/application', '../../subscription-usage/domain', './contract'],
+  'cloud-profiles/domain/schedule-there.ts': [],
   'cloud-profiles/domain/shapes.ts': ['../../specs/domain/spec-record', './contract'],
   'cloud-profiles/ports.ts': ['../specs/domain/spec-history', '../specs/domain/spec-ownership', './domain/contract', './domain/encryption'],
   // What the person writes in a mission: whether it is a yes, looked at as words and nothing else.

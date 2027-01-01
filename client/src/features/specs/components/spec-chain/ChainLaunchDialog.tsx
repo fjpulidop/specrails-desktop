@@ -21,6 +21,7 @@ import { useWhere, WhereToBuild } from '../spec-panel/WhereToBuild'
 import { useChainCannotBuild } from './use-chain-cannot-build'
 import { LaunchCheck } from '../../../schedule/components/LaunchCheck'
 import { useWhen, WhenChoice } from '../../../schedule/components/WhenChoice'
+import { placeOf } from '../../../schedule/lib/places'
 
 const REST: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
@@ -52,7 +53,7 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
   // Of the repositories of this computer: another one of theirs has its own.
   const { off: cannotBuild } = useChainCannotBuild(projectId, chain, open && !where.computer)
   const left = chain.members.filter(({ state }) => state !== 'delivered' && state !== 'closed' && state !== 'discarded').length
-  const when = useWhen(projectId, { chain: chain.id }, left, open), isNow = !!where.computer || when.kind === 'now'
+  const when = useWhen(projectId, { chain: chain.id }, left, open, placeOf(where.computer)), isNow = when.kind === 'now'
   const confirm = (): void => {
     void run('launch-chain', async () => {
       if (commands?.length) await specApi.acceptCommands(projectId, { chain: chain.id }, commands.map((command) => command.hash))
@@ -63,8 +64,8 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
         const { record, rules: before } = await specApi.standing(projectId, id)
         await applyRules(projectId, id, before, rules, project, new Set(Object.keys(record.rules)))
       }
+      if (!isNow) { if (await when.schedule({ engine: where.computer ? where.engine ?? undefined : builder.value, isSaved: !!onAgree })) onOpenChange(false); return }
       if (where.computer) { if (await where.launch()) { onOpenChange(false); onLaunched?.() } return }
-      if (!isNow) { if (await when.schedule({ engine: builder.value, isSaved: !!onAgree })) onOpenChange(false); return }
       await specApi.launchChain(projectId, chain.id, rules && project ? chainRules(rules, project) : undefined, builder.value)
       onOpenChange(false)
       onLaunched?.()
@@ -80,10 +81,10 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
         </DialogHeader>
         <DialogBody className="py-1">
           <WhereToBuild where={where} />
-          {!where.computer && <WhenChoice chosen={when} />}
+          {!where.gone && <WhenChoice chosen={when} />}
           {!where.computer && isNow && <LaunchCheck projectId={projectId} target={{ chain: chain.id }} agent={builder.value.provider} onLeave={() => onOpenChange(false)} />}
           <CommandsInLaunch commands={commands} />
-          {place && isNow && <p className="pb-2 text-body text-foreground" data-testid="chain-launch-place">{t('card.noPlace', place)}</p>}
+          {place && isNow && !where.computer && <p className="pb-2 text-body text-foreground" data-testid="chain-launch-place">{t('card.noPlace', place)}</p>}
           {cannotBuild && <p className="pb-2 text-body text-foreground" data-testid="chain-cannot-build">{cannotBuild.why}{cannotBuild.fix && <> <FixButton {...cannotBuild.fix} /></>}</p>}
           {!where.computer && <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/50 pb-2.5 pt-1" data-testid="chain-launch-engine">
             <div className="min-w-[12rem] flex-1">
@@ -106,7 +107,7 @@ export function ChainLaunchDialog({ open, onOpenChange, projectId, chain, place,
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common:actions.cancel')}</Button>
           <Button type="button" disabled={busy !== null || !when.isReady || !commands || !where.canLaunch || !!cannotBuild || (rules !== null && !rulesAreValid(rules))} data-testid="chain-launch-confirm" onClick={confirm}>
-            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : isNow ? t('chain.launchDialog.confirm') : when.confirmLabel}
+            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer && isNow ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : isNow ? t('chain.launchDialog.confirm') : when.confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

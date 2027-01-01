@@ -18,17 +18,27 @@ Cela ne vaut que dans un sens. Pour que chacun puisse demander à l'autre, activ
 
 Là-bas, une Spec est toujours construite [seule, sur un rail](../building/1-live-or-alone.md), avec ses règles. Vous la suivez d'ici.
 
+## Programmer là-bas {#schedule-there}
+
+Si un projet est dans Specrails Cloud, ses Specs peuvent démarrer sur un autre de vos ordinateurs. Choisissez-le en haut à droite de [Programmées](../building/7-scheduled.md) pour voir ce qu'il a et le modifier d'ici, ou dans **Où** quand vous programmez ou lancez.
+
+- Il doit être allumé, avec Specrails ouvert et à jour, avoir le projet et [accepter ce que vous demandez depuis celui-ci](#accept-orders). S'il ne répond pas, rien ne reste en attente : vous réessayez.
+- L'heure, les agents et l'abonnement sont ceux de cet ordinateur.
+- Ce que vous en voyez date de la dernière lecture. **Actualiser** le relit.
+- Une Spec qui avait une heure sur cet ordinateur la perd quand vous lui en donnez une là-bas.
+
 ## Ce que vous pouvez demander {#what-you-can-ask}
 
 - **Pour une Spec** : la construire, l'arrêter, accepter ou refuser la modification d'un critère, la livrer ou l'abandonner. Depuis un ordinateur, on l'abandonne une fois arrêtée ; depuis le téléphone, même en cours de construction, et elle est alors d'abord arrêtée.
 - **Pour une chaîne** : la lancer ou la mettre en pause.
 - **Pour une mission** : écrire à son agent, répondre à ce qu'il demande ou l'interrompre.
+- **Pour ce qui est programmé** : [lui donner une heure, le modifier ou le lancer maintenant](#schedule-there).
 
 Vous le demandez depuis le panneau de la Spec, la carte de la chaîne ou la mission. Si la Spec, la chaîne ou la question n'est plus telle que vous l'avez vue, l'autre ordinateur ne fait rien et vous en êtes averti.
 
 ## Ce que vous ne pouvez pas demander
 
-Il n'y a rien d'autre que cette liste. Aucune demande ne peut fusionner, modifier un paramètre, une règle ou une limite, ni envoyer une commande. Mais les paramètres, les règles et les limites d'un projet d'un profil sont les mêmes sur tous vos ordinateurs : si vous en changez un ici, il change là-bas. Quand un agent demande votre accord avant de faire quelque chose hors de Specrails, vous lui répondez sur l'ordinateur où il travaille.
+Il n'y a rien d'autre que cette liste. Aucune demande ne peut fusionner, envoyer une commande, ni modifier les règles ou les limites de dépense de cet ordinateur. Parmi ses paramètres, deux seulement : rester éveillé pendant qu'il travaille et le nombre de Specs qu'il construit à la fois. Mais les paramètres, les règles et les limites d'un projet d'un profil sont les mêmes sur tous vos ordinateurs : si vous en changez un ici, il change là-bas. Quand un agent demande votre accord avant de faire quelque chose hors de Specrails, vous lui répondez sur l'ordinateur où il travaille. Depuis [votre téléphone](4-phone-and-notices.md), quand cet ordinateur est allumé, vous pouvez aussi fusionner et modifier les paramètres, les règles et les limites de vos projets.
 
 ## Quand l'autre ordinateur ne répond pas {#no-answer}
 

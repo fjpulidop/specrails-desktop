@@ -1,21 +1,25 @@
 /**
  * `specrails_specs(schedule)`: the Specs and the chains that start by themselves at an hour, and how last night went. Thin over
- * `/api/schedule`, which decides who goes and who does not; here it is asked for, and said in the words of the page.
+ * `/api/schedule`, which decides who goes and who does not; here it is asked for, and said in the words of the page. With
+ * `options.computer` it is the one of another computer of the person, by the same routes through Cloud.
  */
 import { V2ToolError, result } from '../core/envelope'
 import { api } from '../core/loopback'
 import { CONTROL_OPTIONS, optionsOf } from '../core/views'
 import { shortHash } from '../core/canonical'
 import type { ChoicePoint } from '../core/choices'
+import type { DecisionStateInput } from '../core/decision-state'
 import type { PreviewInput, V2ActionDef, V2CallContext } from '../core/registry'
 import type { Ref } from '../core/refs'
 import { asRecord, type Row } from '../core/text'
 import { untrusted } from '../core/untrusted'
 import { McpApiError } from '../../tools/types'
-import { addUp, countsWords, lastNightOf, listLine, listName, nameOf, projectSchedule, readingOf, refOfWhat, rowLine, scheduleRef, viewOf, type GroupView, type ItemView, type Outcome, type PlanLeft, type Reading } from '../core/schedule'
+import { cloudName } from '../core/cloud'
+import { addUp, callThere, countsWords, lastNightOf, listLine, listName, nameOf, offersThere, projectSchedule, readingOf, refOfWhat, rowLine, scheduleRef, viewOf, type GroupView, type ItemView, type Outcome, type PlanLeft, type Reading } from '../core/schedule'
 import { phoneCard, phonePage, phoneSheet, type Start } from '../core/schedule-phone'
+import { computerNamed } from './cloud-profiles'
 import { itemScope } from './inbox'
-import type { Scheduled, ScheduleChoices } from '../../../modules/schedule'
+import type { Scheduled, ScheduleChoices, ScheduleView } from '../../../modules/schedule'
 import { joinList, sentences } from '../../../modules/schedule/words/put-together'
 import { lackWords } from '../../../modules/schedule/words/said'
 import { doneWords, limitWords, toldWords } from '../../../modules/schedule/words/told'
@@ -26,6 +30,8 @@ const MOST = 50, SHOWN = 10, NAMED = 8
 const TAKES = {
   add: ['at', 'until', 'spendUsd', 'keepFree', 'engine', 'each', 'keepAwake'], set: ['at', 'until', 'spendUsd', 'keepFree', 'keepAwake', 'engine', 'each'], move: ['at', 'until', 'spendUsd', 'keepFree'],
   order: [], remove: [], now: [], go_on: [], check: [],
+  // Of another computer only: what its page has buttons for. Here each one has its own tool.
+  retry: [], settings: ['awake', 'atOnce'],
 } as const
 type Op = keyof typeof TAKES
 const opOf = (args: Row): Op | null => { const { op } = optionsOf(args); return typeof op === 'string' && Object.hasOwn(TAKES, op) ? op as Op : null }
@@ -38,7 +44,7 @@ function opFor(ctx: V2CallContext, args: Row): Op {
   const op = opOf(args), t = ctx.v2.t
   if (!op) throw new V2ToolError('invalid_input', `options.op is one of ${Object.keys(TAKES).join(', ')}.`)
   if (ctx.firstPartyAgent === true && op !== 'check') throw new V2ToolError('unauthorized', t('schedule.error.card', { block: '```schedule-plan' }))
-  const takes: readonly string[] = TAKES[op], odd = Object.keys(optionsOf(args)).find(name => name !== 'op' && !takes.includes(name) && !(CONTROL_OPTIONS as readonly string[]).includes(name))
+  const takes: readonly string[] = TAKES[op], odd = Object.keys(optionsOf(args)).find(name => name !== 'op' && name !== 'computer' && !takes.includes(name) && !(CONTROL_OPTIONS as readonly string[]).includes(name))
   // An amount with its name misspelt would be a night without a limit.
   if (odd) throw new V2ToolError('invalid_input', t('schedule.error.option', { said: odd, takes: takes.join(', ') || '–' }))
   return op
@@ -78,15 +84,39 @@ function buildOf(args: Row): Row {
   return { ...(engine === undefined ? {} : { engine }), ...(each === undefined ? {} : { budget: { minutes, spendUsd } }) }
 }
 
+// ── Which computer ──────────────────────────────────────────────────────
+
+/** Another computer of the person. `view`: its schedule as it was told in this call. */
+interface There { id: string; name: string; view?: ScheduleView }
+/** It looks at what is asked of it, does it and answers. */
+const THERE = { timeoutMs: 150_000 }
+/** The refusals that are of the way there, and not of the schedule, with their words (`schedule.there.*`). */
+const NO_ANSWER = { 'there-off': 'off', 'there-older': 'older', earlier_version: 'older', 'there-silent': 'silent', 'there-refused': 'refused', not_compared: 'refused', offline: 'offline', 'not-shared': 'notShared' } as const
+const text = (value: unknown): string | null => typeof value === 'string' && value ? value : null
+const isElsewhere = (args: Row): boolean => { const { computer } = optionsOf(args); return computer !== undefined && computer !== null }
+const places = new WeakMap<V2CallContext, Map<string, Promise<There | null>>>()
+/** The one of `options.computer`, found once in a call. Null: this one. */
+function thereOf(ctx: V2CallContext, args: Row): Promise<There | null> {
+  if (!isElsewhere(args)) return Promise.resolve(null)
+  const { computer } = optionsOf(args), known = places.get(ctx) ?? new Map<string, Promise<There | null>>(), key = JSON.stringify(computer), found = known.get(key) ?? computerNamed(ctx, computer)
+  places.set(ctx, known.set(key, found))
+  return found
+}
+
 // ── The schedule ────────────────────────────────────────────────────────
 
 /** `filter.project`: only what there is of those projects, as for a phone that does not see the others. Undefined: all. */
 function onlyOf(ctx: V2CallContext, args: Row): string[] | undefined {
   const { project } = asRecord(args.filter), named = project === undefined ? [] : Array.isArray(project) ? project : [project]
+  if (project !== undefined && isElsewhere(args)) throw new V2ToolError('invalid_input', 'filter.project is for this computer; of another one, every project that both have is read.')
   return project === undefined ? undefined : named.map(name => ctx.v2.project({ project: name }).id)
 }
 const queryOf = (ctx: V2CallContext, args: Row): string => { const only = onlyOf(ctx, args); return only ? `?${new URLSearchParams({ projects: only.join(',') })}` : '' }
-async function read(ctx: V2CallContext, args: Row): Promise<Reading> { return readingOf(viewOf(await api(ctx, 'GET', `/schedule${queryOf(ctx, args)}`)), ctx.v2.t, ctx.v2.lang, itemScope(ctx).slugOf) }
+async function read(ctx: V2CallContext, args: Row): Promise<Reading> {
+  const there = await thereOf(ctx, args), view = there?.view ?? viewOf(there ? await ask(ctx, args, 'GET', queryOf(ctx, args)) : await api(ctx, 'GET', `/schedule${queryOf(ctx, args)}`))
+  if (there) there.view = view
+  return readingOf(view, ctx.v2.t, ctx.v2.lang, itemScope(ctx).slugOf, there?.name)
+}
 const choicesOf = async (ctx: V2CallContext, args: Row): Promise<ScheduleChoices> => await ask(ctx, args, 'GET', `/choices${queryOf(ctx, args)}`) as unknown as ScheduleChoices
 /** What a change comes to, without what is of a project that is not seen. */
 function seenOf<Of extends Outcome>(ctx: V2CallContext, args: Row, outcome: Of): Of {
@@ -94,10 +124,23 @@ function seenOf<Of extends Outcome>(ctx: V2CallContext, args: Row, outcome: Of):
   return { ...outcome, goes: seen(outcome.goes), not: seen(outcome.not), already: seen(outcome.already) }
 }
 /** The refusals of the schedule, in the words of the page. */
-const ask = (ctx: V2CallContext, args: Row, method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown): Promise<Row> => inItsWords(ctx, args, () => api(ctx, method, `/schedule${path}`, body))
+const ask = (ctx: V2CallContext, args: Row, method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string, body?: unknown): Promise<Row> => inItsWords(ctx, args, async () => {
+  const there = await thereOf(ctx, args)
+  if (!there) return api(ctx, method, `/schedule${path}`, body)
+  const { answer, view } = await api(ctx, method, `/cloud/computers/${encodeURIComponent(there.id)}/schedule${path}`, body, THERE)
+  // What changes something brings how everything is there: nobody asks again. What it was before does not serve any more.
+  if (method !== 'GET' && path !== '/preview') there.view = view ? viewOf(view) : undefined
+  return asRecord(answer)
+})
 async function inItsWords(ctx: V2CallContext, args: Row, does: () => Promise<Row>): Promise<Row> {
   try { return await does() } catch (error) {
-    const t = ctx.v2.t, from = error instanceof V2ToolError ? error.cause : error, { code, about } = from instanceof McpApiError ? asRecord(from.data) : {}, { at, until } = optionsOf(args)
+    const t = ctx.v2.t, from = error instanceof V2ToolError ? error.cause : error, { code, about, computer } = from instanceof McpApiError ? asRecord(from.data) : {}, { at, until } = optionsOf(args)
+    const silent = NO_ANSWER[code as keyof typeof NO_ANSWER]
+    if (silent) {
+      const name = (await thereOf(ctx, args).catch(() => null))?.name ?? cloudName(text(asRecord(computer).name), ''), seen = { tool: 'specrails_specs', args: { action: 'schedule', options: { computer: name } }, why: t('schedule.there.silent', { computer: name }) }
+      // Nobody here knows whether it was done: it is looked at before it is asked for again.
+      throw new V2ToolError('conflict', t(`schedule.there.${silent}`, { computer: name }), { retryable: silent === 'off' || silent === 'offline', ...(silent === 'silent' ? { next: [seen] } : {}) })
+    }
     switch (code) {
       case 'unreadable': throw new V2ToolError('invalid_input', t('schedule.error.when', { said: String(at === undefined ? until : at) }))
       case 'bad-hour': throw new V2ToolError('invalid_input', t('schedule.error.past'))
@@ -157,27 +200,31 @@ async function preview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
     const group = groupOf(ctx, reading, listIdOf(ctx, args)), left = group.items.filter(isWaiting).length
     return { effect: sentences([ctx.v2.t('schedule.choice.go_on'), ...limitWords({ count: Math.max(1, left), endsAt: Date.parse(group.endsAt), spendUsd: group.spendUsd, keepFree: group.keepFree, startsAt: reading.words.clock.now }, reading.words)], ctx.v2.lang), whole: true, refs: [scheduleRef(group.id)], version: shortHash([group.id, group.hold, left]) }
   }
-  const outcome = await comesTo(ctx, args, op, reading), plans = op === 'remove' ? [] : (await choicesOf(ctx, args)).plans
+  // Together: each one asked of another computer takes its seconds.
+  const [outcome, { plans }] = await Promise.all([comesTo(ctx, args, op, reading), op === 'remove' ? { plans: [] } : choicesOf(ctx, args)])
   const nothing = (op === 'set' && !outcome.letsMore) || ((op === 'add' || op === 'move') && !outcome.goes.length)
   return { effect: effectOf(ctx, args, op, outcome, reading, plans), whole: true, refs: outcome.goes.map(({ projectId, what }) => refOfWhat(reading.slugOf(projectId), what)), version: outcome.seen, ...(nothing ? { nothingToAsk: true } : {}) }
 }
 
 /** The same yes and the same answer for what the agent of a mission proposed on a card (`specrails_missions(card_decide)`). */
 export async function whatItLeaves(ctx: V2CallContext, outcome: Outcome, args: Row = {}): Promise<{ effect: string; card: Row }> {
-  const reading = await read(ctx, {}), choices = await choicesOf(ctx, {})
+  const where = computerIn(args), [reading, choices] = await Promise.all([read(ctx, where), choicesOf(ctx, where)])
   return { effect: effectOf(ctx, args, 'add', outcome, reading, choices.plans), card: phoneCard(outcome, choices, one => reasonOf(ctx, reading.words, one), reading) }
 }
 /** What was proposed, changed by the person: as they would leave it themself. */
 export const changedPlan = {
-  preview: async (ctx: V2CallContext, args: Row): Promise<{ effect: string; card: Row; seen: string }> => { opFor(ctx, args); const outcome = await comesTo(ctx, args, 'add', await read(ctx, {})); return { ...await whatItLeaves(ctx, outcome, args), seen: outcome.seen } },
-  async apply(ctx: V2CallContext, args: Row): Promise<{ groupId: string; startsAt: string; goes: Outcome['goes'] }> {
+  preview: async (ctx: V2CallContext, args: Row): Promise<{ effect: string; card: Row; seen: string }> => { opFor(ctx, args); const outcome = await comesTo(ctx, args, 'add', await read(ctx, computerIn(args))); return { ...await whatItLeaves(ctx, outcome, args), seen: outcome.seen } },
+  async apply(ctx: V2CallContext, args: Row): Promise<{ groupId: string; startsAt: string; goes: Outcome['goes']; computer?: { id: string; name: string } }> {
     opFor(ctx, args)
-    return await ask(ctx, args, 'POST', '/items', { items: namedIn(ctx, args).map(({ projectId, what }) => ({ projectId, what })), ...planOf(args) }) as unknown as { groupId: string; startsAt: string; goes: Outcome['goes'] }
+    const there = await thereOf(ctx, args), done = await ask(ctx, args, 'POST', '/items', { items: namedIn(ctx, args).map(({ projectId, what }) => ({ projectId, what })), ...planOf(args) }) as unknown as { groupId: string; startsAt: string; goes: Outcome['goes'] }
+    return { ...done, ...(there ? { computer: { id: there.id, name: there.name } } : {}) }
   },
 }
 /** Once it is done, by the clock of the schedule, as what was asked. */
-export const scheduledAs = async (ctx: V2CallContext, { goes }: Pick<Outcome, 'goes'>, startsAt: string): Promise<string> => doneWords(countOf(goes), Date.parse(startsAt), (await read(ctx, {})).words)
-export const schedulePlanCall = (ctx: V2CallContext, does: () => Promise<unknown>): Promise<Row> => inItsWords(ctx, {}, async () => asRecord(await does()))
+export const scheduledAs = async (ctx: V2CallContext, { goes }: Pick<Outcome, 'goes'>, startsAt: string, args: Row = {}): Promise<string> => doneWords(countOf(goes), Date.parse(startsAt), (await read(ctx, computerIn(args))).words)
+export const schedulePlanCall = (ctx: V2CallContext, does: (waits: typeof THERE) => Promise<unknown>): Promise<Row> => inItsWords(ctx, {}, async () => asRecord(await does(THERE)))
+/** Of a call, only in which computer it is. */
+const computerIn = (args: Row): Row => isElsewhere(args) ? { options: { computer: optionsOf(args).computer } } : {}
 
 /** Without an hour, the person picks: the lists that are ahead, tonight, tomorrow, or one they write. */
 async function point(ctx: V2CallContext, args: Row): Promise<ChoicePoint | null> {
@@ -202,9 +249,12 @@ const lineFor = (ctx: V2CallContext, group: GroupView, reading: Reading, most = 
 const summaryOf = (group: GroupView, { words }: Reading): string => words.s('summary.line', { when: listName(group, words), counts: countsWords(group.counts, group, words) })
 
 const reasonOf = (ctx: V2CallContext, { clock }: Reading['words'], { why, detail, at }: { why: string; detail?: string; at?: string }): string => whyWords(ctx, why, { computer: detail, when: at ? when(clock, Date.parse(at)) : '' })
+const stateIn = (ctx: V2CallContext, reading: Reading) => (input: DecisionStateInput): unknown => ctx.v2.state({ ...input, offers: offersThere(reading, input.offers, ctx.v2.t) })
+/** Which computer an answer is of, when it is another one. */
+const inIt = ({ computer }: Reading): Row => computer ? { computer } : {}
 /** The screen of the Companion, or what its sheet offers: the lists that are ahead, tonight and tomorrow, as the schedule itself reads those words. */
 async function forPhone(ctx: V2CallContext, args: Row, reading: Reading, isPage: boolean): Promise<unknown> {
-  const with_ = { reading, t: ctx.v2.t, state: ctx.v2.state }
+  const with_ = { reading, t: ctx.v2.t, state: stateIn(ctx, reading) }
   if (isPage) return result(phonePage(with_), { bounded: true, untrusted: untrusted('/data/lists/*/rows/*/title', '/data/lists/*/rows/*/why', '/data/now/rows/*/title', '/data/last/rows/*/title', '/data/last/rows/*/why') })
   const choices = await choicesOf(ctx, args), [first] = choices.projects.flatMap(({ id, items }) => items.map(({ what }) => refOfWhat(reading.slugOf(id), what)))
   const starts: Start[] = reading.view.groups.filter(({ moment }) => moment !== 'over').map(group => ({ at: group.startsAt, group, ...group }))
@@ -221,14 +271,14 @@ async function readAll(ctx: V2CallContext, args: Row): Promise<unknown> {
   if (shape !== undefined) throw new V2ToolError('invalid_input', 'options.view is mobile or mobile_new.')
   if (args.ref !== undefined) {
     const group = groupOf(ctx, reading, listIdOf(ctx, args)), projected = projectSchedule(group, words)
-    return result({ list: { ...lineFor(ctx, group, reading, MOST), state: ctx.v2.state({ status: projected.status, hold: projected.hold ?? null, offers: projected.offers, recommended: projected.recommended ?? null, versionFacts: { id: group.id, c: group.counts, h: group.hold?.code ?? null, e: group.endsAt } }) } },
+    return result({ ...inIt(reading), list: { ...lineFor(ctx, group, reading, MOST), state: stateIn(ctx, reading)({ status: projected.status, hold: projected.hold ?? null, offers: projected.offers, recommended: projected.recommended ?? null, versionFacts: { id: group.id, c: group.counts, h: group.hold?.code ?? null, e: group.endsAt } }) } },
       { summary: summaryOf(group, reading), refs: { schedule: scheduleRef(group.id) }, untrusted: UNTRUSTED })
   }
   const lists = view.groups.filter(({ moment }) => moment !== 'over'), night = lastNightOf(view), old = view.groups.filter(group => group.moment === 'over' && !night.includes(group)), isDetail = ctx.v2.view === 'detail'
   const counts = addUp(night), choices = isDetail ? await choicesOf(ctx, args) : null, { awake } = view, isAwakeWrong = lists.length > 0 && ['battery', 'cannot', 'off'].includes(awake)
   const last = night.length ? words.s('summary.line', { when: words.s('notice.summary.night'), counts: countsWords(counts, null, words) }) : ''
   return result({
-    places: view.places, atWork: view.byHand.map(item => rowLine(item, null, reading, t)), lists: lists.map(group => lineFor(ctx, group, reading)),
+    ...inIt(reading), places: view.places, atWork: view.byHand.map(item => rowLine(item, null, reading, t)), lists: lists.map(group => lineFor(ctx, group, reading)),
     lastNight: night.length ? { counts: Object.fromEntries(Object.entries(counts).filter(([, count]) => count)), lists: night.map(group => lineFor(ctx, group, reading)) } : null,
     ...(choices ? {
       earlier: old.map(group => ({ ref: scheduleRef(group.id), when: listName(group, words), counts: countsWords(group.counts, group, words) })),
@@ -236,7 +286,7 @@ async function readAll(ctx: V2CallContext, args: Row): Promise<unknown> {
       notYet: choices.notYet.map(one => ({ ref: refOfWhat(slugOf(one.projectId), one.what), title: one.title, why: one.why, text: reasonOf(ctx, words, one) })),
       plans: choices.plans,
     } : {}),
-    ...(isAwakeWrong && awake === 'off' ? { next: [{ tool: 'specrails_settings', args: { action: 'set', section: 'app', values: { keepAwake: 'runs' } }, why: words.s('awake.off') }] } : {}),
+    ...(isAwakeWrong && awake === 'off' ? { next: [{ ...(reading.computer ? { tool: 'specrails_specs', args: { action: 'schedule', options: { op: 'settings', computer: reading.computer, awake: true } } } : { tool: 'specrails_settings', args: { action: 'set', section: 'app', values: { keepAwake: 'runs' } } }), why: words.s('awake.off') }] } : {}),
   }, {
     summary: sentences([last, ...lists.map(group => summaryOf(group, reading))], ctx.v2.lang) || words.s('summary.empty'), untrusted: UNTRUSTED,
     ...(isAwakeWrong ? { warnings: [words.s(`awake.${awake}`)] } : {}),
@@ -249,10 +299,22 @@ async function act(ctx: V2CallContext, args: Row): Promise<unknown> {
   /** The list as it is once it is done. */
   const done = async (groupId: string, summary: string, outcome?: Outcome, more: { next?: unknown[] } = {}): Promise<unknown> => {
     const after = await read(ctx, args), group = after.view.groups.find(({ id }) => id === groupId), out = outcome ? notIncluded(ctx, outcome, after) : [], other = out.filter(({ why }) => why === 'scheduled').map(({ ref }) => ref)
-    const next = [...more.next ?? [], ...(op === 'add' && other.length ? [{ tool: 'specrails_specs', args: { action: 'schedule', refs: other, options: { op: 'move', at: optionsOf(args).at ?? group?.startsAt } }, why: t('schedule.offer.move') }] : [])]
-    return result({ list: group ? lineFor(ctx, group, after) : null, ...(out.length ? { notIncluded: out } : {}), ...(next.length ? { next } : {}) }, { summary, ...(group ? { refs: { schedule: scheduleRef(group.id) } } : {}), untrusted: UNTRUSTED })
+    const next = [...more.next ?? [], ...(op === 'add' && other.length ? [{ tool: 'specrails_specs', args: { action: 'schedule', refs: other, options: { op: 'move', at: optionsOf(args).at ?? group?.startsAt } }, why: t('schedule.offer.move') }] : [])].map(one => callThere(after, one as { tool: string; args: Row }))
+    return result({ ...inIt(after), list: group ? lineFor(ctx, group, after) : null, ...(out.length ? { notIncluded: out } : {}), ...(next.length ? { next } : {}) }, { summary, ...(group ? { refs: { schedule: scheduleRef(group.id) } } : {}), untrusted: UNTRUSTED })
   }
   if (op === 'check') return check(ctx, args, before)
+  if (op === 'settings' || op === 'retry') {
+    if (!before.computer) throw new V2ToolError('invalid_input', `op "${op}" is for another computer (options.computer). Of this one: ${op === 'retry' ? 'specrails_specs(record), options.op "retry"' : 'specrails_settings(set), section "app"'}.`)
+    if (op === 'retry') {
+      for (const { projectId, what } of namedIn(ctx, args)) if ('spec' in what) await ask(ctx, args, 'POST', '/retry', { projectId, spec: what.spec })
+      return result({ ...inIt(before) }, { summary: t('specs.summary.retrying') })
+    }
+    const { awake, atOnce } = optionsOf(args), change = { ...(awake === true ? { keepAwake: 'runs' } : {}), ...(atOnce === undefined ? {} : { railCapacity: atOnce }) }
+    if (!Object.keys(change).length || (awake !== undefined && awake !== true)) throw new V2ToolError('invalid_input', t('schedule.error.option', { said: '–', takes: 'awake: true, atOnce' }))
+    await ask(ctx, args, 'PUT', '/settings', change)
+    const after = await read(ctx, args)
+    return result({ ...inIt(after), places: after.view.places, awake: after.view.awake }, { summary: s('toast.saved') })
+  }
   if (op === 'order') {
     const group = groupOf(ctx, before, listIdOf(ctx, args)), first = rowsFor(ctx, { ...args, ref: undefined }, before, item => item.state === 'waiting' && group.items.includes(item)).map(({ id }) => id), rest = group.items.filter(({ id, state }) => state === 'waiting' && !first.includes(id)).map(({ id }) => id)
     await ask(ctx, args, 'PATCH', `/groups/${encodeURIComponent(group.id)}`, { order: [...first, ...rest] })
@@ -298,12 +360,12 @@ async function check(ctx: V2CallContext, args: Row, reading: Reading): Promise<u
   return result({ checked }, { summary: missing ? after.words.s('sum.needsYou', { count: missing }) : after.words.s('sum.ready', { count: checked.length }), untrusted: untrusted('/data/checked/*/title', '/data/checked/*/needs/*/text', '/data/checked/*/specs/*/title') })
 }
 
-const DOC = `Specs and chains that start by themselves at an hour, on this computer, alone on a rail; of any project. No op: what works now, the lists ahead (what is ready, what needs the person) and how last night went; ref schedule:<id> reads one list whole; filter.project (one or several) only what is of those; view detail adds earlier nights, what can have an hour (ready) and what cannot yet and why (notYet). To change it pass options.op; changes are the person's, and the agent of a mission cannot make them here: it proposes them on a card. add (refs: specs and chains, in the order they start; options.at tonight|tomorrow|HH:MM|YYYY-MM-DDTHH:MM in the hour of this computer, left out: the person picks; or ref, that list; options.until, nothing starts after it; options.keepFree, the percent of the person's plan that stays free, null for none; options.spendUsd, dollars all of them together, null for none; options.engine {provider, model?, effort?} and options.each {minutes, spendUsd}, for each of them; options.keepAwake true, for later than tomorrow; one that has an hour already keeps it: move changes it); set (ref: options.at, until, keepFree, spendUsd, keepAwake; or refs: options.engine, each); move (refs, or ref for all that waits in it; options.at); order (ref, refs: those go first); remove (refs, or ref for the whole list; the Specs stay saved); now (refs or ref: without waiting for the hour); go_on (ref, once two in a row stopped for the same reason); check (ref or refs: looks again at what was missing; of one without an hour, what is missing to launch it now). What is left out is what the person chose last. add, move, now, go_on, taking off a whole list and a set that lets more happen are always confirmed.`
+const DOC = `Specs and chains that start by themselves at an hour, on this computer, or on another one of the person with options.computer (its name or id: in every read and every op, also with a ref schedule:<id> of it; each call is asked of it through Cloud and takes some seconds; it has to be on, with Specrails open; no filter.project), alone on a rail; of any project. No op: what works now, the lists ahead (what is ready, what needs the person) and how last night went; ref schedule:<id> reads one list whole; filter.project (one or several) only what is of those; view detail adds earlier nights, what can have an hour (ready) and what cannot yet and why (notYet). To change it pass options.op; changes are the person's, and the agent of a mission cannot make them here: it proposes them on a card. add (refs: specs and chains, in the order they start; options.at tonight|tomorrow|HH:MM|YYYY-MM-DDTHH:MM in the hour of the computer where they start, left out: the person picks; or ref, that list; options.until, nothing starts after it; options.keepFree, the percent of the person's plan that stays free, null for none; options.spendUsd, dollars all of them together, null for none; options.engine {provider, model?, effort?} and options.each {minutes, spendUsd}, for each of them; options.keepAwake true, for later than tomorrow; one that has an hour already keeps it: move changes it); set (ref: options.at, until, keepFree, spendUsd, keepAwake; or refs: options.engine, each); move (refs, or ref for all that waits in it; options.at); order (ref, refs: those go first); remove (refs, or ref for the whole list; the Specs stay saved); now (refs or ref: without waiting for the hour); go_on (ref, once two in a row stopped for the same reason); check (ref or refs: looks again at what was missing; of one without an hour, what is missing to launch it now); of another computer only, settings (options.awake true: it stays awake while something works or waits; options.atOnce: how many work at once) and retry (refs: Specs at work there that wait for their agent or the network are tried now). What is given an hour on another computer leaves the list that it had here. What is left out is what the person chose last. add, move, now, go_on, taking off a whole list and a set that lets more happen are always confirmed.`
 
 /** Beside the others of `specrails_specs`. */
 export const scheduleActions = (): { schedule: V2ActionDef } => ({
   schedule: {
-    tier: args => { const op = opOf(args); return optionsOf(args).op === undefined ? 'read' : op === 'order' || op === 'remove' || op === 'check' ? 'write' : 'ai-spawn' },
+    tier: args => { const op = opOf(args); return optionsOf(args).op === undefined ? 'read' : op === 'order' || op === 'remove' || op === 'check' || op === 'settings' ? 'write' : 'ai-spawn' },
     // One cheap Spec that starts while nobody looks is not a small thing: what lets something begin always has their yes.
     confirm: args => { const op = opOf(args); return op === 'add' || op === 'move' || op === 'now' || op === 'go_on' || ((op === 'remove' || op === 'set') && isWhole(args)) ? 'risky' : null },
     choose: { fields: ['options.at'], point }, preview,

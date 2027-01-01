@@ -87,7 +87,7 @@ export function refuse(res: Response, error: unknown): void {
  *                               `said: { at?, until? }` instead of the hours: as words, with what was chosen last for what is not said
  *   POST  /items/move           { ids, seen?, … where to, as in /items }
  *   POST  /items/remove, /launch   { ids, seen? }
- *   POST  /items/restore, /look    { ids }
+ *   POST  /items/restore[?projects=], /look    { ids }
  *   PATCH /groups/:id           { startsAt?, endsAt?, timeZone?, spendUsd?, keepFree?, awakeFromNow?, seen? }, or { order: ids }
  *   POST  /groups/:id/go-on     the next one, after two in a row stopped for the same
  *   POST  /told                 { ids } what the person has been told
@@ -114,7 +114,7 @@ export function createScheduleRouter(schedule: ScheduleService): Router {
   router.post('/items/remove', acts('remove'))
   router.post('/items/launch', acts('launch'))
   router.patch('/items', then(body => schedule.buildWith(idsOf(body), { engine: maybe(body.engine, 'engine', engineOf), ownLimits: budgetOf(body) })))
-  router.post('/items/restore', then(body => schedule.restore(idsOf(body))))
+  router.post('/items/restore', then((body, req) => schedule.restore(idsOf(body), onlyOf(req))))
   router.post('/items/look', then(body => schedule.look(idsOf(body))))
   router.patch('/groups/:id', (req, res) => {
     const { order, ...rest } = isBody(req.body) ? req.body : {}

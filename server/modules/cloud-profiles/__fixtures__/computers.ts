@@ -23,6 +23,7 @@ import { createCloudProfiles, type CloudProfiles, type CloudProfilesDeps, type R
 import { createRests } from '../runtime/rests'
 import { createCloudSession, type CloudSession } from '../runtime/session'
 import type { WhichPicture } from '../domain/pictures'
+import type { ScheduleAsk, ScheduleSaid, ScheduledThere } from '../domain/schedule-there'
 import type { PictureCache, PictureFile } from '../runtime/pictures-ports'
 import type { FakeCloud } from './fake-cloud'
 import { ProjectMissions, missionsOf, type Missions } from './missions'
@@ -151,6 +152,9 @@ export interface TestHost {
   lines: TestLine[]
   /** Who follows what happens in the missions. Null: nobody. */
   following: { of: (projectId: string) => MissionWatcher[]; tell: (watcher: MissionWatcher, frame: Record<string, unknown>) => void } | null
+  /** What other computers asked of the schedule of this one, and what it says. */
+  scheduled: Array<{ device: string; shared: readonly string[]; ask: ScheduleAsk }>
+  onSchedule: (ask: ScheduleAsk) => ScheduleSaid | Promise<ScheduleSaid>
   phoned: Array<{ device: string; projectId: string; tool: string; args: Record<string, unknown> }>
   onPhone?: (tool: string, args: Record<string, unknown>) => unknown
   toAccept: Array<{ hash: string; line: string }>
@@ -196,6 +200,8 @@ export interface TestComputer {
   seenPictures: PictureCache
   /** What left for the companies that deliver the notices of the phones, in order. */
   pushed: PushMessage[]
+  /** What was given an hour on another computer from this one. */
+  scheduledThere: ScheduledThere[]
   /** What they answer. Without it: taken. */
   delivers: ((message: PushMessage) => ReturnType<SendPush>) | null
   /** The projects that the person wants to hear nothing of. */
@@ -241,6 +247,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     const service: CloudProfiles = createCloudProfiles({ pictures: { find: async (mission, which) => self.pictureOf?.(mission, which) ?? null, reduce: async () => null, keep: async () => 'kept' }, seenPictures: self.seenPictures,
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
+      scheduledThere: items => { self.scheduledThere.push(...items) },
       notices: { push: async message => { self.pushed.push(message); return await self.delivers?.(message) ?? { status: 201, retryAfter: null } }, server: () => server.url, isMuted: projectId => self.muted.includes(projectId), quietUntil: () => self.quiet ?? null },
       projects: {
         files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); const source = self.missions.source(id, computers); project.missions = { ...source, write: (local, content) => { bind(); source.write(local, content) } }; self.who = computers; return project },
@@ -261,6 +268,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
       orders: {
         version: () => self.host.version,
         async call(from, method, route, body) { self.host.calls.push({ from, route: `${method} ${route}`, body }); const { status, body: said = null } = await self.host.answer?.(route, body) ?? { status: 200 }; return { status, body: said } },
+        schedule: async (device, shared, ask) => { self.host.scheduled.push({ device, shared, ask }); return self.host.onSchedule(ask) },
         phone: async (device, projectId, tool, args, shared) => { self.host.phoned.push({ device, projectId, tool, args, ...(shared ? { shared } : {}) }); return { status: 200, json: await self.host.onPhone?.(tool, args) ?? { v: 2, ok: true } } },
         slug: projectId => `${name.toLowerCase()}-${projectId}`,
         async answerPeer(offer, hears) {
@@ -322,7 +330,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, pictureOf: null, seenPictures: memoryPictures(), pushed: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], lines: [], following: null, phoned: [], toAccept: [], accepted: [], rails: [], messages: [] },
+    name, db, identity, projects, pictureOf: null, seenPictures: memoryPictures(), pushed: [], scheduledThere: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], lines: [], following: null, phoned: [], scheduled: [], onSchedule: () => ({ status: 200, answer: {} }), toAccept: [], accepted: [], rails: [], messages: [] },
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },

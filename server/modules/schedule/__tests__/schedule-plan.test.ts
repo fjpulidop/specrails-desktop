@@ -4,7 +4,7 @@ import type { Server } from 'http'
 import request from 'supertest'
 import { afterEach, describe, expect, it } from 'vitest'
 import { callerMark, type MarkedCaller } from '../../../caller'
-import { createSchedulePlanRouter } from '../adapters/plan-http'
+import { createSchedulePlanRouter, type SchedulePlanDeps } from '../adapters/plan-http'
 import { parseSchedulePlan, schedulePlanBlocks } from '../domain/schedule-plan'
 import { at, settle, world } from '../__fixtures__/world'
 
@@ -25,20 +25,25 @@ describe('a proposal', () => {
     { ...PLAN, until: 7 }, { ...PLAN, spendUsd: '20' }, { ...PLAN, keepFree: 'some' }, { ...PLAN, specs: Array.from({ length: 51 }, (_, n) => `spec:shop/${n + 1}`) },
   ])('is not read when it is %j', plan => { expect(parseSchedulePlan(plan)).toBeNull() })
 
+  it('may name another computer of the person', () => {
+    expect(parseSchedulePlan({ ...PLAN, computer: ' The PC ' })).toMatchObject({ computer: 'The PC' })
+    expect(parseSchedulePlan({ ...PLAN, computer: null })).not.toHaveProperty('computer'); expect(parseSchedulePlan({ ...PLAN, computer: 7 })).toBeNull()
+  })
+
   it('is each of the blocks of a message, in order', () => { expect(schedulePlanBlocks(block(PLAN) + block('{ not json'))).toEqual([PLAN, null]) })
 })
 
 describe('the card of a proposal', () => {
   const servers: Server[] = []
   afterEach(() => { for (const server of servers.splice(0)) server.close() })
-  function card(content: string, { role = 'assistant', now = at('22:00') }: { role?: string; now?: string } = {}) {
+  function card(content: string, { role = 'assistant', now = at('22:00'), computerOf = () => undefined }: { role?: string; now?: string; computerOf?: SchedulePlanDeps['computerOf'] } = {}) {
     const w = world({ now }), kept: unknown[] = [], intents: Array<{ kind: string; proposalIndex: number }> = [], app = express()
     for (const id of [41, 47, 52]) w.has(id)
     w.hasChain('K3', [47, 52])
     app.use(express.json())
     app.use('/api/agent', createSchedulePlanRouter({
       schedule: { preview: act => w.schedule.preview(act), act: (...said) => w.schedule.act(...said) }, now: () => Date.parse(w.clock()),
-      message: (conversation, id) => conversation === 'm1' && id === 'a1' ? { role, content, intents } : null, projectOf: name => name === null || name === 'shop' ? 'shop' : null,
+      message: (conversation, id) => conversation === 'm1' && id === 'a1' ? { role, content, intents } : null, projectOf: name => name === null || name === 'shop' ? 'shop' : null, computerOf,
       recordAccepted: (messageId, proposalIndex, config) => { kept.push({ messageId, proposalIndex, config }); intents.push({ kind: 'schedule-plan', proposalIndex }) },
     }))
     const server = app.listen(0, '127.0.0.1'), isThere = once(server, 'listening')
@@ -62,6 +67,21 @@ describe('the card of a proposal', () => {
     expect(w.items).toHaveLength(2)
     expect(await call('apply')).toMatchObject({ status: 409, answer: { code: 'already-decided' } })
     expect((await call('preview')).answer.decided).toBe(true)
+  })
+
+  it('is asked of the computer that it names, which is the one that has it then', async () => {
+    const asked: unknown[] = [], outcome = { startsAt: at('23:30'), seen: 's1', goes: [] }
+    let no: string | null = null
+    const { w, kept, call } = card(block({ ...PLAN, computer: 'The PC', keepFree: 30 }), {
+      computerOf: name => name === 'The PC' ? { id: 'c2', name: 'PC', ask: async (path, body) => { asked.push([path, body]); return no ? { status: 409, answer: { code: no, error: no } } : { status: 200, answer: { ...outcome, groupId: 'there' } } } } : undefined,
+    })
+    expect(await call('preview')).toMatchObject({ status: 200, answer: { outcome: { seen: 's1' }, computer: { id: 'c2', name: 'PC' } } })
+    no = 'there-off'; expect(await call('apply', { proposalIndex: 0, seen: 's1' })).toEqual({ status: 409, answer: { code: 'there-off', error: 'there-off', computer: { id: 'c2', name: 'PC' } } }); expect(kept).toEqual([])
+    no = null; expect(await call('apply', { proposalIndex: 0, seen: 's1' })).toEqual({ status: 200, answer: { groupId: 'there', startsAt: at('23:30'), computer: { id: 'c2', name: 'PC' } } })
+    const items = [{ projectId: 'shop', what: { spec: 41 } }, { projectId: 'shop', what: { chain: 'K3' } }], said = { at: 'tonight' }
+    expect(asked).toEqual([['/preview', { do: 'add', items, said, keepFree: 30 }], ['/items', { items, said, keepFree: 30, seen: 's1' }], ['/items', { items, said, keepFree: 30, seen: 's1' }]])
+    expect(kept).toMatchObject([{ config: { groupId: 'there', computer: { id: 'c2', name: 'PC' } } }]); expect(w.items).toEqual([])
+    expect(await call('apply')).toMatchObject({ status: 409, answer: { code: 'already-decided' } })
   })
 
   it('does nothing when it comes to something else by then', async () => {
@@ -93,6 +113,7 @@ describe('the card of a proposal', () => {
 
   it.each([
     ['another message', block(PLAN), { proposalIndex: 0 }, 'zz', 404], ['one that is not there', block(PLAN), { proposalIndex: 3 }, 'a1', 404], ['no number', block(PLAN), {}, 'a1', 400],
+    ['a computer that is not theirs', block({ ...PLAN, computer: 'Nobody' }), { proposalIndex: 0 }, 'a1', 422],
     ['what cannot be read', block({ specs: [] }), { proposalIndex: 0 }, 'a1', 422], ['a project that is not here', block({ ...PLAN, specs: ['spec:other/1'] }), { proposalIndex: 0 }, 'a1', 422],
   ])('refuses %s', async (_, content, body, message, status) => { expect((await card(content).call('apply', body, undefined, message)).status).toBe(status) })
 

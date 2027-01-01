@@ -29,6 +29,7 @@ import { parseMissionPlanRow } from '../../../modules/missions/runtime/mission-p
 import { asTurns, TELLS_THE_PERSON } from '../../../modules/missions/runtime/turn-rows'
 import { compareUrgency, inboxStateInput, readInbox } from './inbox'
 import { changedPlan, schedulePlanCall, scheduledAs, whatItLeaves } from './specs-schedule'
+import { cloudName } from '../core/cloud'
 import { scheduleRef, type Outcome } from '../core/schedule'
 import { openLimit, parseCardId, projectCards, projectMissionState, replyFor, type MessageLike, type MissionCard, type MissionDeliveryHoldFacts, type MissionFacts } from '../projectors/mission-state'
 
@@ -669,31 +670,36 @@ async function decideWorkspacePlan(ctx: V2CallContext, args: Row, id: string, re
 
 const schedulePlanPath = (id: string, card: MissionCard, act: 'preview' | 'apply'): string => `${AGENT}/${enc(id)}/messages/${enc(card.messageId)}/schedule-plan/${act}`
 const proposalIndexOf = (card: MissionCard): number => Number(card.id.split(':').pop())
-const PLAN_CHANGES = ['refs', 'at', 'until', 'spendUsd', 'keepFree', 'keepAwake'] as const
-/** With other Specs, another hour or other limits than its agent proposed: what was not changed stays as it was proposed. Null: as it is. */
+const PLAN_CHANGES = ['refs', 'at', 'until', 'spendUsd', 'keepFree', 'keepAwake', 'computer'] as const
+/** With other Specs, another hour, other limits or another computer than its agent proposed: what was not changed stays as it was proposed. Null: as it is. */
 function changesOf(args: Row, card: MissionCard, row: { slug: string } | null): Row | null {
   const options = optionsOf(args)
   if (!PLAN_CHANGES.some((name) => options[name] !== undefined)) return null
-  const { specs, at, until, spendUsd, keepFree } = card.data, { refs = specs, ...others } = Object.fromEntries(PLAN_CHANGES.flatMap((name) => options[name] === undefined ? [] : [[name, options[name]]]))
-  return { action: 'schedule', ...(row ? { project: row.slug } : {}), refs, options: { op: 'add', at, ...(until === undefined || options.at !== undefined ? {} : { until }), ...(spendUsd === undefined ? {} : { spendUsd }), ...(keepFree === undefined ? {} : { keepFree }), ...others } }
+  const { specs, at, until, spendUsd, keepFree, computer } = card.data, { refs = specs, ...others } = Object.fromEntries(PLAN_CHANGES.flatMap((name) => options[name] === undefined ? [] : [[name, options[name]]]))
+  return { action: 'schedule', ...(row ? { project: row.slug } : {}), refs, options: { op: 'add', at, ...(until === undefined || options.at !== undefined ? {} : { until }), ...(spendUsd === undefined ? {} : { spendUsd }), ...(keepFree === undefined ? {} : { keepFree }), ...(computer === undefined ? {} : { computer }), ...others } }
 }
+interface Computer { id: string; name: string }
+const inComputer = (computer?: Computer): Row => computer ? { options: { computer: computer.id } } : {}
+/** As its agent proposed it. Of another computer, it is asked there, and the answer says which. */
+const planAsIs = (ctx: V2CallContext, id: string, card: MissionCard, act: 'preview' | 'apply', seen?: unknown): Promise<Row> =>
+  schedulePlanCall(ctx, (waits) => apiCall(ctx, 'POST', schedulePlanPath(id, card, act), { proposalIndex: proposalIndexOf(card), ...(act === 'apply' ? { seen } : {}) }, waits))
 /** Approve: what its agent proposed is left for that hour. Nothing goes back to the agent, and no turn starts. */
 async function decideSchedulePlan(ctx: V2CallContext, args: Row, id: string, ref: Ref, card: MissionCard, row: { slug: string } | null): Promise<unknown> {
   if (String(args.decision) === 'dismiss') {
     await recordDecision(ctx, id, card, { status: 'dismissed' })
     return result({ mission: ref, card: card.id, decision: 'dismiss' }, { summary: ctx.v2.t('missions.summary.card_dismissed', { card: card.id, mission: ref }), refs: { mission: ref } })
   }
-  const said = async (groupId: string, startsAt: string, goes: Outcome['goes']): Promise<unknown> =>
-    result({ mission: ref, card: card.id, decision: 'approve', schedule: scheduleRef(groupId), startsAt }, { summary: await scheduledAs(ctx, { goes }, startsAt), refs: { mission: ref, schedule: scheduleRef(groupId) } })
+  // A list of another computer is only found there: it is named with it, and not among the refs of this one.
+  const said = async (groupId: string, startsAt: string, goes: Outcome['goes'], computer?: Computer): Promise<unknown> =>
+    result({ mission: ref, card: card.id, decision: 'approve', schedule: scheduleRef(groupId), startsAt, ...(computer ? { computer: cloudName(computer.name, computer.id) } : {}) }, { summary: await scheduledAs(ctx, { goes }, startsAt, inComputer(computer)), refs: { mission: ref, ...(computer ? {} : { schedule: scheduleRef(groupId) }) } })
   const changed = changesOf(args, card, row)
   if (changed) {
-    const { groupId, startsAt, goes } = await changedPlan.apply(ctx, changed)
-    await recordDecision(ctx, id, card, { status: 'accepted', config: { groupId, startsAt } })
-    return said(groupId, startsAt, goes)
+    const { groupId, startsAt, goes, computer } = await changedPlan.apply(ctx, changed)
+    await recordDecision(ctx, id, card, { status: 'accepted', config: { groupId, startsAt, ...(computer ? { computer } : {}) } })
+    return said(groupId, startsAt, goes, computer)
   }
-  const { outcome } = await schedulePlanCall(ctx, () => apiCall(ctx, 'POST', schedulePlanPath(id, card, 'preview'), { proposalIndex: proposalIndexOf(card) }))
-  const done = await schedulePlanCall(ctx, () => apiCall(ctx, 'POST', schedulePlanPath(id, card, 'apply'), { proposalIndex: proposalIndexOf(card), seen: record(outcome).seen }))
-  return said(String(done.groupId), String(done.startsAt), (outcome as Outcome).goes)
+  const { outcome } = await planAsIs(ctx, id, card, 'preview'), done = await planAsIs(ctx, id, card, 'apply', record(outcome).seen)
+  return said(String(done.groupId), String(done.startsAt), (outcome as Outcome).goes, done.computer as Computer | undefined)
 }
 
 async function decideCard(ctx: V2CallContext, args: Row): Promise<unknown> {
@@ -752,8 +758,8 @@ async function cardPreview(ctx: V2CallContext, args: Row): Promise<PreviewInput>
   if (card.kind === 'schedule-plan') {
     const changed = changesOf(args, card, row)
     if (changed) { const { seen, ...is } = await changedPlan.preview(ctx, changed); return { ...is, whole: true, refs: [ref], version: `s${shortHash([card.id, seen])}` } }
-    const { outcome } = await schedulePlanCall(ctx, () => apiCall(ctx, 'POST', schedulePlanPath(id, card, 'preview'), { proposalIndex: proposalIndexOf(card) }))
-    return { ...await whatItLeaves(ctx, outcome as Outcome), whole: true, refs: [ref], version: `s${shortHash([card.id, record(outcome).seen])}` }
+    const { outcome, computer } = await planAsIs(ctx, id, card, 'preview')
+    return { ...await whatItLeaves(ctx, outcome as Outcome, inComputer(computer as Computer | undefined)), whole: true, refs: [ref], version: `s${shortHash([card.id, record(outcome).seen])}` }
   }
   return {
     effect: ctx.v2.t('missions.preview.card_reply', { mission, decision: String(args.decision) }),
@@ -1510,7 +1516,7 @@ export const missionsTool = defineTool({
       maxTokens: CONVERSE_TOKENS,
       required: ['ref', 'cardId', 'decision'],
       choose: { fields: ['decision'], point: cardPoint },
-      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)|dismiss; schedule-plan: approve|dismiss, and approve with options.refs, at, until, spendUsd, keepFree or keepAwake accepts it changed. A Spec\'s decisions (amendments, the delivery) go through specrails_specs(record).',
+      doc: 'Decides a pending card (ids and decisions in get: pendingCards; no decision: the person picks). options: option index or text (one choice; a card mixing several questions is answered with send, in words); workspace-plan: approve (options.include indexes, options.destinations {index: folder}, options.projectName)|dismiss; schedule-plan: approve|dismiss, and approve with options.refs, at, until, spendUsd, keepFree, keepAwake or computer (the name or id of another computer of the person, or of this one) accepts it changed. A Spec\'s decisions (amendments, the delivery) go through specrails_specs(record).',
       preview: cardPreview,
       handler: decideCard,
     },

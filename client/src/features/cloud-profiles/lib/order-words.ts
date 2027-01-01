@@ -10,7 +10,7 @@ import type { CloudView, ComputerView, OrderKind, OrderView } from './types'
 
 type T = TFunction<'cloudProfiles'>
 
-export type WhyNotAsked = 'notCompared' | 'older' | 'notAccepting' | 'noProject'
+export type WhyNotAsked = 'notCompared' | 'older' | 'notAccepting' | 'noProject' | 'noProjects'
 /** Why that computer would not do it, as far as is known here; null: it can be asked. `cloudProjectId`: the project it is about. */
 export function whyNotAsked({ compared, there }: Pick<ComputerView, 'compared' | 'there'>, cloudProjectId?: string): WhyNotAsked | null {
   return !compared ? 'notCompared' : !there ? 'older' : !there.accepts ? 'notAccepting' : cloudProjectId && !there.projects.includes(cloudProjectId) ? 'noProject' : null

@@ -19,6 +19,7 @@ import { getDetectionSnapshot } from './provider-detection'
 import { isProviderUsable } from './provider-selection'
 import { getAdapter, hasAdapter } from './providers'
 import { railPlaces } from './rail-places'
+import { scheduleFromAfar } from './schedule-from-afar'
 import { defaultGitRunner } from './worktree-manager'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
 import type { MissionWatcher, OrderHost } from './modules/cloud-profiles/runtime/orders'
@@ -64,6 +65,7 @@ export function createOrderHost({ registry, db, port, version, envOf, mcpCall, g
     version: () => version,
     call: async (from, method, route, body) => createInternalApi({ port, caller: { kind: 'order', device: from } }).call(method, route, body),
     phone: (device, projectId, tool, args, shared) => answerPhoneFromAfar({ db, call: mcpCall }, device, projectId, tool, args, shared),
+    schedule: scheduleFromAfar(port),
     slug: projectId => need(projectId).context.project.slug,
     answerPeer: createAnswerPeer(),
     followMissions(followers, tell) {

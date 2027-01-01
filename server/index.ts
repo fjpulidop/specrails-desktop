@@ -114,6 +114,7 @@ import { createInternalApi } from './internal-api'
 import { refuseWrongCaller } from './caller'
 import { setUpSchedule } from './schedule-setup'
 import { createSchedulePlanRouter } from './modules/schedule/adapters/plan-http'
+import { computerNamed } from './schedule-elsewhere'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
 import { createWorkspaceSetup, extractWorkspacePlanBlocks, workspaceReadyNote } from './modules/workspace-setup'
@@ -1110,7 +1111,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
   let whoHasEach: Promise<unknown> = registry.whenWarm()
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, quietUntil: () => { const quiet = scheduled?.schedule.quiet(), now = Date.now(); return quiet && Date.parse(quiet.from) <= now && now < Date.parse(quiet.to) ? Date.parse(quiet.to) : null }, plans: { meters: () => _usageService?.snapshot() ?? null, limits: () => quotaStore.views(), read: () => { _usageService?.refresh(undefined, true) } }, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, quietUntil: () => { const quiet = scheduled?.schedule.quiet(), now = Date.now(); return quiet && Date.parse(quiet.from) <= now && now < Date.parse(quiet.to) ? Date.parse(quiet.to) : null }, scheduledThere: items => scheduled?.schedule.takenThere(items), plans: { meters: () => _usageService?.snapshot() ?? null, limits: () => quotaStore.views(), read: () => { _usageService?.refresh(undefined, true) } }, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     const inStep = registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
@@ -1186,6 +1187,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     },
     projectOf: (name, conversationId) => name === null ? getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null
       : registry.listProjects().find(({ id, slug }) => slug === name || id === name)?.id ?? null,
+    computerOf: name => computerNamed(_cloudProfiles, name),
     recordAccepted: (messageId, proposalIndex, config) => { setAgentMessageIntent(registry.desktopDb, messageId, { kind: 'schedule-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config }) },
   }))
   app.use('/api/agent', createAgentChatRouter({

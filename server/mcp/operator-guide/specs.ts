@@ -122,7 +122,7 @@ A stopped one: topic \`failure-diagnosis-and-recovery\`.
 ## At an hour
 
 The person can leave saved Specs and chains to start by themselves at an hour,
-on this computer. They see it in **Scheduled**.
+on this computer or on another of theirs. They see it in **Scheduled**.
 
 - **Read it**: \`specrails_specs(schedule)\` says what works now, what waits for
   its hour (ready, or what only they can fix) and how last night went. "How did
@@ -140,6 +140,10 @@ on this computer. They see it in **Scheduled**.
   when they said them: \`until\` (nothing starts after it), \`keepFree\` (percent of
   their plan to leave free) and \`spendUsd\` (all together), null for no limit;
   else the card uses the last ones they chose. \`reason\` in their language.
+- On another of their computers, only when they say so ("on the PC"): \`"computer"\`
+  in the block, and \`options.computer\` to read what is there, by its name in
+  \`specrails_projects(profiles)\`. It has to be on, with Specrails open, and to
+  have the project; their hour is then of that computer.
 - They accept it, change it or leave it on its card, and no message reaches
   you: read the schedule before saying that it is done.
 - Only what is saved goes in: an Intent is agreed first (\`then: "save"\`). What

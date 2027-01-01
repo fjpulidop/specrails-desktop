@@ -8,6 +8,7 @@ Leave your Specs ready and they start by themselves at the time you choose, on t
 
 Choose **Schedule**, or select several Specs on the Board and choose **Schedule…**. The dialog asks for:
 
+- **Where**: this computer or [another one of yours](../cloud/3-ask-another-computer.md#schedule-there), if you have one in Specrails Cloud.
 - **Which Specs**: the ones that can be launched now and have no time yet. **See why** tells you what the others lack. A Spec of a [chain](4-chains.md) brings the rest of its chain, in order.
 - **When**: tonight, tomorrow or another day, and the time.
 - **Nothing starts after**: the time limit. A Spec that is halfway finishes. For a night it is 7:00 unless you change it.

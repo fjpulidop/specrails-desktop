@@ -20,22 +20,31 @@ import { asRecord, type Row } from './text'
 const SPECS = 'specrails_specs'
 export const scheduleRef = (groupId: string): Ref => formatRef('schedule', groupId)
 /** The schedule as its route answers it, with the names that an assistant calls its projects by. */
-export interface Reading { view: ScheduleView; words: Words; slugOf: (projectId: string) => string }
+export interface Reading { view: ScheduleView; words: Words; slugOf: (projectId: string) => string; /** The name of the computer that it is of, when it is another one. */ computer?: string }
 
 // ── Words ───────────────────────────────────────────────────────────────
 
-/** The texts of the page, by the same keys: with their plural, and without a full stop after another. */
-export function scheduleWords(t: Translate, language: Lang, now: number, timeZone: string): Words {
+/** The texts of the page, by the same keys: with their plural, and without a full stop after another. `computer`: what says «this computer» is said of that one (`…_there`). */
+export function scheduleWords(t: Translate, language: Lang, now: number, timeZone: string, computer?: string): Words {
   const plural = new Intl.PluralRules(language)
   const s = (key: string, params: Record<string, string | number | undefined> = {}): string => {
-    const { count } = params, one = `schedule.${key}_one`
-    const full = typeof count !== 'number' || !hasMessage(one) ? `schedule.${key}` : count === 1 || plural.select(count) === 'one' ? one : `schedule.${key}_other`
-    return oneStop(t(full, params))
+    const { count } = params, there = `schedule.${key}_there`, of = computer && (hasMessage(there) || hasMessage(`${there}_one`)) ? there : `schedule.${key}`, one = `${of}_one`
+    const full = typeof count !== 'number' || !hasMessage(one) ? of : count === 1 || plural.select(count) === 'one' ? one : `${of}_other`
+    return oneStop(t(full, computer ? { computer, ...params } : params))
   }
   return { s, language, clock: { s, language, tag: LOCALE[language], timeZone, now } }
 }
-export const readingOf = (view: ScheduleView, t: Translate, language: Lang, slugOf: Reading['slugOf']): Reading =>
-  ({ view, slugOf, words: scheduleWords(t, language, Date.parse(view.at), view.timeZone) })
+export const readingOf = (view: ScheduleView, t: Translate, language: Lang, slugOf: Reading['slugOf'], computer?: string): Reading =>
+  ({ view, slugOf, words: scheduleWords(t, language, Date.parse(view.at), view.timeZone, computer), ...(computer ? { computer } : {}) })
+/** A call about the schedule of another computer names it: a list, or what is in it, is only found there. */
+export function callThere<Call extends { args: Row }>({ computer }: Pick<Reading, 'computer'>, said: Call): Call {
+  return computer && said.args.action === 'schedule' ? { ...said, args: { ...said.args, options: { ...asRecord(said.args.options), computer } } } : said
+}
+/** What can be done with it, from here. */
+export const offersThere = (reading: Pick<Reading, 'computer'>, offers: readonly OfferDraft[], t: Translate): readonly OfferDraft[] => !reading.computer ? offers : offers.map(one => {
+  const effectKey = one.effectKey ?? one.labelKey.replace('.offer.', '.choice.')
+  return { ...one, call: callThere(reading, one.call), ...(hasMessage(effectKey) ? { effect: t(effectKey, { onThisComputer: t('core.word.on_computer', { name: reading.computer }) }) } : {}) }
+})
 
 /** «4 listas para empezar, 1 te necesita antes de las 23:30»: first what waits for the person, except before the hour, when nothing has gone wrong yet. */
 export function countsWords(counts: Counts, group: Pick<GroupView, 'moment' | 'startsAt'> | null, { s, clock }: Words): string {
@@ -68,16 +77,16 @@ function stateOf(item: ItemView, group: Pick<GroupView, 'moment'> | null): strin
   return !first || first === 'gone' ? 'left' : first === 'saved' || first === 'queued' ? 'waiting' : first === 'live' ? 'with_you' : first === 'stopped' || first === 'merged' ? first : DELIVERED.has(first) ? 'delivered' : 'working'
 }
 /** The call that puts right what is missing, when there is one. The rest is only said. */
-function mends(item: Pick<ItemView, 'specs' | 'what'>, code: string, ref: Ref, slug: string): Row | null {
+function mends(item: Pick<ItemView, 'specs' | 'what'>, code: string, ref: Ref, slug: string): { tool: string; args: Row; needs?: string[] } | null {
   const spec = item.specs.find(({ standing }) => standing === 'saved' || standing === 'stopped') ?? item.specs[0], own = spec ? formatRef('spec', spec.id, slug) : ref
-  const record = (options: Row): Row => ({ tool: SPECS, args: { action: 'record', ref: own, options } })
+  const record = (options: Row) => ({ tool: SPECS, args: { action: 'record', ref: own, options } })
   if (code === 'commands') return record({ op: 'commands' })
   if (code === 'own_limit') return record({ op: 'rule', rule: 'budget' })
   if (code === 'question' && spec?.mission) return { tool: 'specrails_missions', args: { action: 'get', ref: formatRef('mission', spec.mission) } }
   return code === 'agent' ? { tool: SPECS, args: { action: 'schedule', refs: [ref], options: { op: 'set' } }, needs: ['options.engine'] } : null
 }
-export function rowLine(item: ItemView, group: GroupView | null, { words, slugOf }: Reading, t: Translate): Row {
-  const slug = slugOf(item.project.id), ref = refOfWhat(slug, item.what), state = stateOf(item, group), tonight = !!group && isTonight(words.clock, Date.parse(group.startsAt))
+export function rowLine(item: ItemView, group: GroupView | null, reading: Reading, t: Translate): Row {
+  const { words, slugOf } = reading, slug = slugOf(item.project.id), ref = refOfWhat(slug, item.what), state = stateOf(item, group), tonight = !!group && isTonight(words.clock, Date.parse(group.startsAt))
   const lacks = item.state === 'waiting' ? item.lacks : [], stopped = item.specs.find(({ standing }) => standing === 'stopped'), pr = item.chain?.pullRequest ?? item.specs[0]?.pullRequest
   const why = item.reason && (item.state === 'missed' || item.waits || item.heldAt) && group ? missedWords(item.reason, group, words, !!item.heldAt)
     : item.reason && item.state === 'left' ? goneWords(item.reason, words) : stopped?.stop ? t(stoppedWhy(stopped.stop).reasonKey, stoppedWhy(stopped.stop).params) : null
@@ -85,7 +94,7 @@ export function rowLine(item: ItemView, group: GroupView | null, { words, slugOf
   return {
     ref, title: item.title, state, agent: item.agent,
     ...('chain' in item.what ? { specs: item.specs.map(({ id, title, standing }) => ({ ref: formatRef('spec', id, slug), title, standing })) } : {}),
-    ...(lacks.length ? { needs: lacks.map(lack => { const next = lack.person ? mends(item, lack.code, ref, slug) : null; return { code: lack.code, person: lack.person, text: lackWords(lack, tonight, words, group?.endsAt), ...(lack.command ? { command: lack.command } : {}), ...(next ? { next } : {}) } }) } : {}),
+    ...(lacks.length ? { needs: lacks.map(lack => { const next = lack.person ? mends(item, lack.code, ref, slug) : null; return { code: lack.code, person: lack.person, text: lackWords(lack, tonight, words, group?.endsAt), ...(lack.command ? { command: lack.command } : {}), ...(next ? { next: callThere(reading, next) } : {}) } }) } : {}),
     ...(why ? { why } : {}), ...(stopped ? { stop: stopped.stop?.rule } : {}), ...(pr ? { pr: pr.number } : {}), ...((item.chain ?? item.specs[0])?.mergeable ? { mergeable: true } : {}),
     ...(item.specs[0]?.notes?.length && !item.chain ? { notes: item.specs[0].notes } : {}), ...(spent ? { spentUsd: Number(spent.toFixed(2)) } : {}),
   }

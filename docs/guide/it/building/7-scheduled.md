@@ -8,6 +8,7 @@ Lascia pronte le tue Spec e partono da sole all’ora che scegli, su questo comp
 
 Scegli **Programma**, oppure seleziona più Spec sulla Board e scegli **Programma…**. La finestra ti chiede:
 
+- **Dove**: questo computer o [un altro dei tuoi](../cloud/3-ask-another-computer.md#schedule-there), se ne hai uno in Specrails Cloud.
 - **Quali Spec**: quelle che si possono già lanciare e non hanno ancora un’ora. **Vedi perché** ti dice che cosa manca alle altre. Una Spec di una [catena](4-chains.md) porta con sé il resto della catena, in ordine.
 - **Quando**: stasera, domani o un altro giorno, e l’ora.
 - **Dopo non parte più nulla**: l’ora limite. Una Spec a metà finisce. Per una notte sono le 7:00, se non la cambi.

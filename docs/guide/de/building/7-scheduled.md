@@ -8,6 +8,7 @@ Leg deine Specs bereit, und sie starten zur gewählten Uhrzeit von allein, auf d
 
 Wähle **Planen**, oder markiere mehrere Specs auf dem Board und wähle **Planen…**. Der Dialog fragt nach:
 
+- **Wo**: dieser Computer oder [ein anderer von dir](../cloud/3-ask-another-computer.md#schedule-there), wenn du einen in Specrails Cloud hast.
 - **Welche Specs**: die, die sich schon starten lassen und noch keine Uhrzeit haben. **Warum?** sagt dir, was den anderen fehlt. Eine Spec aus einer [Kette](4-chains.md) bringt den Rest ihrer Kette mit, in der Reihenfolge.
 - **Wann**: heute Abend, morgen oder an einem anderen Tag, und die Uhrzeit.
 - **Danach startet nichts mehr**: die späteste Startzeit. Eine angefangene Spec wird fertig. Für eine Nacht ist es 7:00 Uhr, solange du es nicht änderst.

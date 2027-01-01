@@ -474,6 +474,10 @@ Each thing that an agent says along a turn is a message of its own, with the wor
   looking again are not.
 - **From a mission**, the agent proposes: one `schedule-plan` block, which is a card. It is read from the saved message,
   never from what is sent, and the person accepts it on the card or through `missions(card_decide)`.
+- **On another computer**, with `options.computer`: the same calls through `/cloud/computers/:id/schedule`, which brings with
+  each change how everything is there, so nothing is read twice in a call. Every sentence, offer and next step names it
+  (`callThere`, `offersThere`). `settings` and `retry` are only for there: of this one they have their own tools. Without an
+  answer nothing is said to be done, and after `there-silent` the next step is to look.
 - **Everywhere else.** A Spec or a chain with an hour says it in `list`, `get`, `record` and `chains` (`withHour`,
   `hourField`), and its offers are to see its list or to take it off. Launched by hand before its hour, the answer
   carries `leftSchedule`. The overview has `data.schedule`, and the inbox the kinds `missing` and `left`.

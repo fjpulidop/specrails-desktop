@@ -112,7 +112,7 @@ const overState = (group: GroupView, words: Reading['words']): DecisionStateInpu
 // ── The sheet ───────────────────────────────────────────────────────────
 
 /** What the agent of a mission proposes, as its card: what goes and when, and with what the sheet begins if they change it. */
-export function phoneCard({ goes, not, startsAt, endsAt, timeZone, spendUsd, keepFree }: Outcome, { projects }: Pick<ScheduleChoices, 'projects'>, whyNot: (one: Outcome['not'][number]) => string, { words, slugOf }: Reading): Row {
+export function phoneCard({ goes, not, startsAt, endsAt, timeZone, spendUsd, keepFree }: Outcome, { projects }: Pick<ScheduleChoices, 'projects'>, whyNot: (one: Outcome['not'][number]) => string, { words, slugOf, computer }: Reading): Row {
   const { s, clock, language } = words, isOneProject = new Set([...goes, ...not].map(({ projectId }) => projectId)).size < 2, known = projects.flatMap(({ id, items }) => items.map(item => ({ ref: refOfWhat(slugOf(id), item.what), ...item })))
   const until = Date.parse(endsAt), free = keepFree === null ? '' : s('where.keepFree', { free: percentOf(keepFree, language) }), spend = spendUsd === null ? '' : s('where.spend', { amount: amountOf(spendUsd, language) })
   return {
@@ -123,7 +123,7 @@ export function phoneCard({ goes, not, startsAt, endsAt, timeZone, spendUsd, kee
       return { ref, title, line: [isOneProject ? '' : project, size].filter(Boolean).join(' · '), ...('chain' in what ? { isChain: true } : {}), ...(lack ? { why: lackWords(lack, isTonight(clock, Date.parse(startsAt)), words, endsAt) } : {}) }
     }),
     ...(not.length ? { not: { title: s('proposal.notIn'), rows: not.map(one => ({ ref: refOfWhat(slugOf(one.projectId), one.what), title: one.title, line: sentence(whyNot(one), language) })) } } : {}),
-    where: [listName({ startsAt }, words), s('where.until', { after: phrase(clock, 'after', until) }), free, spend].filter(Boolean).join(' · '),
+    where: [computer, listName({ startsAt }, words), s('where.until', { after: phrase(clock, 'after', until) }), free, spend].filter(Boolean).join(' · '),
     start: startOf({ at: startsAt, startsAt, endsAt, keepFree, spendUsd }, words, timeZone),
   }
 }

@@ -8,6 +8,7 @@ Deja tus Specs listas y empiezan solas a la hora que elijas, en este ordenador, 
 
 Elige **Programar**, o selecciona varias Specs en el Tablero y elige **Programar…**. El diálogo te pide:
 
+- **Dónde**: este ordenador u [otro de los tuyos](../cloud/3-ask-another-computer.md#schedule-there), si tienes alguno en Specrails Cloud.
 - **Qué Specs**: las que ya se pueden lanzar y aún no tienen hora. **Ver por qué** te dice qué les falta a las demás. Una Spec de una [cadena](4-chains.md) trae el resto de su cadena, en orden.
 - **Cuándo**: esta noche, mañana u otro día, y la hora.
 - **No empieza nada después de**: la hora límite. La Spec que esté a medias termina. Para una noche son las 7:00, si no la cambias.

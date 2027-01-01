@@ -19,6 +19,7 @@ import type { AgreeResult } from '../../hooks/useAgreement'
 import { useChainOfSpec } from '../../hooks/useSpecChains'
 import { LaunchCheck } from '../../../schedule/components/LaunchCheck'
 import { useWhen, WhenChoice } from '../../../schedule/components/WhenChoice'
+import { placeOf } from '../../../schedule/lib/places'
 
 const REST: readonly SpecRuleName[] = ['machine', 'keepTheBar', 'personOnly', 'noProgress', 'specrailsFailure']
 
@@ -61,8 +62,8 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
   const where = useWhere(projectId, `spec/${record.id}`, open && purpose !== 'rules' && (!!holder || !isChained), { initial: holder?.id, only: isChained ? holder?.id : undefined })
   const isElsewhere = !!holder || where.computer !== null
   const inChain = isChained && chain ? chain : null, left = inChain ? inChain.members.filter(({ state }) => state !== 'delivered' && state !== 'closed' && state !== 'discarded').length : 1
-  // On this computer only: another one is asked at once.
-  const when = useWhen(projectId, inChain ? { chain: inChain.id } : { spec: record.id }, left, open), hasWhen = purpose !== 'rules' && !isElsewhere, isNow = !hasWhen || when.kind === 'now'
+  // What another computer has in hand goes on there at once, or stops there: an hour is for what nobody has.
+  const when = useWhen(projectId, inChain ? { chain: inChain.id } : { spec: record.id }, left, open, placeOf(where.computer)), hasWhen = purpose !== 'rules' && !where.gone && (!isElsewhere || (purpose === 'launch' && !holder)), isNow = !hasWhen || when.kind === 'now'
 
   const confirm = (): void => {
     void run(purpose, async () => {
@@ -74,8 +75,8 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
       // Another computer is asked for a Spec, never for an Intent.
       const agreed = onAgree ? await onAgree(isElsewhere || !isNow ? 'save' : 'alone') : 'done'
       if (agreed !== 'done') { if (agreed === 'stopped') onOpenChange(false); return }
+      if (!isNow) { if (await when.schedule({ isSaved: !!onAgree, ...(where.engine ? { engine: where.engine } : {}) })) onOpenChange(false); return }
       if (isElsewhere) { if (await where.launch()) onOpenChange(false); return }
-      if (!isNow) { if (await when.schedule({ isSaved: !!onAgree })) onOpenChange(false); return }
       if (onAgree) { onOpenChange(false); return }
       const conversation = await startInConversation(projectId, record, 'alone', conversationId)
       onOpenChange(false)
@@ -93,9 +94,9 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
         <DialogBody className="py-1">
           <WhereToBuild where={where} here={!holder} holder={holder ?? (record.state === 'saved' ? undefined : 'here')} />
           {hasWhen && <WhenChoice chosen={when} isWholeChain={!!inChain} />}
-          {hasWhen && isNow && <LaunchCheck projectId={projectId} target={{ spec: record.id }} onLeave={() => onOpenChange(false)} />}
+          {hasWhen && isNow && !isElsewhere && <LaunchCheck projectId={projectId} target={{ spec: record.id }} onLeave={() => onOpenChange(false)} />}
           <CommandsInLaunch commands={commands} />
-          {place && isNow && <p className="pb-2 text-body text-foreground" data-testid="spec-launch-place">{t('card.noPlace', place)}</p>}
+          {place && isNow && !isElsewhere && <p className="pb-2 text-body text-foreground" data-testid="spec-launch-place">{t('card.noPlace', place)}</p>}
           {!holder && <>
           <SpecRulesEditor rules={rules} onChange={setRules} show={['budget']} />
           <details className="border-t border-border/50" data-testid="spec-launch-more">
@@ -111,7 +112,7 @@ export function SpecLaunchDialog({ open, onOpenChange, projectId, standing, conv
         <DialogFooter>
           <Button type="button" variant="ghost" disabled={busy !== null} onClick={() => onOpenChange(false)}>{t('common:actions.cancel')}</Button>
           <Button type="button" disabled={busy !== null || !valid || !commands || !when.isReady || !where.canLaunch || (!!holder && !where.computer)} data-testid="spec-launch-confirm" onClick={confirm}>
-            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : isNow ? t(`launch.confirm.${purpose}`) : when.confirmLabel}
+            {busy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}{where.computer && isNow ? t('cloudProfiles:orders.where.confirm', { computer: where.computer.name }) : isNow ? t(`launch.confirm.${purpose}`) : when.confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

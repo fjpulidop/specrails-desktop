@@ -9,17 +9,20 @@ import { EmptyState } from '../../../components/ui/empty-state'
 import { LoadError } from '../../../components/ui/load-error'
 import { PageHeader } from '../../../components/ui/page-header'
 import { cn } from '../../../lib/utils'
+import { MissionComputerSelector } from '../../cloud-profiles/components/MissionComputer'
 import { GroupHead } from '../components/GroupHead'
 import { ItemList } from '../components/ItemList'
 import { useKeepFocus } from '../hooks/useKeepFocus'
-import { useSchedule, useWords } from '../hooks/useSchedule'
+import { PlaceProvider, useChosenPlace, usePlace, usePlaceReading } from '../hooks/usePlace'
+import { isSettling, isUnderWay, useSchedule, useWords } from '../hooks/useSchedule'
 import { lookAgain, useScheduleActs } from '../hooks/useScheduleActs'
 import { pageGroups } from '../lib/page-groups'
 import { COLUMNS, SHARED } from '../lib/row-grid'
+import type { SchedulePlace } from '../lib/places'
 import { goneWords } from '../lib/said'
-import { scheduleStore } from '../lib/schedule-store'
+import { NO_ANSWER } from '../lib/schedule-api'
 import { needsPerson, type GroupView, type ItemView } from '../lib/view'
-import { heading, hourOf, sentence, soon } from '../lib/when'
+import { heading, hourOf, sentence } from '../lib/when'
 
 /** A list that is not what matters now: its hour, one line of how it stands, and all of it at a press. */
 function Folded({ title, note, level = 2, children }: { title: string; note?: ReactNode; level?: 2 | 3; children: () => ReactNode }) {
@@ -38,25 +41,44 @@ function Folded({ title, note, level = 2, children }: { title: string; note?: Re
 
 /** A look asks the agent for real: not more often than this. */
 const OLD_LOOK_MS = 5 * 60_000
-/** What was missing may be there by now: it is looked at again when the page opens, and when its window comes to the front. */
-function useLookAgain(isRead: boolean): void {
+/** What was missing may be there by now: it is looked at again when the page opens, and when its window comes to the front. Of another computer, when the person says so: whoever put it right is at that one. */
+function useLookAgain(isRead: boolean, place: SchedulePlace): void {
   useEffect(() => {
-    if (!isRead) return
+    if (!isRead || place.computer) return
     const look = (): void => {
-      const old = scheduleStore.get().view!.groups.flatMap(({ items }) => items.filter((item) => needsPerson(item) && Date.now() - Date.parse(item.lookedAt ?? '') > OLD_LOOK_MS))
-      if (old.length) void lookAgain(old)
+      const old = place.store.get().view!.groups.flatMap(({ items }) => items.filter((item) => needsPerson(item) && Date.now() - Date.parse(item.lookedAt ?? '') > OLD_LOOK_MS))
+      if (old.length) void lookAgain(place, old)
     }
     look()
     window.addEventListener('focus', look)
     return () => window.removeEventListener('focus', look)
-  }, [isRead])
+  }, [isRead, place])
 }
 
+/** Of this computer, or of another one of the person: the page is the same, and nothing of one stays on screen when they look at the other. */
 export default function SchedulePage() {
-  const { t: cloud } = useTranslation('cloudProfiles'), { view, failed } = useSchedule(), words = useWords(), { s, clock, language } = words
+  const { place, others, choose } = useChosenPlace(), id = place.computer?.id ?? null
+  return <PlaceProvider place={place}><OfComputer key={id ?? 'here'} chooser={others.length > 0 && <MissionComputerSelector look="field" computers={others} chosen={id} onChoose={(computer) => choose(computer?.id ?? null)} />} /></PlaceProvider>
+}
+
+/** How another computer was the last time that it said it: nothing tells here that something changed there. */
+function AsOf() {
+  const { store } = usePlace(), { failed, why, isReading, readAt } = useSchedule(), { s, clock } = useWords()
+  const said = isReading ? s('there.asking') : failed ? s(NO_ANSWER[why as keyof typeof NO_ANSWER] ?? 'loadFailed') : ''
+  return (
+    <p role="status" className="-mt-3 mb-4 flex flex-wrap items-baseline gap-x-2 text-label font-normal text-muted-foreground" data-testid="schedule-as-of">
+      <span className={cn(failed && !isReading && 'text-accent-warning')}>{[said, s('there.asOf', { time: hourOf(clock, readAt) })].filter(Boolean).join(' ')}</span>
+      {!isReading && <button type="button" onClick={() => void store.refresh()} className="rounded-[4px] font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{s('there.readAgain')}</button>}
+    </p>
+  )
+}
+
+function OfComputer({ chooser }: { chooser: ReactNode }) {
+  const { t: cloud } = useTranslation('cloudProfiles'), place = usePlace(), { computer, store } = place, state = useSchedule(), { view, failed, why } = state, words = useWords(), { s, clock, language } = words
   const { acts, dialogs, openDialog, actedAt } = useScheduleActs(view, words), page = useRef<HTMLDivElement>(null)
   useKeepFocus(page, actedAt, s('a11y.changed'))
-  useLookAgain(!!view)
+  useLookAgain(!!view, place)
+  usePlaceReading(place, { isMoving: isUnderWay(state), isSettling: isSettling(state) })
   const goToFirst = useCallback(() => { const row = page.current?.querySelector<HTMLElement>('[data-testid="schedule-item"][data-state="needs-input"]'); row?.scrollIntoView({ block: 'center' }); (row?.querySelector<HTMLElement>('[data-fix]') ?? row)?.focus() }, [])
   const groups = useMemo(() => view && pageGroups(view, clock.now), [view, clock.now])
   const nameOf = (group: GroupView): string => sentence(heading(clock, Date.parse(group.startsAt)), language)
@@ -78,7 +100,7 @@ export default function SchedulePage() {
   }
   /** The fold has its name already. */
   const folded = (group: GroupView): ReactNode => body(group, nameOf(group), { isTitled: false })
-  const counted = ({ counts }: GroupView): string => [counts.needsYou ? s('sum.needsYou', { count: counts.needsYou }) : '', counts.ready ? s('folded.ready', { count: counts.ready }) : '', counts.waiting ? s('sum.waiting', { count: counts.waiting }) : '', cloud('computers.here')].filter(Boolean).join(' · ')
+  const counted = ({ counts }: GroupView): string => [counts.needsYou ? s('sum.needsYou', { count: counts.needsYou }) : '', counts.ready ? s('folded.ready', { count: counts.ready }) : '', counts.waiting ? s('sum.waiting', { count: counts.waiting }) : '', computer ? computer.name : cloud('computers.here')].filter(Boolean).join(' · ')
   const night = ({ counts }: GroupView): string => [counts.delivered && s('sum.delivered', { count: counts.delivered }), counts.stopped && s('sum.stopped', { count: counts.stopped }), counts.behind && s('sum.notStarted', { count: counts.behind }), counts.missed && s('sum.missed', { count: counts.missed })].filter(Boolean).join(', ')
 
   const places = view ? s('now.places', { ...view.places, count: view.places.most }) : ''
@@ -88,10 +110,11 @@ export default function SchedulePage() {
     <div ref={page} tabIndex={-1} data-testid="schedule-page" className="@container/schedule h-full overflow-y-auto outline-none">
       <div className="px-4 pb-6">
         <PageHeader className="flex-nowrap items-start py-6 @3xl/schedule:items-center" title={s('title')} description={s('subtitle')}
-          actions={!isEmpty && view && <Button type="button" className="gap-1.5" onClick={() => openDialog()}><Plus className="h-4 w-4" aria-hidden />{s('schedule')}</Button>} />
-        {failed && view && <p role="status" className="mb-4 text-label font-normal text-accent-warning">{s('offline', { time: hourOf(clock, Date.parse(view.at)) })}</p>}
-        {!view && !failed && <div className="flex h-40 items-center justify-center"><RailTrack running className="w-16" aria-label={s('loading')} /></div>}
-        {!view && failed && <LoadError message={s('loadFailed')} onRetry={() => void scheduleStore.refresh()} testId="schedule-load-error" />}
+          actions={<div className="flex items-center gap-2">{chooser}{!isEmpty && view && <Button type="button" className="gap-1.5" onClick={() => openDialog()}><Plus className="h-4 w-4" aria-hidden />{s('schedule')}</Button>}</div>} />
+        {computer && view && <AsOf />}
+        {failed && view && !computer && <p role="status" className="mb-4 text-label font-normal text-accent-warning">{s('offline', { time: hourOf(clock, Date.parse(view.at)) })}</p>}
+        {!view && !failed && <div className="flex h-40 flex-col items-center justify-center gap-3"><RailTrack running className="w-16" aria-label={s(computer ? 'there.asking' : 'loading')} />{computer && <p className="text-label font-normal text-muted-foreground" aria-hidden>{s('there.asking')}</p>}</div>}
+        {!view && failed && <LoadError message={s(NO_ANSWER[why as keyof typeof NO_ANSWER] ?? 'loadFailed')} onRetry={() => void store.refresh()} testId="schedule-load-error" />}
         {isEmpty && <EmptyState className="mt-2" icon={<CalendarClock className="h-5 w-5" />} title={s('empty.title')} description={s('empty.body')} action={<Button type="button" onClick={() => openDialog()}>{s('schedule')}</Button>} learnMore="scheduledRails" />}
         {groups && !isEmpty && <div className={cn('space-y-7', COLUMNS)}>
           {(work.length > 0 || groups.handAtWork.length > 0) && (
@@ -112,7 +135,7 @@ export default function SchedulePage() {
               {hands(groups.handEnded, s('byHand.many'), groups.handEnded.length === 1)}
             </section>
           )}
-          {groups.next?.isOpen && <section className={SHARED}>{body(groups.next.group, nameOf(groups.next.group), { note: soon(clock, Date.parse(groups.next.group.startsAt)) })}</section>}
+          {groups.next?.isOpen && <section className={SHARED}>{body(groups.next.group, nameOf(groups.next.group))}</section>}
           <div className="-mt-1 space-y-2">
             {groups.next && !groups.next.isOpen && <Folded title={nameOf(groups.next.group)} note={counted(groups.next.group)}>{() => folded(groups.next!.group)}</Folded>}
             {groups.later.map((group) => <Folded key={group.id} title={nameOf(group)} note={counted(group)}>{() => folded(group)}</Folded>)}

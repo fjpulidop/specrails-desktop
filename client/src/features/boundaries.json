@@ -253,6 +253,7 @@
       "hooks/useSchedule.ts",
       "lib/hours.ts",
       "lib/money.ts",
+      "lib/places.ts",
       "lib/said.ts",
       "lib/schedule-api.ts",
       "lib/view.ts",

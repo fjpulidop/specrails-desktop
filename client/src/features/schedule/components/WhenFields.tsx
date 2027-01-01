@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Switch } from '../../../components/ui/switch'
 import { TimeInput } from '../../../components/ui/time-input'
 import { cn } from '../../../lib/utils'
+import { usePlace } from '../hooks/usePlace'
 import { dayOf, daysFrom, instantOf } from '../lib/hours'
 import { amountOf, bareAmount, percentOf } from '../lib/money'
 import { chosenOf, isLater, startingAt, type Draft } from '../lib/plan'
@@ -51,9 +52,12 @@ export function DayField({ draft, onChange, words, isBare = false }: { draft: Dr
 }
 
 const SHARES = [10, 20, 30, 40, 50]
-/** `asks`: `spend`, when only the limits can still be changed. `spent`: what they have used already, when the figure does not go over it. */
-export function LimitFields({ draft, onChange, words, count, choices, asks = 'all', spent = null }: { draft: Draft; onChange: (draft: Draft) => void; words: Words; count: number; choices: Pick<Choices, 'estimate' | 'silent' | 'dailyLimit'> | null; asks?: 'all' | 'spend'; spent?: number | null }) {
-  const { t } = useTranslation('cloudProfiles'), { s, clock, language } = words, id = useId(), chosen = chosenOf(draft, clock.now), each = choices?.estimate?.perSpecUsd, all = each ? each * count : 0, isSpending = !draft.isWithoutLimit
+/**
+ * `asks`: `spend`, when only the limits can still be changed. `spent`: what they have used already, when the figure does not go over it.
+ * `isWhereChosen`: the computer is chosen above, and it is not said again.
+ */
+export function LimitFields({ draft, onChange, words, count, choices, asks = 'all', spent = null, isWhereChosen = false }: { draft: Draft; onChange: (draft: Draft) => void; words: Words; count: number; choices: Pick<Choices, 'estimate' | 'silent' | 'dailyLimit'> | null; asks?: 'all' | 'spend'; spent?: number | null; isWhereChosen?: boolean }) {
+  const { t } = useTranslation('cloudProfiles'), { computer } = usePlace(), { s, clock, language } = words, id = useId(), chosen = chosenOf(draft, clock.now), each = choices?.estimate?.perSpecUsd, all = each ? each * count : 0, isSpending = !draft.isWithoutLimit
   // It opens with the limit they reached: until they write another one it is said, and it is not a mistake of theirs.
   const below = spent === null ? '' : s('dialog.spendBelow', { spent: amountOf(spent, language) }), isWrong = chosen.isSpendWrong || (spent !== null && draft.isSpendTyped)
   const isOver = !!each && count > 0 && !chosen.isSpendWrong && isSpending && all > chosen.spendUsd!
@@ -69,8 +73,8 @@ export function LimitFields({ draft, onChange, words, count, choices, asks = 'al
         <SelectContent><SelectItem value="0">{s('dialog.keepFreeNone')}</SelectItem>{shares.map((share) => <SelectItem key={share} value={String(share)}>{percentOf(share, language)}</SelectItem>)}</SelectContent>
       </Select>
     </Field>}
-    {asks === 'all' && <Field label={s('dialog.where')}><span className="flex items-center gap-2 text-body text-foreground"><Laptop className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />{t('computers.here')}</span></Field>}
-    {!isSpending ? <button type="button" onClick={() => limited({ isWithoutLimit: false, spend: draft.spend || '20' })} className={cn(LINK, WHOLE, 'flex w-fit items-center gap-1.5 py-0.5')} data-testid="schedule-add-spend"><Plus className="h-3.5 w-3.5" aria-hidden />{s('dialog.addSpend')}</button>
+    {asks === 'all' && !isWhereChosen && <Field label={s('dialog.where')}><span className="flex min-w-0 items-center gap-2 text-body text-foreground"><Laptop className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /><span className="min-w-0 truncate">{computer?.name ?? t('computers.here')}</span></span></Field>}
+    {!isSpending ? <button type="button" onClick={() => limited({ isWithoutLimit: false, spend: draft.spend || '20' })} className={cn(LINK, 'flex w-fit items-center gap-1.5', isWhereChosen && !draft.isWithoutPlan ? 'h-8 self-end' : cn(WHOLE, 'py-0.5'))} data-testid="schedule-add-spend"><Plus className="h-3.5 w-3.5" aria-hidden />{s('dialog.addSpend')}</button>
       : <Field className={WHOLE} label={s('dialog.spend')} htmlFor={`${id}-spend`} hint={<>
         {isWrong ? <Problem id={`${id}-spend-wrong`}>{chosen.isSpendWrong ? s('dialog.spendInvalid') : below}</Problem> : below && <p id={`${id}-spend-wrong`} className={HINT}>{below}</p>}
         <p className={HINT}>{s('dialog.mayPass')}{each && count > 0 && <> {s('dialog.estimate', { count, each: amountOf(each, language), all: bareAmount(Math.max(1, Math.round(all)), language) })}</>}</p>

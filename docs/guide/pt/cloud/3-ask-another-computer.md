@@ -18,17 +18,27 @@ Vale num só sentido. Se quiser que cada um possa pedir ao outro, ative-o nos do
 
 Lá, uma Spec é sempre construída [sozinha, num rail](../building/1-live-or-alone.md), com as suas regras. Pode acompanhá-la a partir daqui.
 
+## Agendar lá {#schedule-there}
+
+Se um projeto está no Specrails Cloud, as suas Specs podem começar noutro dos seus computadores. Escolha-o no canto superior direito de [Agendadas](../building/7-scheduled.md) para ver o que tem e alterá-lo daqui, ou em **Onde** quando agenda ou lança.
+
+- Tem de estar ligado, com o Specrails aberto e atualizado, ter o projeto e [aceitar o que lhe pede a partir deste](#accept-orders). Se não responder, nada fica pendente: tente de novo.
+- A hora, os agentes e o plano são os desse computador.
+- O que vê dele é como estava na última leitura. **Atualizar** lê-o de novo.
+- Uma Spec que tinha hora neste computador perde-a quando lhe dá uma lá.
+
 ## O que pode pedir {#what-you-can-ask}
 
 - **Para uma Spec**: construí-la, pará-la, aceitar ou rejeitar a alteração de um critério, entregá-la ou descartá-la. A partir de um computador, descarta-se depois de parada; a partir do telemóvel, também enquanto está a ser construída, e nesse caso é parada antes.
 - **Para uma cadeia**: lançá-la ou pausá-la.
 - **Para uma missão**: escrever ao seu agente, responder ao que ele pergunta ou interrompê-lo.
+- **Para o que está agendado**: [dar-lhe uma hora, alterá-lo ou lançá-lo já](#schedule-there).
 
 O pedido faz-se no próprio sítio: no painel da Spec, no cartão da cadeia ou na missão. Se a Spec, a cadeia ou a pergunta já não estiver como a viu, o outro computador não faz nada e avisa-o.
 
 ## O que não pode pedir
 
-Esta lista é tudo o que há. Nenhum pedido pode integrar, mudar uma definição, uma regra ou um limite, nem enviar um comando. Mas as definições, as regras e os limites de um projeto de um perfil são os mesmos em todos os seus computadores: se mudar algum aqui, muda lá. Quando um agente pergunta antes de fazer algo fora do Specrails, responda-lhe no computador onde ele está a trabalhar.
+Esta lista é tudo o que há. Nenhum pedido pode integrar, enviar um comando, nem mudar as regras ou os limites de gasto desse computador. Das suas definições, só duas: ficar acordado enquanto trabalha e quantas Specs constrói ao mesmo tempo. Mas as definições, as regras e os limites de um projeto de um perfil são os mesmos em todos os seus computadores: se mudar algum aqui, muda lá. Quando um agente pergunta antes de fazer algo fora do Specrails, responda-lhe no computador onde ele está a trabalhar. A partir do [seu telemóvel](4-phone-and-notices.md), com esse computador ligado, também pode integrar e mudar as definições, as regras e os limites dos seus projetos.
 
 ## Quando esse computador não responde {#no-answer}
 

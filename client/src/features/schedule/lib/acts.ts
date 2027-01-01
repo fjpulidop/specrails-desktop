@@ -2,6 +2,8 @@
 import type { GroupView, ItemView, Lack, SpecView } from './view'
 
 export interface Acts {
+  /** It is of another computer: what has to be done sitting at it (its terminal, its settings, its agents) has no button here. */
+  isThere: boolean
   openMission: (id: string) => void
   openSpec: (item: ItemView, spec: SpecView) => void
   /** What the person can put right, from its own row. */
