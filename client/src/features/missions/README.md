@@ -42,6 +42,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/message-intents.ts](lib/message-intents.ts)
 - [lib/mission-elsewhere.ts](lib/mission-elsewhere.ts)
 - [lib/mission-input.ts](lib/mission-input.ts)
+- [lib/mission-plan-row.ts](lib/mission-plan-row.ts)
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
 - [lib/mission-terminal-actions.ts](lib/mission-terminal-actions.ts)

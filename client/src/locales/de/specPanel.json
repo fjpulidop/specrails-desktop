@@ -56,6 +56,7 @@
     "intentEmpty": "Intent wird definiert",
     "wentOn": "Geht in einer anderen Mission weiter",
     "building": "Wird mit dir gebaut",
+    "step": "Schritt {{number}} von {{of}}",
     "task": {
       "amendment": "Der Agent möchte die Kriterien ändern",
       "deliver": "Bereit zur Lieferung: wartet auf deine Freigabe",

@@ -56,6 +56,7 @@
     "intentEmpty": "Intent in definizione",
     "wentOn": "Continua in un’altra missione",
     "building": "In costruzione con te",
+    "step": "passo {{number}} di {{of}}",
     "task": {
       "amendment": "L’agente chiede di emendare un criterio",
       "deliver": "Pronta per la consegna: aspetta il tuo via libera",

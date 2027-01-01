@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fireEvent, render, screen } from '../../../../test-utils'
-import { MissionPlanPill, latestPlan, parseMissionPlanRow } from '../MissionPlanPill'
+import { latestPlan, parseMissionPlanRow } from '../../lib/mission-plan-row'
+import { MissionPlanPill } from '../MissionPlanPill'
 
 const planRow = (steps: Array<[string, string]>, title: string | null = null) => ({
   role: 'system',

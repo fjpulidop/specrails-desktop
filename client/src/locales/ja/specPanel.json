@@ -56,6 +56,7 @@
     "intentEmpty": "Intent を定義中",
     "wentOn": "別のミッションで続いています",
     "building": "あなたと一緒に実装中",
+    "step": "ステップ {{number}}/{{of}}",
     "task": {
       "amendment": "エージェントが基準の改定を求めています",
       "deliver": "納品の準備完了：あなたの承認待ち",
