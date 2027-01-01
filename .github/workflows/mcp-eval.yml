@@ -58,7 +58,7 @@ jobs:
           ref: a455f95d23a93794ec5300c54b435cacad032afd  # Core 7.2.1 release commit, as in CI
           path: .paired/core
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 22.22.3
           cache: npm
