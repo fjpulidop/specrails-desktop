@@ -106,7 +106,7 @@ export function createUsageService(deps: UsageDependencies) {
     // of date. Re-read it now, so the status bar and Settings never disagree.
     if (isUnread || waitsForSignIn(known)) {
       const attempted = known.attemptedAt ? Date.parse(known.attemptedAt) : 0
-      if (!running.has(id) && now() - attempted >= CLI_MISSING_RETRY_MS) { rows.set(id, { ...known, retryAt: null }); refresh(id, true) }
+      if (!running.has(id) && now() - attempted >= CLI_MISSING_RETRY_MS) { rows.set(id, { ...known, retryAt: null }); refresh(id, !waitsForSignIn(known)) }
       if (isUnread) return
     }
     const row = rows.get(id)!

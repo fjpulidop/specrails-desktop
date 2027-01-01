@@ -132,6 +132,13 @@ describe('a sign-in that is no longer good', () => {
       expect(claude(f)).toMatchObject({ availability: 'available', freshness: 'fresh', issue: null })
     }
   })
+  it('is asked about after a turn also when nothing tells one from the next, as one that the system keeps', async () => {
+    const f = fixture(); f.read.mockResolvedValueOnce({ availability: 'signed-out', windows: [], plan: null, source: null })
+    f.service.refresh('codex'); await f.service.settled(); f.advance(); f.service.refresh('codex', true); await f.service.settled()
+    expect(f.service.snapshot().providers[1]!.availability).toBe('signed-out')
+    f.advance(); f.service.observe('codex', [], new Date(Date.parse('2030-01-01T01:00:00Z')).toISOString()); await f.service.settled()
+    expect(f.service.snapshot().providers[1]).toMatchObject({ availability: 'available', windows: result.windows })
+  })
   it('that cannot be read is not tried again by itself: the system would ask the person each time', async () => {
     const f = fixture(); f.context.mockRejectedValue(new UsageError('credentials-unreadable'))
     f.service.refresh('claude'); await f.service.settled(); await byItself(f); await byItself(f)
