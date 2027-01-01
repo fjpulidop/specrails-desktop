@@ -6,7 +6,7 @@ import { createScheduleStore, readSchedule } from '../adapters/store'
 import { at, world } from '../__fixtures__/world'
 
 function database() { const db = initDesktopDb(':memory:'); db.exec(SCHEDULE_SCHEMA); return db }
-const list = (more: Partial<ScheduleGroup> = {}): ScheduleGroup => ({ id: 'g1', startsAt: at('23:30'), endsAt: at('7:00'), timeZone: 'Europe/Madrid', spendUsd: 20, keepFree: 20, awakeFrom: at('22:31'), createdAt: at('22:31'), createdBy: 'app', resumedAt: null, closedAt: null, warnedAt: null, toldAt: null, ...more })
+const list = (more: Partial<ScheduleGroup> = {}): ScheduleGroup => ({ id: 'g1', startsAt: at('23:30'), endsAt: at('7:00'), timeZone: 'Europe/Madrid', spendUsd: 20, keepFree: 20, planSpent: [{ agent: 'Claude', window: 'weekly', left: 64, used: 7 }], awakeFrom: at('22:31'), createdAt: at('22:31'), createdBy: 'app', resumedAt: null, closedAt: null, warnedAt: null, toldAt: null, ...more })
 const row = (more: Partial<ScheduleItem> = {}): ScheduleItem => ({
   id: 'r1', groupId: 'g1', projectId: 'shop', projectName: 'Shop', title: 'Sizes in the shop', what: { spec: 41 }, position: 0, engine: null, state: 'waiting', reason: null, lacks: [], lookedAt: null, tries: 0, nextTryAt: null,
   addedAt: at('22:31'), launchingAt: null, launchedAt: null, heldAt: null, endedAt: null, specs: [{ id: 41, title: 'Sizes in the shop', standing: 'saved' }], ...more,

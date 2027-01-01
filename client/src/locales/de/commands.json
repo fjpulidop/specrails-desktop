@@ -439,6 +439,8 @@
       "missions_other": "{{count}} Missionsschritte",
       "runs_one": "{{count}} Spec im Bau",
       "runs_other": "{{count}} Specs im Bau",
+      "scheduled_one": "{{count}} geplante Spec",
+      "scheduled_other": "{{count}} geplante Specs",
       "something": "laufende Arbeit"
     },
     "chip": {

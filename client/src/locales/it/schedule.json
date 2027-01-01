@@ -1,7 +1,7 @@
 {
-  "title": "Rail programmati",
+  "title": "Programmate",
   "subtitle": "Spec che partono da sole all’ora che scegli, anche se non ci sei.",
-  "schedule": "Programma un lancio",
+  "schedule": "Programma",
   "loading": "Lettura di ciò che è programmato…",
   "loadFailed": "Impossibile leggere ciò che è programmato. Non è andato perso nulla.",
   "offline": "Nessuna connessione a Specrails. Situazione delle {{time}}.",
@@ -110,10 +110,16 @@
     "atOnce_other": "{{count}} alla volta, in questo ordine",
     "until": "{{after}} non parte più nulla",
     "spend": "fino a {{amount}} in tutto",
-    "noSpend": "nessun limite di spesa",
     "spent": "{{spent}} su {{limit}}",
     "partSpent": "{{agent}} non comunica il costo",
-    "change": "Modifica"
+    "change": "Modifica",
+    "keepFree": "lascia libero il {{free}} del piano",
+    "noLimit": "senza limiti di utilizzo",
+    "planSpent": {
+      "weekly": "ha usato il {{used}} del piano settimanale di {{agent}}",
+      "monthly": "ha usato il {{used}} del piano mensile di {{agent}}",
+      "window": "ha usato il {{used}} del piano di {{agent}}"
+    }
   },
   "awake": {
     "plugged": "Lascialo collegato alla corrente, aperto e senza uscire da Specrails. Resterà attivo finché non finiscono.",
@@ -151,7 +157,9 @@
     "noPullRequest": "Caricata, senza pull request",
     "onBranch": "Sul branch {{branch}}",
     "edited": "Modificata dopo averla programmata: viene costruita com’è adesso",
-    "profile": "Profilo {{profile}}"
+    "profile": "Profilo {{profile}}",
+    "criteria_one": "{{count}} criterio",
+    "criteria_other": "{{count}} criteri"
   },
   "missing": {
     "signin": "Il suo agente, {{agent}}, non ha effettuato l’accesso. Senza accesso non parte.",
@@ -180,7 +188,9 @@
     "network": "Ora non c’è connessione. Si ricontrolla prima di partire.",
     "quota": "{{agent}} ha raggiunto il limite di utilizzo. Parte quando torna disponibile, {{when}}.",
     "limit": "Il limite di spesa di oggi è esaurito. Riparte a mezzanotte.",
-    "opening": "Il suo progetto si sta ancora aprendo."
+    "opening": "Il suo progetto si sta ancora aprendo.",
+    "plan": "Resta meno del {{free}} del piano di {{agent}}. Parte quando si rinnova, {{when}}.",
+    "planNoHour": "Resta meno del {{free}} del piano di {{agent}}. Parte quando si rinnova."
   },
   "left": {
     "time": "Non è arrivato il suo turno {{by}}.",
@@ -197,7 +207,9 @@
     "closed": "Specrails è rimasto chiuso {{range}}.",
     "refused": "Non è stato possibile lanciarla: {{reason}}",
     "halted": "Due di fila si erano fermate per lo stesso motivo, quindi non è partita.",
-    "haltedAtOnce": "Due di fila si erano fermate appena partite, quindi non è partita."
+    "haltedAtOnce": "Due di fila si erano fermate appena partite, quindi non è partita.",
+    "lacks_plan": "Restava meno del {{free}} del piano di {{agent}}. Si rinnova {{when}}.",
+    "lacks_planNoHour": "Restava meno del {{free}} del piano di {{agent}}."
   },
   "group": {
     "slept_one": "Il computer è rimasto in sospensione {{range}}. La Spec è ancora salvata.",
@@ -217,7 +229,9 @@
     "spendFits": "Un’altra non rientra più nei {{amount}} per tutte, quindi le altre ti aspettano.",
     "sameCause": "Due di fila si sono fermate per lo stesso motivo, quindi non ne è partita nessun’altra.",
     "atOnce": "Due di fila si sono fermate appena partite, quindi non ne è partita nessun’altra.",
-    "hourPassed": "L’ora limite è passata ({{time}}): non ne parte nessun’altra. Quelle a metà finiscono."
+    "hourPassed": "L’ora limite è passata ({{time}}): non ne parte nessun’altra. Quelle a metà finiscono.",
+    "plan": "Resta meno del {{free}} del piano di {{agent}}, e quello rimane per te. Riprendono da sole quando si rinnova, {{when}}.",
+    "planNoHour": "Resta meno del {{free}} del piano di {{agent}}, e quello rimane per te. Riprendono da sole quando si rinnova."
   },
   "gone": {
     "started": "L’hai lanciata a mano {{at}}.",
@@ -256,7 +270,8 @@
     "goOnNow": "Continua ora",
     "raise": "Aumenta limite…",
     "more": "Altre azioni per {{name}}",
-    "reorder": "Cambia l’ordine di {{name}}"
+    "reorder": "Cambia l’ordine di {{name}}",
+    "limits": "Modifica i limiti…"
   },
   "launchNow": {
     "title_one": "Lanciarla ora?",
@@ -299,11 +314,11 @@
     "changed": "Qualcuno ha modificato questo elenco mentre l’avevi aperto. Guardalo di nuovo."
   },
   "dialog": {
-    "title": "Programma un lancio",
+    "title": "Programma Spec",
     "titleChange": "Modifica ora e limiti",
     "titleAdd": "Aggiungi Spec",
     "titleMove": "Sposta a un’altra ora",
-    "titleRaise": "Aumenta limite",
+    "titleRaise": "Modifica i limiti",
     "titleAgent": "Scegli un altro agente",
     "body": "Le Spec partono da sole all’ora che scegli, anche se non ci sei.",
     "which": "Quali Spec",
@@ -313,7 +328,6 @@
     "chain_one": "Resta {{count}} Spec della catena",
     "chain_other": "{{count}} Spec in catena",
     "noMatch": "Nessuna Spec corrisponde a «{{query}}».",
-    "shown": "Compaiono quelle che si possono già lanciare e non hanno ancora un’ora.",
     "notYet_one": "Un’altra non ancora:",
     "notYet_other": "Altre {{count}} non ancora:",
     "seeWhy": "vedi perché",
@@ -334,20 +348,19 @@
     "passed": "Oggi quell’ora è già passata.",
     "sameHour": "Parte già a quell’ora.",
     "shifted": "Quella notte cambia l’ora: parte {{at}}.",
-    "limitHour": "Ora limite",
-    "limitHourHint": "per partire; quella a metà finisce",
+    "limitHour": "Dopo non parte più nulla",
+    "limitHourHint": "Quelle già in corso finiscono.",
     "limitBefore": "L’ora limite deve essere dopo l’inizio.",
-    "spend": "Spesa",
+    "spend": "Limite in dollari",
     "spendInAll": "USD in tutto",
     "spendInvalid": "Scrivi un importo maggiore di zero o scegli nessun limite.",
     "spendBelow": "Hanno già speso {{spent}}: scrivi un importo più alto.",
     "estimate_one": "Le tue ultime Spec sono costate circa {{each}} ciascuna.",
     "estimate_other": "Le tue ultime Spec sono costate circa {{each}} ciascuna: queste {{count}}, circa {{all}}.",
     "overLimit": "Forse non rientrano tutte in quel limite: le ultime ti aspetterebbero.",
-    "mayPass": "Quella al lavoro finisce il suo turno, quindi può superarlo di poco.",
+    "mayPass": "Si controlla alla fine di ogni turno, quindi può essere superato di poco.",
     "noCost": "{{agent}} non comunica il costo: questo limite non lo conta.",
     "midnight": "Il tuo limite giornaliero riparte a mezzanotte.",
-    "planAtDawn": "Potresti restare senza utilizzo di prima mattina.",
     "who": "Le costruisce l’agente di ogni missione, al massimo {{time}} ciascuna.",
     "whoOne": "Le costruisce {{agent}}, al massimo {{time}} ciascuna.",
     "whoNoTime": "Le costruisce l’agente di ogni missione, senza limite di tempo.",
@@ -374,28 +387,46 @@
       "spend_one": "Se arriva a {{limit}}, resta in pausa finché non aumenti il limite.",
       "spend_other": "Se in tutto arrivano a {{limit}}, restano in pausa finché non aumenti il limite.",
       "none": "Scegli almeno una Spec.",
-      "wrong": "Prima c’è qualcosa da correggere più in alto."
+      "wrong": "Prima c’è qualcosa da correggere più in alto.",
+      "planPart": {
+        "session": "il {{left}} di {{agent}} in questa sessione",
+        "weekly": "il {{left}} di {{agent}} questa settimana",
+        "monthly": "il {{left}} di {{agent}} questo mese",
+        "window": "il {{left}} di {{agent}}"
+      },
+      "plan_one": "Ora ti resta {{parts}}; se scende sotto il {{free}}, si ferma e aspetta.",
+      "plan_other": "Ora ti resta {{parts}}; se scende sotto il {{free}}, si fermano e aspettano.",
+      "planUnread_one": "Se resta meno del {{free}} del tuo piano, si ferma e aspetta.",
+      "planUnread_other": "Se resta meno del {{free}} del tuo piano, si fermano e aspettano.",
+      "planBelow_one": "Ora ti resta {{parts}}, meno del {{free}} che lasci libero: aspetta il rinnovo del tuo piano.",
+      "planBelow_other": "Ora ti resta {{parts}}, meno del {{free}} che lasci libero: aspettano il rinnovo del tuo piano."
     },
-    "confirm_one": "Programma per {{the}}",
-    "confirm_other": "Programma {{count}} Spec per {{the}}",
+    "confirm_one": "Programma",
+    "confirm_other": "Programma",
     "confirmAdd_one": "Aggiungi {{count}} Spec",
     "confirmAdd_other": "Aggiungi {{count}} Spec",
     "confirmMove": "Sposta a {{when}}",
-    "confirmChange": "Salva le modifiche"
+    "confirmChange": "Salva le modifiche",
+    "starts": "Inizio",
+    "keepFree": "Lascia libero del mio piano",
+    "keepFreeNone": "Niente",
+    "where": "Dove",
+    "addSpend": "Aggiungi anche un limite in dollari",
+    "removeSpend": "Rimuovi"
   },
   "launch": {
     "now": "Ora",
-    "choose": "Scegli l’ora",
-    "joins_one": "Con un’altra. Non parte {{after}} e ne condivide i {{limit}}.",
-    "joins_other": "Con altre {{count}}. Non parte {{after}} e ne condivide i {{limit}}.",
-    "joinsNoSpend_one": "Con un’altra. Non parte {{after}}.",
-    "joinsNoSpend_other": "Con altre {{count}}. Non parte {{after}}.",
-    "first": "Non c’è altro a quell’ora. Non parte {{after}}.",
+    "choose": "Un’altra ora…",
     "wholeChain_one": "Della sua catena resta solo {{count}} Spec.",
     "wholeChain_other": "Parte ciò che resta della sua catena: {{count}} Spec, in ordine.",
     "limits": "Quando e limiti…",
     "agreed": "Salvato e programmato per {{when}}.",
-    "savedOnly": "È stato salvato, ma non è stato possibile programmarlo."
+    "savedOnly": "È stato salvato, ma non è stato possibile programmarlo.",
+    "others_one": "con {{count}} in più",
+    "others_other": "con {{count}} in più",
+    "until": "Non parte {{after}}.",
+    "untilFree": "Non parte {{after}} e lascia libero il {{free}} del tuo piano.",
+    "spend": "La sua lista può spendere fino a {{limit}}."
   },
   "spec": {
     "starts": "Parte da sola {{when}}.",
@@ -443,7 +474,7 @@
       "stopped": "«{{spec}}» si è fermata. {{why}}",
       "still_one": "{{count}} ancora al lavoro",
       "still_other": "{{count}} ancora al lavoro",
-      "body": "Apri Rail programmati per vederle una per una."
+      "body": "Apri Programmate per vederle una per una."
     },
     "open": "Apri"
   },
@@ -452,7 +483,7 @@
     "left": "Non è partita e ti aspetta",
     "leftGroup_one": "{{count}} Spec non è partita",
     "leftGroup_other": "{{count}} Spec non sono partite",
-    "openList": "Apri Rail programmati"
+    "openList": "Apri Programmate"
   },
   "quit": {
     "title": "Uscire da Specrails?",

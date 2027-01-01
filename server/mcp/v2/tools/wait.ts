@@ -11,6 +11,8 @@ import { formatRef, parseRef, resolveProjectSelector, type RefKind } from '../co
 import { approxTokens, RESPONSE_BUDGET } from '../core/size-guard'
 import { statusFromChain, statusFromOrder, statusFromSpec, statusFromSpecState, statusFromWord, type CanonicalStatus } from '../core/status-map'
 import { orderDraft, orderJournalDrafts } from '../core/order-events'
+import { viewOf } from '../core/schedule'
+import { scheduleDraft, scheduleJournalDrafts } from '../core/schedule-events'
 import { heldWhy, lapsedWhy, notStartedWhy, stoppedWhy } from '../core/decision-sources'
 import { specJournalDrafts } from '../core/spec-events'
 import { turnEndWords } from '../core/turn-end'
@@ -60,8 +62,8 @@ type WaitFor = (typeof WAIT_FORS)[number]
 interface WatchedRef { kind: JournalRefKind; id: string; project: ProjectRow | null; ref: string }
 const journalRef = ({ kind, id, project }: WatchedRef): JournalRef => ({ kind, id, projectId: project?.id })
 
-/** What a wait can follow: a Spec, a chain, a mission, a repository clone and what was asked of another computer. */
-const WATCHED_KINDS: ReadonlySet<string> = new Set(['spec', 'chain', 'mission', 'clone', 'order'].filter((kind) => (JOURNAL_REF_KINDS as readonly string[]).includes(kind)))
+/** What a wait can follow: a Spec, a chain, a mission, a repository clone, what was asked of another computer and a list of what starts by itself. */
+const WATCHED_KINDS: ReadonlySet<string> = new Set(['spec', 'chain', 'mission', 'clone', 'order', 'schedule'].filter((kind) => (JOURNAL_REF_KINDS as readonly string[]).includes(kind)))
 
 function resolveRefs(ctx: V2CallContext, raw: unknown): WatchedRef[] {
   if (raw === undefined || raw === null) return []
@@ -100,6 +102,7 @@ export function canonicalOf(event: Pick<JournalEvent, 'refKind' | 'kind' | 'stat
     // A Spec's own state, or its card's status when only the card changed.
     case 'spec': return event.kind === 'spec.state' ? event.hold === 'start' || ASKS.has(event.hold) ? 'needs_you' : event.hold?.startsWith('deliver') ? 'ready_for_review' : statusFromSpecState(event.status) : event.status === 'deleted' ? 'discarded' : statusFromSpec(event.status)
     case 'order': return statusFromOrder(event.status)
+    case 'schedule': return event.status as CanonicalStatus
     default: return statusFromWord(event.status)
   }
 }
@@ -113,6 +116,7 @@ function reasonOf(event: JournalEvent, t: Translate): string | undefined {
     if (event.status === 'intent') return !event.hold ? undefined : event.hold.startsWith('lapsed_') ? told(lapsedWhy({ why: event.hold.slice('lapsed_'.length), ...why })) : t(`wait.reason.intent_${event.hold}`)
     if (event.attention === 'question') return t('core.hold.amendment')
   }
+  if (event.refKind === 'schedule') return event.attention ? t('wait.reason.schedule') : undefined
   if (event.refKind === 'mission' && event.data?.code) return turnEndWords(t, event.data)
   if (event.refKind === 'order') return event.hold === 'not_sent' ? t('cloud.order.state.notSent') : orderWhy(t, { state: event.status as OrderView['state'], ...(event.hold ? { code: event.hold } : {}) })
   if (event.refKind === 'chain' && event.attention === 'blocked') return event.hold === 'specrails' ? told(heldWhy(why.reason, event.data?.unstarted ? { spec: event.data.unstarted, ...why } : undefined)) : t('wait.reason.chain_stopped')
@@ -132,6 +136,7 @@ export function nextOf(event: Pick<JournalEvent, 'refKind' | 'hold' | 'attention
     case 'mission':
       if (event.hold === 'provider_limit') return { tool: 'specrails_missions', args: { action: 'limit_continue', ref } }
       return { tool: 'specrails_missions', args: { action: 'get', ref } }
+    case 'schedule': return { tool: 'specrails_specs', args: { action: 'schedule', ref } }
     case 'order': return { tool: 'specrails_projects', args: { action: 'profiles', options: { op: 'orders', order: ref } } }
     default: return { tool: 'specrails_projects', args: { action: 'get', ref } }
   }
@@ -157,7 +162,7 @@ interface FiredItem {
 function refOf(event: JournalEvent, slugs: Map<string, string>): string {
   const kind = event.refKind as RefKind
   if (kind === 'project') return formatRef('project', slugs.get(event.refId) ?? event.refId)
-  if (kind === 'mission' || kind === 'clone' || kind === 'order') return formatRef(kind, event.refId)
+  if (kind === 'mission' || kind === 'clone' || kind === 'order' || kind === 'schedule') return formatRef(kind, event.refId)
   const slug = event.projectId ? slugs.get(event.projectId) ?? event.projectId : null
   return slug ? formatRef(kind, event.refId, slug) : `${kind}:${event.refId}`
 }
@@ -238,7 +243,7 @@ function journalOf(ctx: McpToolContext): EventJournal {
   if (!fedWithSpecs.has(journal)) {
     fedWithSpecs.add(journal)
     ctx.eventBus.onMessage((message) => {
-      try { const drafts = [...specJournalDrafts(message), ...orderJournalDrafts(message)]; if (drafts.length) journal.record(drafts) } catch { /* following a Spec never breaks a broadcast */ }
+      try { const drafts = [...specJournalDrafts(message), ...orderJournalDrafts(message), ...scheduleJournalDrafts(message)]; if (drafts.length) journal.record(drafts) } catch { /* following a Spec never breaks a broadcast */ }
     })
   }
   return journal
@@ -263,6 +268,10 @@ async function currentState(ctx: V2CallContext, ref: WatchedRef): Promise<Journa
   if (ref.kind === 'order') {
     const { order } = await apiCall(ctx, 'GET', `/cloud/orders/${encodeURIComponent(ref.id)}`).catch(() => ({})) as { order?: OrderView }
     return order ? { ...orderDraft(order), seq: 0, at: new Date().toISOString(), prevStatus: null } : null
+  }
+  if (ref.kind === 'schedule') {
+    const view = await apiCall(ctx, 'GET', '/schedule').catch(() => ({})), group = viewOf(view).groups?.find(({ id }) => id === ref.id)
+    return group ? { ...scheduleDraft(group), seq: 0, at: new Date().toISOString(), prevStatus: null } : null
   }
   if ((ref.kind !== 'spec' && ref.kind !== 'chain') || !ref.project) return null
   try {
@@ -461,6 +470,7 @@ export function resourceUrisOfEvent(event: Pick<JournalEvent, 'refKind' | 'refId
   switch (event.refKind) {
     case 'mission': return [`specrails://missions/${event.refId}`]
     case 'spec':
+    case 'schedule':
     case 'chain': return ['specrails://status', ...(event.projectId ? [`specrails://projects/${event.projectId}/board`] : [])]
     default: return []
   }

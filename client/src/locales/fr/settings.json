@@ -567,7 +567,7 @@
         "hint": "Une Spec a été livrée (seulement quand vous n’êtes pas dans l’app)"
       },
       "schedule": {
-        "label": "Rails programmés",
+        "label": "Specs programmées",
         "hint": "Une demi-heure avant, seulement s’il manque quelque chose, et un résumé le matin"
       }
     },

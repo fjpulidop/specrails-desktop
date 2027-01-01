@@ -1,7 +1,7 @@
 {
-  "title": "定时 Rail",
+  "title": "已安排",
   "subtitle": "Spec 会在你选好的时间自己开始，你不在也没关系。",
-  "schedule": "安排启动",
+  "schedule": "安排",
   "loading": "正在读取已安排的内容…",
   "loadFailed": "无法读取已安排的内容。什么都没有丢失。",
   "offline": "与 Specrails 的连接已断开。以下是 {{time}} 时的状态。",
@@ -110,10 +110,16 @@
     "atOnce_other": "同时 {{count}} 个，按此顺序",
     "until": "{{after}}不再开始新的",
     "spend": "合计最多 {{amount}}",
-    "noSpend": "没有支出上限",
     "spent": "{{spent}}，上限 {{limit}}",
     "partSpent": "{{agent}} 不提供费用",
-    "change": "更改"
+    "change": "更改",
+    "keepFree": "为套餐保留 {{free}}",
+    "noLimit": "不限用量",
+    "planSpent": {
+      "weekly": "用了 {{agent}} 每周套餐的 {{used}}",
+      "monthly": "用了 {{agent}} 每月套餐的 {{used}}",
+      "window": "用了 {{agent}} 套餐的 {{used}}"
+    }
   },
   "awake": {
     "plugged": "请接通电源、保持开盖，并且不要退出 Specrails。全部完成前它不会睡眠。",
@@ -151,7 +157,9 @@
     "noPullRequest": "已推送，但没有拉取请求",
     "onBranch": "在分支 {{branch}} 上",
     "edited": "安排之后又改过：会按现在的内容构建",
-    "profile": "配置档 {{profile}}"
+    "profile": "配置档 {{profile}}",
+    "criteria_one": "{{count}} 条标准",
+    "criteria_other": "{{count}} 条标准"
   },
   "missing": {
     "signin": "它的代理 {{agent}} 未登录。不登录就不会开始。",
@@ -180,7 +188,9 @@
     "network": "现在没有连接。开始前会再检查一次。",
     "quota": "{{agent}} 已达到用量上限。恢复后（{{when}}）就会开始。",
     "limit": "今天的支出上限已用完，午夜重新计算。",
-    "opening": "它的项目还在打开。"
+    "opening": "它的项目还在打开。",
+    "plan": "{{agent}} 的套餐剩余不足 {{free}}。更新后（{{when}}）就会开始。",
+    "planNoHour": "{{agent}} 的套餐剩余不足 {{free}}。更新后就会开始。"
   },
   "left": {
     "time": "{{by}}没有轮到它。",
@@ -197,7 +207,9 @@
     "closed": "Specrails 在 {{range}} 处于关闭状态。",
     "refused": "无法启动：{{reason}}",
     "halted": "连续两个因同一原因停止，所以它没有开始。",
-    "haltedAtOnce": "连续两个刚开始就停止，所以它没有开始。"
+    "haltedAtOnce": "连续两个刚开始就停止，所以它没有开始。",
+    "lacks_plan": "{{agent}} 的套餐当时剩余不足 {{free}}，将于{{when}} 更新。",
+    "lacks_planNoHour": "{{agent}} 的套餐当时剩余不足 {{free}}。"
   },
   "group": {
     "slept_one": "电脑在 {{range}} 处于睡眠状态。Spec 仍然保存着。",
@@ -217,7 +229,9 @@
     "spendFits": "合计 {{amount}} 的上限内已容不下再开始一个，其余的在等你。",
     "sameCause": "连续两个因同一原因停止，之后没有再开始新的。",
     "atOnce": "连续两个刚开始就停止，之后没有再开始新的。",
-    "hourPassed": "已过最晚时间（{{time}}）：不再开始新的，进行中的会做完。"
+    "hourPassed": "已过最晚时间（{{time}}）：不再开始新的，进行中的会做完。",
+    "plan": "{{agent}} 的套餐剩余不足 {{free}}，这部分留给你。更新后（{{when}}）会自己继续。",
+    "planNoHour": "{{agent}} 的套餐剩余不足 {{free}}，这部分留给你。更新后会自己继续。"
   },
   "gone": {
     "started": "你在 {{at}} 手动启动了它。",
@@ -256,7 +270,8 @@
     "goOnNow": "现在继续",
     "raise": "调高上限…",
     "more": "{{name}} 的更多操作",
-    "reorder": "调整 {{name}} 的顺序"
+    "reorder": "调整 {{name}} 的顺序",
+    "limits": "更改上限…"
   },
   "launchNow": {
     "title_one": "现在启动它？",
@@ -299,11 +314,11 @@
     "changed": "在你打开这个列表期间，有人改动了它。请再看一遍。"
   },
   "dialog": {
-    "title": "安排启动",
+    "title": "安排 Spec",
     "titleChange": "更改时间和上限",
     "titleAdd": "添加 Spec",
     "titleMove": "改到其他时间",
-    "titleRaise": "调高上限",
+    "titleRaise": "更改上限",
     "titleAgent": "选择其他代理",
     "body": "这些 Spec 会在你选好的时间自己开始，你不在也没关系。",
     "which": "哪些 Spec",
@@ -313,7 +328,6 @@
     "chain_one": "链中还剩 {{count}} 个 Spec",
     "chain_other": "链中 {{count}} 个 Spec",
     "noMatch": "没有与“{{query}}”匹配的 Spec。",
-    "shown": "这里列出的是已经可以启动、还没有安排时间的 Spec。",
     "notYet_one": "还有 1 个暂时不行：",
     "notYet_other": "还有 {{count}} 个暂时不行：",
     "seeWhy": "查看原因",
@@ -334,20 +348,19 @@
     "passed": "今天的这个时间已经过了。",
     "sameHour": "它本来就安排在这个时间。",
     "shifted": "那天夜里要调整时钟：{{at}} 开始。",
-    "limitHour": "最晚时间",
-    "limitHourHint": "之前开始；进行到一半的会做完",
+    "limitHour": "此后不再开始",
+    "limitHourHint": "已经开始的会做完。",
     "limitBefore": "最晚时间必须晚于开始时间。",
-    "spend": "支出",
+    "spend": "美元上限",
     "spendInAll": "USD，合计",
     "spendInvalid": "请输入大于零的金额，或选择无上限。",
     "spendBelow": "已花费 {{spent}}，请输入更高的金额。",
     "estimate_one": "你最近的 Spec 每个约花费 {{each}}。",
     "estimate_other": "你最近的 Spec 每个约花费 {{each}}：这 {{count}} 个约 {{all}}。",
     "overLimit": "这个上限可能不够全部使用：最后几个会等你。",
-    "mayPass": "正在工作的会完成当前这一轮，因此可能略微超出。",
+    "mayPass": "每轮结束时才检查，因此可能会略微超出。",
     "noCost": "{{agent}} 不提供费用：此上限不会计入它。",
     "midnight": "你的每日上限在午夜重新计算。",
-    "planAtDawn": "一早你的用量可能已经用完。",
     "who": "由各自任务的代理构建，每个最多 {{time}}。",
     "whoOne": "由 {{agent}} 构建，每个最多 {{time}}。",
     "whoNoTime": "由各自任务的代理构建，没有时间限制。",
@@ -374,28 +387,46 @@
       "spend_one": "如果达到 {{limit}}，它会暂停，直到你调高上限。",
       "spend_other": "如果合计达到 {{limit}}，它们会暂停，直到你调高上限。",
       "none": "请至少选择一个 Spec。",
-      "wrong": "请先更正上面的内容。"
+      "wrong": "请先更正上面的内容。",
+      "planPart": {
+        "session": "{{agent}} 本次会话的 {{left}}",
+        "weekly": "{{agent}} 本周的 {{left}}",
+        "monthly": "{{agent}} 本月的 {{left}}",
+        "window": "{{agent}} 的 {{left}}"
+      },
+      "plan_one": "目前还剩{{parts}}；低于 {{free}} 时，它们会停下来等待。",
+      "plan_other": "目前还剩{{parts}}；低于 {{free}} 时，它们会停下来等待。",
+      "planUnread_one": "套餐剩余低于 {{free}} 时，它们会停下来等待。",
+      "planUnread_other": "套餐剩余低于 {{free}} 时，它们会停下来等待。",
+      "planBelow_one": "目前还剩{{parts}}，少于你保留的 {{free}}：它们会等到套餐更新。",
+      "planBelow_other": "目前还剩{{parts}}，少于你保留的 {{free}}：它们会等到套餐更新。"
     },
-    "confirm_one": "安排在 {{the}}",
-    "confirm_other": "将 {{count}} 个 Spec 安排在 {{the}}",
+    "confirm_one": "安排",
+    "confirm_other": "安排",
     "confirmAdd_one": "添加 {{count}} 个 Spec",
     "confirmAdd_other": "添加 {{count}} 个 Spec",
     "confirmMove": "改到{{when}}",
-    "confirmChange": "保存更改"
+    "confirmChange": "保存更改",
+    "starts": "开始",
+    "keepFree": "为我的套餐保留",
+    "keepFreeNone": "不保留",
+    "where": "位置",
+    "addSpend": "再加一个美元上限",
+    "removeSpend": "移除"
   },
   "launch": {
     "now": "现在",
-    "choose": "选择时间",
-    "joins_one": "与另外 1 个一起。{{after}}不再开始，共用 {{limit}}。",
-    "joins_other": "与另外 {{count}} 个一起。{{after}}不再开始，共用 {{limit}}。",
-    "joinsNoSpend_one": "与另外 1 个一起。{{after}}不再开始。",
-    "joinsNoSpend_other": "与另外 {{count}} 个一起。{{after}}不再开始。",
-    "first": "那时没有其他安排。{{after}}不再开始。",
+    "choose": "其他时间…",
     "wholeChain_one": "它的链只剩 {{count}} 个 Spec。",
     "wholeChain_other": "链中剩下的也会一起：{{count}} 个 Spec，按顺序进行。",
     "limits": "时间和上限…",
     "agreed": "已保存，并安排在{{when}}。",
-    "savedOnly": "已保存，但未能安排时间。"
+    "savedOnly": "已保存，但未能安排时间。",
+    "others_one": "与另外 {{count}} 个一起",
+    "others_other": "与另外 {{count}} 个一起",
+    "until": "{{after}}不再开始。",
+    "untilFree": "{{after}}不再开始，并为你的套餐保留 {{free}}。",
+    "spend": "它所在的列表最多花费 {{limit}}。"
   },
   "spec": {
     "starts": "它会在{{when}} 自己开始。",
@@ -443,7 +474,7 @@
       "stopped": "“{{spec}}”已停止。{{why}}",
       "still_one": "{{count}} 个仍在工作",
       "still_other": "{{count}} 个仍在工作",
-      "body": "打开“定时 Rail”逐个查看。"
+      "body": "打开“已安排”逐个查看。"
     },
     "open": "打开"
   },
@@ -452,7 +483,7 @@
     "left": "没有开始，正在等你",
     "leftGroup_one": "{{count}} 个 Spec 没有开始",
     "leftGroup_other": "{{count}} 个 Spec 没有开始",
-    "openList": "打开定时 Rail"
+    "openList": "打开“已安排”"
   },
   "quit": {
     "title": "退出 Specrails？",

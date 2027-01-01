@@ -14,7 +14,8 @@ import { asRecord, rowsOf, type Row } from '../core/text'
 import { optionsOf } from '../core/views'
 import type { V2CallContext } from '../core/registry'
 import type { ProjectRow } from '../../../desktop-db'
-import { formatRef, type Ref } from '../core/refs'
+import { hourField, listName, markLine, scheduledMarks, withHour, wordsNow } from '../core/schedule'
+import { formatRef, parseRef, type Ref } from '../core/refs'
 import { shortHash } from '../core/canonical'
 import { bindingArgs } from '../core/confirm'
 import type { PreviewInput } from '../core/registry'
@@ -56,10 +57,11 @@ function becameOf(ctx: V2CallContext, ref: Ref, op: string, body: Row): string {
 const isBrief = (ctx: V2CallContext): boolean => ctx.v2.view === 'summary' && ctx.sessionState?.companion !== true
 /** `more`: what an act answers beside the Spec; `said`: how it went, in words. */
 function view(ctx: V2CallContext, ref: Ref, body: Row, key: 'specs.summary.record' | 'specs.summary.record_changed', more: Row = {}, said: ResultMeta = {}) {
+  const { project, id } = parseRef(ref)!, mark = scheduledMarks(ctx.desktopDb)(ctx.v2.project({ project }).id, { spec: Number(id) })
   const summary = asRecord(body.summary), criteria = asRecord(summary.criteria)
   const brief = isBrief(ctx), ownRules = !Array.isArray(body.changed) || body.changed.length > 0
-  return result({ ref, record: brief ? cardOf(asRecord(body.record)) : body.record, persisted: body.persisted === true, summary, ...(brief && !ownRules ? {} : { rules: body.rules }), changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}), ...(body.undoable === true ? { undoable: true } : {}), ...(body.kept !== undefined ? { kept: body.kept } : {}), ...(body.lapsed ? { lapsed: body.lapsed } : {}), ...askedHere(ctx, asRecord(body.record)), ...more },
-    { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref }, ...(brief ? { capTokens: RESPONSE_BUDGET.detailTarget } : {}), ...(summary.wait ? { untrusted: untrusted('/data/summary/wait/said') } : {}), ...said, state: ctx.v2.state(projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept })) })
+  return result({ ref, ...hourField(mark, ctx.v2.t, ctx.v2.lang), record: brief ? cardOf(asRecord(body.record)) : body.record, persisted: body.persisted === true, summary, ...(brief && !ownRules ? {} : { rules: body.rules }), changedRules: body.changed, ...(body.missing !== undefined ? { missing: body.missing } : {}), ...(body.marks !== undefined ? { marks: body.marks } : {}), ...(body.repositories !== undefined ? { repositories: body.repositories } : {}), ...(body.saved === true ? { saved: true } : {}), ...(body.undoable === true ? { undoable: true } : {}), ...(body.kept !== undefined ? { kept: body.kept } : {}), ...(body.lapsed ? { lapsed: body.lapsed } : {}), ...askedHere(ctx, asRecord(body.record)), ...more },
+    { summary: ctx.v2.t(key, { ref, criteria: String(criteria.total ?? 0) }), refs: { spec: ref }, ...(brief ? { capTokens: RESPONSE_BUDGET.detailTarget } : {}), ...(summary.wait ? { untrusted: untrusted('/data/summary/wait/said') } : {}), ...said, state: ctx.v2.state(withHour(ref, projectSpec(ref, { ...summary, undoable: body.undoable === true || !!body.kept }), mark)) })
 }
 
 const onItsRail = async (ctx: V2CallContext, row: ProjectRow, body: Row): Promise<Row> => ({ ...body, summary: await withRail(ctx, row, asRecord(body.summary)) })
@@ -198,7 +200,15 @@ export function specRecordActions(target: Target) {
       if (!there) return intent.version ? { state: ctx.v2.state({ status: 'waiting', ...projectPlan(row.slug, { id: String(chain.id), intent, lapsed: chain.lapsed as Parameters<typeof projectPlan>[1]['lapsed'] }, asRecord(chain.autoCheck).state === 'running'), versionFacts: { i: intent.version, l: asRecord(chain.lapsed).at ?? null } }) } : {}
       return { state: ctx.v2.state({ ...projectElsewhere(formatRef('chain', String(chain.id), row.slug), statusFromChain(String(chain.standing ?? '')), there, null), versionFacts: { e: there.id } }) }
     }
-    return result({ chains: rows.map(chain => ({ ...chainRow(ctx, row, chain), ...stateOf(chain) })), ...profileField(cloud.profile) }, { summary: counted(ctx, 'specs.summary.chains', row, rows.length), ...wholeList(ctx), untrusted: untrusted('/data/chains/*/members/*/wait/said', '/data/chains/*/members/*/stop/reason', ...cloudPointers(cloud, '/data/chains/*/name', '/data/chains/*/members/*/title', '/data/chains/*/state/hold/reason', '/data/chains/*/state/offers/*/effect')) })
+    const markOf = scheduledMarks(ctx.desktopDb)
+    /** One that is ready is launched, or left for an hour. */
+    const hourOf = (chain: Row): Row => {
+      const ref = formatRef('chain', String(chain.id), row.slug), mark = markOf(row.id, { chain: String(chain.id) }), own = stateOf(chain)
+      const isReady = !Object.keys(own).length && chain.standing === 'ready'
+      const launch = { id: 'chain.launch', labelKey: 'core.offer.chain.launch', call: { tool: 'specrails_specs', args: { action: 'record', project: row.slug, options: { op: 'launch_chain', chain: chain.id } } } }
+      return { ...own, ...(mark ? { scheduled: listName(mark, wordsNow(ctx.v2.t, ctx.v2.lang)) } : {}), ...(isReady ? { state: ctx.v2.state(withHour(ref, { status: statusFromChain('ready'), offers: [launch], versionFacts: { s: 'ready' } }, mark)) } : {}) }
+    }
+    return result({ chains: rows.map(chain => ({ ...chainRow(ctx, row, chain), ...hourOf(chain) })), ...profileField(cloud.profile) }, { summary: counted(ctx, 'specs.summary.chains', row, rows.length), ...wholeList(ctx), untrusted: untrusted('/data/chains/*/members/*/wait/said', '/data/chains/*/members/*/stop/reason', ...cloudPointers(cloud, '/data/chains/*/name', '/data/chains/*/members/*/title', '/data/chains/*/state/hold/reason', '/data/chains/*/state/offers/*/effect')) })
   }
   /** What the person does to a chain: put one together or change it, launch it, hold it, dissolve it. */
   const chainChange = async (ctx: V2CallContext, args: Row, name: string): Promise<unknown> => {
@@ -217,14 +227,17 @@ export function specRecordActions(target: Target) {
       await api(ctx, 'DELETE', `${base(row)}/spec-chains/${id}`)
       return result({ dissolved: true, chain: options.chain }, { summary: ctx.v2.t('specs.summary.chain_dissolved', { chain: String(options.chain) }) })
     }
+    const had = name === 'launch_chain' ? leavesList(ctx, row, { chain: String(options.chain) }) : {}
     const body = name === 'launch_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/launch`, { ...(options.rules !== undefined ? { rules: options.rules } : {}), ...(options.engine !== undefined ? { engine: options.engine } : {}) })
       : name === 'auto_check_chain' || name === 'stop_auto_check_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/auto-check${name === 'auto_check_chain' ? '' : '/stop'}`)
       : name === 'hold_chain' ? await api(ctx, 'POST', `${base(row)}/spec-chains/${id}/hold`)
       : id ? await api(ctx, 'PUT', `${base(row)}/spec-chains/${id}`, sent)
       : await api(ctx, 'POST', `${base(row)}/spec-chains`, { ...sent, ...(typeof options.conversation === 'string' && options.conversation ? { conversationId: options.conversation } : {}) })
     const chain = chainRow(ctx, row, asRecord(body.chain)), waiting = name === 'launch_chain' ? await leftOut(ctx, `${base(row)}/spec-chains/${id}/commands`) : []
-    return result({ chain, ...(waiting.length ? { notAccepted: waiting } : {}) }, { ...leftWaiting(ctx, waiting), summary: ctx.v2.t('specs.summary.chain', { chain: String(chain.name ?? chain.id), done: String(chain.done ?? 0), total: String(chain.total ?? 0) }) })
+    return result({ chain, ...had, ...(waiting.length ? { notAccepted: waiting } : {}) }, { ...leftWaiting(ctx, waiting), summary: ctx.v2.t('specs.summary.chain', { chain: String(chain.name ?? chain.id), done: String(chain.done ?? 0), total: String(chain.total ?? 0) }) })
   }
+  /** Launched by hand before its hour: the list it was in and is no longer. */
+  const leavesList = (ctx: V2CallContext, row: ProjectRow, what: { spec: number } | { chain: string }): Row => { const mark = scheduledMarks(ctx.desktopDb)(row.id, what); return mark ? { leftSchedule: markLine(mark, ctx.v2.t, ctx.v2.lang) } : {} }
   const CHAIN_OPS = ['chain', 'auto_check_chain', 'stop_auto_check_chain', 'launch_chain', 'hold_chain', 'dissolve_chain', 'discard_chain']
   /** The commands of a Spec (ref) or a chain (options.chain) that were written elsewhere: where they are read from and accepted. */
   const commandsTarget = (ctx: V2CallContext, args: Row): { path: string; about: Row; name: string } => { const { path, ...about } = mergeTarget(ctx, args); return { path: path.replace(/\/merge$/, '/commands'), ...about } }
@@ -352,12 +365,13 @@ export function specRecordActions(target: Target) {
     }
     const { row, id, ref } = target(ctx, args)
     if (operation.area === 'build') {
+      const had = name === 'start' ? leavesList(ctx, row, { spec: id }) : {}
       const body = await api(ctx, operation.method, `${base(row)}/tickets/${id}/build/${operation.path(args)}`, operation.body(args))
       const there = operation.method === 'GET' ? (await cloudProject(ctx, row)).spec(id) : null, waiting = name === 'start' ? await leftOut(ctx, `${base(row)}/tickets/${id}/build/commands`) : []
       if (name === 'retry') return result({ ref, ...body }, { summary: ctx.v2.t('specs.summary.retrying'), refs: { spec: ref } })
-      const summary = asRecord(body.summary), own = !there && summary.state ? { state: ctx.v2.state(projectSpec(ref, { ...summary, standing: body.standing, wait: body.wait, undoable: body.undoable === true || !!body.kept })) } : {}
+      const summary = asRecord(body.summary), own = !there && summary.state ? { state: ctx.v2.state(withHour(ref, projectSpec(ref, { ...summary, standing: body.standing, wait: body.wait, undoable: body.undoable === true || !!body.kept }), scheduledMarks(ctx.desktopDb)(row.id, { spec: id }))) } : {}
       const brief = isBrief(ctx)
-      return result({ ref, ...body, ...(brief && body.record ? { record: cardOf(asRecord(body.record)) } : {}), ...(waiting.length ? { notAccepted: waiting } : {}) }, { ...(brief ? { capTokens: RESPONSE_BUDGET.detailTarget } : {}), ...leftWaiting(ctx, waiting), ...own, ...stateElsewhere(ctx, ref, asRecord(body.record).state, there), ...(operation.method === 'GET' ? { untrusted: untrusted('/data/wait/said', '/data/usage/wait/said', '/data/supervisor/last/detail', '/data/supervisor/log/*/detail', '/data/record/stop/reason', ...(there ? ['/state/hold/reason', '/state/offers/*/effect', '/data/usage/step/text'] : [])) } : {}), summary: operation.method === 'GET' ? ctx.v2.t('specs.summary.record', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }) : becameOf(ctx, ref, name, body), refs: { spec: ref } })
+      return result({ ref, ...body, ...had, ...(brief && body.record ? { record: cardOf(asRecord(body.record)) } : {}), ...(waiting.length ? { notAccepted: waiting } : {}) }, { ...(brief ? { capTokens: RESPONSE_BUDGET.detailTarget } : {}), ...leftWaiting(ctx, waiting), ...own, ...stateElsewhere(ctx, ref, asRecord(body.record).state, there), ...(operation.method === 'GET' ? { untrusted: untrusted('/data/wait/said', '/data/usage/wait/said', '/data/supervisor/last/detail', '/data/supervisor/log/*/detail', '/data/record/stop/reason', ...(there ? ['/state/hold/reason', '/state/offers/*/effect', '/data/usage/step/text'] : [])) } : {}), summary: operation.method === 'GET' ? ctx.v2.t('specs.summary.record', { ref, criteria: String(asRecord(asRecord(body.summary).criteria).total ?? asRecord(asRecord(asRecord(body.record).criteria)).length ?? 0) }) : becameOf(ctx, ref, name, body), refs: { spec: ref } })
     }
     if (name === 'save') return save(ctx, row, id, ref)
     const body = await onItsRail(ctx, row, await api(ctx, operation.method, `${base(row)}/tickets/${id}/record/${operation.path(args)}`, operation.body(args)))

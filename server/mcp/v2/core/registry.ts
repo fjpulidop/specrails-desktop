@@ -51,6 +51,8 @@ export interface PreviewInput {
   cost?: { forecastUsd: [number, number] | null; runs: number; /** `similar`: measured on the closest kind of run (launchForecast fallback). */ basis?: 'similar' }
   /** Said to the person in the client's own dialog, never in an answer (as `ChoicePoint.forPerson`). */
   forPerson?: string
+  /** What the effect says, by its parts: the Companion draws it as a card. */
+  card?: Record<string, unknown>
   /** As things stand the call takes nothing from anybody: it runs without asking, though its action may ask. */
   nothingToAsk?: true
 }
@@ -494,7 +496,7 @@ export function v2ToolCallback(ctx: McpToolContext, def: V2ToolDef, options: Reg
           return {
             label, effect: sentences.join(' '), class: confirmClass ?? (personYes ? 'irreversible' : 'costly'), refs: input.refs ?? [],
             reversible: confirmClass ? confirmClass !== 'irreversible' : !personYes, external: confirmClass === 'external',
-            ...(input.cost ? { cost: input.cost } : {}), version: input.version,
+            ...(input.cost ? { cost: input.cost } : {}), version: input.version, ...(input.card && session.companion === true ? { card: input.card } : {}),
           }
         }
         const firstParty = callCtx.firstPartyAgent === true

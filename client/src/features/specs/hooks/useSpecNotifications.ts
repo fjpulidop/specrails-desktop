@@ -62,6 +62,7 @@ export function useSpecNotifications({ projectsById }: { projectsById: ReadonlyM
     const { conversationId } = summary
     void appAttention.dispatch({
       ...event,
+      alone: summary.mode === 'alone',
       ...(conversationId ? { open: () => requestOpenMission(conversationId), isOnScreen: (focus) => isMissionOnScreen(conversationId, focus) } : {}),
     })
   })

@@ -439,6 +439,8 @@
       "missions_other": "{{count}} turnos de misión",
       "runs_one": "{{count}} Spec en construcción",
       "runs_other": "{{count}} Specs en construcción",
+      "scheduled_one": "{{count}} Spec programada",
+      "scheduled_other": "{{count}} Specs programadas",
       "something": "trabajo en curso"
     },
     "chip": {

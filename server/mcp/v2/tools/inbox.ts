@@ -7,6 +7,7 @@ import { oneLine, relay, result, V2ToolError, type V2Envelope } from '../core/en
 import { formatRef, type Ref } from '../core/refs'
 import { pageOf } from '../core/cursor'
 import { neutralize, untrusted } from '../core/untrusted'
+import { projectWaiting, scheduleRef, wordsNow, type Words } from '../core/schedule'
 import { projectAmendment, projectChain, projectDelivery, projectElsewhere, projectEngine, projectFinished, projectNotStarted, projectStopped, projectWaitingIntent, type Projected } from '../core/decision-sources'
 import { cloudOf, type Elsewhere } from '../core/cloud'
 import type { DecisionState, DecisionStateInput, OfferCall, OfferDraft } from '../core/decision-state'
@@ -36,7 +37,7 @@ const INSIGHTS = 'specrails_insights'
 const MISSIONS = 'specrails_missions'
 
 /** What waits hardest on the person first: an agent that waits for an answer, then a decision, then what is stopped. */
-const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, engine: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, finished: 9 }
+const URGENCY: Record<InboxKind, number> = { missing: -1, amendment: 0, delivery: 1, intent: 2, engine: 2, start: 3, stopped: 4, left: 4.5, chain: 5, abandoned: 6, mission: 7, limit: 8, finished: 9 }
 
 export function compareUrgency(a: InboxItem, b: InboxItem): number {
   const rank = (URGENCY[a.kind] ?? 11) - (URGENCY[b.kind] ?? 11)
@@ -61,6 +62,7 @@ export function itemScope(ctx: V2CallContext): ItemScope {
 /** The entity an item is about: its Spec, its chain or its mission. */
 export function subjectRefOf(item: InboxItem, slug: string): Ref | null {
   if ((item.action === 'open-spec' || item.action === 'retry-engine') && item.specId !== undefined) return formatRef('spec', item.specId, slug)
+  if (item.action === 'open-schedule') return scheduleRef(item.subjectId)
   if (item.action === 'open-chain') return formatRef('chain', item.subjectId, slug)
   if (item.action === 'open-mission' && item.conversationId) return formatRef('mission', item.conversationId)
   return null
@@ -86,10 +88,11 @@ export const inboxRefOf = (item: InboxItem): Ref => formatRef('inbox', item.id)
  * The decision-state input of one item: its status, why it waits and the domain's offers. What another
  * computer has (`there`) is decided there: here it can only be taken over.
  */
-export function inboxStateInput(item: InboxItem, slug: string, translate: (key: string, params?: Record<string, string | number | null | undefined>) => string, there: Elsewhere | null = null): DecisionStateInput {
+export function inboxStateInput(item: InboxItem, slug: string, translate: (key: string, params?: Record<string, string | number | null | undefined>) => string, there: Elsewhere | null = null, words?: () => Words): DecisionStateInput {
   const subject = subjectRefOf(item, slug)
   let projected: Projected
   if (there && subject) projected = projectElsewhere(subject, 'needs_you', there, item.specId !== undefined ? formatRef('spec', item.specId, slug) : null)
+  else if (item.schedule && subject && words) projected = projectWaiting({ ...item.schedule, at: item.at, ref: subject }, words())
   else if (item.kind === 'stopped' && item.stop && subject) projected = projectStopped(subject, item.stop, item.at)
   else if (item.kind === 'amendment' && item.amendment && subject) projected = projectAmendment(subject, item.amendment, item.at)
   else if (item.kind === 'intent' && item.intent && item.specId !== undefined) projected = projectWaitingIntent(slug, { ...item, intent: item.intent }, formatRef('spec', item.specId, slug))
@@ -118,7 +121,7 @@ export function inboxStateInput(item: InboxItem, slug: string, translate: (key: 
 }
 
 export function inboxItemState(ctx: V2CallContext, item: InboxItem, slug: string, there: Elsewhere | null = null): DecisionState {
-  return ctx.v2.state(inboxStateInput(item, slug, ctx.v2.t, there))
+  return ctx.v2.state(inboxStateInput(item, slug, ctx.v2.t, there, () => wordsNow(ctx.v2.t, ctx.v2.lang)))
 }
 
 /** The computer that has what each item is about, when it is not this one. */
@@ -153,7 +156,7 @@ export function leanItem(item: InboxItem, slug: string, state: DecisionState): R
     ...(item.detail && !item.engine ? { detail: item.detail } : {}),
     // A stopped Spec says the rule, and what to put right when its agent could not work; an Intent, what could not start, an engine, a chain, a limit, a mission without network or what another computer has says why it waits.
     ...(item.stop ? { rule: item.stop.rule } : {}),
-    ...(state.hold && (item.stop?.code || item.kind === 'intent' || item.kind === 'start' || item.kind === 'engine' || item.kind === 'chain' || item.kind === 'finished' || item.kind === 'limit' || item.kind === 'mission' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
+    ...(state.hold && (item.stop?.code || item.kind === 'intent' || item.kind === 'start' || item.kind === 'engine' || item.schedule || item.kind === 'chain' || item.kind === 'finished' || item.kind === 'limit' || item.kind === 'mission' || state.hold.kind === 'elsewhere') ? { why: state.hold.reason } : {}),
     // Second precision is enough to order and age an item.
     at: typeof item.at === 'string' ? item.at.replace(/\.\d{3}Z$/, 'Z') : item.at,
     ...(subject ? { subject } : {}),
@@ -184,6 +187,7 @@ function detailItem(item: InboxItem, slug: string, state: DecisionState): Row {
     ...(item.delivery ? { delivery: item.delivery } : {}),
     ...(item.chain ? { chain: item.chain } : {}),
     ...(item.limit ? { limit: item.limit } : {}),
+    ...(item.schedule ? { schedule: item.schedule } : {}),
     ...(item.engine ? { engine: item.engine, detail: item.detail } : {}),
     ...(item.conversationId ? { mission: formatRef('mission', item.conversationId) } : {}),
     ...(item.card ? { card: item.card } : {}),
@@ -281,7 +285,7 @@ export const inboxTool = defineTool({
   actions: {
     list: {
       tier: 'read',
-      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|start|delivery|chain|finished|abandoned|limit|mission|engine (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
+      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|start|delivery|chain|finished|abandoned|limit|mission|engine|missing|left (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
       handler: async (ctx, args) => {
         const filter = record(args.filter)
         const options = optionsOf(args)

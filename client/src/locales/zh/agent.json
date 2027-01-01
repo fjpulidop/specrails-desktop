@@ -636,7 +636,8 @@
     "exited": "{{provider}} 没有完成就退出了",
     "signedOut": "{{provider}} 要求你登录",
     "serviceDown": "{{provider}} 的服务出了故障。请稍后再试。",
-    "refused": "{{provider}} 拒绝回应这条消息"
+    "refused": "{{provider}} 拒绝回应这条消息",
+    "planKept": "已停止，为你的套餐保留一部分"
   },
   "runStrip": {
     "decision": {

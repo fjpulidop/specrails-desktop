@@ -567,7 +567,7 @@
         "hint": "Se entregó una Spec (solo cuando no estás en la app)"
       },
       "schedule": {
-        "label": "Rails programados",
+        "label": "Specs programadas",
         "hint": "Media hora antes, solo si falta algo, y un resumen por la mañana"
       }
     },

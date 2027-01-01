@@ -1,3 +1,4 @@
+import { parseSchedulePlan } from '../../../modules/schedule'
 import { parseWorkspacePlan } from '../../../modules/workspace-setup'
 import type { CanonicalStatus } from '../core/status-map'
 import type { DecisionStateInput, HoldDraft, OfferDraft } from '../core/decision-state'
@@ -7,7 +8,7 @@ import { providerName } from '../core/text'
 /**
  * Pure projectors of a mission (agent conversation) into the v2 decision
  * state. They read only what the app itself shows: the cards an agent message
- * carries (```options chips, the ```workspace-plan card) and the app-authored
+ * carries (```options chips, the ```workspace-plan and ```schedule-plan cards) and the app-authored
  * system rows (usage-limit, session summaries, what the delivery supervisor
  * healed), decided by the persisted `agent_messages.intents`. The Spec a
  * mission defines or builds is read and changed through `specrails_specs`;
@@ -45,7 +46,7 @@ export function parseOptions(content: string): string[] | null {
 
 // ── Cards ───────────────────────────────────────────────────────────────────
 
-type CardKind = 'options' | 'workspace-plan' | 'usage-limit' | 'session-summary' | 'session-handoff'
+type CardKind = 'options' | 'workspace-plan' | 'schedule-plan' | 'usage-limit' | 'session-summary' | 'session-handoff'
   // Quiet rows: what the delivery supervisor healed; in older histories, a mission that continued on its own (or capped).
   | 'mission-healed' | 'mission-auto-continue'
 
@@ -154,6 +155,19 @@ export function projectCards(messages: readonly MessageLike[], options: { busy: 
         at: message.created_at,
       })
     })
+    fences(content, 'schedule-plan').forEach((raw, index) => {
+      const plan = parseSchedulePlan(raw), intent = decided('schedule-plan', index)
+      if (!plan) return
+      const { specs, said, reason, ...limits } = plan
+      cards.push({
+        id: cardId(message.id, 'schedule-plan', index), kind: 'schedule-plan', messageId: message.id, pending: !intent, ...(intent ? { decided: intent.status } : { decisions: ['approve', 'dismiss'] }),
+        data: {
+          specs: specs.map(({ project, what }) => `${'spec' in what ? 'spec' : 'chain'}:${project ? `${project}/` : ''}${'spec' in what ? what.spec : what.chain}`), ...said, ...limits, ...(reason ? { reason } : {}),
+          ...(intent?.config ? { result: pick(intent.config, ['groupId', 'startsAt']) } : {}),
+        },
+        at: message.created_at,
+      })
+    })
   }
   return cards
 }
@@ -246,6 +260,11 @@ export function projectMissionState(input: MissionFacts): DecisionStateInput {
         offers.push({ id: `workspace.${short}`, labelKey: 'missions.offer.workspace_approve', call: self('card_decide', { cardId: short, decision: 'approve' }) })
         offers.push({ id: `dismiss.${short}`, labelKey: 'missions.offer.dismiss_card', call: self('card_decide', { cardId: short, decision: 'dismiss' }) })
         recommended ??= `workspace.${short}`
+        break
+      case 'schedule-plan':
+        offers.push({ id: `schedule.${short}`, labelKey: 'missions.offer.schedule_approve', call: self('card_decide', { cardId: short, decision: 'approve' }) })
+        offers.push({ id: `dismiss.${short}`, labelKey: 'missions.offer.dismiss_card', call: self('card_decide', { cardId: short, decision: 'dismiss' }) })
+        recommended ??= `schedule.${short}`
         break
     }
   }

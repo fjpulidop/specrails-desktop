@@ -29,10 +29,10 @@ export function appState(status: CanonicalStatus): AppRunState {
 /**
  * A Spec (`SpecRecord.state`), finer on a rail when its standing is known
  * (harness `RailStanding`): what the person must do decides the word. A rail at
- * rest waits for them to sign in, or for something that passes.
+ * rest waits for them to sign in, or to say that it goes on past the hour of its list, or for something that passes.
  */
 export function statusFromSpecState(state: string, standing?: string | null): CanonicalStatus {
-  if (standing?.startsWith('paused-')) return standing === 'paused-signin' ? 'needs_you' : 'blocked'
+  if (standing?.startsWith('paused-')) return standing === 'paused-signin' || standing === 'paused-hour' ? 'needs_you' : 'blocked'
   switch (state) {
     case 'intent': return 'waiting'
     case 'saved': return 'queued'

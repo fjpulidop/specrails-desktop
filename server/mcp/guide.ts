@@ -32,7 +32,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
   topic('permissions-and-confirmations', 'Permissions and confirmations', 'live or alone, what needs a yes, what only the person does', TOPIC_PERMISSIONS_AND_CONFIRMATIONS),
   topic('specs-and-drafts', 'Specs on the board', 'reading Specs, the card of an Intent, Auto Check, older cards', TOPIC_SPECS_AND_DRAFTS),
   topic('explore-or-delegate', 'Building: live or alone', 'how a Spec is built, with the person or alone', TOPIC_EXPLORE_OR_DELEGATE),
-  topic('rail-launch-cards', 'A Spec built alone on a rail', 'a rail: its rules, the supervisor, the list of rails', TOPIC_RAIL_LAUNCH_CARDS),
+  topic('rail-launch-cards', 'A Spec built alone on a rail', 'a rail: its rules, the supervisor, Specs at an hour', TOPIC_RAIL_LAUNCH_CARDS),
   topic('chains', 'Chains of Specs', 'several Specs in order, one pull request; BEFORE defining a whole plan', TOPIC_CHAINS),
   topic('delivering', 'Proofs, verification and delivery', 'WHILE building: the call that ends it, proofs, decisions, the review', TOPIC_DELIVERING),
   topic('failure-diagnosis-and-recovery', 'When a Spec stops or something fails', 'a stopped Spec, a failed verification, a refused delivery, a failure of Specrails', TOPIC_FAILURE_DIAGNOSIS_AND_RECOVERY),

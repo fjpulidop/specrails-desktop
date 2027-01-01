@@ -1,22 +1,23 @@
-# Rails agendados
+# Agendadas
 
 Deixe as suas Specs prontas e elas começam sozinhas à hora que escolher, neste computador, mesmo que não esteja presente. De manhã vê o que foi entregue e o que está à sua espera.
 
-**Rails agendados** está na barra lateral, por cima de **Plugins**. Diz quando começam as próximas Specs e mostra um ponto quando alguma precisa de si.
+**Agendadas** está na barra lateral, em **Espaço de trabalho**. Diz quando começam as próximas Specs e mostra um ponto quando alguma precisa de si. Também a tem no Companion, no telemóvel.
 
 ## Agendá-las {#schedule}
 
-Escolha **Agendar lançamento**, ou selecione várias Specs no Quadro e escolha **Agendar…**. A janela pede-lhe:
+Escolha **Agendar**, ou selecione várias Specs no Quadro e escolha **Agendar…**. A janela pede-lhe:
 
 - **Que Specs**: as que já podem ser lançadas e ainda não têm hora. **Ver porquê** diz-lhe o que falta às outras. Uma Spec de uma [cadeia](4-chains.md) traz o resto da sua cadeia, por ordem.
 - **Quando**: esta noite, amanhã ou outro dia, e a hora.
-- **Hora limite**: depois dela não começa mais nenhuma. A que estiver a meio termina. Para uma noite são as 7:00, se não a alterar.
-- **Gasto**: o que podem gastar no total, ou **Sem limite**. Se o atingirem, ficam em pausa até o aumentar. Pode passar um pouco, porque só se sabe quanto gasta um agente quando acaba o seu turno. Num plano de subscrição, é o que o trabalho custaria por utilização, não dinheiro [cobrado](../insights/1-spend-and-limits.md). Cada Spec mantém também o seu próprio [limite](2-rules-and-limits.md).
+- **Nada começa depois de**: a hora limite. A Spec que estiver a meio termina. Para uma noite são as 7:00, se não a alterar.
+- **Deixar livre do meu plano**: quanto do seu plano de subscrição fica para si, 20 % se não o alterar. Quando resta menos, os agentes param com o trabalho guardado e continuam sozinhos quando o plano se renova, se a hora limite não tiver chegado. O que usa fora do Specrails também conta, porque o plano é o mesmo. Com **Nada**, podem usá-lo todo.
+- **Pôr também um limite em dólares**: o máximo que podem gastar no total. Se paga por utilização, é o limite que vê primeiro. Quando o atingem, ficam em pausa até o aumentar. Pode passar um pouco, porque só se sabe quanto gasta um agente quando acaba o seu turno. Num plano de subscrição, é o que o trabalho custaria por utilização, não dinheiro [cobrado](../insights/1-spend-and-limits.md). Cada Spec mantém também o seu próprio [limite](2-rules-and-limits.md).
 - **Agente** e **Cada uma**, em **Alterar**: o mesmo agente para todas, e o máximo que cada uma pode trabalhar ou gastar. Se não mexer neles, o agente de cada missão constrói-as com as regras de cada Spec.
 
-Antes de aceitar, uma frase diz-lhe quantas começam, quando, quantas ao mesmo tempo, até que horas e por quanto.
+Antes de aceitar, uma frase diz-lhe quantas começam, quando, quantas ao mesmo tempo e até que horas, e quanto resta agora do seu plano.
 
-Para agendar uma só Spec, escolha **Deixá-lo construir sozinho…** e, em vez de **Agora**, a lista que já tem para esta noite ou **Escolher hora**. Num Intent, está em **Quando e limites…**.
+Para agendar uma só Spec, escolha **Deixá-lo construir sozinho…** e, em vez de **Agora**, esta noite ou **Outra hora…**. Num Intent, está em **Quando e limites…**.
 
 ## Antes de começarem
 
@@ -31,6 +32,7 @@ Quando lança uma Spec à mão, a janela também diz se falta alguma coisa no pr
 ## Enquanto trabalham
 
 - Começam pela ordem da lista, duas ao mesmo tempo. Altere-o em **Definições**, em **Rails em simultâneo**: até quatro. Uma Spec que lance à mão passa à frente.
+- As Specs de uma cadeia são construídas uma após outra. Se uma parar, as que vêm atrás esperam por si, e o resto da lista continua.
 - Seguem as mesmas [regras](2-rules-and-limits.md) que qualquer Spec [construída sozinha](1-live-or-alone.md). Se o limite de utilização do fornecedor se esgotar ou a ligação cair, esperam e continuam sozinhas.
 - Se duas seguidas pararem pelo mesmo motivo, ou logo ao começar, não começa mais nenhuma até que o diga.
 - Nada do que trabalha sozinho toca durante a noite, mesmo que o tenha lançado à mão.

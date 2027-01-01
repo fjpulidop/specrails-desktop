@@ -56,6 +56,7 @@
       "hooks/useLastSeen.ts",
       "hooks/useOrders.ts",
       "hooks/useShownProjects.ts",
+      "hooks/useSignIn.ts",
       "hooks/useWrittenThere.ts",
       "lib/cloud-api.ts",
       "lib/cloud-words.ts",
@@ -124,6 +125,8 @@
     ],
     "dependencies": [
       "cloud-profiles",
+      "providers",
+      "schedule",
       "specs"
     ]
   },
@@ -142,7 +145,7 @@
       "components/NewMissionButton.tsx",
       "components/agent-options.ts",
       "components/run-primary.tsx",
-      "components/useAgentProviderCatalog.ts",
+      "components/useEngineChoice.ts",
       "context/AgentChatContext.tsx",
       "context/AgentWorkspaceContext.tsx",
       "context/MissionExtensionsContext.tsx",
@@ -155,6 +158,7 @@
       "hooks/useMissionReplyNotifications.ts",
       "hooks/useOpenMission.ts",
       "lib/agent-api.ts",
+      "lib/message-intents.ts",
       "lib/mission-elsewhere.ts",
       "lib/mission-input.ts",
       "lib/mission-run-state.ts",
@@ -175,6 +179,7 @@
       "provider-quota",
       "providers",
       "rails",
+      "schedule",
       "settings",
       "specs",
       "terminals"
@@ -234,6 +239,34 @@
       "specs"
     ]
   },
+  "schedule": {
+    "publicEntries": [
+      "components/LaunchCheck.tsx",
+      "components/MessageHint.tsx",
+      "components/ScheduleBridge.tsx",
+      "components/ScheduleFenceCard.tsx",
+      "components/ScheduleRow.tsx",
+      "components/ScheduleSelected.tsx",
+      "components/ScheduledMark.tsx",
+      "components/SpecHourLine.tsx",
+      "components/WhenChoice.tsx",
+      "hooks/useSchedule.ts",
+      "lib/hours.ts",
+      "lib/money.ts",
+      "lib/said.ts",
+      "lib/schedule-api.ts",
+      "lib/view.ts",
+      "lib/when.ts",
+      "pages/SchedulePage.tsx"
+    ],
+    "dependencies": [
+      "cloud-profiles",
+      "missions",
+      "providers",
+      "specs",
+      "terminals"
+    ]
+  },
   "settings": {
     "publicEntries": [
       "components/SettingsCard.tsx",
@@ -274,12 +307,21 @@
       "components/intent-card/KeptAgreements.tsx",
       "components/spec-chain/ChainCard.tsx",
       "components/spec-chain/ChainChip.tsx",
+      "components/spec-panel/CommandsElsewhere.tsx",
       "components/spec-panel/ProjectSpecRulesSection.tsx",
       "components/spec-panel/RailFacts.tsx",
+      "components/spec-panel/RailWait.tsx",
+      "components/spec-panel/SpecLaunchDialog.tsx",
+      "components/spec-panel/SpecRulesEditor.tsx",
       "components/spec-panel/StandingPill.tsx",
+      "components/spec-panel/spec-actions.ts",
+      "components/spec-panel/spec-conversation.ts",
+      "components/spec-panel/spec-words.ts",
       "context/TicketDetailModalContext.tsx",
+      "hooks/useRetry.ts",
       "hooks/useSpecChains.ts",
       "hooks/useSpecNotifications.ts",
+      "hooks/useSpecRails.ts",
       "hooks/useSpecSummaries.ts",
       "hooks/useTickets.ts",
       "lib/bulk-actions.ts",
@@ -289,11 +331,13 @@
       "lib/spec-intent.ts",
       "lib/spec-record-api.ts",
       "lib/spec-record.ts",
+      "lib/spec-retries.ts",
       "lib/spec-sort.ts",
       "lib/spec-summaries-store.ts",
       "lib/specs-view-tier.ts",
       "lib/ticket-status-moves.ts",
       "lib/trash-api.ts",
+      "lib/works-alone.ts",
       "types/spec-sort.ts"
     ],
     "dependencies": [
@@ -303,7 +347,8 @@
       "code",
       "missions",
       "projects",
-      "providers"
+      "providers",
+      "schedule"
     ]
   },
   "subscription-usage": {

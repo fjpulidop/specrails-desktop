@@ -1,7 +1,7 @@
 {
-  "title": "Scheduled rails",
+  "title": "Scheduled",
   "subtitle": "Specs that start by themselves at the time you choose, even if you are not there.",
-  "schedule": "Schedule a launch",
+  "schedule": "Schedule",
   "loading": "Reading what is scheduled…",
   "loadFailed": "What is scheduled could not be read. It has not been lost.",
   "offline": "No connection to Specrails. This is how it was at {{time}}.",
@@ -110,10 +110,16 @@
     "atOnce_other": "{{count}} at once, in this order",
     "until": "nothing starts {{after}}",
     "spend": "up to {{amount}} in all",
-    "noSpend": "no spending limit",
     "spent": "{{spent}} of {{limit}}",
     "partSpent": "{{agent}} does not report its cost",
-    "change": "Change"
+    "change": "Change",
+    "keepFree": "leaves {{free}} of the plan free",
+    "noLimit": "without limits of use",
+    "planSpent": {
+      "weekly": "used {{used}} of {{agent}}’s weekly plan",
+      "monthly": "used {{used}} of {{agent}}’s monthly plan",
+      "window": "used {{used}} of {{agent}}’s plan"
+    }
   },
   "awake": {
     "plugged": "Leave it plugged in, with the lid open and Specrails running. It will not sleep until they finish.",
@@ -151,7 +157,9 @@
     "noPullRequest": "Pushed, without a pull request",
     "onBranch": "On the branch {{branch}}",
     "edited": "Edited after it was scheduled: it is built as it is now",
-    "profile": "Profile {{profile}}"
+    "profile": "Profile {{profile}}",
+    "criteria_one": "{{count}} criterion",
+    "criteria_other": "{{count}} criteria"
   },
   "missing": {
     "signin": "Its agent, {{agent}}, is signed out. Without it, it does not start.",
@@ -180,7 +188,9 @@
     "network": "No connection right now. It is checked again before it starts.",
     "quota": "{{agent}} has reached its usage limit. It starts when it comes back, {{when}}.",
     "limit": "Today’s spending limit is used up. It starts again at midnight.",
-    "opening": "Its project is still opening."
+    "opening": "Its project is still opening.",
+    "plan": "Less than {{free}} of {{agent}}’s plan is left. It starts when it renews, {{when}}.",
+    "planNoHour": "Less than {{free}} of {{agent}}’s plan is left. It starts when it renews."
   },
   "left": {
     "time": "Its turn did not come {{by}}.",
@@ -197,7 +207,9 @@
     "closed": "Specrails was closed {{range}}.",
     "refused": "It could not be started: {{reason}}",
     "halted": "Two in a row had stopped for the same reason, so it did not start.",
-    "haltedAtOnce": "Two in a row had stopped right after starting, so it did not start."
+    "haltedAtOnce": "Two in a row had stopped right after starting, so it did not start.",
+    "lacks_plan": "Less than {{free}} of {{agent}}’s plan was left. It renews {{when}}.",
+    "lacks_planNoHour": "Less than {{free}} of {{agent}}’s plan was left."
   },
   "group": {
     "slept_one": "This computer was asleep {{range}}. The Spec is still saved.",
@@ -217,7 +229,9 @@
     "spendFits": "One more does not fit in the {{amount}} for all of them, so the rest wait for you.",
     "sameCause": "Two in a row stopped for the same reason, so nothing else started.",
     "atOnce": "Two in a row stopped right after starting, so nothing else started.",
-    "hourPassed": "The time limit has passed ({{time}}): nothing else starts. Those already at work finish."
+    "hourPassed": "The time limit has passed ({{time}}): nothing else starts. Those already at work finish.",
+    "plan": "Less than {{free}} of {{agent}}’s plan is left, and that stays for you. They go on by themselves when it renews, {{when}}.",
+    "planNoHour": "Less than {{free}} of {{agent}}’s plan is left, and that stays for you. They go on by themselves when it renews."
   },
   "gone": {
     "started": "You launched it by hand {{at}}.",
@@ -256,7 +270,8 @@
     "goOnNow": "Go on now",
     "raise": "Raise the limit…",
     "more": "More actions for {{name}}",
-    "reorder": "Reorder {{name}}"
+    "reorder": "Reorder {{name}}",
+    "limits": "Change limits…"
   },
   "launchNow": {
     "title_one": "Launch it now?",
@@ -299,11 +314,11 @@
     "changed": "Somebody changed this list while you had it open. Look at it again."
   },
   "dialog": {
-    "title": "Schedule a launch",
+    "title": "Schedule Specs",
     "titleChange": "Change time and limits",
     "titleAdd": "Add Specs",
     "titleMove": "Move to another time",
-    "titleRaise": "Raise the limit",
+    "titleRaise": "Change limits",
     "titleAgent": "Choose another agent",
     "body": "The Specs start by themselves at the time you choose, even if you are not there.",
     "which": "Which Specs",
@@ -313,7 +328,6 @@
     "chain_one": "{{count}} Spec left in its chain",
     "chain_other": "{{count}} Specs in a chain",
     "noMatch": "No Spec matches “{{query}}”.",
-    "shown": "Shown are the ones that can be launched now and have no time yet.",
     "notYet_one": "Another one not yet:",
     "notYet_other": "Another {{count}} not yet:",
     "seeWhy": "see why",
@@ -334,20 +348,19 @@
     "passed": "That time has passed today.",
     "sameHour": "It already starts at that time.",
     "shifted": "The clocks change that night: it starts {{at}}.",
-    "limitHour": "Time limit",
-    "limitHourHint": "to start; one that is halfway finishes",
+    "limitHour": "Nothing starts after",
+    "limitHourHint": "The ones at work finish.",
     "limitBefore": "The limit has to be later than the start.",
-    "spend": "Spend",
+    "spend": "Limit in dollars",
     "spendInAll": "USD in all",
     "spendInvalid": "Write an amount above zero, or choose no limit.",
     "spendBelow": "They have already spent {{spent}}: write a higher amount.",
     "estimate_one": "Your last Specs cost about {{each}} each.",
     "estimate_other": "Your last Specs cost about {{each}} each: these {{count}}, about {{all}}.",
     "overLimit": "They may not all fit in that limit: the last ones would wait for you.",
-    "mayPass": "The one at work finishes its turn, so it can go a little over.",
+    "mayPass": "It is looked at when each turn ends, so it can go a little over.",
     "noCost": "{{agent}} does not report its cost: this limit does not count it.",
     "midnight": "Your daily limit starts again at midnight.",
-    "planAtDawn": "It can leave you without usage first thing in the morning.",
     "who": "The agent of each mission builds them, {{time}} at most each.",
     "whoOne": "{{agent}} builds them, {{time}} at most each.",
     "whoNoTime": "The agent of each mission builds them, with no time limit.",
@@ -374,28 +387,46 @@
       "spend_one": "If it reaches {{limit}}, it is paused until you raise the limit.",
       "spend_other": "If together they reach {{limit}}, they are paused until you raise the limit.",
       "none": "Choose at least one Spec.",
-      "wrong": "Something above needs to be corrected first."
+      "wrong": "Something above needs to be corrected first.",
+      "planPart": {
+        "session": "{{left}} of {{agent}} in this session",
+        "weekly": "{{left}} of {{agent}} this week",
+        "monthly": "{{left}} of {{agent}} this month",
+        "window": "{{left}} of {{agent}}"
+      },
+      "plan_one": "Right now you have {{parts}} left; if that falls below {{free}}, it stops and waits.",
+      "plan_other": "Right now you have {{parts}} left; if that falls below {{free}}, they stop and wait.",
+      "planUnread_one": "If less than {{free}} of your plan is left, it stops and waits.",
+      "planUnread_other": "If less than {{free}} of your plan is left, they stop and wait.",
+      "planBelow_one": "Right now you have {{parts}} left, less than the {{free}} you leave free: it waits until your plan renews.",
+      "planBelow_other": "Right now you have {{parts}} left, less than the {{free}} you leave free: they wait until your plan renews."
     },
-    "confirm_one": "Schedule for {{the}}",
-    "confirm_other": "Schedule {{count}} Specs for {{the}}",
+    "confirm_one": "Schedule",
+    "confirm_other": "Schedule",
     "confirmAdd_one": "Add {{count}} Spec",
     "confirmAdd_other": "Add {{count}} Specs",
     "confirmMove": "Move to {{when}}",
-    "confirmChange": "Save the changes"
+    "confirmChange": "Save the changes",
+    "starts": "Starts",
+    "keepFree": "Leave free of my plan",
+    "keepFreeNone": "Nothing",
+    "where": "Where",
+    "addSpend": "Add a limit in dollars too",
+    "removeSpend": "Remove"
   },
   "launch": {
     "now": "Now",
-    "choose": "Choose a time",
-    "joins_one": "With one more. It does not start {{after}} and shares the {{limit}} for both.",
-    "joins_other": "With {{count}} more. It does not start {{after}} and shares their {{limit}}.",
-    "joinsNoSpend_one": "With one more. It does not start {{after}}.",
-    "joinsNoSpend_other": "With {{count}} more. It does not start {{after}}.",
-    "first": "Nothing else is scheduled then. It does not start {{after}}.",
+    "choose": "Another time…",
     "wholeChain_one": "Only {{count}} Spec of its chain is left, and it goes alone.",
     "wholeChain_other": "What is left of its chain goes too: {{count}} Specs, in order.",
     "limits": "When and limits…",
     "agreed": "Saved, and scheduled for {{when}}.",
-    "savedOnly": "It is saved, but it could not be scheduled."
+    "savedOnly": "It is saved, but it could not be scheduled.",
+    "others_one": "with {{count}} more",
+    "others_other": "with {{count}} more",
+    "until": "It does not start {{after}}.",
+    "untilFree": "It does not start {{after}}, and leaves {{free}} of your plan free.",
+    "spend": "Its list may spend up to {{limit}}."
   },
   "spec": {
     "starts": "It starts by itself {{when}}.",
@@ -443,7 +474,7 @@
       "stopped": "“{{spec}}” stopped. {{why}}",
       "still_one": "{{count}} still working",
       "still_other": "{{count}} still working",
-      "body": "Open Scheduled rails to see each one."
+      "body": "Open Scheduled to see each one."
     },
     "open": "Open"
   },
@@ -452,7 +483,7 @@
     "left": "It did not start and waits for you",
     "leftGroup_one": "{{count}} Spec did not start",
     "leftGroup_other": "{{count}} Specs did not start",
-    "openList": "Open Scheduled rails"
+    "openList": "Open Scheduled"
   },
   "quit": {
     "title": "Quit Specrails?",

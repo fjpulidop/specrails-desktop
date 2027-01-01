@@ -562,7 +562,8 @@
     "slept": "这台电脑从 {{from}} 到 {{to}} 处于睡眠状态。",
     "closed": "Specrails 从 {{from}} 到 {{to}} 处于关闭状态。",
     "waiting-delivery": "工作已完成，但未能交付：{{said}}",
-    "waiting-hour": "已过最晚时间：它在等你。"
+    "waiting-hour": "已过最晚时间：它在等你。",
+    "planKept": "它所在的列表为套餐保留了一部分：更新后会继续。"
   },
   "tasks": {
     "heading": "等待你处理",

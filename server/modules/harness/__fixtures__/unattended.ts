@@ -227,8 +227,9 @@ export async function unattended(options: UnattendedOptions = {}) {
   /**
    * What the checks of a pull request say and how long the answer takes, and why a project may spend no more for now.
    * `missing`: what a delivery needs and is not there. `probe`: what a direct connection to the provider finds, when it is not what the engine finds (it goes through a proxy).
+   * `isOnlyPushed`: what is delivered goes out with no pull request.
    */
-  const told = { missing: null as (typeof MISSING)[keyof typeof MISSING] | null, ci: (_: SpecRecord): { state: CiState; head?: string; detail?: string } => ({ state: 'passing' }), ciTakesMs: 0, probe: null as 'down' | null, limitSpent: (_projectId: string): string | null => null, delivering: (_projectId: string, _id: number): boolean => false }
+  const told = { isOnlyPushed: false, missing: null as (typeof MISSING)[keyof typeof MISSING] | null, ci: (_: SpecRecord): { state: CiState; head?: string; detail?: string } => ({ state: 'passing' }), ciTakesMs: 0, probe: null as 'down' | null, limitSpent: (_projectId: string): string | null => null, delivering: (_projectId: string, _id: number): boolean => false }
   /** What was asked to be delivered: when, and whether its agent asked or Specrails did by itself. */
   const deliveries: Array<{ at: string; spec: number; by: 'agent' | 'specrails'; went: boolean }> = []
   /** The delivery of what a Spec holds now, as the route of the app ends it. */
@@ -236,7 +237,7 @@ export async function unattended(options: UnattendedOptions = {}) {
     const { env } = projects.get(projectId)!, missing = told.missing ?? (network === 'down' ? MISSING.github : null)
     deliveries.push({ at: new Date().toISOString(), spec, by, went: !missing })
     if (missing) { noteDelivery(env, spec, missing); return }
-    changeSpec(SPECRAILS, env, spec, (record, at) => record.state === 'building' || record.state === 'delivered' ? markDelivered(record, { branch: `spec/${spec}`, prUrl: `https://example.test/pr/${projectId}-${spec}`, commit: `sha-${contents.get(`${projectId}:spec-${spec}`)}` }, at) : record)
+    changeSpec(SPECRAILS, env, spec, (record, at) => record.state === 'building' || record.state === 'delivered' ? markDelivered(record, { branch: `spec/${spec}`, ...(told.isOnlyPushed ? {} : { prUrl: `https://example.test/pr/${projectId}-${spec}` }), commit: `sha-${contents.get(`${projectId}:spec-${spec}`)}` }, at) : record)
     noteDelivery(env, spec, 'delivered')
   }
   /** What Specrails delivers by itself takes a minute, and one same delivery runs once. */
@@ -369,9 +370,9 @@ export async function unattended(options: UnattendedOptions = {}) {
     /** What keeps the computer awake now, wired as startPowerManagement is in server/index.ts. */
     keepsAwake: (): string[] => readPowerHolders({ desktopDb: db, missionTurns: () => manager.keepAwakeMissions().working, waitingRails: () => railsKeepingAwake(ports, (_project, conversationId, waiting) => waiting === 'quota' ? quotaResumeAt(getAgentConversation(db, conversationId)!.provider) : null) }),
     /** What an update of the app or of its engine asks before it restarts: the very function of server/index.ts, which lives inside it. */
-    activeWork(): { missions: number; runs?: number } {
+    activeWork(): { missions: number; runs?: number; scheduled?: number } {
       const [found] = /const activeWork = \(\) => \{[\s\S]*?\n {2}\}/.exec(fs.readFileSync(path.join(__dirname, '../../../index.ts'), 'utf8')) ?? []
-      return new Function('agentChatManager', 'railsAtWork', 'railPorts', `${found}; return activeWork()`)(manager, railsAtWork, ports) as { missions: number; runs?: number }
+      return new Function('agentChatManager', 'railsAtWork', 'railPorts', 'schedule', `${found}; return activeWork()`)(manager, railsAtWork, ports, { schedule: { aboutToBegin: () => 0 } }) as { missions: number; runs?: number; scheduled?: number }
     },
     async ends(): Promise<void> { hasEnded = true; if (supervisor) await app.closesApp(); setHarnessConversationFacts(null); awake.stop(); db.close(); vi.useRealTimers(); vi.restoreAllMocks(); fs.rmSync(root, { recursive: true, force: true }) },
   }

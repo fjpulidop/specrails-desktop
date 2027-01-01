@@ -636,7 +636,8 @@
     "exited": "{{provider}} hat sich vorzeitig beendet",
     "signedOut": "{{provider}} verlangt, dass du dich anmeldest",
     "serviceDown": "Der Dienst von {{provider}} ist ausgefallen. Versuche es später noch einmal.",
-    "refused": "{{provider}} hat die Antwort darauf abgelehnt"
+    "refused": "{{provider}} hat die Antwort darauf abgelehnt",
+    "planKept": "Angehalten, um einen Teil deines Plans frei zu lassen"
   },
   "runStrip": {
     "decision": {

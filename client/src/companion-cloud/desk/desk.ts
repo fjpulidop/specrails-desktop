@@ -15,6 +15,9 @@ import { createSpend } from './spend'
 /** The one list of a project's missions that the server asks the database for itself (`missions/runtime/mobile-view.ts`). */
 const MISSIONS_OF_PROJECT = /^SELECT id FROM agent_conversations WHERE pinned_project_id = \? AND deleted_at IS NULL AND archived_at IS NULL ORDER BY updated_at DESC, id DESC LIMIT \?$/
 
+/** What each list and each row of the schedule is read with (`schedule/adapters/store.ts`). */
+const OF_SCHEDULE = /^SELECT [^;]* FROM schedule_(?:groups|items)\b/
+
 export function createDesk({ now = Date.now }: { now?: () => number } = {}) {
   let account = ''
   const files = createFiles(), projects = createProjects(files, now), computers = createComputers(projects, now), missions = createMissions(projects, computers, now), spend = createSpend(projects, computers, now)
@@ -36,6 +39,8 @@ export function createDesk({ now = Date.now }: { now?: () => number } = {}) {
       const db = {
         prepare: (sql: string) => {
           const missed = (): never => { unknown.add('the database'); throw new NotKnownHere('the database') }
+          // What has an hour is of one computer, which is asked for it (`specrails_specs(schedule)`): of the copy, nothing has.
+          if (OF_SCHEDULE.test(sql)) return { all: () => [], get: () => undefined, run: missed }
           return { all: (project: string, limit: number) => MISSIONS_OF_PROJECT.test(sql.trim()) ? missions.ofProject(project).slice(0, limit).map(({ id }) => ({ id })) : missed(), get: missed, run: missed }
         },
       } as unknown as DbInstance

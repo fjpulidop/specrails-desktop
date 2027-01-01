@@ -13,6 +13,8 @@ export interface ScheduledEngine { provider: string; model?: string; effort?: st
 /** Where the person was when they scheduled it. */
 export type ScheduledFrom = 'app' | 'mcp'
 
+/** How much of the plan of an agent went while a list worked: what is left of it now, and what has gone since it began. It is of the whole account, whoever used it. */
+export interface PlanSpent { agent: string; window: 'session' | 'weekly' | 'monthly' | 'window'; left: number; used: number }
 /** What is scheduled for one same hour, with what all of it shares. */
 export interface ScheduleGroup {
   id: string
@@ -28,6 +30,7 @@ export interface ScheduleGroup {
    * that plan begins again. Null: they may use all of it.
    */
   keepFree: number | null
+  planSpent: PlanSpent[]
   /** The computer stays awake for it since then. */
   awakeFrom: string
   createdAt: string
@@ -146,7 +149,7 @@ export interface ScheduleItem {
 }
 export interface Schedule { groups: readonly ScheduleGroup[]; items: readonly ScheduleItem[] }
 
-export type ScheduleErrorCode = 'bad-hour' | 'bad-zone' | 'bad-limit' | 'nothing-chosen' | 'too-many' | 'not-ready' | 'unknown-group' | 'unknown-item' | 'already-begun' | 'over' | 'changed'
+export type ScheduleErrorCode = 'bad-hour' | 'bad-end' | 'unreadable' | 'bad-zone' | 'bad-limit' | 'nothing-chosen' | 'too-many' | 'not-ready' | 'unknown-group' | 'unknown-item' | 'already-begun' | 'over' | 'changed'
 /** Why something asked of the schedule is not done. `about`: the ones it is about, and why each. */
 export class ScheduleError extends Error {
   constructor(readonly code: ScheduleErrorCode, message: string, readonly about?: ReadonlyArray<{ projectId: string; what: Scheduled; why: string }>) { super(message); this.name = 'ScheduleError' }

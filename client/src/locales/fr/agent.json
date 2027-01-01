@@ -636,7 +636,8 @@
     "exited": "{{provider}} s’est fermé avant d’avoir fini",
     "signedOut": "{{provider}} vous demande de vous connecter à votre compte",
     "serviceDown": "Le service de {{provider}} a échoué. Réessayez dans un moment.",
-    "refused": "{{provider}} a refusé de répondre à cela"
+    "refused": "{{provider}} a refusé de répondre à cela",
+    "planKept": "Arrêté pour laisser libre une partie de votre forfait"
   },
   "runStrip": {
     "decision": {

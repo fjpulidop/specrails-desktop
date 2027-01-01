@@ -26,6 +26,7 @@ budgets: [docs/internals/mcp-v2.md](../../../docs/internals/mcp-v2.md).
 | `core/bus.ts` | bounded bus waits (`listen`, `waitMsOf`) |
 | `core/forecast.ts` | cost forecasts of a mission turn: `turnCostBand`/`turnCostFromLedger` |
 | `core/board.ts`, `core/spec-events.ts` | a project's Specs, rails and chains at a glance; Spec and chain moves into the event journal |
+| `core/schedule.ts`, `core/schedule-events.ts` | what starts by itself at an hour: its lists in the words of the window, the hour in every other answer, and its nights in the event journal |
 | `core/spec-rail.ts` | how a Spec built alone stands, for the answers that show one: why its rail is at rest, and until when |
 | `tools/*.ts` | one file per tool; `spec-records.ts` is `specrails_specs(record)`, with agreeing to an Intent in `spec-agree.ts`; `cloud-profiles.ts` is `specrails_projects(profiles)`; `mission.ts`, `mission-spec.ts` and `mission-intent.ts` are `specrails_mission` |
 | `instructions.ts` | server instructions (≤ 600 tokens; `prompts.test.ts` checks every protocol rule is stated) |

@@ -2,7 +2,7 @@
 
 const DAY = 86_400_000, QUARTER = 15 * 60_000
 /** Without anything chosen before. */
-export const FIRST_HOUR = '23:30', FIRST_END = '07:00', FIRST_SPEND = 20
+export const FIRST_HOUR = '23:30', FIRST_END = '07:00', FIRST_SPEND = 20, FIRST_FREE = 20
 const pad = (value: number): string => String(value).padStart(2, '0')
 export const dayOf = (at: number): string => { const date = new Date(at); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` }
 export const timeOf = (at: number): string => { const date = new Date(at); return `${pad(date.getHours())}:${pad(date.getMinutes())}` }

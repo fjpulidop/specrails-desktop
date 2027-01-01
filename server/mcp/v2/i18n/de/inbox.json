@@ -58,5 +58,9 @@
   "kind.engine_fails": "Der Agent scheitert immer wieder",
   "kind.engine_git": "Git braucht dich",
   "hold.engine_sign_in": "Führe {{command}} in einem Terminal auf diesem Computer aus und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
-  "hold.engine_sign_in_to": "Melde dich auf diesem Computer bei {{engine}} an und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter."
+  "hold.engine_sign_in_to": "Melde dich auf diesem Computer bei {{engine}} an und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
+  "kind.missing": "Vor dem Start fehlt etwas",
+  "kind.left": "Geplant und wartet auf dich",
+  "kinds.missing": "{{count}}, denen vor dem Start etwas fehlt",
+  "kinds.left": "{{count}} geplante Liste(n) warten"
 }

@@ -185,6 +185,6 @@
   "hold.provider": "Wartet darauf, dass der Dienst des Anbieters wieder läuft.",
   "hold.signin": "Wartet darauf, dass du dich anmeldest.",
   "hold.engine": "Der Agent startet nicht oder scheitert immer wieder.",
-  "offer.retry": "Wiederholen",
+  "offer.retry": "Erneut versuchen",
   "choice.retry": "Versucht es jetzt erneut, statt zu warten."
 }

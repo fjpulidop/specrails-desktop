@@ -562,7 +562,8 @@
     "slept": "Este ordenador estuvo en reposo de {{from}} a {{to}}.",
     "closed": "Specrails estuvo cerrado de {{from}} a {{to}}.",
     "waiting-delivery": "Su trabajo está terminado, pero no se pudo entregar: {{said}}",
-    "waiting-hour": "Ha pasado la hora límite: te espera."
+    "waiting-hour": "Ha pasado la hora límite: te espera.",
+    "planKept": "Su lista deja libre una parte del plan: sigue cuando se renueve."
   },
   "tasks": {
     "heading": "Te toca a ti",

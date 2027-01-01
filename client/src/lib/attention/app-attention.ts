@@ -7,6 +7,7 @@ import i18n from '../i18n'
 import { createAttentionCenter } from './attention-center'
 import { attentionActionLabel, attentionSummary, pendingCount } from './attention-copy'
 import { attentionPrefsStore } from './attention-prefs-store'
+import { quietHours } from './quiet'
 import { showNativeNotification } from './native-notify'
 import { readWindowFocus } from './window-focus'
 import { requestOpenInbox } from '../inbox-events'
@@ -17,6 +18,7 @@ const t = (key: string, options?: Record<string, unknown>): string => String(i18
 export const appAttention = createAttentionCenter({
   prefs: () => attentionPrefsStore.ready(),
   focus: readWindowFocus,
+  quietUntil: () => quietHours.until(),
   notify: showNativeNotification,
   summary: (count, lines, copies) => ({
     title: copies.length === count ? attentionSummary(copies, t, i18n.language) : pendingCount(count, t),

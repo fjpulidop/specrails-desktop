@@ -1,8 +1,9 @@
 import { Router, type Request, type Response } from 'express'
-import { callerOf, onlyPersonHere } from '../../../caller'
+import { callerOf, onlyPerson } from '../../../caller'
 import type { ScheduleService } from '../application'
 import type { Act, Chosen, Plan } from '../domain/changes'
 import { ScheduleError, type Scheduled, type ScheduledEngine, type ScheduledFrom, type ScheduleErrorCode } from '../domain/schedule'
+import type { Said } from '../domain/plan-said'
 import type { OwnLimits } from '../ports'
 
 // ── What is sent ───────────────────────────────────────────────────────────────────────────
@@ -40,15 +41,17 @@ function limitsOf(value: unknown, name: string): OwnLimits {
   return limits
 }
 const budgetOf = ({ budget }: Body): OwnLimits | undefined => maybe(budget ?? undefined, 'budget', limitsOf)
-function planOf({ groupId, startsAt, endsAt, timeZone, spendUsd, keepFree, awakeFromNow }: Body): Plan {
+/** The hour in words (`tonight`, `23:30`), for whoever does not work it out. */
+const saidOf = (value: unknown, name: string): Said => { const { at, until } = isBody(value) ? value : wrong(name); return { at: maybe(at, 'at', text), until: maybe(until, 'until', text) } }
+function planOf({ said, groupId, startsAt, endsAt, timeZone, spendUsd, keepFree, awakeFromNow }: Body): Plan & { said?: Said } {
   if (groupId !== undefined && startsAt !== undefined) wrong('groupId')
   return {
-    groupId: maybe(groupId, 'groupId', text), startsAt: maybe(startsAt, 'startsAt', text), endsAt: maybe(endsAt, 'endsAt', text), timeZone: maybe(timeZone, 'timeZone', text), spendUsd: maybe(spendUsd, 'spendUsd', amount), keepFree: maybe(keepFree, 'keepFree', amount),
+    said: maybe(said, 'said', saidOf), groupId: maybe(groupId, 'groupId', text), startsAt: maybe(startsAt, 'startsAt', text), endsAt: maybe(endsAt, 'endsAt', text), timeZone: maybe(timeZone, 'timeZone', text), spendUsd: maybe(spendUsd, 'spendUsd', amount), keepFree: maybe(keepFree, 'keepFree', amount),
     awakeFromNow: maybe(awakeFromNow, 'awakeFromNow', value => typeof value === 'boolean' ? value : wrong('awakeFromNow')),
   }
 }
 const idsOf = ({ ids }: Body): string[] => listOf(ids, 'ids', text)
-function actOf(kind: unknown, body: Body, by: ScheduledFrom): Act {
+function actOf(kind: unknown, body: Body, by: ScheduledFrom): Act & { said?: Said } {
   switch (kind) {
     case 'add': return { do: kind, items: listOf(body.items, 'items', chosenOf), engine: maybe(body.engine, 'engine', engineOf), by, ...planOf(body) }
     case 'move': return { do: kind, ids: idsOf(body), by, ...planOf(body) }
@@ -63,9 +66,9 @@ const fromOf = (req: Request): ScheduledFrom => callerOf(req).kind === 'mcp' ? '
 
 // ── What is answered ───────────────────────────────────────────────────────────────────────
 
-const STATUS: Record<ScheduleErrorCode, number> = { 'bad-hour': 400, 'bad-zone': 400, 'bad-limit': 400, 'nothing-chosen': 400, 'too-many': 400, 'unknown-group': 404, 'unknown-item': 404, 'not-ready': 409, 'already-begun': 409, over: 409, changed: 409 }
+const STATUS: Record<ScheduleErrorCode, number> = { 'bad-hour': 400, 'bad-end': 400, unreadable: 400, 'bad-zone': 400, 'bad-limit': 400, 'nothing-chosen': 400, 'too-many': 400, 'unknown-group': 404, 'unknown-item': 404, 'not-ready': 409, 'already-begun': 409, over: 409, changed: 409 }
 /** Codes for whoever shows it: `error` is for a log, never for the person. */
-function refuse(res: Response, error: unknown): void {
+export function refuse(res: Response, error: unknown): void {
   if (error instanceof ScheduleError) { res.status(STATUS[error.code]).json({ code: error.code, error: error.message, ...(error.about ? { about: error.about } : {}) }); return }
   if (error instanceof Unreadable) { res.status(400).json({ code: 'invalid', error: error.message }); return }
   console.error('[schedule] it could not be done:', error)
@@ -75,12 +78,13 @@ function refuse(res: Response, error: unknown): void {
 /**
  * `/api/schedule`. A change answers what came of it, so that nobody works out by themselves who goes and who does not; what needs no
  * such answer gives everything back as it is now. `seen`: what the person said yes to; if it comes to something else by now, nothing is done.
- *   GET   /                     everything there is to show
- *   GET   /choices              what can be given an hour, and what not yet
+ *   GET   /[?projects=a,b]      everything there is to show, or what there is of those projects
+ *   GET   /choices[?projects=]  what can be given an hour, and what not yet
  *   GET   /look?projectId&(spec|chain)[&agent]   what is missing for one that is about to be launched by hand
  *   POST  /preview              { do, … } what a change would come to. It changes nothing
  *   POST  /items                { startsAt, endsAt, timeZone, spendUsd (null: none), keepFree? (percent of the plan; null: none), awakeFromNow? | groupId, endsAt?, spendUsd?, keepFree?, items, engine?, budget?, seen? }
  *   PATCH /items                { ids, engine?, budget? } who builds them, and what each one may take
+ *                               `said: { at?, until? }` instead of the hours: as words, with what was chosen last for what is not said
  *   POST  /items/move           { ids, seen?, … where to, as in /items }
  *   POST  /items/remove, /launch   { ids, seen? }
  *   POST  /items/restore, /look    { ids }
@@ -98,12 +102,13 @@ export function createScheduleRouter(schedule: ScheduleService): Router {
   const then = (does: (body: Body, req: Request) => unknown) => answers(async (body, req) => { await does(body, req); return schedule.view() })
   const groupOf = (req: Request): string => String(req.params.id)
 
-  router.get('/', answers(() => schedule.view()))
-  router.get('/choices', answers(() => schedule.choices()))
+  const onlyOf = ({ query: { projects } }: Request): ReadonlySet<string> | undefined => typeof projects === 'string' ? new Set(projects.split(',')) : undefined
+  router.get('/', answers((_, req) => schedule.view(onlyOf(req))))
+  router.get('/choices', answers((_, req) => schedule.choices(onlyOf(req))))
   router.get('/look', answers(async (_, { query }) => ({ lacks: await schedule.missingNow(...aboutOf(query)) })))
   router.post('/preview', answers((body, req) => schedule.preview(actOf(body.do, body, fromOf(req)))))
 
-  router.use(onlyPersonHere)
+  router.use(onlyPerson)
   router.post('/items', acts('add'))
   router.post('/items/move', acts('move'))
   router.post('/items/remove', acts('remove'))

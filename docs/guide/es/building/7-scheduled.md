@@ -1,22 +1,23 @@
-# Rails programados
+# Programadas
 
 Deja tus Specs listas y empiezan solas a la hora que elijas, en este ordenador, aunque no estés delante. Por la mañana ves qué se ha entregado y qué te espera.
 
-**Rails programados** está en la barra lateral, encima de **Plugins**. Dice cuándo empiezan las próximas Specs y muestra un punto cuando alguna te necesita.
+**Programadas** está en la barra lateral, en **Espacio de trabajo**. Dice cuándo empiezan las próximas Specs y muestra un punto cuando alguna te necesita. También la tienes en Companion, en tu móvil.
 
 ## Prográmalas {#schedule}
 
-Elige **Programar lanzamiento**, o selecciona varias Specs en el Tablero y elige **Programar…**. El diálogo te pide:
+Elige **Programar**, o selecciona varias Specs en el Tablero y elige **Programar…**. El diálogo te pide:
 
 - **Qué Specs**: las que ya se pueden lanzar y aún no tienen hora. **Ver por qué** te dice qué les falta a las demás. Una Spec de una [cadena](4-chains.md) trae el resto de su cadena, en orden.
 - **Cuándo**: esta noche, mañana u otro día, y la hora.
-- **Hora límite**: a partir de ella no empieza ninguna más. La que esté a medias termina. Para una noche son las 7:00, si no la cambias.
-- **Gasto**: lo que pueden gastar entre todas, o **Sin límite**. Si llegan a él, se quedan en pausa hasta que lo subas. Puede pasarse un poco, porque lo que gasta un agente se sabe cuando acaba su turno. Con un plan de suscripción, es lo que costaría pagando por uso, no dinero que se te [cobre](../insights/1-spend-and-limits.md). Cada Spec conserva además su propio [límite](2-rules-and-limits.md).
+- **No empieza nada después de**: la hora límite. La Spec que esté a medias termina. Para una noche son las 7:00, si no la cambias.
+- **Deja libre de mi plan**: cuánto de tu plan de suscripción queda para ti, un 20 % si no lo cambias. Cuando queda menos, los agentes se paran con su trabajo guardado y siguen solos cuando el plan se renueva, si no ha llegado la hora límite. Lo que gastas fuera de Specrails también cuenta, porque es el mismo plan. Con **Nada**, pueden usarlo entero.
+- **Poner también un límite en dólares**: lo máximo que pueden gastar entre todas. Si pagas por uso, es el límite que ves primero. Cuando llegan a él, se quedan en pausa hasta que lo subas. Puede pasarse un poco, porque lo que gasta un agente se sabe cuando acaba su turno. Con un plan de suscripción, es lo que costaría pagando por uso, no dinero que se te [cobre](../insights/1-spend-and-limits.md). Cada Spec conserva además su propio [límite](2-rules-and-limits.md).
 - **Agente** y **Cada una**, en **Cambiar**: el mismo agente para todas, y lo máximo que puede trabajar o gastar cada una. Si no los cambias, las construye el agente de cada misión con las reglas de cada Spec.
 
-Antes de aceptar, una frase te dice cuántas empiezan, cuándo, cuántas a la vez, hasta qué hora y por cuánto.
+Antes de aceptar, una frase te dice cuántas empiezan, cuándo, cuántas a la vez y hasta qué hora, y cuánto queda ahora de tu plan.
 
-Para programar una sola Spec, elige **Que se construya sola…** y, en lugar de **Ahora**, la lista que ya tienes para esta noche o **Elegir hora**. En un Intent, está en **Cuándo y límites…**.
+Para programar una sola Spec, elige **Que se construya sola…** y, en lugar de **Ahora**, esta noche u **Otra hora…**. En un Intent, está en **Cuándo y límites…**.
 
 ## Antes de que empiecen
 
@@ -31,6 +32,7 @@ Cuando lanzas una Spec a mano, el diálogo también te dice si falta algo en su 
 ## Mientras trabajan
 
 - Empiezan en el orden de la lista, dos a la vez. Cámbialo en **Ajustes**, en **Rails a la vez**: hasta cuatro. Una Spec que lances a mano va delante.
+- Las Specs de una cadena se construyen una detrás de otra. Si una se para, las que van detrás te esperan, y el resto de la lista sigue.
 - Siguen las mismas [reglas](2-rules-and-limits.md) que cualquier Spec [construida sola](1-live-or-alone.md). Si se agota el límite de uso del proveedor o se va la conexión, esperan y siguen solas.
 - Si dos seguidas se paran por lo mismo, o nada más empezar, no empieza ninguna más hasta que tú lo digas.
 - Nada de lo que trabaja solo suena durante la noche, aunque lo hayas lanzado a mano.

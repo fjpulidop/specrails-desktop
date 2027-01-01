@@ -112,6 +112,8 @@ import { putAwayPlanner } from './continued-mission'
 import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent, updateAgentConversation } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { refuseWrongCaller } from './caller'
+import { setUpSchedule } from './schedule-setup'
+import { createSchedulePlanRouter } from './modules/schedule/adapters/plan-http'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
 import { createWorkspaceSetup, extractWorkspacePlanBlocks, workspaceReadyNote } from './modules/workspace-setup'
@@ -1020,6 +1022,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const workedOf = workedIn(registry.desktopDb)
   const awake = createAwakeLog({ load: () => getDesktopSetting(registry.desktopDb, 'awake_log_v1') ?? undefined, save: (value) => setDesktopSetting(registry.desktopDb, 'awake_log_v1', value) })
   setHarnessGaps(awake.gaps)
+  let scheduled: ReturnType<typeof setUpSchedule> | null = null
   const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
     mission: (conversationId) => getAgentConversation(registry.desktopDb, conversationId) ?? null,
@@ -1057,6 +1060,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     },
     moved: announceStanding,
     delivering: isDelivering,
+    // Of what was launched by a list: its hour limit, what all of them may spend, and what it leaves free of a plan.
+    holds: (projectId, id) => scheduled?.holds(projectId, id) ?? null,
   })
   // What a Spec built alone waits for is one row of its mission, written again with whatever changes the Spec: a stop, or the person who takes it up, ends the wait too.
   getMobileEventBus().onMessage((message) => {
@@ -1099,19 +1104,26 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const env = harnessEnv(projectId)
       if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
+    mayStart: (projectId, chain) => scheduled?.mayStart(projectId, chain) ?? true,
     now: () => new Date(),
   }
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
   let whoHasEach: Promise<unknown> = registry.whenWarm()
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, plans: { meters: () => _usageService?.snapshot() ?? null, limits: () => quotaStore.views(), read: () => { _usageService?.refresh(undefined, true) } }, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, quietUntil: () => { const quiet = scheduled?.schedule.quiet(), now = Date.now(); return quiet && Date.parse(quiet.from) <= now && now < Date.parse(quiet.to) ? Date.parse(quiet.to) : null }, plans: { meters: () => _usageService?.snapshot() ?? null, limits: () => quotaStore.views(), read: () => { _usageService?.refresh(undefined, true) } }, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     const inStep = registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
     whoHasEach = inStep
     agentChatManager.holdRestoredWaits(cloudProfiles.isShared, inStep)
   } else bindMissionHomes('all-here')
-  startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts, awake.isSettled)
+  // What is left for an hour: it begins with nobody there, and its page, its card and the assistants read and change it here.
+  const schedule = scheduled = setUpSchedule({
+    registry, port, broadcast, envOf: harnessEnv, rails: railPorts, awake, quotaResumeAt, isSignedOut: (projectId) => _cloudProfiles?.isSignedOut(projectId) ?? false,
+    usage: { snapshot: () => _usageService?.snapshot() ?? null, refresh: (provider) => { _usageService?.refresh(provider, true) } },
+  })
+  app.use('/api/schedule', schedule.router)
+  startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts, awake.isSettled, schedule)
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
   // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
   // missions stay off. App value `sessionRenewal`, a project's override over it.
@@ -1164,6 +1176,18 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       return { queueId: turnKey, queued }
     },
   }))
+  // What its agent proposes to leave for an hour: the person accepts it on its card.
+  app.use('/api/agent/conversations/:id/messages/:messageId/schedule-plan', missionElsewhereGate(registry.desktopDb))
+  app.use('/api/agent', createSchedulePlanRouter({
+    schedule: schedule.schedule, now: Date.now,
+    message: (conversationId, messageId) => {
+      const message = getAgentMessage(registry.desktopDb, messageId)
+      return message && message.conversation_id === conversationId ? { role: message.role, content: promoteAgentProtocolFences(message.content), intents: message.intents } : null
+    },
+    projectOf: (name, conversationId) => name === null ? getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null
+      : registry.listProjects().find(({ id, slug }) => slug === name || id === name)?.id ?? null,
+    recordAccepted: (messageId, proposalIndex, config) => { setAgentMessageIntent(registry.desktopDb, messageId, { kind: 'schedule-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config }) },
+  }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,
     // Somebody writes in a conversation whose Spec is on a rail: they are present now, and the supervisor stops pushing.
@@ -1214,7 +1238,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     for (const session of live.sessions) if (session.liveSubagents > 0) turning.add(session.conversationId)
     // A rail goes on by itself also while it waits or is in line: a restart would come under it.
     const rails = new Set(railsAtWork(railPorts.projects))
-    return { missions: [...turning].filter((id) => !rails.has(id)).length, runs: rails.size }
+    return { missions: [...turning].filter((id) => !rails.has(id)).length, runs: rails.size, scheduled: schedule.schedule.aboutToBegin() }
   }
   registerContinuityRoutes(continuityRouter, {
     continuity,
@@ -1228,6 +1252,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     desktopDb: registry.desktopDb,
     // Turns in flight (Desktop's or the agent's own), Core still working in the background.
     missionTurns: () => agentChatManager.keepAwakeMissions().working,
+    schedule: () => schedule.schedule.keepsAwake(),
     waitingRails: () => railsKeepingAwake(railPorts, (projectId, conversationId, waiting) => waiting === 'quota' ? quotaResumeAt(getAgentConversation(registry.desktopDb, conversationId)?.provider ?? '') : waiting === 'limit' ? registry.getContext(projectId)?.dailyBudgetRejection?.()?.resetsAt ?? null : null),
   })
   _power = power
@@ -1241,7 +1266,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   app.use('/api', createDesktopRouter(registry, broadcast, usageService, {
     missionConnectors,
     quotaStore,
-    coreAutoUpdate: { busy: () => { const { missions, runs } = activeWork(); return missions + runs > 0 } },
+    coreAutoUpdate: { busy: () => { const { missions, runs, scheduled: soon } = activeWork(); return missions + runs + soon > 0 } },
     cloudProfiles: () => _cloudProfiles,
   }))
 

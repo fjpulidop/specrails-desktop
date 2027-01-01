@@ -65,6 +65,7 @@
   "end.limit": "Limite d'uso di {{provider}} raggiunto",
   "end.refused": "{{provider}} si è rifiutato di rispondere a questo",
   "end.no_answer": "Terminato senza risposta",
+  "end.plan_kept": "Fermato per lasciare libera una parte del tuo piano.",
   "end.provider_inactivity": "Il provider è rimasto troppo a lungo senza rispondere, quindi il turno è terminato. Invia di nuovo il messaggio per continuare.",
   "end.tool_inactivity": "Uno strumento è rimasto in esecuzione troppo a lungo senza attività del provider, quindi il turno è terminato. Invia di nuovo il messaggio per continuare o chiedi all’agente di dividere il passaggio.",
   "end.policy_unenforceable": "{{provider}} non può disattivare i sub-agenti. Attiva «Consenti sub-agenti» nelle impostazioni del progetto o usa un altro provider per questa missione.",
@@ -157,5 +158,7 @@
   "summary.session_renewal_none": "Niente da rinnovare in {{mission}}.",
   "summary.files": "{{count}} file corrispondono a «{{query}}».",
   "word.named": "la missione «{{title}}»",
-  "word.untitled": "questa missione"
+  "word.untitled": "questa missione",
+  "offer.schedule_approve": "Programma",
+  "choice.schedule_approve": "Li lascia per quell'ora; prima di dire sì vedi che cosa parte."
 }

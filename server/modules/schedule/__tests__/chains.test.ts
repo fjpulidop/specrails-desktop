@@ -56,6 +56,13 @@ describe('a chain', () => {
     expect(started(w)).toEqual(['shop/51', 'shop/52', 'shop/53'])
     expect(w.chain('K1').state).toBe('done')
   })
+  it('is still of its list from when one of its Specs is delivered until its rail says so, also past the hour limit', async () => {
+    const w = withChain({ members: [51, 52] }); await w.leave(['K1'], { from: at('23:30'), to: at('1:00') }); await w.until(at('1:10'), 1)
+    expect(w.spec(51).standing).toBe('delivered')
+    expect(w.row('K1')).toMatchObject({ state: 'launched', endedAt: null, reason: { code: 'time' } })
+    await w.until(at('4:00'), 1)
+    expect(started(w)).toEqual(['shop/51'])
+  })
   it('ends for its list when one of its Specs stops: the others go on, and the ones behind it did not begin', async () => {
     const w = withChain(); w.spec(52).ends = { rule: 'budget', reason: 'It used up its four hours.' }; w.has(41, { minutes: 300 }); w.has(42)
     await w.leave(['K1', 41, 42]); await w.until(at('7:05'))

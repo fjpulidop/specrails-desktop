@@ -112,6 +112,8 @@ export interface Preview {
   cost?: { forecastUsd: [number, number] | null; runs: number }
   /** State version the token binds to. */
   version: string
+  /** The same, for the phone that draws it where it is decided instead of asking. */
+  card?: Record<string, unknown>
 }
 
 interface Binding {

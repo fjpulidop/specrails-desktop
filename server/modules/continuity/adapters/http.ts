@@ -6,6 +6,8 @@ interface ActiveWork {
   missions: number
   /** Specs on a rail, working, waiting or in line. */
   runs: number
+  /** Specs left for an hour that begin soon, or that are beginning. */
+  scheduled: number
 }
 
 interface ContinuityRouteDeps {
@@ -49,6 +51,6 @@ export function registerContinuityRoutes(router: Router, deps: ContinuityRouteDe
   })
   router.get('/continuity/active-work', (_req, res) => {
     const work = deps.activeWork()
-    res.json({ ...work, total: work.missions + work.runs })
+    res.json({ ...work, total: work.missions + work.runs + work.scheduled })
   })
 }

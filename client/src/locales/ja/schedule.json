@@ -1,7 +1,7 @@
 {
-  "title": "予約したレール",
+  "title": "予約",
   "subtitle": "選んだ時刻になると、あなたがいなくても自動で始まる Spec です。",
-  "schedule": "起動を予約",
+  "schedule": "予約",
   "loading": "予約を読み込んでいます…",
   "loadFailed": "予約を読み込めませんでした。失われたものはありません。",
   "offline": "Specrails に接続できません。{{time}} 時点の状態です。",
@@ -110,10 +110,16 @@
     "atOnce_other": "この順に {{count}} 件ずつ",
     "until": "{{after}}は何も始まりません",
     "spend": "合計 {{amount}} まで",
-    "noSpend": "支出の上限なし",
     "spent": "{{spent}} / {{limit}}",
     "partSpent": "{{agent}} は費用を報告しません",
-    "change": "変更"
+    "change": "変更",
+    "keepFree": "プランの {{free}} を残す",
+    "noLimit": "利用の上限なし",
+    "planSpent": {
+      "weekly": "{{agent}} の週間プランの {{used}} を使用",
+      "monthly": "{{agent}} の月間プランの {{used}} を使用",
+      "window": "{{agent}} のプランの {{used}} を使用"
+    }
   },
   "awake": {
     "plugged": "電源につなぎ、ふたを開け、Specrails を終了しないでください。終わるまでスリープしません。",
@@ -151,7 +157,9 @@
     "noPullRequest": "プッシュ済み、プルリクエストなし",
     "onBranch": "ブランチ {{branch}} にあります",
     "edited": "予約後に編集されました。今の内容で実装します",
-    "profile": "プロファイル {{profile}}"
+    "profile": "プロファイル {{profile}}",
+    "criteria_one": "基準 {{count}} 件",
+    "criteria_other": "基準 {{count}} 件"
   },
   "missing": {
     "signin": "担当エージェントの {{agent}} がログアウトしています。ログインするまで開始しません。",
@@ -180,7 +188,9 @@
     "network": "今は接続がありません。開始前にもう一度確認します。",
     "quota": "{{agent}} は利用上限に達しています。{{when}} に再び使えるようになったら開始します。",
     "limit": "今日の支出上限を使い切りました。午前 0 時に新しくなります。",
-    "opening": "プロジェクトを開いているところです。"
+    "opening": "プロジェクトを開いているところです。",
+    "plan": "{{agent}} のプランの残りが {{free}} を下回っています。{{when}} に更新されたら開始します。",
+    "planNoHour": "{{agent}} のプランの残りが {{free}} を下回っています。更新されたら開始します。"
   },
   "left": {
     "time": "{{by}}順番が来ませんでした。",
@@ -197,7 +207,9 @@
     "closed": "{{range}}Specrails が閉じていました。",
     "refused": "起動できませんでした：{{reason}}",
     "halted": "続けて 2 件が同じ理由で停止したため、開始しませんでした。",
-    "haltedAtOnce": "続けて 2 件が開始直後に停止したため、開始しませんでした。"
+    "haltedAtOnce": "続けて 2 件が開始直後に停止したため、開始しませんでした。",
+    "lacks_plan": "{{agent}} のプランの残りが {{free}} を下回っていました。{{when}} に更新されます。",
+    "lacks_planNoHour": "{{agent}} のプランの残りが {{free}} を下回っていました。"
   },
   "group": {
     "slept_one": "{{range}}コンピューターがスリープしていました。Spec は保存されたままです。",
@@ -217,7 +229,9 @@
     "spendFits": "全体の {{amount}} に収まらないため、残りはあなたを待っています。",
     "sameCause": "続けて 2 件が同じ理由で停止したため、それ以降は開始していません。",
     "atOnce": "続けて 2 件が開始直後に停止したため、それ以降は開始していません。",
-    "hourPassed": "期限の時刻（{{time}}）を過ぎました。新しいものは始まりません。途中のものは最後まで続けます。"
+    "hourPassed": "期限の時刻（{{time}}）を過ぎました。新しいものは始まりません。途中のものは最後まで続けます。",
+    "plan": "{{agent}} のプランの残りが {{free}} を下回りました。その分はあなたのために残します。{{when}} に更新されると、自動で続けます。",
+    "planNoHour": "{{agent}} のプランの残りが {{free}} を下回りました。その分はあなたのために残します。更新されると、自動で続けます。"
   },
   "gone": {
     "started": "{{at}} にあなたが手動で起動しました。",
@@ -256,7 +270,8 @@
     "goOnNow": "今すぐ続ける",
     "raise": "上限を引き上げる…",
     "more": "{{name}} のその他の操作",
-    "reorder": "{{name}} の順番を変える"
+    "reorder": "{{name}} の順番を変える",
+    "limits": "上限を変更…"
   },
   "launchNow": {
     "title_one": "今すぐ起動しますか？",
@@ -299,11 +314,11 @@
     "changed": "開いている間にこのリストが変更されました。もう一度確認してください。"
   },
   "dialog": {
-    "title": "起動を予約",
+    "title": "Spec を予約",
     "titleChange": "時刻と上限を変更",
     "titleAdd": "Spec を追加",
     "titleMove": "別の時刻に移す",
-    "titleRaise": "上限を引き上げる",
+    "titleRaise": "上限を変更",
     "titleAgent": "別のエージェントを選ぶ",
     "body": "選んだ時刻になると、あなたがいなくても Spec が自動で始まります。",
     "which": "どの Spec",
@@ -313,7 +328,6 @@
     "chain_one": "チェーンの残り {{count}} 件",
     "chain_other": "チェーンの Spec {{count}} 件",
     "noMatch": "「{{query}}」に一致する Spec はありません。",
-    "shown": "すでに起動でき、まだ時刻が決まっていないものが表示されます。",
     "notYet_one": "ほかの 1 件はまだです：",
     "notYet_other": "ほかの {{count}} 件はまだです：",
     "seeWhy": "理由を見る",
@@ -334,20 +348,19 @@
     "passed": "今日のその時刻は過ぎています。",
     "sameHour": "すでにその時刻に予約されています。",
     "shifted": "その夜は時計が切り替わるため、{{at}} に開始します。",
-    "limitHour": "期限の時刻",
-    "limitHourHint": "までに開始。途中のものは最後まで続けます",
+    "limitHour": "これ以降は開始しない",
+    "limitHourHint": "作業中のものは最後まで進みます。",
     "limitBefore": "期限は開始時刻より後にしてください。",
-    "spend": "支出",
+    "spend": "ドルの上限",
     "spendInAll": "USD（合計）",
     "spendInvalid": "0 より大きい金額を入力するか、上限なしを選んでください。",
     "spendBelow": "すでに {{spent}} 使っています。それより大きい金額を入力してください。",
     "estimate_one": "最近の Spec は 1 件あたり約 {{each}} でした。",
     "estimate_other": "最近の Spec は 1 件あたり約 {{each}} でした。この {{count}} 件で約 {{all}} です。",
     "overLimit": "この上限には全部が収まらない可能性があります。最後のものはあなたを待ちます。",
-    "mayPass": "作業中のものは現在のターンを終えるため、少し超えることがあります。",
+    "mayPass": "各ターンの終わりに確認するため、少し超えることがあります。",
     "noCost": "{{agent}} は費用を報告しないため、この上限には含まれません。",
     "midnight": "1 日の上限は午前 0 時に新しくなります。",
-    "planAtDawn": "朝いちばんに利用枠が残っていないことがあります。",
     "who": "それぞれのミッションのエージェントが、1 件あたり最長 {{time}}で実装します。",
     "whoOne": "{{agent}} が 1 件あたり最長 {{time}}で実装します。",
     "whoNoTime": "それぞれのミッションのエージェントが、時間の上限なしで実装します。",
@@ -374,28 +387,46 @@
       "spend_one": "{{limit}} に達すると、上限を引き上げるまで一時停止します。",
       "spend_other": "合計で {{limit}} に達すると、上限を引き上げるまで一時停止します。",
       "none": "Spec を 1 件以上選んでください。",
-      "wrong": "先に上の項目を修正してください。"
+      "wrong": "先に上の項目を修正してください。",
+      "planPart": {
+        "session": "{{agent}} のこのセッション分 {{left}}",
+        "weekly": "{{agent}} の今週分 {{left}}",
+        "monthly": "{{agent}} の今月分 {{left}}",
+        "window": "{{agent}} の {{left}}"
+      },
+      "plan_one": "いまの残りは{{parts}}です。{{free}} を下回ると、停止して待ちます。",
+      "plan_other": "いまの残りは{{parts}}です。{{free}} を下回ると、停止して待ちます。",
+      "planUnread_one": "プランの残りが {{free}} を下回ると、停止して待ちます。",
+      "planUnread_other": "プランの残りが {{free}} を下回ると、停止して待ちます。",
+      "planBelow_one": "いまの残りは{{parts}}で、残しておく {{free}} より少ないため、プランが更新されるまで待ちます。",
+      "planBelow_other": "いまの残りは{{parts}}で、残しておく {{free}} より少ないため、プランが更新されるまで待ちます。"
     },
-    "confirm_one": "{{the}} に予約",
-    "confirm_other": "{{count}} 件の Spec を {{the}} に予約",
+    "confirm_one": "予約",
+    "confirm_other": "予約",
     "confirmAdd_one": "Spec {{count}} 件を追加",
     "confirmAdd_other": "Spec {{count}} 件を追加",
     "confirmMove": "{{when}} に移す",
-    "confirmChange": "変更を保存"
+    "confirmChange": "変更を保存",
+    "starts": "開始",
+    "keepFree": "プランで残しておく分",
+    "keepFreeNone": "残さない",
+    "where": "場所",
+    "addSpend": "ドルの上限も設定",
+    "removeSpend": "外す"
   },
   "launch": {
     "now": "今すぐ",
-    "choose": "時刻を選ぶ",
-    "joins_one": "ほか 1 件と一緒です。{{after}}は開始せず、{{limit}} の上限を共有します。",
-    "joins_other": "ほか {{count}} 件と一緒です。{{after}}は開始せず、{{limit}} の上限を共有します。",
-    "joinsNoSpend_one": "ほか 1 件と一緒です。{{after}}は開始しません。",
-    "joinsNoSpend_other": "ほか {{count}} 件と一緒です。{{after}}は開始しません。",
-    "first": "その時刻にほかの予約はありません。{{after}}は開始しません。",
+    "choose": "別の時刻…",
     "wholeChain_one": "チェーンの残りは {{count}} 件だけです。",
     "wholeChain_other": "チェーンの残り {{count}} 件も順番に実装します。",
     "limits": "時刻と上限…",
     "agreed": "保存し、{{when}} に予約しました。",
-    "savedOnly": "保存しましたが、予約できませんでした。"
+    "savedOnly": "保存しましたが、予約できませんでした。",
+    "others_one": "ほか {{count}} 件と一緒",
+    "others_other": "ほか {{count}} 件と一緒",
+    "until": "{{after}}は開始しません。",
+    "untilFree": "{{after}}は開始せず、プランの {{free}} を残します。",
+    "spend": "リスト全体で {{limit}} まで使えます。"
   },
   "spec": {
     "starts": "{{when}} に自動で始まります。",
@@ -443,7 +474,7 @@
       "stopped": "「{{spec}}」が停止しました。{{why}}",
       "still_one": "{{count}} 件が作業中",
       "still_other": "{{count}} 件が作業中",
-      "body": "「予約したレール」を開くと、1 件ずつ確認できます。"
+      "body": "「予約」を開くと、1 件ずつ確認できます。"
     },
     "open": "開く"
   },
@@ -452,7 +483,7 @@
     "left": "開始せず、あなたを待っています",
     "leftGroup_one": "Spec {{count}} 件が開始しませんでした",
     "leftGroup_other": "Spec {{count}} 件が開始しませんでした",
-    "openList": "予約したレールを開く"
+    "openList": "「予約」を開く"
   },
   "quit": {
     "title": "Specrails を終了しますか？",

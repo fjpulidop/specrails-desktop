@@ -1,22 +1,23 @@
-# Rail programmati
+# Programmate
 
 Lascia pronte le tue Spec e partono da sole all’ora che scegli, su questo computer, anche se non ci sei. Al mattino vedi che cosa è stato consegnato e che cosa ti aspetta.
 
-**Rail programmati** è nella barra laterale, sopra **Plugin**. Dice quando partono le prossime Spec e mostra un punto quando una di loro ha bisogno di te.
+**Programmate** è nella barra laterale, in **Area di lavoro**. Dice quando partono le prossime Spec e mostra un punto quando una di loro ha bisogno di te. La trovi anche in Companion, sul telefono.
 
 ## Programmarle {#schedule}
 
-Scegli **Programma un lancio**, oppure seleziona più Spec sulla Board e scegli **Programma…**. La finestra ti chiede:
+Scegli **Programma**, oppure seleziona più Spec sulla Board e scegli **Programma…**. La finestra ti chiede:
 
 - **Quali Spec**: quelle che si possono già lanciare e non hanno ancora un’ora. **Vedi perché** ti dice che cosa manca alle altre. Una Spec di una [catena](4-chains.md) porta con sé il resto della catena, in ordine.
 - **Quando**: stasera, domani o un altro giorno, e l’ora.
-- **Ora limite**: dopo, non parte nessun’altra Spec. Quella a metà finisce. Per una notte sono le 7:00, se non la cambi.
-- **Spesa**: quanto possono spendere in tutto, oppure **Nessun limite**. Se ci arrivano, restano in pausa finché non lo aumenti. Può essere superato di poco, perché quanto spende un agente si sa solo alla fine del suo turno. Con un piano in abbonamento è quanto costerebbe il lavoro a consumo, non denaro [addebitato](../insights/1-spend-and-limits.md). Ogni Spec conserva anche il proprio [limite](2-rules-and-limits.md).
+- **Dopo non parte più nulla**: l’ora limite. Una Spec a metà finisce. Per una notte sono le 7:00, se non la cambi.
+- **Lascia libero del mio piano**: quanto del tuo piano in abbonamento resta per te, il 20 % se non lo cambi. Quando ne resta meno, gli agenti si fermano con il lavoro salvato e riprendono da soli quando il piano si rinnova, se l’ora limite non è arrivata. Conta anche ciò che usi fuori da Specrails, perché il piano è lo stesso. Con **Niente** possono usarlo tutto.
+- **Aggiungi anche un limite in dollari**: quanto possono spendere al massimo in tutto. Se paghi a consumo, è il limite che vedi per primo. Quando ci arrivano, restano in pausa finché non lo aumenti. Può essere superato di poco, perché quanto spende un agente si sa solo alla fine del suo turno. Con un piano in abbonamento è quanto costerebbe il lavoro a consumo, non denaro [addebitato](../insights/1-spend-and-limits.md). Ogni Spec conserva anche il proprio [limite](2-rules-and-limits.md).
 - **Agente** e **Ciascuna**, in **Modifica**: lo stesso agente per tutte, e il massimo che ciascuna può lavorare o spendere. Se non li tocchi, le costruisce l’agente di ogni missione con le regole di ogni Spec.
 
-Prima che tu accetti, una frase ti dice quante partono, quando, quante alla volta, fino a che ora e per quanto.
+Prima che tu accetti, una frase ti dice quante partono, quando, quante alla volta e fino a che ora, e quanto resta ora del tuo piano.
 
-Per programmare una sola Spec, scegli **Lascia che si costruisca da sola…** e, invece di **Ora**, l’elenco che hai già per stanotte oppure **Scegli l’ora**. Su un Intent si trova in **Quando e limiti…**.
+Per programmare una sola Spec, scegli **Lascia che si costruisca da sola…** e, invece di **Ora**, stanotte oppure **Un’altra ora…**. Su un Intent si trova in **Quando e limiti…**.
 
 ## Prima che partano
 
@@ -31,6 +32,7 @@ Quando lanci una Spec a mano, la finestra dice anche se manca qualcosa nel suo p
 ## Mentre lavorano
 
 - Partono nell’ordine dell’elenco, due alla volta. Puoi cambiarlo in **Impostazioni**, alla voce **Rail in contemporanea**: fino a quattro. Una Spec che lanci a mano passa davanti.
+- Le Spec di una catena si costruiscono una dopo l’altra. Se una si ferma, quelle dietro ti aspettano, e il resto dell’elenco continua.
 - Seguono le stesse [regole](2-rules-and-limits.md) di qualsiasi Spec [costruita da sola](1-live-or-alone.md). Se il limite d’uso del provider si esaurisce o cade la connessione, aspettano e proseguono da sole.
 - Se due di fila si fermano per lo stesso motivo, o appena partite, non ne parte nessun’altra finché non lo dici tu.
 - Niente di ciò che lavora da solo suona durante la notte, anche se l’hai lanciato a mano.

@@ -20,7 +20,7 @@ export function PlanDecided({ startsAt }: { /** Null: they said no. */ startsAt:
 
 export function SchedulePlanCard({ plan: { reason, outcome }, isBusy: isWorking, onAccept, onChange, onDismiss }: { plan: PlanPreview; /** Its agent is still writing. */ isBusy: boolean; onAccept: () => Promise<void>; onChange: () => void; onDismiss: () => void }) {
   const { view } = useSchedule(), words = useWords(), { s } = words, [isSaving, setBusy] = useState(false), isBusy = isSaving || isWorking
-  const { goes, not, others, spendUsd } = outcome, count = goes.reduce((sum, item) => sum + item.count, 0), startsAt = Date.parse(outcome.startsAt), endsAt = Date.parse(outcome.endsAt)
+  const { goes, not, others, spendUsd, keepFree } = outcome, count = goes.reduce((sum, item) => sum + item.count, 0), startsAt = Date.parse(outcome.startsAt), endsAt = Date.parse(outcome.endsAt)
   return (
     <section aria-label={s('proposal.title', { count })} data-testid="schedule-plan" className="my-2 max-w-[36rem] rounded-card border border-border bg-card">
       <header className="flex items-start gap-2 border-b border-border/50 px-3.5 py-2.5"><CalendarClock className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /><div><h3 className="text-strong text-foreground">{s('proposal.title', { count })}</h3><p className="text-label font-normal text-muted-foreground">{s('proposal.body')}</p></div></header>
@@ -32,7 +32,7 @@ export function SchedulePlanCard({ plan: { reason, outcome }, isBusy: isWorking,
             {lack && <span className="block pl-9 text-label font-normal text-accent-warning">{lackWords(lack, false, words, outcome.endsAt)}</span>}
           </li>) })}</ol>
         {not.length > 0 && <div className="text-label font-normal text-muted-foreground"><p>{s('proposal.notIn')}</p><NotYet rows={not} words={words} className="mt-1" /></div>}
-        <div><p className="text-pretty text-body text-foreground">{toldWords({ count, rows: goes.length, others, most: view?.places.most ?? 2, startsAt, endsAt, spendUsd }, words)}</p>{view && <AwakeLine awake={view.awake} words={words} />}</div>
+        <div><p className="text-pretty text-body text-foreground">{toldWords({ count, rows: goes.length, others, most: view?.places.most ?? 2, startsAt, endsAt, spendUsd, keepFree }, words)}</p>{view && <AwakeLine awake={view.awake} words={words} />}</div>
       </div>
       <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-border/50 px-3.5 py-2.5">
         <Button type="button" size="sm" variant="ghost" onClick={onDismiss} disabled={isBusy}>{s('proposal.dismiss')}</Button>

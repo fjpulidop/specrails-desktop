@@ -562,7 +562,8 @@
     "slept": "Dieser Computer war von {{from}} bis {{to}} im Ruhezustand.",
     "closed": "Specrails war von {{from}} bis {{to}} geschlossen.",
     "waiting-delivery": "Die Arbeit ist fertig, konnte aber nicht geliefert werden: {{said}}",
-    "waiting-hour": "Die späteste Startzeit ist vorbei: Sie wartet auf dich."
+    "waiting-hour": "Die späteste Startzeit ist vorbei: Sie wartet auf dich.",
+    "planKept": "Ihre Liste lässt einen Teil des Plans frei: Sie macht weiter, wenn er sich erneuert."
   },
   "tasks": {
     "heading": "Wartet auf dich",

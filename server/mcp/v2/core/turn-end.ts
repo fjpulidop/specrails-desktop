@@ -5,7 +5,7 @@ import { providerName } from './text'
 const TOLD: ReadonlySet<string> = new Set([
   'stopped', 'budget', 'specrails_failure', 'other_computer', 'other_mission', 'closed', 'stop_unconfirmed',
   'not_installed', 'not_started', 'exited', 'no_network', 'service_down', 'signed_out', 'limit', 'refused',
-  'no_answer', 'provider_inactivity', 'tool_inactivity', 'policy_unenforceable',
+  'no_answer', 'provider_inactivity', 'tool_inactivity', 'policy_unenforceable', 'plan_kept',
 ])
 
 /** Why it ended, in the person's language: what its line in the conversation says. */

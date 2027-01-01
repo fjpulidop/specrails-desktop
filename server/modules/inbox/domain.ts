@@ -17,13 +17,15 @@
  * - `abandoned`: a Spec or a chain that was being built on a computer that is not in the person's account any more: nobody goes on with it until it is continued here;
  * - `limit`: a spend limit of the project or the app is reached;
  * - `mission`: a mission that stopped waiting for its provider's network;
- * - `engine`: Specs on rails wait for an engine (or for git, to deliver) that asks to sign in, or that does not work and does not come back by itself.
+ * - `engine`: Specs on rails wait for an engine (or for git, to deliver) that asks to sign in, or that does not work and does not come back by itself;
+ * - `missing`: something that has an hour lacks what only the person can put right, and there is still time;
+ * - `left`: what did not start by its hour limit or was left halfway, or a list that stopped and waits for their word.
  */
-const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'start', 'delivery', 'chain', 'finished', 'abandoned', 'limit', 'mission', 'engine'] as const
+const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'start', 'delivery', 'chain', 'finished', 'abandoned', 'limit', 'mission', 'engine', 'missing', 'left'] as const
 export type InboxKind = (typeof INBOX_KINDS)[number]
 
 /** Where the item's primary action leads (each surface maps it to its own screen or call). */
-export const INBOX_ACTIONS = ['open-spec', 'open-chain', 'raise-limit', 'open-mission', 'retry-engine'] as const
+export const INBOX_ACTIONS = ['open-spec', 'open-chain', 'raise-limit', 'open-mission', 'retry-engine', 'open-schedule'] as const
 export type InboxAction = (typeof INBOX_ACTIONS)[number]
 
 export interface InboxItem {
@@ -69,8 +71,27 @@ export interface InboxItem {
   limit?: InboxLimit
   /** `engine`: what is asked of the person, and of which provider (or `git`). The item is of one of the Specs that wait for it. */
   engine?: { of: string; why: 'signin' | 'engine'; /** What to type in a terminal to sign in, when there is one. */ command?: string }
+  /** `missing` and `left`: of which list, why, and how many. */
+  schedule?: InboxSchedule
   /** `mission`: the mission card that waits for the person's decision. */
   card?: InboxMissionCard
+}
+
+/** What waits in the schedule, in codes: whoever shows it has the words. */
+export interface InboxSchedule {
+  groupId: string
+  startsAt: string
+  endsAt: string
+  /** `over`: its hour limit came. The last three stopped the whole list: what all of it may spend, and two in a row that stopped for the same or as they began. */
+  why: 'missing' | 'over' | 'spend' | 'sameCause' | 'atOnce'
+  count: number
+  /** Of them, the ones that had begun. */
+  halfway?: number
+  /** `missing`: what is missing. */
+  lack?: { code: string; detail?: string; command?: string }
+  /** `over`: why the first one did not start. */
+  reason?: { code: string; detail?: string }
+  usd?: number
 }
 
 /** A change to a criterion that the agent asked for and that waits for the person's answer. */

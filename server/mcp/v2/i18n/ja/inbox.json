@@ -58,5 +58,9 @@
   "kind.engine_fails": "エージェントの失敗が続いています",
   "kind.engine_git": "Git の操作が必要",
   "hold.engine_sign_in": "このコンピューターのターミナルで {{command}} を実行し、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
-  "hold.engine_sign_in_to": "このコンピューターで {{engine}} にサインインし、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。"
+  "hold.engine_sign_in_to": "このコンピューターで {{engine}} にサインインし、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
+  "kind.missing": "開始前に足りないもの",
+  "kind.left": "予約済みで、あなたを待っています",
+  "kinds.missing": "開始前に足りないもの {{count}} 件",
+  "kinds.left": "待機中の予約リスト {{count}} 件"
 }

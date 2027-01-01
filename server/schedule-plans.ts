@@ -38,13 +38,15 @@ export function createSchedulePlans({ snapshot, refresh, isUsable, now = Date.no
       const windows = windowsOf(row, model ?? (hasAdapter(provider) ? getAdapter(provider).defaultModel() ?? null : null))
       return windows.length ? { agent: providerName(provider), windows: windows.map(({ usedPercent, resetsAt }) => ({ usedPercent, ...(resetsAt ? { until: resetsAt } : {}) })) } : null
     },
-    /** Of each agent, the window that has less left. */
+    /** The agents that are paid by what they use: they have no plan to leave free, and only an amount limits them. */
+    paid: (): string[] => { const all = snapshot(); return all ? USAGE_PROVIDERS.filter(provider => isUsable(provider) && providerBilling(all, provider, env).billing === 'api').map(providerName) : [] },
+    /** What is left of each window of each agent that has a plan. */
     left(): PlanLeft[] {
       return USAGE_PROVIDERS.filter(isUsable).flatMap(provider => {
-        const row = rowOf(provider), fullest = row && windowsOf(row, null).sort((a, b) => b.usedPercent - a.usedPercent)[0]
-        if (!fullest) return []
-        const window = (['session', 'weekly', 'monthly'] as const).find(known => known === fullest.label) ?? 'window'
-        return [{ agent: providerName(provider), left: Math.max(0, Math.round(100 - fullest.usedPercent)), window, ...(fullest.resetsAt ? { until: fullest.resetsAt } : {}) }]
+        const row = rowOf(provider)
+        return !row ? [] : windowsOf(row, null).map(({ label, usedPercent, resetsAt }) => ({
+          agent: providerName(provider), left: Math.max(0, Math.round(100 - usedPercent)), window: (['session', 'weekly', 'monthly'] as const).find(known => known === label) ?? 'window', ...(resetsAt ? { until: resetsAt } : {}),
+        }))
       })
     },
     /** Asks again for what was read too long ago. What cannot be read now says by itself when it may be. */

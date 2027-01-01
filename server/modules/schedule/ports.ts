@@ -60,6 +60,6 @@ export interface SchedulePorts {
   /** Everything that is not finished, of every project. */
   offers(): readonly Offer[]
   /** The zone and the wakefulness of this computer, and what the dialog says of money before anybody chooses. */
-  computer(): { timeZone: string; awake: Awake; silent: string[]; dailyLimit: boolean; planAtDawn: boolean; /** The agents whose plan can be read now. */ plans: PlanLeft[] }
+  computer(): { timeZone: string; awake: Awake; silent: string[]; dailyLimit: boolean; /** The agents whose plan can be read now. */ plans: PlanLeft[]; /** The ones paid by what they use. */ paid: string[] }
   changed(lists: readonly ListChange[]): void
 }

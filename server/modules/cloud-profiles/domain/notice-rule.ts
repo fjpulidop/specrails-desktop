@@ -110,6 +110,11 @@ export function factsIn(name: string, content: Json, reading: NoticeReading): Fa
   const mission = content as unknown as MissionDocument
   return [...(mission.asks ?? []).map(({ card, seen }) => ({ fact: `card:${card}:${seen}`, kind: 'waits_card', at: null }) as const), ...answerIn(key, mission, reading)]
 }
+/** It is of what works with nobody there: a chain, or a Spec that is built alone. A mission has somebody writing in it. */
+export function isAlone(name: string, content: Json): boolean {
+  const { kind } = parseDocumentName(name) ?? {}
+  return kind === 'chain' || (kind === 'spec' && (content as unknown as SpecDocument | null)?.record?.mode === 'alone')
+}
 /** The log no longer says when that run began: it is news only if nothing of the same word was known. */
 export const isNew = (fact: string, known: ReadonlySet<string>): boolean => !known.has(fact) && !(fact.endsWith(':?') && [...known].some(other => other.startsWith(fact.slice(0, -1))))
 

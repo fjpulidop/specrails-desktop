@@ -439,6 +439,8 @@
       "missions_other": "{{count}} 个任务轮次",
       "runs_one": "{{count}} 个正在构建的 Spec",
       "runs_other": "{{count}} 个正在构建的 Spec",
+      "scheduled_one": "{{count}} 个已安排的 Spec",
+      "scheduled_other": "{{count}} 个已安排的 Spec",
       "something": "正在进行的工作"
     },
     "chip": {

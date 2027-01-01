@@ -13,6 +13,7 @@ import type { AttentionCopy, AttentionCopyKind } from '../../../lib/attention/at
 import { isMissionOnScreen } from '../../../lib/attention/mission-screen'
 import { isMainFocused } from '../../../lib/attention/window-focus'
 import { INBOX_PARAM, SPEC_PARAM } from '../../../lib/places'
+import { isBuiltAlone, worksAlone } from '../../specs/lib/works-alone'
 import { inboxItemText, inboxItemTitle } from '../lib/inbox-item-text'
 import { attentionCategoryOf, inboxItemKey, inboxSpecId, planAnnouncements, readAnnounced, writeAnnounced, type InboxItem } from '../lib/inbox-model'
 
@@ -32,6 +33,7 @@ export function inboxAttentionCopy(item: InboxItem): AttentionCopy {
     : item.kind === 'chain' ? (item.chain?.standing === 'held' ? 'held' : 'stopped')
     : item.kind === 'limit' ? 'paused'
     : item.kind === 'finished' ? 'done'
+    : item.kind === 'left' ? 'paused'
     : 'generic'
   // A reached limit is about the project's spending, not one Spec.
   return { kind, project: item.projectName, subject: item.kind === 'limit' ? null : inboxItemTitle(item, i18n.t.bind(i18n)) }
@@ -59,6 +61,10 @@ function subjectOf(item: InboxItem, category: string): string {
   if (item.engine) return `${category}:engine:${item.engine.of}`
   return `${category}:${item.kind}:${item.limit?.scope === 'desktop' ? '' : `${item.projectId}:`}${item.subjectId}`
 }
+
+/** What came of something that works with nobody there. An Intent, and a Spec that is built live, are of whoever is doing them. */
+const isOfNobody = (item: InboxItem): boolean => item.kind !== 'intent' && item.kind !== 'start'
+  && (!['stopped', 'amendment', 'delivery', 'mission'].includes(item.kind) || isBuiltAlone(item.projectId, item.specId ?? undefined) || worksAlone(item.conversationId))
 
 interface InboxAttentionInput {
   status: 'loading' | 'ready' | 'error'
@@ -89,6 +95,8 @@ export function useInboxAttention({ status, snapshot, visible, locationRef, open
     seeded.current = true
     writeAnnounced(ledger)
     for (const item of announce) {
+      // It is told once, before its hour, by who knows when there is still time (the schedule).
+      if (item.kind === 'missing') continue
       const { title, body } = inboxAttentionText(item)
       const category = attentionCategoryOf(item)
       const event: AttentionEvent = {
@@ -98,6 +106,7 @@ export function useInboxAttention({ status, snapshot, visible, locationRef, open
         projectId: item.projectId,
         title,
         body,
+        alone: isOfNobody(item),
         // Its own place in the main window, or the mission it belongs to (main window or its own window).
         isOnScreen: (focus) => (isMainFocused(focus) && inboxItemOnScreen(item, locationRef.current))
           || (!!item.conversationId && isMissionOnScreen(item.conversationId, focus)),

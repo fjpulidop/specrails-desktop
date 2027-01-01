@@ -244,6 +244,13 @@ describe('what this computer tells the others of a Spec', () => {
     expect(specProgress({ ...record, mode: 'live' }, () => idle, { delivering: false, limitSpent: () => true })).not.toHaveProperty('limitSpent')
     expect(specProgress({ ...record, state: 'delivered' }, () => idle, { delivering: false, limitSpent: () => true })).toEqual({ workedMs: 60_000, spentUsd: 0.5, turns: 0 })
     expect([specProgress({ ...record, conversationId: undefined }, facts, now), specProgress(record, () => undefined, now), specProgress(record, null, now)]).toEqual([null, null, null])
+    // What its list holds it for. Another version reads that a limit is used up; this one, that it was its hour.
+    const held = (hold: 'hour' | 'limit' | 'plan', facts = base({})) => specProgress(record, () => facts, { ...now, hold })!
+    expect(held('hour')).toMatchObject({ limitSpent: true, why: 'hour' })
+    expect([held('limit'), held('plan')]).toEqual([expect.objectContaining({ limitSpent: true }), expect.objectContaining({ held: 'quota' })])
+    expect(held('hour', base({ turnLive: true, workingSince: SAVED }))).not.toHaveProperty('limitSpent')
+    expect(railStanding(record, { started: true }, specUsage(record, null, { there: held('plan') }), false)).toBe('paused-quota')
+    expect(railStandingThere(record, { started: true }, { there: held('hour') })).toBe('paused-hour')
     // An older app knows two words: the better one goes beside, and it is what this version shows.
     const signedOut = specProgress(record, () => base({ held: 'signin' }), now)!
     expect(signedOut).toMatchObject({ held: 'network', why: 'signin' })

@@ -610,6 +610,14 @@ export async function wakeConflictedDeliveries(ports: Pick<RailPorts, 'projects'
 /** Shorter than this, that nothing ran is not worth a line. */
 const WORTH_SAYING_MS = 10 * 60_000
 /** The last thing the supervisor did for a Spec, and its whole log, with when nothing ran here while it was on its rail. */
+/** The person goes on without what the checks of a delivery say: nobody waits for them any more. How they end is written later, as of any that ended with them running. */
+export function finishWithoutChecks(env: BuildEnv, id: number, at: string): void {
+  const state = readRailState(env, id)
+  if (!state || state.finished || readSpecRecord(env.projectHome, id)?.state !== 'delivered') return
+  const { waiting: _over, ...rest } = state
+  writeRailState(env, id, { ...rest, finished: true, log: kept([...state.log, { at, code: 'finished', checks: 'pending' }]) })
+}
+
 export function railLog(env: BuildEnv, id: number, gaps: readonly Gap[] = []): { last?: RailLogLine; log: RailLogLine[] } {
   const state = readRailState(env, id), log = state?.log ?? [], first = log[0], last = log.at(-1)
   if (!first || !last) return { log }

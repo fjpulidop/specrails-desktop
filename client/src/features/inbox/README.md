@@ -24,6 +24,7 @@ load every UI component. Changes to this surface require updating the boundary m
 
 - [cloud-profiles](../cloud-profiles/README.md)
 - [providers](../providers/README.md)
+- [schedule](../schedule/README.md)
 - [specs](../specs/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is

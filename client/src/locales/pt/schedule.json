@@ -1,7 +1,7 @@
 {
-  "title": "Rails agendados",
+  "title": "Agendadas",
   "subtitle": "Specs que começam sozinhas à hora que escolher, mesmo que não esteja presente.",
-  "schedule": "Agendar lançamento",
+  "schedule": "Agendar",
   "loading": "A ler o que está agendado…",
   "loadFailed": "Não foi possível ler o que está agendado. Não se perdeu nada.",
   "offline": "Sem ligação ao Specrails. Estado às {{time}}.",
@@ -110,10 +110,16 @@
     "atOnce_other": "{{count}} ao mesmo tempo, por esta ordem",
     "until": "nada começa {{after}}",
     "spend": "até {{amount}} no total",
-    "noSpend": "sem limite de gastos",
     "spent": "{{spent}} de {{limit}}",
     "partSpent": "{{agent}} não indica o custo",
-    "change": "Alterar"
+    "change": "Alterar",
+    "keepFree": "deixa livre {{free}} do plano",
+    "noLimit": "sem limite de utilização",
+    "planSpent": {
+      "weekly": "usou {{used}} do plano semanal de {{agent}}",
+      "monthly": "usou {{used}} do plano mensal de {{agent}}",
+      "window": "usou {{used}} do plano de {{agent}}"
+    }
   },
   "awake": {
     "plugged": "Deixe-o ligado à corrente, com a tampa aberta e sem sair do Specrails. Não se suspende até terminarem.",
@@ -151,7 +157,9 @@
     "noPullRequest": "Enviada, sem pull request",
     "onBranch": "No branch {{branch}}",
     "edited": "Alterada depois de agendada: é construída como está agora",
-    "profile": "Perfil {{profile}}"
+    "profile": "Perfil {{profile}}",
+    "criteria_one": "{{count}} critério",
+    "criteria_other": "{{count}} critérios"
   },
   "missing": {
     "signin": "O seu agente, {{agent}}, não tem sessão iniciada. Sem ela, não começa.",
@@ -179,8 +187,10 @@
     "fetch_now": "Não foi possível obter a versão mais recente de {{repository}}. Se a lançar agora, parte do que há neste computador.",
     "network": "Agora não há ligação. Volta a ser verificada antes de começar.",
     "quota": "{{agent}} atingiu o limite de utilização. Começa quando voltar, {{when}}.",
-    "limit": "O limite de gastos de hoje está esgotado. Recomeça à meia-noite.",
-    "opening": "O seu projeto ainda está a abrir."
+    "limit": "O limite de gasto de hoje está esgotado. Recomeça à meia-noite.",
+    "opening": "O seu projeto ainda está a abrir.",
+    "plan": "Resta menos de {{free}} do plano de {{agent}}. Começa quando se renovar, {{when}}.",
+    "planNoHour": "Resta menos de {{free}} do plano de {{agent}}. Começa quando se renovar."
   },
   "left": {
     "time": "Não chegou a sua vez {{by}}.",
@@ -192,12 +202,14 @@
     "lacks_fetch": "Não foi possível obter a versão mais recente de {{repository}} {{by}}.",
     "lacks_provider": "O serviço de {{agent}} não respondeu {{by}}.",
     "lacks_engine": "O seu agente, {{agent}}, não respondeu {{by}}.",
-    "lacks_limit": "O limite de gastos do dia estava esgotado.",
+    "lacks_limit": "O limite de gasto do dia estava esgotado.",
     "asleep": "O computador esteve suspenso {{range}}.",
     "closed": "O Specrails esteve fechado {{range}}.",
     "refused": "Não foi possível lançá-la: {{reason}}",
     "halted": "Duas seguidas pararam pelo mesmo motivo, por isso não começou.",
-    "haltedAtOnce": "Duas seguidas pararam logo ao começar, por isso não começou."
+    "haltedAtOnce": "Duas seguidas pararam logo ao começar, por isso não começou.",
+    "lacks_plan": "Restava menos de {{free}} do plano de {{agent}}. Renova-se {{when}}.",
+    "lacks_planNoHour": "Restava menos de {{free}} do plano de {{agent}}."
   },
   "group": {
     "slept_one": "O computador esteve suspenso {{range}}. A Spec continua guardada.",
@@ -208,7 +220,7 @@
     "justAwake": "O computador acabou de sair da suspensão. Começam dentro de dois minutos.",
     "quota": "{{agent}} atingiu o limite de utilização. Continuam sozinhas quando voltar, {{when}}.",
     "quotaNoHour": "{{agent}} atingiu o limite de utilização. Volta-se a tentar de vez em quando.",
-    "limit": "O limite de gastos de hoje está esgotado. Continuam sozinhas à meia-noite.",
+    "limit": "O limite de gasto de hoje está esgotado. Continuam sozinhas à meia-noite.",
     "network": "Sem ligação {{since}}. Continuam sozinhas assim que voltar.",
     "provider": "O serviço de {{agent}} não responde {{since}}. Continuam sozinhas assim que responder.",
     "engine": "{{agent}} está a falhar {{since}}. Continuam sozinhas assim que responder.",
@@ -217,7 +229,9 @@
     "spendFits": "Mais uma já não cabe nos {{amount}} de todas, por isso as outras esperam por si.",
     "sameCause": "Duas seguidas pararam pelo mesmo motivo, por isso não começou mais nenhuma.",
     "atOnce": "Duas seguidas pararam logo ao começar, por isso não começou mais nenhuma.",
-    "hourPassed": "A hora limite passou ({{time}}): não começa mais nenhuma. As que estão a meio terminam."
+    "hourPassed": "A hora limite passou ({{time}}): não começa mais nenhuma. As que estão a meio terminam.",
+    "plan": "Resta menos de {{free}} do plano de {{agent}}, e isso fica para si. Continuam sozinhas quando se renovar, {{when}}.",
+    "planNoHour": "Resta menos de {{free}} do plano de {{agent}}, e isso fica para si. Continuam sozinhas quando se renovar."
   },
   "gone": {
     "started": "Foi lançada por si {{at}}.",
@@ -256,7 +270,8 @@
     "goOnNow": "Continuar agora",
     "raise": "Aumentar limite…",
     "more": "Mais ações de {{name}}",
-    "reorder": "Mudar a ordem de {{name}}"
+    "reorder": "Mudar a ordem de {{name}}",
+    "limits": "Alterar limites…"
   },
   "launchNow": {
     "title_one": "Lançá-la agora?",
@@ -299,11 +314,11 @@
     "changed": "Alguém alterou esta lista enquanto a tinha aberta. Veja-a outra vez."
   },
   "dialog": {
-    "title": "Agendar lançamento",
+    "title": "Agendar Specs",
     "titleChange": "Alterar hora e limites",
     "titleAdd": "Adicionar Specs",
     "titleMove": "Mudar para outra hora",
-    "titleRaise": "Aumentar limite",
+    "titleRaise": "Alterar limites",
     "titleAgent": "Escolher outro agente",
     "body": "As Specs começam sozinhas à hora que escolher, mesmo que não esteja presente.",
     "which": "Que Specs",
@@ -313,7 +328,6 @@
     "chain_one": "Falta {{count}} Spec da cadeia",
     "chain_other": "{{count}} Specs em cadeia",
     "noMatch": "Nenhuma Spec corresponde a «{{query}}».",
-    "shown": "Aparecem as que já se podem lançar e ainda não têm hora.",
     "notYet_one": "Outra ainda não:",
     "notYet_other": "Outras {{count}} ainda não:",
     "seeWhy": "ver porquê",
@@ -334,20 +348,19 @@
     "passed": "Essa hora já passou hoje.",
     "sameHour": "Já começa a essa hora.",
     "shifted": "Nessa noite muda a hora: começa {{at}}.",
-    "limitHour": "Hora limite",
-    "limitHourHint": "para começar; a que estiver a meio termina",
+    "limitHour": "Nada começa depois de",
+    "limitHourHint": "As que estiverem a meio terminam.",
     "limitBefore": "A hora limite tem de ser depois do início.",
-    "spend": "Gasto",
+    "spend": "Limite em dólares",
     "spendInAll": "USD no total",
     "spendInvalid": "Indique um valor acima de zero ou escolha sem limite.",
     "spendBelow": "Já gastaram {{spent}}: indique um valor maior.",
     "estimate_one": "As suas últimas Specs custaram cerca de {{each}} cada uma.",
     "estimate_other": "As suas últimas Specs custaram cerca de {{each}} cada uma: estas {{count}}, cerca de {{all}}.",
     "overLimit": "Podem não caber todas nesse limite: as últimas ficariam à sua espera.",
-    "mayPass": "A que estiver a trabalhar acaba o seu turno, por isso pode passar um pouco.",
+    "mayPass": "É visto no fim de cada turno, por isso pode passar um pouco.",
     "noCost": "{{agent}} não indica o custo: este limite não o conta.",
     "midnight": "O seu limite diário recomeça à meia-noite.",
-    "planAtDawn": "Pode deixá-lo sem utilização logo de manhã.",
     "who": "São construídas pelo agente de cada missão, no máximo {{time}} cada uma.",
     "whoOne": "São construídas por {{agent}}, no máximo {{time}} cada uma.",
     "whoNoTime": "São construídas pelo agente de cada missão, sem limite de tempo.",
@@ -374,28 +387,46 @@
       "spend_one": "Se chegar a {{limit}}, fica em pausa até aumentar o limite.",
       "spend_other": "Se no total chegarem a {{limit}}, ficam em pausa até aumentar o limite.",
       "none": "Escolha pelo menos uma Spec.",
-      "wrong": "Primeiro, há algo a corrigir mais acima."
+      "wrong": "Primeiro, há algo a corrigir mais acima.",
+      "planPart": {
+        "session": "{{left}} de {{agent}} nesta sessão",
+        "weekly": "{{left}} de {{agent}} esta semana",
+        "monthly": "{{left}} de {{agent}} este mês",
+        "window": "{{left}} de {{agent}}"
+      },
+      "plan_one": "Agora resta-lhe {{parts}}; se descer abaixo de {{free}}, para e espera.",
+      "plan_other": "Agora resta-lhe {{parts}}; se descer abaixo de {{free}}, param e esperam.",
+      "planUnread_one": "Se restar menos de {{free}} do seu plano, para e espera.",
+      "planUnread_other": "Se restar menos de {{free}} do seu plano, param e esperam.",
+      "planBelow_one": "Agora resta-lhe {{parts}}, menos do que os {{free}} que deixa livres: espera que o seu plano se renove.",
+      "planBelow_other": "Agora resta-lhe {{parts}}, menos do que os {{free}} que deixa livres: esperam que o seu plano se renove."
     },
-    "confirm_one": "Agendar para {{the}}",
-    "confirm_other": "Agendar {{count}} Specs para {{the}}",
+    "confirm_one": "Agendar",
+    "confirm_other": "Agendar",
     "confirmAdd_one": "Adicionar {{count}} Spec",
     "confirmAdd_other": "Adicionar {{count}} Specs",
     "confirmMove": "Mudar para {{when}}",
-    "confirmChange": "Guardar as alterações"
+    "confirmChange": "Guardar as alterações",
+    "starts": "Começa",
+    "keepFree": "Deixar livre do meu plano",
+    "keepFreeNone": "Nada",
+    "where": "Onde",
+    "addSpend": "Pôr também um limite em dólares",
+    "removeSpend": "Retirar"
   },
   "launch": {
     "now": "Agora",
-    "choose": "Escolher hora",
-    "joins_one": "Com outra. Não começa {{after}} e partilha os seus {{limit}}.",
-    "joins_other": "Com outras {{count}}. Não começa {{after}} e partilha os seus {{limit}}.",
-    "joinsNoSpend_one": "Com outra. Não começa {{after}}.",
-    "joinsNoSpend_other": "Com outras {{count}}. Não começa {{after}}.",
-    "first": "Não há mais nada a essa hora. Não começa {{after}}.",
+    "choose": "Outra hora…",
     "wholeChain_one": "Só falta {{count}} Spec da sua cadeia.",
     "wholeChain_other": "Vai o que resta da sua cadeia: {{count}} Specs, por ordem.",
     "limits": "Quando e limites…",
     "agreed": "Guardado e agendado para {{when}}.",
-    "savedOnly": "Ficou guardado, mas não foi possível agendar."
+    "savedOnly": "Ficou guardado, mas não foi possível agendar.",
+    "others_one": "com mais {{count}}",
+    "others_other": "com mais {{count}}",
+    "until": "Não começa {{after}}.",
+    "untilFree": "Não começa {{after}} e deixa livre {{free}} do seu plano.",
+    "spend": "A sua lista pode gastar até {{limit}}."
   },
   "spec": {
     "starts": "Começa sozinha {{when}}.",
@@ -443,7 +474,7 @@
       "stopped": "«{{spec}}» parou. {{why}}",
       "still_one": "{{count}} ainda a trabalhar",
       "still_other": "{{count}} ainda a trabalhar",
-      "body": "Abra Rails agendados para ver cada uma."
+      "body": "Abra Agendadas para ver cada uma."
     },
     "open": "Abrir"
   },
@@ -452,7 +483,7 @@
     "left": "Não começou e está à sua espera",
     "leftGroup_one": "{{count}} Spec não começou",
     "leftGroup_other": "{{count}} Specs não começaram",
-    "openList": "Abrir Rails agendados"
+    "openList": "Abrir Agendadas"
   },
   "quit": {
     "title": "Sair do Specrails?",

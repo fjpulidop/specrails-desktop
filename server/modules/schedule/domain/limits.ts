@@ -1,13 +1,13 @@
 /** Up to where a list goes: its hour limit, what all of it may spend, and two in a row that stop for the same. */
 import { planLack, type Gap, type Moment } from './moment'
-import { isForPerson, isHeld, isOnTheList, isUnderWay, itemsOf, type Lack, type MissedWhy, type Reason, type Schedule, type ScheduleGroup, type ScheduleItem } from './schedule'
+import { isForPerson, isHeld, isOnTheList, isUnderWay, itemsOf, type Lack, type MissedWhy, type PlanSpent, type Reason, type Schedule, type ScheduleGroup, type ScheduleItem } from './schedule'
 import { currentOf, endingsOf, lateChecks, pauseOf, sameCause, specsOf, stageOf, type Halt, type Now, type Stage } from './seen'
 
 const MINUTE = 60_000
 /** What was put together to begin at once, and not for an hour. */
 export const isAtOnce = ({ startsAt, createdAt }: Pick<ScheduleGroup, 'startsAt' | 'createdAt'>): boolean => startsAt <= createdAt
 /** A closed computer wakes up now and then for a moment, and what began then would sleep again half done. What the person launches once it is awake does not wait for that. */
-export const isAwakeFor = (group: Pick<ScheduleGroup, 'startsAt' | 'createdAt'>, { isSettled, gaps }: Pick<Moment, 'isSettled' | 'gaps'>): boolean => isSettled || (isAtOnce(group) && group.createdAt >= (gaps.at(-1)?.to ?? ''))
+export const isAwakeFor = (group: Pick<ScheduleGroup, 'startsAt' | 'createdAt'>, { isSettled, gaps }: Pick<Moment, 'isSettled' | 'gaps'>): boolean => isSettled || (isAtOnce(group) && group.createdAt >= (gaps.slice(-1)[0]?.to ?? ''))
 export const isPast = (group: Pick<ScheduleGroup, 'endsAt'>, at: string): boolean => at >= group.endsAt
 
 // ── What all of them may spend ─────────────────────────────────────────────────────────────
@@ -43,8 +43,22 @@ export function estimateOf(costs: readonly number[]): number | null {
   return last.length < 3 ? null : last.reduce((sum, cost) => sum + cost, 0) / last.length
 }
 
-/** Whether a night may leave the plan of an agent used up for the first hour of the morning: its long window is nearly spent, and it does not begin again before. */
-export const mayEmptyPlan = (windows: ReadonlyArray<{ usedPercent: number; resetsAt?: string }>, morning: number): boolean => windows.some(({ usedPercent, resetsAt }) => usedPercent >= 75 && (!resetsAt || Date.parse(resetsAt) > morning))
+const LONGEST_FIRST = ['weekly', 'monthly', 'window', 'session'] as const
+/** A little after the last one ends its plan is read once more: what it used in its last turn comes late. */
+const LAST_READING = 10 * MINUTE
+/** Each list at work, with what has gone of the longest window of the plan of its agents. One that begins again in between goes on adding. */
+export function planSpentOf(schedule: Schedule, moment: Moment, plans: ReadonlyArray<{ agent: string; left: number; window: PlanSpent['window'] }>, agentOf: (item: ScheduleItem) => string | null): ScheduleGroup[] {
+  return schedule.groups.flatMap(group => {
+    const begun = group.closedAt ? [] : itemsOf(schedule, group.id).filter(({ launchedAt }) => launchedAt)
+    if (!begun.some(item => isUnderWay(item) || (item.endedAt !== null && Date.parse(moment.at) - Date.parse(item.endedAt) < LAST_READING))) return []
+    const planSpent = [...new Set([...group.planSpent.map(({ agent }) => agent), ...begun.map(agentOf)])].flatMap(agent => {
+      const before = group.planSpent.find(one => one.agent === agent), own = plans.filter(one => one.agent === agent)
+      const now = before ? own.find(({ window }) => window === before.window) : LONGEST_FIRST.flatMap(name => own.filter(({ window }) => window === name))[0]
+      return now ? [{ agent: now.agent, window: now.window, left: now.left, used: (before?.used ?? 0) + Math.max(0, (before?.left ?? now.left) - now.left) }] : before ? [before] : []
+    })
+    return JSON.stringify(planSpent) === JSON.stringify(group.planSpent) ? [] : [{ ...group, planSpent }]
+  })
+}
 
 // ── Two in a row ───────────────────────────────────────────────────────────────────────────
 
@@ -60,7 +74,7 @@ const TOGETHER = 10 * MINUTE
 export function joinGaps(gaps: readonly Gap[]): Gap[] {
   const joined: Gap[] = []
   for (const gap of [...gaps].sort((a, b) => a.from.localeCompare(b.from))) {
-    const last = joined.at(-1), length = (one: Gap): number => Date.parse(one.to) - Date.parse(one.from)
+    const last = joined.slice(-1)[0], length = (one: Gap): number => Date.parse(one.to) - Date.parse(one.from)
     if (!last || Date.parse(gap.from) - Date.parse(last.to) >= TOGETHER) { joined.push(gap); continue }
     // What is said is what it was for longer: that it slept, or that Specrails was closed.
     const { closed } = length(gap) > length(last) ? gap : last
@@ -154,4 +168,7 @@ export function keepAwakeFor(schedule: Schedule, at: string): ScheduleGroup[] {
   return schedule.groups.filter(group => at >= group.awakeFrom && !isPast(group, at) && itemsOf(schedule, group.id).some(item => isOnTheList(item) || (isUnderWay(item) && 'chain' in item.what)))
 }
 /** Half an hour before a list begins, and until its hour limit, nothing that would stop this program is done by itself. */
-export const isNearOrOn = (schedule: Schedule, at: string): boolean => keepAwakeFor(schedule, at).some(({ startsAt }) => Date.parse(startsAt) - Date.parse(at) <= 30 * MINUTE)
+const nearOrOn = (schedule: Schedule, at: string): ScheduleGroup[] => keepAwakeFor(schedule, at).filter(({ startsAt }) => Date.parse(startsAt) - Date.parse(at) <= 30 * MINUTE)
+export const isNearOrOn = (schedule: Schedule, at: string): boolean => nearOrOn(schedule, at).length > 0
+/** How many of them have not begun. */
+export const aboutToBegin = (schedule: Schedule, at: string): number => nearOrOn(schedule, at).reduce((all, { id }) => all + itemsOf(schedule, id).filter(isOnTheList).length, 0)

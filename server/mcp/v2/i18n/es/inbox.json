@@ -58,5 +58,9 @@
   "kind.engine_fails": "El agente no deja de fallar",
   "kind.engine_git": "Git te necesita",
   "hold.engine_sign_in": "Ejecuta {{command}} en un terminal de este ordenador y pulsa «Reintentar». Seguirán todas las Specs que lo esperan.",
-  "hold.engine_sign_in_to": "Inicia sesión en {{engine}} en este ordenador y pulsa «Reintentar». Seguirán todas las Specs que lo esperan."
+  "hold.engine_sign_in_to": "Inicia sesión en {{engine}} en este ordenador y pulsa «Reintentar». Seguirán todas las Specs que lo esperan.",
+  "kind.missing": "Falta algo antes de empezar",
+  "kind.left": "Programadas que te esperan",
+  "kinds.missing": "{{count}} a las que les falta algo para empezar",
+  "kinds.left": "{{count}} lista(s) programada(s) en espera"
 }

@@ -65,6 +65,7 @@
   "end.limit": "Limite de utilização de {{provider}} atingido",
   "end.refused": "{{provider}} recusou-se a responder a isto",
   "end.no_answer": "Terminou sem resposta",
+  "end.plan_kept": "Parado para deixar livre parte do seu plano.",
   "end.provider_inactivity": "O fornecedor deixou de responder durante demasiado tempo, pelo que o turno terminou. Envie a mensagem novamente para continuar.",
   "end.tool_inactivity": "Uma ferramenta ficou demasiado tempo sem atividade do fornecedor, pelo que o turno terminou. Envie a mensagem novamente para continuar ou peça ao agente para dividir o passo.",
   "end.policy_unenforceable": "{{provider}} não consegue desativar os subagentes. Ative «Permitir subagentes» nas definições do projeto ou use outro fornecedor nesta missão.",
@@ -157,5 +158,7 @@
   "summary.session_renewal_none": "Nada a renovar em {{mission}}.",
   "summary.files": "{{count}} ficheiro(s) correspondem a «{{query}}».",
   "word.named": "a missão «{{title}}»",
-  "word.untitled": "esta missão"
+  "word.untitled": "esta missão",
+  "offer.schedule_approve": "Agendar",
+  "choice.schedule_approve": "Deixa-os para essa hora; antes de dizeres que sim vês o que começa."
 }

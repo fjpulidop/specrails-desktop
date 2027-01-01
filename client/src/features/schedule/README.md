@@ -21,14 +21,18 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/WhenChoice.tsx](components/WhenChoice.tsx)
 - [hooks/useSchedule.ts](hooks/useSchedule.ts)
 - [lib/hours.ts](lib/hours.ts)
+- [lib/money.ts](lib/money.ts)
+- [lib/said.ts](lib/said.ts)
 - [lib/schedule-api.ts](lib/schedule-api.ts)
 - [lib/view.ts](lib/view.ts)
+- [lib/when.ts](lib/when.ts)
 - [pages/SchedulePage.tsx](pages/SchedulePage.tsx)
 
 ## Feature dependencies
 
 - [cloud-profiles](../cloud-profiles/README.md)
 - [missions](../missions/README.md)
+- [providers](../providers/README.md)
 - [specs](../specs/README.md)
 - [terminals](../terminals/README.md)
 

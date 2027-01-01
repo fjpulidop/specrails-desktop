@@ -5,6 +5,7 @@ import { getAllowedProjects } from './mobile-devices'
 import type { MobileAuthedRequest } from './mobile-auth'
 import { forPhone } from './mobile-redact'
 import { parseRef, REF_KINDS } from '../mcp/v2/core/refs'
+import { readSchedule } from '../modules/schedule/adapters/store'
 
 /**
  * The phone drives Specrails through the MCP v2 surface, in process
@@ -55,7 +56,8 @@ export const MOBILE_MCP_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> =
   // a card, as the person handles it on Desktop (its Intent, saving it,
   // building it live or alone on a rail with its rules, what waits for them,
   // delivering, chains) and the project's Specs, rails and chains at a glance.
-  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'record']),
+  // `schedule`: what starts by itself at an hour, of every project that this device sees (`ofThoseItSees`).
+  specrails_specs: new Set(['list', 'get', 'search', 'create', 'update', 'delete', 'restore', 'attach', 'trash', 'record', 'schedule']),
   // The projects this device may see (a limited device gets its own only) and a project's repositories.
   // `profiles`: how the cloud profiles stand, bringing them up to date, and going on here with a Spec
   // that another computer builds or a mission that it has (see MOBILE_CLOUD_OPS).
@@ -274,12 +276,29 @@ function sketchOf(envelope: Record<string, unknown>, body: Record<string, unknow
   return op === 'sketch' && typeof html === 'string' ? html : null
 }
 
-/** A phone that makes a call: `allowed` null, every project. */
-export interface CallingPhone { id: string; allowed: ReadonlySet<string> | null }
+/** A phone that makes a call: `allowed` null, every project. `shown`: the ones it knows of, when there are others in this computer that it does not. */
+export interface CallingPhone { id: string; allowed: ReadonlySet<string> | null; shown?: ReadonlySet<string> }
 const no = (status: number, error: string, detail?: string): { status: number; json: unknown } => ({ status, json: { error, ...(detail ? { detail } : {}) } })
 
+/**
+ * What is scheduled is of the computer, and of no project: one that does not see all of them is told what there is of its own, and names no other.
+ * The hour and the limits of a list are of everything in it: a device that was given some projects does not change them for the rest.
+ */
+function ofThoseItSees(db: DbInstance, body: Record<string, unknown>, { allowed, shown }: CallingPhone): ReturnType<typeof no> | null {
+  const sees = shown ?? allowed
+  if (!sees) return null
+  const { filter: _filter, ...rest } = body, reached = projectsOfCall(db, rest), { op } = (body.options && typeof body.options === 'object' ? body.options : {}) as Record<string, unknown>
+  if (reached === false || [...reached ?? []].some(id => !sees.has(id))) return no(403, 'project_not_allowed', 'This device may not reach that project.')
+  const list = typeof body.ref === 'string' ? parseRef(body.ref) : null
+  if (allowed && list?.kind === 'schedule' && (op === 'go_on' || (op === 'set' && body.refs === undefined))
+    && readSchedule(db).items.some(({ groupId, projectId, reason }) => groupId === list.id && reason?.code !== 'removed' && !allowed.has(projectId))) return no(403, 'project_not_allowed', 'That list also has Specs of projects that this device may not reach.')
+  body.filter = { project: (db.prepare('SELECT id FROM projects').all() as Array<{ id: string }>).map(({ id }) => id).filter(id => sees.has(id)) }
+  return null
+}
+
 /** One call of a phone, as the door answers it: the only way in, for one that is connected directly and for one that comes through the cloud. */
-export async function answerPhone(deps: MobileMcpDeps, { id: deviceId, allowed }: CallingPhone, tool: string, body: Record<string, unknown>): Promise<{ status: number; json: unknown }> {
+export async function answerPhone(deps: MobileMcpDeps, phone: CallingPhone, tool: string, body: Record<string, unknown>): Promise<{ status: number; json: unknown }> {
+  const { id: deviceId, allowed } = phone
   const action = typeof body.action === 'string' ? body.action : ''
   if (!TOOL_RE.test(tool) || !MOBILE_MCP_ACTIONS[tool]?.has(action)) {
     return no(403, 'action_not_allowed_for_companion', `${tool}(${action}) stays on Desktop.`)
@@ -298,7 +317,9 @@ export async function answerPhone(deps: MobileMcpDeps, { id: deviceId, allowed }
     const existing = new Set((deps.db.prepare('SELECT id FROM projects').all() as Array<{ id: string }>).map((row) => row.id))
     body.filter = { ...(body.filter && typeof body.filter === 'object' && !Array.isArray(body.filter) ? body.filter as Record<string, unknown> : {}), project: [...allowed].filter((id) => existing.has(id)) }
   }
-  if (allowed !== null && !projectList && !inboxOfOwnProjects(body, tool, action, allowed)) {
+  const isSchedule = tool === 'specrails_specs' && action === 'schedule', notIts = isSchedule ? ofThoseItSees(deps.db, body, phone) : null
+  if (notIts) return notIts
+  if (allowed !== null && !projectList && !isSchedule && !inboxOfOwnProjects(body, tool, action, allowed)) {
     // A device limited to some projects reaches only those: every call names
     // its project (or a ref inside it); app-wide reads stay with full access.
     const reached = projectsOfCall(deps.db, body)
@@ -332,11 +353,13 @@ export async function answerPhone(deps: MobileMcpDeps, { id: deviceId, allowed }
 
 /**
  * The same for one that comes through the cloud, which was let in on this computer as one with every project. It is there for one of them, the
- * one that the order is about: a call that reaches any other goes no further.
+ * one that the order is about: a call that reaches any other goes no further. What is scheduled is the exception, as it is of the computer: of
+ * that it is told what there is of the projects that it has too (`shared`), and a card that proposes an hour may have Specs of any of them.
  */
-export async function answerPhoneFromAfar(deps: MobileMcpDeps, deviceId: string, projectId: string, tool: string, body: Record<string, unknown>): Promise<{ status: number; json: unknown }> {
-  const reached = projectsOfCall(deps.db, body), action = String(body.action ?? '')
-  if (reached === false || (reached === null ? !MOBILE_CATALOG_READS[tool]?.has(action) : [...reached].some(id => id !== projectId))) return no(403, 'project_not_allowed', 'This call is not about that project.')
+export async function answerPhoneFromAfar(deps: MobileMcpDeps, deviceId: string, projectId: string, tool: string, body: Record<string, unknown>, shared: readonly string[] = [projectId]): Promise<{ status: number; json: unknown }> {
+  if (tool === 'specrails_specs' && body.action === 'schedule') return answerPhone(deps, { id: `cloud:${deviceId}`, allowed: null, shown: new Set(shared) }, tool, body)
+  const reached = projectsOfCall(deps.db, body), action = String(body.action ?? ''), its = action === 'card_decide' ? shared : [projectId]
+  if (reached === false || (reached === null ? !MOBILE_CATALOG_READS[tool]?.has(action) : [...reached].some(id => !its.includes(id)))) return no(403, 'project_not_allowed', 'This call is not about that project.')
   return answerPhone(deps, { id: `cloud:${deviceId}`, allowed: null }, tool, body)
 }
 

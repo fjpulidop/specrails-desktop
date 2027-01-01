@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estimateOf, mayEmptyPlan } from '../domain/limits'
+import { estimateOf, planSpentOf } from '../domain/limits'
 import type { Lack } from '../domain/schedule'
 import { MINUTE, at, settle, world } from '../__fixtures__/world'
 
@@ -107,11 +107,6 @@ describe('what all of them may spend', () => {
     expect(estimateOf([1, 2])).toBeNull()
     expect(estimateOf([1, 2, 3])).toBe(2)
     expect(estimateOf([...Array.from({ length: 10 }, () => 2), 100])).toBe(2)
-  })
-  it('knows when a night may leave a plan used up for the morning', () => {
-    const morning = Date.parse(at('7:00'))
-    expect(mayEmptyPlan([{ usedPercent: 80, resetsAt: at('12:00', 28) }], morning)).toBe(true)
-    expect(mayEmptyPlan([{ usedPercent: 80, resetsAt: at('5:00') }, { usedPercent: 40 }], morning)).toBe(false)
   })
 })
 
@@ -268,5 +263,31 @@ describe('the computer awake, and what stops this program', () => {
     expect(w.schedule.isNearOrOn()).toBe(true)
     w.goTo(at('7:00'))
     expect(w.schedule.isNearOrOn()).toBe(false)
+  })
+})
+
+describe('what went of the plan while a list worked', () => {
+  const begun = (launchedAt: string, endedAt: string | null = null) => ({ id: 'r1', groupId: 'g1', state: 'launched', launchedAt, endedAt })
+  const spent = (before: unknown[], plans: Parameters<typeof planSpentOf>[2], item: object = begun(at('23:40')), closedAt: string | null = null) =>
+    planSpentOf({ groups: [{ id: 'g1', planSpent: before, closedAt }], items: [item] } as never, { at: at('1:00') } as never, plans, () => 'Claude').map(({ planSpent }) => planSpent[0])
+  /** As it is written in its list. */
+  const kept = (left: number, used: number) => ({ agent: 'Claude', window: 'weekly' as const, left, used })
+  const weekly = (left: number) => ({ agent: 'Claude', left, window: 'weekly' as const }), session = (left: number) => ({ agent: 'Claude', left, window: 'session' as const })
+
+  it('begins with what is left of its longest window, and adds what goes of it', () => {
+    expect(spent([], [session(50), weekly(71)])).toEqual([{ agent: 'Claude', window: 'weekly', left: 71, used: 0 }])
+    expect(spent([kept(71, 0)], [session(20), weekly(64)])).toEqual([{ agent: 'Claude', window: 'weekly', left: 64, used: 7 }])
+  })
+  it('goes on adding when the window begins again in between', () => {
+    expect(spent([kept(3, 20)], [weekly(100)])).toEqual([{ agent: 'Claude', window: 'weekly', left: 100, used: 20 }])
+    expect(spent([kept(100, 20)], [weekly(95)])).toEqual([{ agent: 'Claude', window: 'weekly', left: 95, used: 25 }])
+  })
+  it('keeps what it had when nothing can be read, and writes nothing that is the same', () => {
+    expect(spent([kept(64, 7)], [])).toEqual([])
+    expect(spent([kept(64, 7)], [weekly(64)])).toEqual([])
+  })
+  it('is of what has begun, until a little after it ended', () => {
+    expect(spent([], [weekly(71)], begun(null as never))).toEqual([])
+    expect([spent([], [weekly(71)], begun(at('23:40'), at('0:55'))).length, spent([], [weekly(71)], begun(at('23:40'), at('0:30'))).length, spent([], [weekly(71)], begun(at('23:40')), at('0:50')).length]).toEqual([1, 0, 0])
   })
 })

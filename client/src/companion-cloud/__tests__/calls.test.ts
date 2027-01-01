@@ -58,6 +58,19 @@ describe('what can be done from the phone', () => {
   })
 })
 
+describe('what is scheduled', () => {
+  it('is asked of the computer that is chosen, and is about the projects by the names that they have here', async () => {
+    const all = await world(), asked = all.phone.tool('specs', { action: 'schedule', on: STUDIO, refs: ['spec:atlas/1'], options: { op: 'add', at: 'tonight' } })
+    const { args } = await answers(all, { status: 200, json: { v: 2, ok: true, data: { lists: [{ rows: [{ ref: `spec:${ATLAS}/1`, project: { id: ATLAS } }] }] } } })
+    expect(args).toEqual({ action: 'schedule', lang: 'en', refs: [`spec:${ATLAS}/1`], options: { op: 'add', at: 'tonight' } })
+    expect((await asked).json).toMatchObject({ data: { lists: [{ rows: [{ ref: 'spec:atlas/1', project: { id: ATLAS } }] }] } })
+  })
+  it('is not asked of a computer that does not do what this phone asks', async () => {
+    const { phone } = await world()
+    expect((await phone.tool('specs', { action: 'schedule', on: LAPTOP, options: { view: 'mobile' } })).status).toBe(409)
+  })
+})
+
 describe('building an Intent from the phone', () => {
   it('asks the computer to do it, and what the app reads next is how it is there', async () => {
     const all = await world(), { phone, write } = all, asking = phone.tool('specs', agree), spec = structuredClone(atlas())[named('spec/1')] as unknown as SpecDocument

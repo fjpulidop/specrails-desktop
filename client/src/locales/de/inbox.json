@@ -41,7 +41,7 @@
     "openPlan": "Plan öffnen",
     "openSpec": "Spec öffnen",
     "openChain": "Kette öffnen",
-    "retry": "Wiederholen"
+    "retry": "Erneut versuchen"
   },
   "trying": "Neuer Versuch…",
   "rowLabel": "{{action}}: {{title}}",

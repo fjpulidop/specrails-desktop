@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-overview-test-token' }))
+import { at, world } from '../../../modules/schedule/__fixtures__/world'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { InboxItem } from '../../../modules/inbox'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
@@ -161,6 +162,24 @@ describe('specrails_overview(app)', () => {
     const detail = (await overview({ action: 'app', view: 'detail' })).envelope
     expect(detail.data.building[0].said).toBe(wait.said)
     expect(detail.untrusted.some((pattern: string) => matchesPointer(pattern, '/data/building/0/said'))).toBe(true)
+  })
+
+  it('says what starts by itself next, how last night went, and what of it waits for the person, with what to do about it', async () => {
+    const w = world({ now: at('18:00') })
+    w.projects.add('p1')
+    for (const id of [41, 47, 52]) w.has(id, { projectId: 'p1', title: `Title ${id}`, minutes: 120 })
+    await w.schedule.act({ do: 'add', items: [41, 47, 52].map(spec => ({ projectId: 'p1', what: { spec } })), by: 'app', startsAt: at('23:30'), endsAt: at('1:00'), timeZone: 'Europe/Madrid', spendUsd: null })
+    route(/^\/schedule$/, () => ({ body: w.schedule.view() }))
+    const before = (await overview({ action: 'app' })).envelope
+    expect(before.data.schedule).toMatchObject({ next: { when: 'Tonight, 11:30 PM', counts: { ready: 3 } } })
+    await w.until(at('7:10'))
+    const waiting = w.schedule.forPerson(), [first] = waiting.waiting, { projectId, title, specId, at: since, ...schedule } = first!
+    route(/^\/inbox$/, { items: [{ id: `p1:left:${schedule.groupId}`, projectId, projectName: 'Shop API', kind: 'left', title, detail: null, at: since, version: 'v', action: 'open-schedule', subjectId: schedule.groupId, conversationId: null, specId, schedule }], projects: [], generatedAt: '' })
+    const after = (await overview({ action: 'app' })).envelope
+    expect(after.data.schedule.lastNight).toMatchObject({ lists: [`schedule:${schedule.groupId}`], counts: { missed: 1 } })
+    expect(after.summary).toContain('Last night')
+    const listed = (await call(client, 'specrails_inbox', { action: 'list' })).envelope, [item] = listed.data.items
+    expect(item).toMatchObject({ kind: 'left', status: 'needs_you', subject: `schedule:${schedule.groupId}`, choices: [{ id: 'tonight_all' }, { id: 'now' }] })
   })
 
   it('leaves out what the person snoozed or marked done server-side', async () => {

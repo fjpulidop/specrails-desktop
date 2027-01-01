@@ -16,8 +16,8 @@ const NOTES: readonly DeliveryNote[] = ['noPullRequest', 'findings', 'conflict',
 const NOTE_KEY = { noPullRequest: 'fact.noPullRequest', findings: 'fact.findings', conflict: 'fact.conflict', checksFail: 'fact.checksFail', unreviewed: 'fact.unreviewed', checksRun: 'fact.checksRun' } as const
 
 export const money = (usd: number, about: boolean | undefined, { s, language }: Pick<Words, 's' | 'language'>): string => (about ? s('fact.about', { amount: amountOf(usd, language) }) : amountOf(usd, language))
-export const criteriaWords = ({ criteria, standing }: Pick<SpecView, 'criteria' | 'standing'>, { p }: Pick<Words, 'p'>): string =>
-  standing === 'saved' || standing === 'queued' ? p('card.step.criteria', { count: criteria.total }) : p('criteria.progress', criteria)
+export const criteriaWords = ({ criteria, standing }: Pick<SpecView, 'criteria' | 'standing'>, { s, p }: Pick<Words, 's' | 'p'>): string =>
+  standing === 'saved' || standing === 'queued' ? s('fact.criteria', { count: criteria.total }) : p('criteria.progress', criteria)
 
 export function DeliveryFact({ spec, base = 'main', words: { s } }: { spec: SpecView; base?: string; words: Words }) {
   const note = NOTES.find((code) => spec.notes?.includes(code))

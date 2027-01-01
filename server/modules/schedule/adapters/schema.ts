@@ -13,6 +13,7 @@ export const SCHEDULE_SCHEMA = `
     time_zone TEXT NOT NULL,
     spend_usd REAL,
     keep_free INTEGER,
+    plan_spent TEXT NOT NULL DEFAULT '[]',
     awake_from TEXT NOT NULL,
     created_at TEXT NOT NULL,
     created_by TEXT NOT NULL,

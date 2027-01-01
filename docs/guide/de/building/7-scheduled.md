@@ -1,22 +1,23 @@
-# Geplante Rails
+# Geplant
 
 Leg deine Specs bereit, und sie starten zur gewählten Uhrzeit von allein, auf diesem Computer, auch wenn du nicht da bist. Am Morgen siehst du, was geliefert wurde und was auf dich wartet.
 
-**Geplante Rails** steht in der Seitenleiste, über **Plugins**. Dort siehst du, wann die nächsten Specs starten, und einen Punkt, wenn eine davon dich braucht.
+**Geplant** steht in der Seitenleiste unter **Arbeitsbereich**. Dort siehst du, wann die nächsten Specs starten, und einen Punkt, wenn eine davon dich braucht. Du hast es auch in Companion auf deinem Telefon.
 
 ## Sie planen {#schedule}
 
-Wähle **Start planen**, oder markiere mehrere Specs auf dem Board und wähle **Planen…**. Der Dialog fragt nach:
+Wähle **Planen**, oder markiere mehrere Specs auf dem Board und wähle **Planen…**. Der Dialog fragt nach:
 
 - **Welche Specs**: die, die sich schon starten lassen und noch keine Uhrzeit haben. **Warum?** sagt dir, was den anderen fehlt. Eine Spec aus einer [Kette](4-chains.md) bringt den Rest ihrer Kette mit, in der Reihenfolge.
 - **Wann**: heute Abend, morgen oder an einem anderen Tag, und die Uhrzeit.
-- **Späteste Startzeit**: Danach startet keine weitere Spec. Eine angefangene wird fertig. Für eine Nacht ist es 7:00 Uhr, solange du es nicht änderst.
-- **Ausgaben**: was alle zusammen ausgeben dürfen, oder **Kein Limit**. Erreichen sie es, pausieren sie, bis du es erhöhst. Es kann etwas mehr werden, weil erst am Ende eines Schritts feststeht, was ein Agent ausgibt. Bei einem Abo ist es das, was die Arbeit bei Abrechnung pro Nutzung kosten würde, kein [berechnetes Geld](../insights/1-spend-and-limits.md). Jede Spec behält außerdem ihr eigenes [Limit](2-rules-and-limits.md).
+- **Danach startet nichts mehr**: die späteste Startzeit. Eine angefangene Spec wird fertig. Für eine Nacht ist es 7:00 Uhr, solange du es nicht änderst.
+- **Von meinem Plan frei lassen**: wie viel von deinem Abo für dich bleibt, 20 %, solange du es nicht änderst. Ist weniger übrig, halten die Agenten mit gespeicherter Arbeit an und machen von allein weiter, sobald sich der Plan erneuert, wenn die späteste Startzeit noch nicht erreicht ist. Was du außerhalb von Specrails verbrauchst, zählt auch, denn es ist derselbe Plan. Mit **Nichts** dürfen sie ihn ganz nutzen.
+- **Auch ein Limit in Dollar setzen**: was alle zusammen höchstens ausgeben dürfen. Zahlst du nach Nutzung, siehst du dieses Limit zuerst. Erreichen sie es, pausieren sie, bis du es erhöhst. Es kann etwas mehr werden, weil erst am Ende eines Schritts feststeht, was ein Agent ausgibt. Bei einem Abo ist es das, was die Arbeit bei Abrechnung pro Nutzung kosten würde, kein [berechnetes Geld](../insights/1-spend-and-limits.md). Jede Spec behält außerdem ihr eigenes [Limit](2-rules-and-limits.md).
 - **Agent** und **Pro Spec**, unter **Ändern**: derselbe Agent für alle, und wie lange jede höchstens arbeiten und wie viel sie ausgeben darf. Lässt du es, wie es ist, baut sie der Agent jeder Mission mit den Regeln jeder Spec.
 
-Bevor du zustimmst, sagt dir ein Satz, wie viele starten, wann, wie viele gleichzeitig, bis wann und für wie viel.
+Bevor du zustimmst, sagt dir ein Satz, wie viele starten, wann, wie viele gleichzeitig und bis wann, und wie viel von deinem Plan jetzt übrig ist.
 
-Um eine einzelne Spec zu planen, wähle **Allein bauen lassen…** und statt **Jetzt** die Liste, die du schon für heute Nacht hast, oder **Uhrzeit wählen**. Bei einem Intent findest du das unter **Wann und Limits…**.
+Um eine einzelne Spec zu planen, wähle **Allein bauen lassen…** und statt **Jetzt** heute Nacht oder **Andere Uhrzeit…**. Bei einem Intent findest du das unter **Wann und Limits…**.
 
 ## Bevor sie starten
 
@@ -31,6 +32,7 @@ Wenn du eine Spec von Hand startest, sagt der Dialog auch, ob in ihrem Projekt e
 ## Während sie arbeiten
 
 - Sie starten in der Reihenfolge der Liste, zwei gleichzeitig. Ändern kannst du das in den **Einstellungen**, unter **Rails gleichzeitig**: bis zu vier. Eine Spec, die du von Hand startest, kommt zuerst dran.
+- Die Specs einer Kette werden nacheinander gebaut. Hält eine an, warten die dahinter auf dich, und der Rest der Liste läuft weiter.
 - Für sie gelten dieselben [Regeln](2-rules-and-limits.md) wie für jede Spec, die [allein gebaut](1-live-or-alone.md) wird. Ist das Nutzungslimit des Anbieters aufgebraucht oder die Verbindung weg, warten sie und machen von allein weiter.
 - Stoppen zwei hintereinander aus demselben Grund oder gleich nach dem Start, startet keine weitere, bis du es sagst.
 - Nichts, was allein arbeitet, meldet sich nachts mit einem Ton, auch wenn du es von Hand gestartet hast.

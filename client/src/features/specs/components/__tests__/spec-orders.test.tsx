@@ -171,7 +171,7 @@ describe('where a Spec is built', () => {
   it('is never a phone', async () => {
     const view = askableView(), office = view.computers[1]!, phone = { ...office, id: 'phone', name: 'iPhone', phone: true as const, there: undefined }
     await launching({ ...view, computers: [...view.computers, phone, { ...phone, id: 'new', name: 'Tablet', compared: undefined, compare: 'ABCD-EFGH-JKMN-PQRS' }] })
-    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('data-testid'))).toEqual(['where-here', 'where-office'])
+    expect(screen.getAllByTestId(/^where-(?!to-build)/).filter((one) => one.getAttribute('role') === 'radio' || one instanceof HTMLInputElement).map((radio) => radio.getAttribute('data-testid'))).toEqual(['where-here', 'where-office'])
   })
   it('is not asked when the only other one is a phone', async () => {
     const view = askableView()

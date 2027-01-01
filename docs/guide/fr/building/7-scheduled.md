@@ -1,22 +1,23 @@
-# Rails programmés
+# Programmées
 
 Laissez vos Specs prêtes et elles démarrent seules à l'heure que vous choisissez, sur cet ordinateur, même en votre absence. Le matin, vous voyez ce qui a été livré et ce qui vous attend.
 
-**Rails programmés** se trouve dans la barre latérale, au-dessus de **Plugins**. La ligne indique quand démarrent les prochaines Specs et affiche un point quand l'une d'elles a besoin de vous.
+**Programmées** se trouve dans la barre latérale, sous **Espace de travail**. La ligne indique quand démarrent les prochaines Specs et affiche un point quand l'une d'elles a besoin de vous. Vous l'avez aussi dans Companion, sur votre téléphone.
 
 ## Les programmer {#schedule}
 
-Choisissez **Programmer un lancement**, ou sélectionnez plusieurs Specs sur le Tableau et choisissez **Programmer…**. La boîte de dialogue vous demande :
+Choisissez **Programmer**, ou sélectionnez plusieurs Specs sur le Tableau et choisissez **Programmer…**. La boîte de dialogue vous demande :
 
 - **Quelles Specs** : celles qui peuvent déjà être lancées et n'ont pas encore d'heure. **Voir pourquoi** vous dit ce qui manque aux autres. Une Spec d'une [chaîne](4-chains.md) amène le reste de sa chaîne, dans l'ordre.
 - **Quand** : ce soir, demain ou un autre jour, et l'heure.
-- **Heure limite** : passé cette heure, aucune autre Spec ne démarre. Celle qui est en cours se termine. Pour une nuit, c'est 7:00, sauf si vous la modifiez.
-- **Dépense** : ce qu'elles peuvent dépenser ensemble, ou **Sans limite**. Si elles l'atteignent, elles restent en pause jusqu'à ce que vous la releviez. Elle peut être légèrement dépassée, car on ne sait ce que dépense un agent qu'à la fin de son tour. Avec un abonnement, c'est ce que le travail coûterait à l'usage, pas de l'argent [facturé](../insights/1-spend-and-limits.md). Chaque Spec garde aussi sa propre [limite](2-rules-and-limits.md).
+- **Rien ne démarre après** : l'heure limite. Une Spec en cours se termine. Pour une nuit, c'est 7:00, sauf si vous la modifiez.
+- **Laisser libre sur mon forfait** : la part de votre abonnement qui reste pour vous, 20 % sauf si vous la modifiez. Quand il reste moins, les agents s'arrêtent avec leur travail enregistré et reprennent seuls au renouvellement du forfait, si l'heure limite n'est pas passée. Ce que vous utilisez hors de Specrails compte aussi, car c'est le même forfait. Avec **Rien**, ils peuvent tout utiliser.
+- **Ajouter aussi une limite en dollars** : ce qu'elles peuvent dépenser au plus, ensemble. Si vous payez à l'usage, c'est la limite que vous voyez d'abord. Quand elles l'atteignent, elles restent en pause jusqu'à ce que vous la releviez. Elle peut être légèrement dépassée, car on ne sait ce que dépense un agent qu'à la fin de son tour. Avec un abonnement, c'est ce que le travail coûterait à l'usage, pas de l'argent [facturé](../insights/1-spend-and-limits.md). Chaque Spec garde aussi sa propre [limite](2-rules-and-limits.md).
 - **Agent** et **Chacune**, sous **Modifier** : le même agent pour toutes, et le maximum que chacune peut travailler ou dépenser. Si vous n'y touchez pas, l'agent de chaque mission les construit avec les règles de chaque Spec.
 
-Avant que vous acceptiez, une phrase vous dit combien démarrent, quand, combien à la fois, jusqu'à quelle heure et pour quel montant.
+Avant que vous acceptiez, une phrase vous dit combien démarrent, quand, combien à la fois et jusqu'à quelle heure, et ce qu'il reste maintenant de votre forfait.
 
-Pour programmer une seule Spec, choisissez **La laisser se construire seule…** puis, au lieu de **Maintenant**, la liste que vous avez déjà pour cette nuit ou **Choisir l’heure**. Sur un Intent, c'est sous **Quand et limites…**.
+Pour programmer une seule Spec, choisissez **La laisser se construire seule…** puis, au lieu de **Maintenant**, cette nuit ou **Une autre heure…**. Sur un Intent, c'est sous **Quand et limites…**.
 
 ## Avant le départ
 
@@ -31,6 +32,7 @@ Quand vous lancez une Spec à la main, la boîte de dialogue dit aussi s'il manq
 ## Pendant qu'elles travaillent
 
 - Elles démarrent dans l'ordre de la liste, deux à la fois. Modifiez ce nombre dans **Paramètres**, sous **Rails simultanés** : jusqu'à quatre. Une Spec que vous lancez à la main passe devant.
+- Les Specs d'une chaîne se construisent l'une après l'autre. Si l'une s'arrête, les suivantes vous attendent, et le reste de la liste continue.
 - Elles suivent les mêmes [règles](2-rules-and-limits.md) que toute Spec [construite seule](1-live-or-alone.md). Si la limite d'utilisation du fournisseur est épuisée ou si la connexion tombe, elles attendent et reprennent seules.
 - Si deux de suite s'arrêtent pour la même raison, ou à peine démarrées, aucune autre ne démarre avant que vous ne le disiez.
 - Rien de ce qui travaille seul ne sonne pendant la nuit, même si vous l'avez lancé à la main.

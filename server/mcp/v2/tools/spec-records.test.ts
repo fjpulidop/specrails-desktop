@@ -1,4 +1,6 @@
 import { translator } from '../core/lang'
+import { createScheduleStore } from '../../../modules/schedule/adapters/store'
+import { world } from '../../../modules/schedule/__fixtures__/world'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.fn()
@@ -9,12 +11,14 @@ import { V2ToolError } from '../core/envelope'
 import type { V2CallContext } from '../core/registry'
 import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import type { ProjectRow } from '../../../desktop-db'
+import { initDesktopDb } from '../../../desktop-db'
 
 // `specrails_specs(record)`: reading a card's Spec, and the person's changes to it.
 
 const row = { id: 'p1', slug: 'proj', name: 'Proj' } as unknown as ProjectRow
 const action = specRecordActions(() => ({ row, id: 7, ref: 'spec:proj/7' as never })).record
-const ctx = ({ v2, ...over }: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row, state: (input: object) => input, ...(v2 as object | undefined) }, ...over }) as unknown as V2CallContext
+const desktopDb = initDesktopDb(':memory:')
+const ctx = ({ v2, ...over }: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row, state: (input: object) => input, ...(v2 as object | undefined) }, desktopDb, ...over }) as unknown as V2CallContext
 const body = { record: { id: 7, state: 'intent' }, persisted: true, summary: { criteria: { total: 2 } }, rules: { keepTheBar: true }, changed: [] }
 
 beforeEach(() => { api.mockReset(); api.mockResolvedValue(body) })
@@ -132,6 +136,17 @@ describe('specrails_specs(record)', () => {
     expect(await after({ op: 'dismiss', mark: 'M1' }, now('saved'))).toBe('specs.summary.record_changed')
   })
 
+  it('says which list a Spec or a chain left when it is launched before its hour', async () => {
+    const w = world({ now: new Date().toISOString() }), startsAt = new Date(Date.now() + 3_600_000).toISOString(), endsAt = new Date(Date.now() + 7_200_000).toISOString()
+    w.projects.add('p1'); w.has(7, { projectId: 'p1' })
+    const { groupId } = await w.schedule.act({ do: 'add', items: [7].map(spec => ({ projectId: 'p1', what: { spec } })), by: 'app', startsAt, endsAt, timeZone: 'Europe/Madrid', spendUsd: null })
+    const { groups, items } = w.store.read()
+    createScheduleStore(desktopDb).save({ groups, items })
+    api.mockImplementation(async () => body)
+    expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'start', mode: 'alone' } })).toMatchObject({ data: { leftSchedule: { ref: `schedule:${groupId}`, startsAt: groups[0]!.startsAt } } })
+    createScheduleStore(desktopDb).save({ items: items.map(item => ({ ...item, state: 'left' as const })) })
+    expect(((await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'start', mode: 'alone' } })) as { data: object }).data).not.toHaveProperty('leftSchedule')
+  })
   it('shows what a launch would run that was written elsewhere, and accepts what the person was shown', async () => {
     const waits = [{ hash: 'h1', kind: 'proof', spec: 7, criterionId: 'C1', repositoryId: 'r', command: 'npm', args: ['run', 'e2e'], cwd: 'web' }, { hash: 'h2', kind: 'verification', repositoryId: 'r', command: 'make', args: ['check'], env: ['DB'], from: { computer: 'Studio' } }]
     api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: waits } : path.endsWith('/accept') ? { commands: [waits[1]] } : body)

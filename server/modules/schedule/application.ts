@@ -6,13 +6,15 @@
  * began. That is all there is to «never twice»: neither closing in the middle nor an answer that never comes needs anything else.
  */
 import { buildWith, goOn, newRow, reorder, restore, whatItComesTo, type Act, type Change, type Chosen, type Outcome } from './domain/changes'
+import { forPerson, type WaitingOfSchedule } from './domain/for-person'
 import { localTime } from './domain/hours'
-import { isNearOrOn, isPast, keepAwakeFor, whatItSays, type Say } from './domain/limits'
+import { aboutToBegin, isNearOrOn, isPast, keepAwakeFor, planSpentOf, whatItSays, type Say } from './domain/limits'
 import type { Moment } from './domain/moment'
 import { isAbout, quietAt, told, toTell, type Quiet, type Telling } from './domain/night'
 import { answered, changedIn, round, upToNow, type Answer } from './domain/pass'
+import { inHours, type Said } from './domain/plan-said'
 import { ScheduleError, iso, keyOf, looked, type Schedule, type ScheduledEngine, type ScheduleGroup, type ScheduleItem } from './domain/schedule'
-import { choicesOf, groupView, groupViews, itemView, lackView, type Choices, type GroupView, type ItemView, type LackView } from './domain/view'
+import { choicesOf, groupView, groupViews, itemView, lackView, marksOf, type Choices, type GroupView, type ItemView, type LackView, type Mark } from './domain/view'
 import type { Awake, LastChosen, ListChange, OwnLimits, PlanLeft, SchedulePorts } from './ports'
 
 const MINUTE = 60_000, DAY = 24 * 60 * MINUTE
@@ -44,10 +46,10 @@ export interface ScheduleChoices extends Choices {
   /** The agents that do not say what they cost. */
   silent: string[]
   dailyLimit: boolean
-  /** The night may leave a plan used up for the first hour of the morning. */
-  planAtDawn: boolean
   /** What is left now of the plan of each agent that has one. Of the others nothing can be left free: only an amount limits them. */
   plans: PlanLeft[]
+  /** The agents that are paid by what they use. */
+  paid: string[]
 }
 
 export function createSchedule(ports: SchedulePorts) {
@@ -127,6 +129,7 @@ export function createSchedule(ports: SchedulePorts) {
     const next = round(schedule, here, new Set(asking.keys()), new Set(goOn.filter(key => now - starting.get(key)! <= NO_ANSWER)))
     save(next, here)
     if (here.isOpen) store.forget(iso(now - KEPT))
+    if (store.read().groups.some(group => !group.closedAt && group.startsAt <= here.at)) save({ groups: planSpentOf(store.read(), here, ports.computer().plans, row => shows.agent(row)) }, here)
     announce(here)
     const looks = Promise.all(next.look.map(lookAt)).then(() => next.isTheirTurn ? tick() : undefined)
     await Promise.all([looks, ...(next.launch ? [launch(next.launch)] : [])])
@@ -137,18 +140,24 @@ export function createSchedule(ports: SchedulePorts) {
     const clock = (at: string): string => { const { hour, minute } = localTime(Date.parse(at), timeZone); return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}` }
     store.keepLastChosen({ hour: clock(startsAt), endHour: clock(endsAt), spendUsd, keepFree })
   }
+  /** The hour that is said in words, as it is now. */
+  function spoken(act: Act & { said?: Said }, schedule: Schedule, here: Moment): Act {
+    const { timeZone, paid } = ports.computer(), row = 'ids' in act ? schedule.items.find(({ id }) => id === act.ids[0]) : undefined
+    const agents = act.do === 'add' ? act.items.map(one => shows.agent({ ...one, engine: act.engine ?? null })) : []
+    return inHours(act, { at: Date.parse(here.at), timeZone, groups: schedule.groups, last: store.lastChosen(), agents, paid }, schedule.groups.find(({ id }) => id === row?.groupId))
+  }
   /** What it comes to, on what there is now. With `seen`, only if it comes to the same that the person said yes to. */
-  function agreed(act: Act, seen?: string): Change {
-    const here = moment(), change = whatItComesTo(current(here), act, known(here))
+  function agreed(said: Act & { said?: Said }, seen?: string): Change {
+    const here = moment(), schedule = current(here), act = spoken(said, schedule, here), change = whatItComesTo(schedule, act, known(here))
     if (seen !== undefined && seen !== change.outcome.seen) throw new ScheduleError('changed', 'Somebody changed something in between.')
     return change
   }
 
   return {
     tick,
-    preview: (act: Act): Outcome => agreed(act).outcome,
+    preview: (act: Act & { said?: Said }): Outcome => agreed(act).outcome,
     /** Does it, and answers what it came to, with the list it is in. */
-    async act(act: Act, { seen, ownLimits }: { seen?: string; ownLimits?: OwnLimits } = {}): Promise<Outcome & { groupId: string }> {
+    async act(act: Act & { said?: Said }, { seen, ownLimits }: { seen?: string; ownLimits?: OwnLimits } = {}): Promise<Outcome & { groupId: string }> {
       // The limits of each Spec are written first: if they cannot be, nothing is given an hour.
       if (ownLimits) for (const { projectId, what } of agreed(act, seen).outcome.goes) await ports.setOwnLimits(projectId, what, ownLimits)
       const { outcome, groups, items, pastChecks } = agreed(act, seen)
@@ -179,17 +188,21 @@ export function createSchedule(ports: SchedulePorts) {
     },
     told(ids: readonly string[]): void { save({ groups: told(store.read(), ids, iso(ports.now())) }) },
 
-    view(): ScheduleView {
-      const here = moment(), schedule = current(here), { timeZone, awake } = ports.computer(), hand = handRows(ports, here, iso(Date.parse(here.at) - DAY))
+    /** `only`: the projects that whoever asks can see. Nothing of any other is told. */
+    view(only?: ReadonlySet<string>): ScheduleView {
+      const here = moment(), schedule = current(here), { timeZone, awake } = ports.computer(), hand = handRows(ports, here, iso(Date.parse(here.at) - DAY)).filter(({ projectId }) => !only || only.has(projectId))
       return {
-        at: here.at, timeZone, places: { running: here.places.running, most: here.places.most }, awake, groups: groupViews(schedule, here, shows), byHand: hand.map(item => itemView(item, hand, here, shows)),
-        last: store.lastChosen(), quiet: quietAt(schedule, here.at), tell: telling(schedule, here),
+        at: here.at, timeZone, places: { running: here.places.running, most: here.places.most }, awake, groups: groupViews(schedule, here, shows, only), byHand: hand.map(item => itemView(item, hand, here, shows)),
+        last: store.lastChosen(), quiet: quietAt(schedule, here.at), tell: only ? [] : telling(schedule, here),
       }
     },
-    choices(): ScheduleChoices {
-      const here = moment(), { silent, dailyLimit, planAtDawn, plans } = ports.computer()
-      return { ...choicesOf(ports.offers(), current(here), here, shows), estimate: here.estimateUsd === null ? null : { perSpecUsd: here.estimateUsd }, silent, dailyLimit, planAtDawn, plans }
+    choices(only?: ReadonlySet<string>): ScheduleChoices {
+      const here = moment(), { silent, dailyLimit, plans, paid } = ports.computer()
+      return { ...choicesOf(ports.offers().filter(({ projectId }) => !only || only.has(projectId)), current(here), here, shows), estimate: here.estimateUsd === null ? null : { perSpecUsd: here.estimateUsd }, silent, dailyLimit, plans, paid }
     },
+
+    /** What of it waits for the person, and what has an hour. */
+    forPerson(): { waiting: WaitingOfSchedule[]; marks: Mark[] } { const here = moment(), schedule = current(here); return { waiting: forPerson(groupViews(schedule, here, shows)), marks: marksOf(schedule, here.at) } },
 
     /** Asked before each turn of a rail and before each next Spec of a chain. */
     says(): Say { const here = moment(); return whatItSays(current(here), here) },
@@ -197,6 +210,8 @@ export function createSchedule(ports: SchedulePorts) {
     keepsAwake: (): string[] => keepAwakeFor(store.read(), iso(ports.now())).map(({ id }) => id),
     /** Something begins soon, or may still begin: nothing that stops this program is done by itself. */
     isNearOrOn: (): boolean => isNearOrOn(store.read(), iso(ports.now())),
+    /** How many rows of those lists have not begun. */
+    aboutToBegin: (): number => aboutToBegin(store.read(), iso(ports.now())),
     /** When what works alone makes no sound: now, or next. */
     quiet: (): Quiet | null => quietAt(store.read(), iso(ports.now())),
   }

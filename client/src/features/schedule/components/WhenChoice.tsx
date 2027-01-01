@@ -1,14 +1,13 @@
 // «Cuándo», in the dialogs that launch a Spec or a chain: now, with what there is for tonight, or at another hour. One that has an hour already is moved.
 
-import { useEffect, useState } from 'react'
-import { SegmentedControl } from '../../../components/ui/segmented-control'
+import { useEffect, useId, useState } from 'react'
 import { notifyError } from '../../../lib/notify-error'
 import { cn } from '../../../lib/utils'
 import type { EngineChosen } from '../../missions/components/useEngineChoice'
 import { useSchedule, useWords } from '../hooks/useSchedule'
 import { useScheduledToast } from '../hooks/useScheduledToast'
 import { useSpecHour, type SpecHour } from '../hooks/useSpecHour'
-import { amountOf } from '../lib/money'
+import { amountOf, percentOf } from '../lib/money'
 import { chosenOf, draftFor, groupAt, isGood, planOf, tonightOf, type Draft, type Hour } from '../lib/plan'
 import type { Words } from '../lib/said'
 import { refusalKey, scheduleApi } from '../lib/schedule-api'
@@ -18,7 +17,7 @@ import { countOf, stillIn, type GroupView, type Scheduled } from '../lib/view'
 import { dayName, headingOf, phrase, when } from '../lib/when'
 import { sentences } from '../lib/words'
 import { AwakeLine } from './GroupHead'
-import { DayField, Field, HINT } from './WhenFields'
+import { DayField, HINT } from './WhenFields'
 
 export interface WhenChosen {
   kind: 'now' | 'tonight' | 'choose'
@@ -52,7 +51,7 @@ export function useWhen(projectId: string, what: Scheduled, count: number, isOpe
     hour: kind === 'now' ? null : { startsAt, list, endsAt: list ? Date.parse(list.endsAt) : said.endsAt },
     isReady: kind === 'now' || (!isSame && (isBegun || (list ? !said.isPast : isGood(said)))),
     // What goes with a list at work has no hour to be named by, only its day; and one that has an hour leaves it, so it is never said that it is added.
-    confirmLabel: has ? s('dialog.confirmMove', { when: isBegun ? dayName(clock, clock.now) : when(clock, startsAt, 'for') }) : isBegun ? s('dialog.confirmAdd', { count }) : s('dialog.confirm', { count: 1, the: phrase(clock, 'the', startsAt) }),
+    confirmLabel: has ? s('dialog.confirmMove', { when: isBegun ? dayName(clock, clock.now) : when(clock, startsAt, 'for') }) : isBegun ? s('dialog.confirmAdd', { count }) : s('dialog.confirm', { count: 1 }),
     schedule: async ({ engine, isSaved } = {}) => {
       const to = list ? { groupId: list.id } : planOf(draft, clock.now), row = has?.item.id
       try {
@@ -69,32 +68,43 @@ export function useWhen(projectId: string, what: Scheduled, count: number, isOpe
   }
 }
 
-/** «Con otras 5. No empieza después de las 7:00 y comparte sus 20 US$.» */
-function joinWords(list: GroupView, count: number, { s, clock, language }: Words): string {
-  const after = phrase(clock, 'after', Date.parse(list.endsAt))
-  return list.spendUsd === null ? s('launch.joinsNoSpend', { count, after }) : s('launch.joins', { count, after, limit: amountOf(list.spendUsd, language) })
+/** «No empieza después de las 7:00, y deja libre un 20 % de tu plan.» */
+function limitsOf(hour: NonNullable<WhenChosen['hour']>, draft: Draft, { s, clock, language }: Words): string {
+  const after = phrase(clock, 'after', hour.endsAt), { keepFree, spendUsd } = hour.list ?? chosenOf(draft, clock.now)
+  return sentences([keepFree === null ? s('launch.until', { after }) : s('launch.untilFree', { after, free: percentOf(keepFree, language) }), spendUsd !== null && s('launch.spend', { limit: amountOf(spendUsd, language) })], language)
 }
 /** `isWholeChain`: it is of a chain, and the rest of it goes too. */
 export function WhenChoice({ chosen, isWholeChain = false }: { chosen: WhenChosen; isWholeChain?: boolean }) {
-  const { view } = useSchedule(), words = useWords(), { s, clock, language } = words, { kind, draft, hour, tonight, has, count } = chosen, others = hour?.list ? stillIn(hour.list) : 0
+  const { view } = useSchedule(), words = useWords(), { s, clock, language } = words, { kind, draft, hour, tonight, has, count } = chosen, id = useId()
   const isAtWork = !!has && Date.parse(has.group.startsAt) <= clock.now
   const said = hour && (chosen.isSame ? [s(isAtWork ? 'spec.itsTurn' : 'dialog.sameHour')] : [
     // A chain works on one Spec at a time.
     hour.startsAt <= clock.now && hour.list && s('dialog.told.soon', { count, atOnce: s('dialog.told.atOnce', { count: 1 }) }),
-    hour.list && others ? joinWords(hour.list, others, words) : s('launch.first', { after: phrase(clock, 'after', hour.endsAt) }), isWholeChain && s('launch.wholeChain', { count }),
+    limitsOf(hour, draft, words), isWholeChain && s('launch.wholeChain', { count }),
   ])
+  const withOthers = (list: GroupView | undefined): string => { const others = list && list.id !== has?.group.id ? stillIn(list) : 0; return others ? s('launch.others', { count: others }) : '' }
+  const options = [
+    { value: 'now', label: s('launch.now'), note: '' },
+    { value: 'tonight', label: headingOf(clock, tonight.startsAt), note: withOthers(tonight.list) },
+    { value: 'choose', label: s('launch.choose'), note: kind === 'choose' ? withOthers(hour?.list) : '' },
+  ] as const
   return (
     <div className="border-b border-border/50 py-3">
-      <Field label={s('dialog.when')} hint={<>
-        {kind === 'choose' && <div className="mt-2"><DayField draft={draft} onChange={chosen.setDraft} words={words} isOwnRow={false} /></div>}
-        {has && !chosen.isSame && <p className={HINT}>{isAtWork ? s('spec.itsTurn') : s('dialog.why.scheduled', { when: when(clock, Date.parse(has.group.startsAt)) })}</p>}
-        {has && !hour && <p className={cn(HINT, 'mt-0')}>{s('spec.buildingTakesOut')}</p>}
-        {said && <p className={cn(HINT, !chosen.isReady && !chosen.isSame && 'invisible')} role="status">{sentences(said, language)}</p>}
-        {view && hour && !hour.list && <AwakeLine awake={view.awake} words={words} />}
-      </>}>
-        <SegmentedControl label={s('dialog.when')} value={kind} onChange={chosen.choose} className="max-w-full"
-          options={[{ value: 'now', label: s('launch.now'), testId: 'launch-when-now' }, { value: 'tonight', label: headingOf(clock, tonight.startsAt), testId: 'launch-when-tonight' }, { value: 'choose', label: s('launch.choose'), testId: 'launch-when-choose' }]} />
-      </Field>
+      <p id={`${id}-when`} className="mb-1.5 text-label font-normal text-muted-foreground">{s('dialog.when')}</p>
+      <div role="radiogroup" aria-labelledby={`${id}-when`} className="divide-y divide-border/50 rounded-control border border-border px-3">
+        {options.map(({ value, label, note }) => (
+          <div key={value}>
+            <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-body text-foreground" data-testid={`launch-when-${value}`}>
+              <input type="radio" name={`${id}-when`} value={value} checked={kind === value} onChange={() => chosen.choose(value)} className="h-3.5 w-3.5 shrink-0 accent-[var(--color-accent-primary)]" />
+              <span className="num min-w-0 truncate">{label}</span>{note && <span className="num ml-auto shrink-0 pl-3 text-label font-normal text-muted-foreground">{note}</span>}
+            </label>
+            {value === 'choose' && kind === 'choose' && <div className="pb-2.5 pl-6"><DayField draft={draft} onChange={chosen.setDraft} words={words} isBare /></div>}
+          </div>
+        ))}
+      </div>
+      {has && !chosen.isSame && <p className={HINT}>{isAtWork ? s('spec.itsTurn') : s('dialog.why.scheduled', { when: when(clock, Date.parse(has.group.startsAt)) })}{!hour && <> {s('spec.buildingTakesOut')}</>}</p>}
+      {said && <p className={cn(HINT, !chosen.isReady && !chosen.isSame && 'invisible')} role="status">{sentences(said, language)}</p>}
+      {view && hour && !hour.list && <AwakeLine awake={view.awake} words={words} />}
     </div>
   )
 }

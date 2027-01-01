@@ -58,5 +58,9 @@
   "kind.engine_fails": "代理一直出错",
   "kind.engine_git": "Git 需要你处理",
   "hold.engine_sign_in": "请在这台电脑的终端中运行 {{command}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
-  "hold.engine_sign_in_to": "请在这台电脑上登录 {{engine}}，然后点击“重试”。所有等待中的 Spec 都会继续。"
+  "hold.engine_sign_in_to": "请在这台电脑上登录 {{engine}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
+  "kind.missing": "开始前缺少内容",
+  "kind.left": "已安排，正在等你",
+  "kinds.missing": "{{count}} 项在开始前缺少内容",
+  "kinds.left": "{{count}} 个已安排的列表在等待"
 }

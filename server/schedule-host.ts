@@ -7,18 +7,18 @@ import type { DbInstance } from './db'
 import { listAdapters } from './providers'
 import { providerName } from './providers/names'
 import { railPlaces } from './rail-places'
-import { createSchedule, mayEmptyPlan, type Awake, type DeliveryNote, type OwnLimits, type ScheduleService, type SchedulePorts, type SpecShown } from './modules/schedule'
+import { createSchedule, type Awake, type DeliveryNote, type OwnLimits, type ScheduleService, type SchedulePorts, type SpecShown } from './modules/schedule'
 import { createScheduleStore } from './modules/schedule/adapters/store'
 import type { Gap, Moment, Row, Spent } from './modules/schedule/domain/moment'
 import { iso, isHeld, keyOf, type Lack, type Scheduled, type ScheduledEngine } from './modules/schedule/domain/schedule'
-import type { Now, SpecNow, Standing } from './modules/schedule/domain/seen'
+import { stageOf, type Now, type SpecNow, type Standing } from './modules/schedule/domain/seen'
 import { estimateOf } from './modules/schedule/domain/limits'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { chainRecords } from './modules/harness/runtime/chain-service'
 import type { MergeView } from './modules/harness/runtime/spec-merge'
 import { lookedAfter, readRailState, workedHere, type RailPorts, type RailState } from './modules/harness/runtime/rail-supervisor'
 import { criteriaProven, railStanding, railWaitRow } from './modules/harness/runtime/rail-view'
-import { chainOfSpec, chainStep, memberFinished } from './modules/specs/domain/spec-chain'
+import { chainOfSpec, chainStep, memberFinished, type SpecChain } from './modules/specs/domain/spec-chain'
 import { openFindings, pendingAmendments, type SpecRecord } from './modules/specs/domain/spec-record'
 import { listSpecChains, listSpecRecords, readSpecChain, readSpecRecord } from './modules/specs/runtime/spec-record-store'
 import { buildsHere, specRules } from './modules/specs/runtime/spec-records'
@@ -35,7 +35,7 @@ export interface ScheduleHostDeps {
   awake: { isSettled(): boolean; gaps(): readonly Gap[] }
   quotaResumeAt(provider: string): string | null
   /** The limit of the day of a project, or of the app, when it is used up: when it is back. */
-  dayLimit(projectId: string): { until: string } | null
+  dayLimit(projectId: string): { until?: string } | null
   mission(conversationId: string): { provider: string; model: string | null } | null
   /** Who builds what has no mission yet: the one of its chain, or of its project. */
   builder(projectId: string, what: Scheduled): { provider: string; model: string | null }
@@ -186,7 +186,7 @@ export function createScheduleHost(deps: ScheduleHostDeps) {
         if (project && !project.env) return [{ code: 'opening', since: when }]
         if (!project) return []
         const { provider, model } = engineOf(row), day = deps.dayLimit(row.projectId), back = deps.quotaResumeAt(provider), wait = (waiting ??= waits()).get(`${provider}/${model}`)
-        return [...(day ? [{ code: 'limit' as const, since: when, until: day.until }] : []), ...(back && Date.parse(back) > at ? [{ code: 'quota' as const, detail: providerName(provider), since: wait?.since ?? when, until: back }] : wait ? [wait] : [])]
+        return [...(day ? [{ code: 'limit' as const, since: when, ...day }] : []), ...(back && Date.parse(back) > at ? [{ code: 'quota' as const, detail: providerName(provider), since: wait?.since ?? when, until: back }] : wait ? [wait] : [])]
       },
       plan(row) { const { provider, model } = engineOf(row); return deps.plans?.of(provider, model) ?? null },
       spent(item): Spent[] {
@@ -206,7 +206,9 @@ export function createScheduleHost(deps: ScheduleHostDeps) {
         return { most, running, inLine: building().filter(one => one.rail?.waiting === 'queue' || comesBack(one)).length }
       },
       get goingOn() {
-        return open.flatMap(({ projectId, env }) => listSpecChains(env.projectHome).filter(chain => chain.state === 'running' && buildsHere(env, { chain: chain.id }) && chainStep(chain, chainRecords(env, chain).map(({ member }) => member)).kind === 'start').map(({ id }) => ({ projectId, chain: id })))
+        // Also between its delivery and the round in which its rail says that it is finished: what waits does not take its place meanwhile.
+        const goesOn = (projectId: string, env: BuildEnv, chain: SpecChain): boolean => stageOf(now({ projectId, what: { chain: chain.id } })) === 'next' || chainStep(chain, chainRecords(env, chain).map(({ member }) => member)).kind === 'start'
+        return open.flatMap(({ projectId, env }) => listSpecChains(env.projectHome).filter(chain => chain.state === 'running' && buildsHere(env, { chain: chain.id }) && goesOn(projectId, env, chain)).map(({ id }) => ({ projectId, chain: id })))
       },
       get estimateUsd() {
         const costs = open.flatMap(({ env }) => listSpecRecords(env.projectHome).filter(({ mode, state, conversationId }) => mode === 'alone' && (state === 'delivered' || state === 'closed') && conversationId))
@@ -285,13 +287,11 @@ export function createScheduleHost(deps: ScheduleHostDeps) {
       return [...alone, ...together].sort((a, b) => a.at - b.at).map(({ is }) => is)
     }),
     computer() {
-      const status = deps.power?.() ?? null, isUsable = deps.isUsable ?? (() => true), plans = deps.plans?.left() ?? [], dawn = new Date()
-      dawn.setHours(7, 0, 0, 0)
-      if (dawn.getTime() <= Date.now()) dawn.setDate(dawn.getDate() + 1)
+      const status = deps.power?.() ?? null, isUsable = deps.isUsable ?? (() => true), plans = deps.plans?.left() ?? []
       return {
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, awake: awakeOf(status, process.platform !== 'linux'), dailyLimit: deps.hasDayLimit?.() ?? false, plans,
         silent: (silentAgents.all() as Array<{ provider: string }>).filter(({ provider }) => isUsable(provider)).map(({ provider }) => providerName(provider)),
-        planAtDawn: mayEmptyPlan(plans.map(({ left, until }) => ({ usedPercent: 100 - left, ...(until ? { resetsAt: until } : {}) })), dawn.getTime()),
+        paid: deps.plans?.paid() ?? [],
       }
     },
   }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MOBILE_MCP_ACTIONS } from '../../../mobile/mobile-mcp'
-import { CARRIED, isCallRead, isCarried, itemOfCall, readCallAnswer, renamed } from './phone-calls'
+import { CARRIED, byItsId, isOfSchedule, renamedAll, isCallRead, isCarried, itemOfCall, readCallAnswer, renamed } from './phone-calls'
 
 const M = '11111111-1111-4111-8111-111111111111', THERE = { id: '22222222-2222-4222-8222-222222222222', slug: 'shop' }, HERE = { id: 'p1', slug: 'the-shop' }
 
@@ -23,8 +23,15 @@ describe('what a phone does from afar', () => {
     expect(there).toEqual({ project: 'p1', ref: 'spec:the-shop/3', refs: ['chain:the-shop/K1', 'project:the-shop', 'inbox:p1:stopped:1', 'spec:other/3', `mission:${M}`], message: said.message, options: { text: 'shop' } })
     expect(renamed(there, HERE, THERE)).toEqual(said)
     expect(renamed({ ref: `spec:${THERE.id}/3` }, THERE, HERE)).toEqual({ ref: 'spec:the-shop/3' })
+    // Two of them may be called the same, one on each side.
+    const both = [[byItsId('c1'), { id: 'l1', slug: 'blog' }], [byItsId('c2'), { id: 'l2', slug: 'shop' }]] as const
+    expect(renamedAll(renamedAll({ refs: ['spec:c1/1', 'spec:c2/2'] }, both), both.map(([there, here]) => [here, there] as const))).toEqual({ refs: ['spec:c1/1', 'spec:c2/2'] })
   })
   it('reads an answer, and nothing that is not one', () => {
+    // A card that proposes an hour is read until they say yes to it.
+    const card = { action: 'card_decide', ref: `mission:${M}`, cardId: 'm1:schedule-plan:0', decision: 'approve' }
+    expect([isOfSchedule('specrails_missions', card), isCallRead(card), isCallRead({ ...card, confirm: 'c' }), isCallRead({ ...card, decision: 'dismiss' }), itemOfCall(card)]).toEqual([true, true, false, false, `mission/${M}`])
+    expect(isCallRead({ ...card, cardId: 'm1:workspace-plan:0' })).toBe(false)
     expect(readCallAnswer('{"status":200,"json":{"ok":true},"after":1,"other":2}')).toEqual({ status: 200, json: { ok: true }, after: 1 })
     for (const wrong of ['', '[]', 'null', '{"status":1,"json":{}}', '{"status":200}']) expect(readCallAnswer(wrong)).toBeNull()
   })

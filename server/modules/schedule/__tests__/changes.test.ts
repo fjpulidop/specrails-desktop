@@ -55,9 +55,9 @@ describe('leaving something for an hour', () => {
     const w = shop(), leave = (more: object) => act(w, { do: 'add', items: [spec(41)], ...night, ...more })
     expect(await leave({ startsAt: at('17:59') })).toBe('bad-hour')
     expect(await leave({ startsAt: 'tonight' })).toBe('bad-hour')
-    expect(await leave({ endsAt: at('23:30') })).toBe('bad-hour')
+    expect(await leave({ endsAt: at('23:30') })).toBe('bad-end')
     expect(await leave({ endsAt: undefined })).toBe('bad-hour')
-    expect(await leave({ startsAt: at('8:00', 27), endsAt: at('9:01', 28) })).toBe('bad-hour')
+    expect(await leave({ startsAt: at('8:00', 27), endsAt: at('9:01', 28) })).toBe('bad-end')
     expect(await leave({ timeZone: 'Madrid' })).toBe('bad-zone')
     expect(await leave({ timeZone: undefined })).toBe('bad-zone')
     // Nobody is given a night without a limit because it was forgotten: that there is none is said.
@@ -113,7 +113,7 @@ describe('changing a list', () => {
   it('keeps its hour once it has begun, and can still have another limit', async () => {
     const w = shop(); await w.leave([41]); await w.until(at('23:45')); const { id } = w.group()
     expect(await act(w, { do: 'change', groupId: id, startsAt: at('0:30') })).toBe('already-begun')
-    expect(await act(w, { do: 'change', groupId: id, endsAt: at('23:40') })).toBe('bad-hour')
+    expect(await act(w, { do: 'change', groupId: id, endsAt: at('23:40') })).toBe('bad-end')
     expect(await act(w, { do: 'change', groupId: id, endsAt: at('8:00'), spendUsd: 40 })).toBe('done')
     expect(w.group()).toMatchObject({ startsAt: at('23:30'), endsAt: at('8:00'), spendUsd: 40 })
   })

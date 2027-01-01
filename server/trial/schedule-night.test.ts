@@ -148,6 +148,14 @@ describe('a list over the real rails', { timeout: 120_000 }, () => {
     await host.schedule.act({ do: 'launch', ids: [list().items[0]!.id] }); await until(at('5:00', 25))
     expect([starts.map(({ spec: id }) => id), app.record(b).state, app.failures]).toEqual([[a, b], 'delivered', []])
   })
+  it('does not let go of a chain whose Specs go out with no pull request: it keeps its place, and its hour limit', async () => {
+    await evening({ places: 1 }); app.told.isOnlyPushed = true; app.engine.answers = () => work
+    const [a, b, c, d] = [spec(), spec(), spec(), spec()], k = chain('Checkout', [a, b, c]); await leave([k, d], { to: at('0:25', 25) }); await until(at('5:00', 25))
+    expect([starts.map(({ spec: id }) => id), app.record(b).state, app.record(c).state]).toEqual([[a, b], 'delivered', 'saved'])
+    expect(list()).toMatchObject({ moment: 'over', counts: { delivered: 2, needsYou: 1, missed: 1 } })
+    await host.schedule.act({ do: 'launch', ids: [list().items[0]!.id] }); await until(at('7:00', 25))
+    expect([starts.map(({ spec: id }) => id), app.record(c).state, app.failures]).toEqual([[a, b, c], 'delivered', []])
+  })
   it('starts nothing twice when the app is closed and opened, also in the middle of a launch', async () => {
     await evening(); app.engine.answers = () => work
     const ids = [spec(), spec(), spec()]; await leave(ids)

@@ -4,6 +4,7 @@ import { collectInbox } from '../application'
 import type { ProjectInboxSource } from '../ports'
 import { createProjectInboxSource } from './project-source'
 import { sharedMissionCards } from './mission-source'
+import { readScheduledWork } from './schedule-source'
 import { mapInSlices, replay, settle } from '../../../util/event-loop-slices'
 import { buildEnvOf } from '../../../project-router-tickets-build'
 import { resolveProjectTicketsPath } from '../../../workspace-resolution'
@@ -36,12 +37,14 @@ export function createInboxSources(registry: Pick<ProjectRegistry, 'listContexts
   const appWaiting = specs ? (): LimitWaiting => specs.reduce((sum, handle) => {
     try { const one = waitingOnLimit(handle); return { rails: sum.rails + one.rails, chains: sum.chains + one.chains } } catch { return sum }
   }, { rails: 0, chains: 0 }) : undefined
+  const scheduled = readScheduledWork()
   // An app-wide limit belongs to no project: the first project speaks for it so it appears once.
   return contexts.map((ctx, index) => createProjectInboxSource({
     project: { id: ctx.project.id, name: ctx.project.name },
     db: ctx.db,
     ...(specs ? { specs: specs[index]! } : {}),
     ...(appWaiting && index === 0 ? { appWaiting } : {}),
+    ...(scheduled ? { scheduled } : {}),
     caps: () => (ctx.budgetCaps?.() ?? []).filter((cap) => cap.scope === 'project' || index === 0),
     ...(missionCards ? { missionCards: (nowMs: number) => missionCards(ctx.project.id, nowMs) } : {}),
   }, now))

@@ -636,7 +636,8 @@
     "exited": "{{provider}} が途中で終了しました",
     "signedOut": "{{provider}} がサインインを求めています",
     "serviceDown": "{{provider}} のサービスで障害が発生しました。しばらくしてからもう一度お試しください。",
-    "refused": "{{provider}} がこのメッセージへの回答を拒否しました"
+    "refused": "{{provider}} がこのメッセージへの回答を拒否しました",
+    "planKept": "プランの一部を残すために停止しました"
   },
   "runStrip": {
     "decision": {

@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-wait-test-token-no-filesystem-access' }))
+import type { Counts } from '../../../modules/schedule'
+import { scheduleJournalDrafts } from '../core/schedule-events'
 import { LoggingMessageNotificationSchema, ResourceUpdatedNotificationSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { startEventJournal, stopEventJournal, type JournalEvent } from '../../../modules/events-journal'
@@ -380,9 +382,22 @@ describe('wake-up wording and offers', () => {
     expect(canonicalOf(row('mission', 'completed'))).toBe('succeeded')
   })
 
+  it('a list of what is scheduled settles when its night is over, and wakes for what of it needs the person', () => {
+    const counts: Counts = { needsYou: 0, ready: 0, waiting: 0, working: 0, paused: 0, delivered: 0, mergeable: 0, stopped: 0, behind: 0, missed: 0 }
+    const row = (moment: 'ahead' | 'working' | 'over', some: Partial<Counts> = {}, hold: { code: string } | null = null) => {
+      const [draft] = scheduleJournalDrafts({ type: 'desktop.schedule', lists: [{ id: 'g1', moment, counts: { ...counts, ...some }, hold }] })
+      return [canonicalOf({ refKind: draft.refKind, kind: draft.kind, status: draft.status ?? null, hold: draft.hold ?? null, attention: draft.attention ?? null }), draft.settled]
+    }
+    expect([row('ahead', { ready: 2 }), row('ahead', { ready: 1, needsYou: 1 }), row('working', { working: 1 })]).toEqual([['queued', false], ['needs_you', false], ['running', false]])
+    // What passes by itself wakes nobody.
+    expect([row('working', { paused: 1 }, { code: 'quota' })[0], row('working', { paused: 1 }, { code: 'signin' })[0]]).toEqual(['blocked', 'needs_you'])
+    expect([row('over', { delivered: 2 }), row('over', { delivered: 1, missed: 1 })]).toEqual([['succeeded', true], ['needs_you', true]])
+    expect(scheduleJournalDrafts({ type: 'desktop.projects' })).toEqual([])
+  })
+
   it('only ever points at catalog actions', () => {
     const catalog = v2Catalog()
-    const kinds = ['spec', 'chain', 'mission', 'clone'] as const
+    const kinds = ['spec', 'chain', 'mission', 'clone', 'schedule'] as const
     const holds = [null, 'provider_limit', 'specrails', 'person', 'noProgress', 'signin'] as const
     for (const refKind of kinds) for (const hold of holds) for (const kind of ['x', 'spec.state', 'chain.standing']) {
       const next = nextOf({ refKind, hold, attention: 'blocked', kind }, refKind === 'chain' ? `chain:${SHOP}/K1` : `${refKind}:x`)

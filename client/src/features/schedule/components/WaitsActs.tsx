@@ -20,6 +20,7 @@ export function WaitsActs({ item, group, words, acts }: { item: ItemView; group:
   const { s } = words, { reason } = item, lack = reason?.lack, isOver = group.moment === 'over', [isBack, setBack] = useState(false)
   const [label, go] = item.state === 'missed' ? [s('act.launchNow'), () => acts.launchNow([item], group)]
     : reason?.code === 'limit' ? [s('act.raise'), () => acts.raise(group)]
+    : lack?.code === 'plan' ? [s('act.limits'), () => acts.raise(group)]
     : lack?.code === 'signin' && lack.command && !isBack ? [s('act.signin'), () => { acts.signIn(item.project.id, lack.detail, lack.command!); setBack(true) }]
     : [s(reason?.code === 'checks' ? 'act.goOn' : 'act.goOnNow'), () => acts.goOnNow(item)]
   return <>

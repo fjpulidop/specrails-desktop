@@ -61,6 +61,7 @@ import { WentOn } from './intent-card/WentOn'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
 import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
+import { worksAlone } from '../lib/works-alone'
 
 const specRunKey = (specId: number): string => `spec:${specId}`
 const planRunKey = (chainId: string): string => `chain:${chainId}`
@@ -303,4 +304,5 @@ export const SPEC_MISSION_EXTENSIONS: MissionExtensions = Object.freeze({
   useLiveRuns: useSpecLiveRuns,
   useConversationMode: useSpecConversationMode,
   useRunAttention: useSpecRunAttention,
+  worksAlone,
 })

@@ -55,11 +55,13 @@ export const isToBuild = ({ standing }: { standing: string }): boolean => standi
 export const specsOf = (now: Now): SpecNow[] => now.is === 'spec' ? [now.spec] : now.is === 'chain' ? now.chain.specs : []
 export const currentOf = (now: Now): SpecNow | undefined => now.is === 'spec' ? now.spec : now.is === 'chain' ? now.chain.specs.find(({ id }) => id === now.chain.current) : undefined
 /** How many of its Specs are left. Never none: something without any left is not asked about. */
-export const leftOf = (now: Now): number => Math.max(1, specsOf(now).filter(spec => isToBuild(spec) || pauseOf(spec)).length)
+export const leftOf = (now: Now): number => Math.max(1, leftIn(now).length)
+/** Which they are, by their numbers. */
+export const leftIn = (now: Now): number[] => specsOf(now).filter(spec => isToBuild(spec) || pauseOf(spec)).map(({ id }) => id)
 /** The number it is known by: a chain is by the first of its Specs that has not finished. */
 export const numberOf = (now: Now): number => (currentOf(now) ?? specsOf(now)[0])?.id ?? 0
 export const titleOf = (now: Now): string | undefined => now.is === 'spec' ? now.spec.title : now.is === 'chain' ? now.chain.title : undefined
-const lastStart = (now: Now): SpecNow | undefined => specsOf(now).filter(({ started }) => started).sort((a, b) => a.started!.at.localeCompare(b.started!.at)).at(-1)
+const lastStart = (now: Now): SpecNow | undefined => specsOf(now).filter(({ started }) => started).sort((a, b) => a.started!.at.localeCompare(b.started!.at)).slice(-1)[0]
 /** What it is called and how it stands are kept as they were seen, to tell it by them when it cannot be read. */
 export function seen(item: ScheduleItem, now: Now): ScheduleItem {
   const specs: LastSeen[] = specsOf(now).map(({ id, title, standing }) => ({ id, title, standing })), title = titleOf(now) ?? item.title
@@ -137,14 +139,17 @@ export function stageOf(now: Now): Stage {
   if (now.is === 'spec') return stageOfSpec(now.spec)
   if (now.is !== 'chain' || now.chain.state !== 'running') return 'over'
   const current = currentOf(now)
-  return !current ? 'over' : current.standing === 'saved' ? 'next' : stageOfSpec(current)
+  if (!current) return 'over'
+  // Delivered with no checks to wait for, its rail takes one more round to say that it is finished: only then is the turn of the next one.
+  const isBetweenTwo = current.standing === 'saved' || (current.standing === 'delivered' && now.chain.specs.some(({ standing }) => standing === 'saved'))
+  return isBetweenTwo ? 'next' : stageOfSpec(current)
 }
 /** What was launched, as it stands now: once nothing of it goes on by itself, or the person launched it again, its group lets go of it. */
 export function goes(item: ScheduleItem, now: Now, at: string): ScheduleItem {
   const next = seen(item, now), last = lastStart(now)
   if (last?.started!.isByHand && last.started!.at > item.launchedAt!) return ended(next, last.started!.at)
   if (stageOf(now) !== 'over') return next
-  const when = specsOf(now).flatMap(({ stop, standing, deliveredAt }) => standing === 'stopped' && stop ? [stop.at] : deliveredAt ? [deliveredAt] : []).filter(moment => moment >= item.launchedAt!).sort().at(-1)
+  const when = specsOf(now).flatMap(({ stop, standing, deliveredAt }) => standing === 'stopped' && stop ? [stop.at] : deliveredAt ? [deliveredAt] : []).filter(moment => moment >= item.launchedAt!).sort().slice(-1)[0]
   return ended(next, when ?? at)
 }
 

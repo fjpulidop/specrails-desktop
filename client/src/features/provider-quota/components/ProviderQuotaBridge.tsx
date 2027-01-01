@@ -38,6 +38,7 @@ export function ProviderQuotaBridge({ center = appAttention }: { center?: Attent
           key: escalation.key,
           subjectKey: `budget:quota:${escalation.providerId}`,
           category: 'budget',
+          alone: true,
           projectId: null,
           title,
           copy: { kind: 'generic', message: title },

@@ -58,7 +58,7 @@ describe('when one that has an hour starts', () => {
   })
 })
 describe('what is going to happen', () => {
-  const night = { startsAt: Date.parse(at('23:30')), endsAt: Date.parse(at('7:00')), spendUsd: 20, most: 2 }
+  const night = { startsAt: Date.parse(at('23:30')), endsAt: Date.parse(at('7:00')), spendUsd: 20, keepFree: null, most: 2 }
   it('is told by its hour, and without it once it has gone by', () => {
     expect(toldWords({ count: 3, rows: 2, ...night }, wordsAt('22:31'))).toContain('Tonight at 23:30, 3 Specs start on this computer, 2 at once.')
     expect(toldWords({ count: 3, rows: 2, others: 4, ...night }, wordsAt('1:20'))).toBe('3 Specs start on this computer as soon as there is a place, 2 at once. That list already has 4 more, and they share its limits. From 7:00 on, nothing else starts; those already at work finish. If together they reach $20, they are paused until you raise the limit.')

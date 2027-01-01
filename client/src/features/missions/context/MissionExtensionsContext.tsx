@@ -134,7 +134,7 @@ export interface MissionExtensions {
    * then leaves those runs to it.
    */
   useRunAttention?: (conversations: readonly MissionConversationRef[]) => ReadonlyMap<string, ReadonlySet<string>>
-  /** Whether what a conversation has under way works alone: its answers are not for the person, who is not told of each one. */
+  /** Whether what a conversation has under way works alone: its answers are for nobody, and are not told in the quiet hours. */
   worksAlone?: (conversationId: string) => boolean
   /** The extension's cards for the fenced blocks of an answer, by the tag of the block. Beside the ones of missions. */
   fenceCards?: Readonly<Record<string, ComponentType<MissionFenceCardProps>>>

@@ -439,6 +439,8 @@
       "missions_other": "ミッションのターン {{count}} 件",
       "runs_one": "実装中の Spec {{count}} 件",
       "runs_other": "実装中の Spec {{count}} 件",
+      "scheduled_one": "予約した Spec {{count}} 件",
+      "scheduled_other": "予約した Spec {{count}} 件",
       "something": "進行中の作業"
     },
     "chip": {

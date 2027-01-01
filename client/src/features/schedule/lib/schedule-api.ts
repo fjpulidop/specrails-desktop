@@ -8,7 +8,7 @@ export type Done = Outcome & { groupId: string }
 export interface Chosen { projectId: string; what: Scheduled }
 /** Who builds the chosen ones and what each may take at most. Null: what each one already has. */
 export interface Build { engine: EngineChosen | null; budget: { minutes: number | null; spendUsd: number | null } | null }
-export interface Plan { startsAt: string; endsAt: string; timeZone: string; spendUsd: number | null; awakeFromNow?: boolean }
+export interface Plan { startsAt: string; endsAt: string; timeZone: string; spendUsd: number | null; /** What is left free of the plan, in percent. Null: nothing. */ keepFree: number | null; awakeFromNow?: boolean }
 
 async function ask<Answer>(method: string, path: string, body?: unknown, at = '/api/schedule'): Promise<Answer> {
   const response = await fetch(`${API_ORIGIN}${at}${path}`, { method, ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}) })
@@ -34,6 +34,8 @@ export const scheduleApi = {
   launch: (ids: string[]) => ask<Done>('POST', '/items/launch', { ids }),
   goOn: (groupId: string) => ask('POST', `/groups/${groupId}/go-on`),
   look: (ids: string[]) => ask('POST', '/items/look', { ids }),
+  /** The person has been told: what the server had for them (`tell`). */
+  told: (ids: string[]) => ask('POST', '/told', { ids }),
   /** What a Spec waits for on its rail is there: it is tried at once, with everything that waits for the same. The route is of the Specs. */
   retry: (projectId: string, specId: number) => ask('POST', `/${projectId}/tickets/${specId}/build/retry`, undefined, '/api/projects'),
   /** Two settings of the app, that already have their route: whether the computer stays awake while something works, and how many rails work at once. */
@@ -42,7 +44,7 @@ export const scheduleApi = {
 }
 
 /** The refusals that have words of their own; any other says only that nothing changed. */
-const SAID = { 'bad-hour': 'error.past', 'too-many': 'error.tooMany', 'already-begun': 'error.started', over: 'error.changed', 'not-ready': 'error.changed', 'unknown-group': 'error.changed', 'unknown-item': 'error.changed', changed: 'error.changed' } as const
+const SAID = { 'bad-hour': 'error.past', 'bad-end': 'dialog.limitBefore', 'too-many': 'error.tooMany', 'already-begun': 'error.started', over: 'error.changed', 'not-ready': 'error.changed', 'unknown-group': 'error.changed', 'unknown-item': 'error.changed', changed: 'error.changed' } as const
 export const refusalKey = <Other extends 'error.save' | 'error.change' | 'error.launch'>(error: unknown, other: Other): (typeof SAID)[keyof typeof SAID] | Other => SAID[(error as { code?: string }).code as keyof typeof SAID] ?? other
 
 /** The plan that an agent wrote in a message: what it would do now, and doing it. It is always read from the saved message. */

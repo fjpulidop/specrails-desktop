@@ -25,19 +25,19 @@ const spec = (id: Id, more: Partial<SpecView> = {}): SpecView => ({ id, title: t
 const pull = (number: number, repository: string) => ({ number, url: `https://github.com/example/${repository}/pull/${number}` })
 const done = (id: Id, minutes: number, spentUsd: number, number: number, more: Partial<SpecView> = {}): SpecView => spec(id, { standing: 'delivered', criteria: { proven: CRITERIA[id], total: CRITERIA[id] }, workedMs: minutes * MINUTE, spentUsd, pullRequest: pull(number, text[HOME[id]]), ...more })
 const looked = new Date(Date.now() - 3 * MINUTE).toISOString()
-const item = (one: SpecView, more: Partial<ItemView> = {}): ItemView => ({ id: `i${one.id}`, project: PROJECT[HOME[one.id as Id]], what: { spec: one.id }, title: one.title, state: 'waiting', lacks: [], lookedAt: looked, agent: 'claude', specs: [one], ...more })
-const chainOf = (specs: SpecView[], chain: NonNullable<ItemView['chain']>, more: Partial<ItemView> = {}): ItemView => ({ id: 'iK1', project: PROJECT.shop, what: { chain: 'K1' }, title: text.chain, state: 'waiting', lacks: [], lookedAt: looked, agent: 'claude', specs, chain, ...more })
+const item = (one: SpecView, more: Partial<ItemView> = {}): ItemView => ({ id: `i${one.id}`, project: PROJECT[HOME[one.id as Id]], what: { spec: one.id }, title: one.title, state: 'waiting', lacks: [], lookedAt: looked, agent: 'Claude', specs: [one], ...more })
+const chainOf = (specs: SpecView[], chain: NonNullable<ItemView['chain']>, more: Partial<ItemView> = {}): ItemView => ({ id: 'iK1', project: PROJECT.shop, what: { chain: 'K1' }, title: text.chain, state: 'waiting', lacks: [], lookedAt: looked, agent: 'Claude', specs, chain, ...more })
 const saved = (id: Id): SpecView => spec(id), begun: Partial<ItemView> = { state: 'launched' }
 const lack = (code: LackCode, person: boolean, more: Partial<Lack> = {}): Lack => ({ code, person, since: looked, ...more })
 const SIGNIN = lack('signin', true, { detail: 'Codex', command: 'codex login' })
 const NONE: Counts = { needsYou: 0, ready: 0, waiting: 0, working: 0, paused: 0, delivered: 0, mergeable: 0, stopped: 0, behind: 0, missed: 0 }
 /** The night a list is of, by the morning it ends in: as the server says it (`nightOf`). */
 const nightOf = (startsAt: string, endsAt: string): string | null => { const start = new Date(startsAt), midnight = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (start.getHours() < 7 ? 0 : 1)).getTime(); return Date.parse(endsAt) > midnight ? dayOf(midnight) : null }
-const group = (id: string, startsAt: string, endsAt: string, items: ItemView[], counts: Partial<Counts>, more: Partial<GroupView> = {}): GroupView => ({ id, startsAt, endsAt, timeZone: 'Europe/Madrid', spendUsd: 20, awakeFrom: new Date(Date.now() - MINUTE).toISOString(), createdBy: 'app', moment: 'ahead', night: nightOf(startsAt, endsAt), counts: { ...NONE, ...counts }, spentUsd: 0, endedAt: null, hold: null, items, ...more })
+const group = (id: string, startsAt: string, endsAt: string, items: ItemView[], counts: Partial<Counts>, more: Partial<GroupView> = {}): GroupView => ({ id, startsAt, endsAt, timeZone: 'Europe/Madrid', spendUsd: null, keepFree: 20, planSpent: [], awakeFrom: new Date(Date.now() - MINUTE).toISOString(), createdBy: 'app', moment: 'ahead', night: nightOf(startsAt, endsAt), counts: { ...NONE, ...counts }, spentUsd: 0, endedAt: null, hold: null, items, ...more })
 
 const chainAhead = (): ItemView => chainOf([spec(51, { mission: 'm-chain' }), spec(52, { mission: 'm-chain', waitsFor: 51 }), spec(53, { mission: 'm-chain', waitsFor: 52 })], { id: 'K1', standing: 'ready', done: 0, spentUsd: null })
 const tomorrow = (day = 1): GroupView => group('g2', at(day, '22:00'), at(day + 1, '7:00'), [item(saved(55)), item(saved(18))], { ready: 2 })
-const tonight = (items = [chainAhead(), item(saved(54)), item(saved(31)), item(saved(19), { agent: 'codex', lacks: [SIGNIN] })], counts: Partial<Counts> = { needsYou: 1, ready: 5 }, more: Partial<GroupView> = {}): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), items, counts, more)
+const tonight = (items = [chainAhead(), item(saved(54)), item(saved(31)), item(saved(19), { agent: 'Codex', lacks: [SIGNIN] })], counts: Partial<Counts> = { needsYou: 1, ready: 5 }, more: Partial<GroupView> = {}): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), items, counts, more)
 const byHandNow = item(spec(17, { standing: 'working', criteria: { proven: 3, total: 5 }, step: { number: 3, of: 4, text: text.steps.week }, workedMs: 42 * MINUTE, spentUsd: 1.52, about: true, launchedAt: at(0, '22:05') }), begun)
 const byHandDone = item(done(17, 67, 2.43, 57, { mergeable: true, launchedAt: at(0, '22:05') }), begun)
 const earlier = [1, 2].map((days) => group(`g-${days}`, at(-days, '23:30'), at(1 - days, '7:00'), [item(done(days === 1 ? 32 : 20, 40, 2.1, 50 - days, { standing: 'merged' }), begun)], { delivered: 1 }, { moment: 'over', spentUsd: 2.1, endedAt: at(1 - days, '0:58') }))
@@ -51,17 +51,17 @@ const working = (hold: (NonNullable<GroupView['hold']> & { code: keyof typeof PA
   return group('g1', at(0, '23:30'), at(1, '7:00'), [
     chainOf([done(51, 49, 2.05, 142), spec(52, { standing: 'working', criteria: { proven: 1, total: 4 }, step: { number: 2, of: 3, text: text.steps.email }, workedMs: 23 * MINUTE, spentUsd: 0.77, about: true, ...held }), spec(53, { mission: null, waitsFor: 52 })], { id: 'K1', standing: 'working', done: 1, spentUsd: 2.82, about: true, pullRequest: pull(142, text.shop) }, begun),
     item(spec(31, { standing: 'working', criteria: { proven: 2, total: 3 }, step: { number: 3, of: 3, text: text.steps.search }, workedMs: 41 * MINUTE, spentUsd: 1.45, about: true, ...held }), begun),
-    item(saved(19), hold ? { lacks } : { agent: 'codex' }),
+    item(saved(19), hold ? { lacks } : { agent: 'Codex' }),
     item(done(54, 67, 2.47, 143, { mergeable: true }), begun),
   ], hold ? { paused: 2, waiting: lacks.some(({ person }) => person) ? 1 : 2, needsYou: lacks.some(({ person }) => person) ? 1 : 0, delivered: 2 } : { working: 2, waiting: 2, delivered: 2 }, { moment: 'working', spentUsd: 6.74, about: true, hold })
 }
 const STOP = { rule: 'noProgress' as const, reason: '', at: at(1, '1:18') }
 const morning = (): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), [
   chainOf([done(51, 49, 2.05, 142), spec(52, { standing: 'stopped', criteria: { proven: 2, total: 4 }, workedMs: 41 * MINUTE, spentUsd: 1.38, stop: STOP }), spec(53, { mission: null, waitsFor: 52 })], { id: 'K1', standing: 'stopped', done: 1, spentUsd: 3.43, pullRequest: pull(142, text.shop) }, begun),
-  item(done(19, 95, 3.62, 58, { notes: ['findings'] }), { ...begun, agent: 'codex' }),
+  item(done(19, 95, 3.62, 58, { notes: ['findings'] }), { ...begun, agent: 'Codex' }),
   item(done(54, 67, 2.47, 143, { mergeable: true }), begun),
   item(done(31, 53, 1.88, 27, { mergeable: true }), begun),
-], { delivered: 4, mergeable: 2, stopped: 1, behind: 1 }, { moment: 'over', spentUsd: 11.4, endedAt: at(1, '2:47') })
+], { delivered: 4, mergeable: 2, stopped: 1, behind: 1 }, { moment: 'over', planSpent: [{ agent: 'Claude', window: 'weekly', used: 14 }], spentUsd: 11.4, endedAt: at(1, '2:47') })
 
 const missed = (reason: ItemView['reason']): Partial<ItemView> => ({ state: 'missed', reason, waits: true })
 const slept = { code: 'asleep' as const, from: at(0, '23:10'), to: at(1, '7:30') }
@@ -70,7 +70,7 @@ const notBegun = (): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), [ch
 const cause = (): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), [
   item(spec(54, { standing: 'stopped', criteria: { proven: 1, total: 4 }, workedMs: 12 * MINUTE, spentUsd: 0.6, stop: { ...STOP, at: at(0, '23:52') } }), begun),
   item(spec(31, { standing: 'stopped', criteria: { proven: 0, total: 3 }, workedMs: 9 * MINUTE, spentUsd: 0.41, stop: { ...STOP, at: at(1, '0:04') } }), begun),
-  item(saved(19), { agent: 'codex' }), item(saved(18)),
+  item(saved(19), { agent: 'Codex' }), item(saved(18)),
 ], { stopped: 2, waiting: 2 }, { moment: 'working', spentUsd: 1.01, hold: { code: 'sameCause', stop: STOP } })
 /** A chain whose first Spec is delivered and whose checks do not finish: the others wait behind it. */
 const checks = (): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), [
@@ -81,7 +81,7 @@ const checks = (): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), [
 const reasons = (): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), [
   item(spec(31, { standing: 'paused-quota', criteria: { proven: 2, total: 3 }, workedMs: 41 * MINUTE, spentUsd: 1.45 }), { ...begun, waits: true, heldAt: at(1, '7:00'), reason: { code: 'lacks', lack: lack('quota', false, { detail: 'Claude', until: at(1, '9:00') }) } }),
   item(spec(20, { standing: 'paused-limit', criteria: { proven: 3, total: 5 }, workedMs: 58 * MINUTE, spentUsd: 2.9 }), { ...begun, waits: true, heldAt: at(1, '7:00'), reason: { code: 'limit', usd: 20 } }),
-  item(saved(19), { agent: 'codex', ...missed({ code: 'lacks', lack: SIGNIN }) }),
+  item(saved(19), { agent: 'Codex', ...missed({ code: 'lacks', lack: SIGNIN }) }),
   item(saved(54), missed({ code: 'limit', usd: 20 })),
   // It has another hour already: tomorrow's list.
   item(saved(55), { ...missed({ code: 'time' }), waits: undefined }),
@@ -92,7 +92,7 @@ const reasons = (): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), [
 ], { needsYou: 2, delivered: 1, mergeable: 1, missed: 4 }, { moment: 'over', spentUsd: 19.6, endedAt: at(1, '7:00') })
 /** Its hour limit has passed, and one still finishes. */
 const late = (): GroupView => group('g1', at(0, '23:30'), at(1, '7:00'), [
-  item(saved(18), { ...missed({ code: 'time' }), waits: undefined }), item(saved(19), { agent: 'codex', ...missed({ code: 'lacks', lack: SIGNIN }) }),
+  item(saved(18), { ...missed({ code: 'time' }), waits: undefined }), item(saved(19), { agent: 'Codex', ...missed({ code: 'lacks', lack: SIGNIN }) }),
   item(spec(31, { standing: 'working', criteria: { proven: 2, total: 3 }, step: { number: 3, of: 3, text: text.steps.search }, workedMs: 41 * MINUTE, spentUsd: 1.45, about: true }), begun),
   item(done(54, 67, 2.47, 143, { mergeable: true }), begun),
 ], { working: 1, delivered: 1, mergeable: 1, missed: 2 }, { moment: 'over', spentUsd: 3.92, about: true, hold: { code: 'hourPassed' } })
@@ -127,10 +127,11 @@ const views: Record<string, () => Partial<ScheduleView>> = {
   morning: () => ({ byHand: [byHandDone], groups: [tomorrow(), morning(), ...earlier] }),
   missed: () => ({ groups: [notBegun(), ...earlier] }),
   reasons: () => ({ groups: [tomorrow(), reasons()] }),
-  one: () => ({ groups: [group('g1', at(0, '23:30'), at(1, '7:00'), [item(saved(19), { agent: 'codex', ...missed({ code: 'lacks', lack: SIGNIN }) }), item(done(54, 67, 2.47, 143, { mergeable: true }), begun)], { delivered: 1, mergeable: 1, missed: 1 }, { moment: 'over', spentUsd: 2.47, endedAt: at(1, '0:37') })] }),
+  one: () => ({ groups: [group('g1', at(0, '23:30'), at(1, '7:00'), [item(saved(19), { agent: 'Codex', ...missed({ code: 'lacks', lack: SIGNIN }) }), item(done(54, 67, 2.47, 143, { mergeable: true }), begun)], { delivered: 1, mergeable: 1, missed: 1 }, { moment: 'over', spentUsd: 2.47, endedAt: at(1, '0:37') })] }),
   cause: () => ({ groups: [cause()] }),
   checks: () => ({ places: { running: 1, most: 2 }, groups: [checks()] }),
-  spend: () => ({ groups: [{ ...working({ code: 'spend' }), spentUsd: 20.4 }] }),
+  spend: () => ({ groups: [{ ...working({ code: 'spend' }), spendUsd: 20, spentUsd: 20.4 }] }),
+  plan: () => ({ groups: [about({ code: 'plan', agent: 'Claude', free: 20, until: at(1, '3:20') }, [lack('plan', false, { detail: 'Claude', free: 20, until: at(1, '3:20') })])] }),
   late: () => ({ places: { running: 1, most: 2 }, groups: [tomorrow(), late()] }),
   overlapping: () => ({ places: { running: 3, most: 3 }, groups: [working(), tomorrow(), evening21()] }),
   slow: () => ({ places: { running: 1, most: 1 }, byHand: [byHandNow], groups: [about({ code: 'slow' })] }),
@@ -139,23 +140,23 @@ const views: Record<string, () => Partial<ScheduleView>> = {
   forty: () => ({ groups: [forty()] }),
   none: () => ({ last: null }),
 }
-let view: ScheduleView = { at: new Date().toISOString(), timeZone: 'Europe/Madrid', places: { running: 0, most: 2 }, awake: 'plugged', groups: [], byHand: [], last: { hour: '23:30', endHour: '07:00', spendUsd: 20 }, ...views[asked]?.(), quiet: null, tell: [] }
+let view: ScheduleView = { at: new Date().toISOString(), timeZone: 'Europe/Madrid', places: { running: 0, most: 2 }, awake: 'plugged', groups: [], byHand: [], last: { hour: '23:30', endHour: '07:00', spendUsd: null, keepFree: 20 }, ...views[asked]?.(), quiet: null, tell: [] }
 if (params.get('last') === 'none') view = { ...view, last: null }
 
-const choice = (id: Id) => ({ what: { spec: id } as Scheduled, title: text.specs[id], count: 1, criteria: CRITERIA[id], lacks: [], agent: 'claude', minutes: 240 })
+const choice = (id: Id) => ({ what: { spec: id } as Scheduled, title: text.specs[id], count: 1, criteria: CRITERIA[id], lacks: [], agent: 'Claude', minutes: 240 })
 const choices = (): Choices => {
   const has = new Set(view.groups.filter(({ moment }) => moment !== 'over').flatMap(({ items }) => items.flatMap(({ specs }) => specs.map((one) => one.id)))), isFirst = !has.size
   const free = (ids: Id[]) => ids.filter((id) => !has.has(id)).map(choice), many = asked === 'forty' || params.has('many') ? Array.from({ length: 33 }, (_, index) => ({ ...choice(([55, 18, 32, 20] as Id[])[index % 4]!), what: { spec: 200 + index } })) : []
   return {
     projects: [
-      { id: SHOP, name: text.shop, items: [...(has.has(51) ? [] : [{ what: { chain: 'K1' }, title: text.chain, count: 3, criteria: 13, lacks: [], agent: 'claude', minutes: 240 }]), ...free([54, 55]), ...many] },
+      { id: SHOP, name: text.shop, items: [...(has.has(51) ? [] : [{ what: { chain: 'K1' }, title: text.chain, count: 3, criteria: 13, lacks: [], agent: 'Claude', minutes: 240 }]), ...free([54, 55]), ...many] },
       { id: BOOKING, name: text.booking, items: free(isFirst ? [18] : [18, 20]) }, { id: WEB, name: text.web, items: free(isFirst ? [31] : [31, 32]) },
     ].filter(({ items }) => items.length && !params.has('nothing')),
     notYet: [
       { projectId: BOOKING, what: { spec: 17 }, id: 17, title: text.specs[17], why: 'building' }, { projectId: BOOKING, what: { spec: 19 }, id: 19, title: text.specs[19], why: has.has(19) ? 'scheduled' : 'waitsForYou', ...(has.has(19) ? { at: view.groups[0]!.startsAt } : {}) },
       ...(isFirst ? [{ projectId: BOOKING, what: { spec: 20 }, id: 20, title: text.specs[20], why: 'intent' as const }, { projectId: WEB, what: { spec: 32 }, id: 32, title: text.specs[32], why: 'elsewhere' as const, detail: text.laptop }] : []),
     ],
-    estimate: { perSpecUsd: 2.4 }, silent: params.has('silent') ? ['Kimi'] : [], dailyLimit: params.has('daily'), planAtDawn: params.has('plan'),
+    estimate: { perSpecUsd: 2.4 }, silent: params.has('silent') ? ['Kimi'] : [], dailyLimit: params.has('daily'), plans: params.has('key') ? [] : [{ agent: 'Claude', left: params.has('plan') ? 14 : 71, window: 'weekly' }, { agent: 'Codex', left: 88, window: 'weekly' }], paid: params.has('key') ? ['Claude'] : [],
   }
 }
 
@@ -176,7 +177,7 @@ export function scheduleAnswer(method: string, path: string, body: Record<string
     // As the server gives them: what is ahead by its hour, and what is over from the last one back.
     const inOrder = (a: GroupView, b: GroupView): number => Number(a.moment === 'over') - Number(b.moment === 'over') || (a.moment === 'over' ? b.startsAt.localeCompare(a.startsAt) : a.startsAt.localeCompare(b.startsAt))
     if (typeof body.groupId === 'string') { change((groups) => groups.map((one) => (one.id === body.groupId ? recount({ ...one, items: [...one.items, ...items] }) : one))); return }
-    change((groups) => [...groups, recount(group(`g${Date.now()}`, String(body.startsAt), String(body.endsAt), items, {}, { spendUsd: body.spendUsd as number | null }))].sort(inOrder))
+    change((groups) => [...groups, recount(group(`g${Date.now()}`, String(body.startsAt), String(body.endsAt), items, {}, { spendUsd: body.spendUsd as number | null, keepFree: body.keepFree as number | null }))].sort(inOrder))
   }
   const found = view.groups.flatMap((one) => one.items.map((entry, index) => ({ groupId: one.id, index, item: entry }))).filter((entry) => ids.includes(entry.item.id))
   if (path === '/items' && method === 'PATCH') change((groups) => groups.map((one) => recount({ ...one, items: one.items.map((entry) => (ids.includes(entry.id) ? { ...entry, lacks: entry.lacks.filter(({ code }) => code !== 'agent') } : entry)) })))
@@ -187,8 +188,8 @@ export function scheduleAnswer(method: string, path: string, body: Record<string
   else if (path === '/items/restore') change((groups) => groups.map((one) => { const items = [...one.items]; for (const entry of taken) if (entry.groupId === one.id) items.splice(entry.index, 0, entry.item); return recount({ ...one, items }) }))
   else if (path.endsWith('/go-on')) change((groups) => groups.map((one) => (path.includes(one.id) ? { ...one, hold: null } : one)))
   else if (path.startsWith('/groups/')) {
-    const { order, startsAt, endsAt, spendUsd } = body as { order?: string[]; startsAt?: string; endsAt?: string; spendUsd?: number | null }
-    change((groups) => groups.map((one) => (one.id !== path.slice(8) ? one : { ...one, ...(startsAt ? { startsAt } : {}), ...(endsAt ? { endsAt } : {}), ...(spendUsd === undefined ? {} : { spendUsd, hold: null }), ...(order ? { items: order.map((id) => one.items.find((entry) => entry.id === id)!) } : {}) })))
+    const { order, startsAt, endsAt, spendUsd, keepFree } = body as { order?: string[]; startsAt?: string; endsAt?: string; spendUsd?: number | null; keepFree?: number | null }
+    change((groups) => groups.map((one) => (one.id !== path.slice(8) ? one : { ...one, ...(startsAt ? { startsAt } : {}), ...(endsAt ? { endsAt } : {}), ...(spendUsd === undefined ? {} : { spendUsd, hold: null }), ...(keepFree === undefined ? {} : { keepFree }), ...(order ? { items: order.map((id) => one.items.find((entry) => entry.id === id)!) } : {}) })))
   }
   // What came of it, as the server answers it.
   const to = view.groups.find(({ id }) => id === body.groupId), count = found.length ? found.map(({ item: entry }) => leftOf(entry)) : ((body.items as Array<{ what: Scheduled }> | undefined) ?? []).map(({ what }) => ('chain' in what ? 3 : 1))
@@ -204,11 +205,11 @@ export function settingsChanged({ keepAwake, railCapacity }: { keepAwake?: unkno
 }
 /** What the plan of an agent would do, as its card reads it; and what it answers once it is accepted. */
 export const planAnswer = (isApplied: boolean): PlanPreview | { groupId: string; startsAt: string } => {
-  const goes = [{ projectId: SHOP, project: text.shop, what: { chain: 'K1' }, title: text.chain, count: 3, agent: 'claude', lacks: [] }, { projectId: SHOP, project: text.shop, what: { spec: 54 }, title: text.specs[54], count: 1, agent: 'claude', lacks: [] }, { projectId: BOOKING, project: text.booking, what: { spec: 19 }, title: text.specs[19], count: 1, agent: 'codex', lacks: [SIGNIN] }]
+  const goes = [{ projectId: SHOP, project: text.shop, what: { chain: 'K1' }, title: text.chain, count: 3, agent: 'Claude', lacks: [] }, { projectId: SHOP, project: text.shop, what: { spec: 54 }, title: text.specs[54], count: 1, agent: 'Claude', lacks: [] }, { projectId: BOOKING, project: text.booking, what: { spec: 19 }, title: text.specs[19], count: 1, agent: 'Codex', lacks: [SIGNIN] }]
   if (isApplied) { change((groups) => [...groups, recount(group('g1', at(0, '23:30'), at(1, '7:00'), goes.map(({ projectId, what, lacks }) => ({ ...made(projectId, what), lacks })), {}))]); return { groupId: 'g1', startsAt: at(0, '23:30') } }
   return {
     reason: params.get('reason') === 'none' ? null : text.reason, decided: false,
-    outcome: { groupId: null, startsAt: at(0, '23:30'), endsAt: at(1, '7:00'), timeZone: 'Europe/Madrid', spendUsd: 20, goes, already: [], not: params.has('left-out') ? [{ projectId: BOOKING, what: { spec: 20 }, id: 20, title: text.specs[20], why: 'intent' }] : [], others: 0, running: 0, letsMore: true, seen: 'drawing' },
+    outcome: { groupId: null, startsAt: at(0, '23:30'), endsAt: at(1, '7:00'), timeZone: 'Europe/Madrid', spendUsd: null, keepFree: 20, goes, already: [], not: params.has('left-out') ? [{ projectId: BOOKING, what: { spec: 20 }, id: 20, title: text.specs[20], why: 'intent' }] : [], others: 0, running: 0, letsMore: true, seen: 'drawing' },
   }
 }
 /** Somebody else changes it (the phone, an assistant): the page learns it as it would from the server. */

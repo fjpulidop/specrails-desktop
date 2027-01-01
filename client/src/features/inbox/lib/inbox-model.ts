@@ -6,15 +6,17 @@
  * Snooze / Done, grouping and where an item leads.
  */
 import { MISSION_PARAM, SPEC_PARAM } from '../../../lib/places'
+import type { Lack, Reason } from '../../schedule/lib/view'
 
 /**
  * What waits for the person: a Spec that `stopped`, an `amendment` the agent asked for, a `delivery` that waits
  * for the person's word, an `intent` (or a plan of several) that waits for them to agree to it, a `start` they agreed to that could not happen, a `chain` that waits, a plan that `finished` and is not merged yet, a Spec or a chain `abandoned` by a computer that is not the
  * person's any more, a reached spend `limit`, a `mission` that stopped waiting for its
- * provider's network, an `engine` (or git) that the Specs built alone wait for and that only the person can put right.
+ * provider's network, an `engine` (or git) that the Specs built alone wait for and that only the person can put right, something `missing` for what has an hour,
+ * and what was `left` by it: it did not start by its hour limit, or its list stopped.
  */
-export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'engine' | 'finished' | 'intent' | 'limit' | 'mission' | 'start' | 'stopped'
-type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit' | 'retry-engine'
+export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'engine' | 'finished' | 'intent' | 'left' | 'limit' | 'missing' | 'mission' | 'start' | 'stopped'
+type InboxAction = 'open-chain' | 'open-mission' | 'open-schedule' | 'open-spec' | 'raise-limit' | 'retry-engine'
 
 /** `amendment`: a change to a criterion the agent asked for. */
 interface InboxAmendment {
@@ -59,6 +61,19 @@ interface InboxEngine {
   command?: string
 }
 
+/** What waits in the schedule. It is told with the words of its page. */
+export interface InboxSchedule {
+  groupId: string
+  startsAt: string
+  endsAt: string
+  why: 'missing' | 'over' | 'spend' | 'sameCause' | 'atOnce'
+  count: number
+  halfway?: number
+  lack?: Lack
+  reason?: Reason
+  usd?: number
+}
+
 /** `limit`: a spend limit reached right now. */
 interface InboxLimit {
   scope: 'project' | 'desktop'
@@ -100,6 +115,8 @@ export interface InboxItem {
   limit?: InboxLimit | null
   card?: InboxMissionCard | null
   engine?: InboxEngine | null
+  /** `missing` and `left`: what waits in the schedule, in its codes. */
+  schedule?: InboxSchedule
 }
 
 export interface InboxSnapshot {
@@ -108,8 +125,8 @@ export interface InboxSnapshot {
   generatedAt: string
 }
 
-const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'engine', 'finished', 'intent', 'limit', 'mission', 'start', 'stopped']
-const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit', 'retry-engine']
+const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'engine', 'finished', 'intent', 'left', 'limit', 'missing', 'mission', 'start', 'stopped']
+const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-schedule', 'open-spec', 'raise-limit', 'retry-engine']
 const CARD_KINDS: readonly string[] = ['network-wait']
 
 type Raw = Record<string, unknown>
@@ -181,6 +198,16 @@ function readLimit(raw: unknown): InboxLimit | null {
   return { scope: c.scope, period: c.period, limitUsd: c.limitUsd, spentUsd: c.spentUsd, resetsAt: typeof c.resetsAt === 'string' ? c.resetsAt : '' }
 }
 
+const WAITS: readonly string[] = ['missing', 'over', 'spend', 'sameCause', 'atOnce']
+function readSchedule(raw: unknown): InboxSchedule | null {
+  const v = obj(raw), groupId = v && text(v.groupId), lack = v && obj(v.lack), reason = v && obj(v.reason)
+  if (!v || !groupId || !WAITS.includes(String(v.why)) || !text(v.startsAt) || !text(v.endsAt) || (v.why === 'missing' && !text(lack?.code))) return null
+  return {
+    groupId, startsAt: String(v.startsAt), endsAt: String(v.endsAt), why: v.why as InboxSchedule['why'], count: int(v.count, 1) ?? 1, ...(int(v.halfway, 1) ? { halfway: int(v.halfway, 1)! } : {}),
+    ...(lack && text(lack.code) ? { lack: lack as unknown as Lack } : {}), ...(reason && text(reason.code) ? { reason: reason as unknown as Reason } : {}), ...(typeof v.usd === 'number' ? { usd: v.usd } : {}),
+  }
+}
+
 /** Defensive read of the wire body: anything malformed is dropped, never thrown. */
 export function readInboxSnapshot(raw: unknown): InboxSnapshot {
   const body = obj(raw) ?? {}
@@ -197,12 +224,14 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
     const chain = kind === 'chain' || kind === 'finished' ? readChain(v.chain) : null
     const card = kind === 'mission' ? readCard(v.card) : null
     const engine = kind === 'engine' ? readEngine(v.engine) : null
+    const schedule = kind === 'missing' || kind === 'left' ? readSchedule(v.schedule) : null
     // Only actionable with what the action needs: a Spec to open, a chain (or a mission) to show, a mission card, a Spec whose engine is tried again.
     if (action === 'open-spec' && specId === null) return []
     if ((kind === 'chain' || kind === 'finished') && !chain) return []
     if (action === 'open-chain' && !conversationId && specId === null) return []
     if (kind === 'mission' && (!card || !conversationId)) return []
     if (kind === 'engine' && (!engine || specId === null)) return []
+    if ((kind === 'missing' || kind === 'left') && !schedule) return []
     return [{
       id, projectId, title, at, subjectId, kind, action, conversationId, specId,
       projectName: text(v.projectName) ?? projectId,
@@ -219,6 +248,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
       ...(kind === 'abandoned' ? { computer: text(v.computer) } : {}),
       ...(card ? { card } : {}),
       ...(engine ? { engine } : {}),
+      ...(schedule ? { schedule } : {}),
     }]
   })
   const projects = (Array.isArray(body.projects) ? body.projects : []).flatMap((value) => {
@@ -327,6 +357,7 @@ export function groupByProject(items: readonly InboxItem[]): InboxGroup[] {
 export function primaryLabelKey(item: Pick<InboxItem, 'kind' | 'action'>): string {
   if (item.action === 'raise-limit') return 'actions.raiseCap'
   if (item.action === 'retry-engine') return 'actions.retry'
+  if (item.action === 'open-schedule') return 'schedule:inbox.openList'
   if (item.action === 'open-mission') return 'actions.openMission'
   if (item.kind === 'intent') return item.action === 'open-chain' ? 'actions.openPlan' : 'actions.openIntent'
   if (item.action === 'open-chain') return item.kind === 'start' || item.kind === 'finished' ? 'actions.openPlan' : 'actions.openChain'
@@ -462,6 +493,13 @@ export function writeAnnounced(ledger: AnnouncedLedger): void {
   writeMarks(ANNOUNCED_KEY, Object.fromEntries(Object.entries(ledger).map(([key, at]) => [key, { at }])))
 }
 
+/** The same of a list with fewer Specs: the person put some of them right, and that is no news. */
+const isLessOfTheSame = ({ id, kind, schedule }: InboxItem, ledger: AnnouncedLedger): boolean => {
+  if (!schedule) return false
+  const before = `${id}\u0000${kind}:${schedule.why}:`
+  return Object.keys(ledger).some(key => key.startsWith(before) && Number.parseInt(key.slice(before.length), 10) > schedule.count)
+}
+
 /**
  * Which items to announce now. `seed`: the first snapshot since the app
  * started — everything already there is recorded silently, so a restart never
@@ -490,18 +528,19 @@ export function planAnnouncements(
     }
     if (next === ledger) next = { ...ledger }
     next[key] = now
-    if (!seed && visibleKeys.has(key)) announce.push(item)
+    if (!seed && visibleKeys.has(key) && !isLessOfTheSame(item, next)) announce.push(item)
   }
   return { announce, ledger: next }
 }
 
 /** The notification category of an item (Settings ▸ Notifications). */
-export function attentionCategoryOf(item: Pick<InboxItem, 'kind' | 'intent'>): 'question' | 'review' | 'failed' | 'budget' | 'done' {
+export function attentionCategoryOf(item: Pick<InboxItem, 'kind' | 'intent'>): 'question' | 'review' | 'failed' | 'budget' | 'done' | 'schedule' {
   // An amendment and a mission card wait on the person's answer, like a question; a delivery waits for their word.
   if (item.kind === 'amendment' || item.kind === 'mission') return 'question'
   if (item.kind === 'intent') return item.intent?.asks ? 'question' : 'review'
   if (item.kind === 'delivery') return 'review'
   if (item.kind === 'limit') return 'budget'
   if (item.kind === 'finished') return 'done'
+  if (item.kind === 'missing' || item.kind === 'left') return 'schedule'
   return 'failed'
 }

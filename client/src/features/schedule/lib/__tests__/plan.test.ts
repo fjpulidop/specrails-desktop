@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { endSaid, hourSaid } from '../../../../../../server/modules/schedule/domain/hour-said'
 import { defaultEnd, nightOf } from '../../../../../../server/modules/schedule/domain/hours'
-import { againOf, chosenOf, draftFor, endOfNow, firstHour, planOf, tonightOf } from '../plan'
+import { againOf, chosenOf, draftFor, endOfNow, firstHour, forAgents, planOf, tonightOf } from '../plan'
 import type { GroupView, ScheduleView } from '../view'
 
 const QUARTER = 15 * 60_000, HOUR = 4 * QUARTER
@@ -62,7 +62,14 @@ describe('the hour that comes proposed', () => {
   })
   it('is sent as an instant with the zone it was chosen in', () => {
     const timeZone = zone('Europe/Madrid'), now = at('2026-12-25 16:00'), draft = draftFor(firstHour(null, now), null, now)
-    expect(planOf(draft, now)).toEqual({ startsAt: iso(at('2026-12-25 23:30')), endsAt: iso(at('2026-12-26 07:00')), timeZone, spendUsd: 20 })
+    expect(planOf(draft, now)).toEqual({ startsAt: iso(at('2026-12-25 23:30')), endsAt: iso(at('2026-12-26 07:00')), timeZone, spendUsd: null, keepFree: 20 })
     expect(planOf({ ...draft, day: '2026-12-29', isAwakeFromNow: true }, now)).toMatchObject({ awakeFromNow: true })
+  })
+  it('asks for dollars of its own accord only of an agent that is paid by use', () => {
+    zone('Europe/Madrid')
+    const now = at('2026-12-25 16:00'), draft = draftFor(firstHour(null, now), null, now)
+    expect(planOf(forAgents(draft, ['Claude'], []), now)).toMatchObject({ spendUsd: null, keepFree: 20 })
+    expect(planOf(forAgents(draft, ['Claude'], ['Claude']), now)).toMatchObject({ spendUsd: 20, keepFree: null })
+    expect(planOf(forAgents(draft, ['Claude', 'Codex'], ['Codex']), now)).toMatchObject({ spendUsd: 20, keepFree: 20 })
   })
 })

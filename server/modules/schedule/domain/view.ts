@@ -2,8 +2,8 @@
 import { nightOf } from './hours'
 import { haltOf, isAboutToBegin, isAwakeFor, isPast, lostOf, moneyOf } from './limits'
 import { lacksOf, type Moment, type Spent } from './moment'
-import { byPosition, heldRowOf, isForPerson, isHeld, isLastOf, isOnTheList, isUnderWay, itemsOf, placeOf, type ItemState, type Lack, type Reason, type Schedule, type Scheduled, type ScheduledFrom, type ScheduleGroup, type ScheduleItem } from './schedule'
-import { currentOf, isToBuild, lateChecks, leftOf, numberOf, pauseOf, specsOf, stageOf, titleOf, whyGone, type Now, type SpecNow, type Standing, type Stop } from './seen'
+import { byPosition, heldRowOf, isForPerson, isHeld, isLastOf, isOnTheList, isUnderWay, itemsOf, placeOf, type ItemState, type Lack, type PlanSpent, type Reason, type Schedule, type Scheduled, type ScheduledFrom, type ScheduleGroup, type ScheduleItem } from './schedule'
+import { currentOf, isToBuild, lateChecks, leftIn, leftOf, numberOf, pauseOf, specsOf, stageOf, titleOf, whyGone, type Now, type SpecNow, type Standing, type Stop } from './seen'
 
 // ── What only is shown ─────────────────────────────────────────────────────────────────────
 
@@ -91,6 +91,8 @@ export interface GroupView {
   timeZone: string
   spendUsd: number | null
   keepFree: number | null
+  /** What went of the plan of each agent while it worked. */
+  planSpent: Array<Omit<PlanSpent, 'left'>>
   awakeFrom: string
   createdBy: ScheduledFrom
   moment: 'ahead' | 'working' | 'over'
@@ -104,6 +106,8 @@ export interface GroupView {
   endedAt: string | null
   hold: Hold | null
   items: ItemView[]
+  /** How many rows of it are of projects that whoever asks cannot see. */
+  others?: number
 }
 
 // ── A row ──────────────────────────────────────────────────────────────────────────────────
@@ -149,7 +153,7 @@ export function itemView(item: ScheduleItem, items: readonly ScheduleItem[], mom
     id: item.id, project: { id: item.projectId, name: project?.name ?? item.projectName, ...(project?.profile ? { profile: project.profile } : {}) }, what: item.what, title: item.title, state: item.state,
     lacks: isOnTheList(item) ? lacksOf(item, moment, group).map(lackView) : [], lookedAt: item.lookedAt, ...(reason ? { reason: reasonView(reason) } : {}), ...(item.heldAt ? { heldAt: item.heldAt } : {}),
     ...(canGoOn && isLastOf(item, items) ? { waits: true as const } : {}), agent: shows.agent(item),
-    specs: specsIn(item, now).map((spec, index, all) => specView(item, spec, all.slice(0, index).filter(one => !isFinished(one)).at(-1), spent, shows)),
+    specs: specsIn(item, now).map((spec, index, all) => specView(item, spec, all.slice(0, index).filter(one => !isFinished(one)).slice(-1)[0], spent, shows)),
     ...(chain ? { chain } : {}),
   }
 }
@@ -235,22 +239,23 @@ function holdOf(group: ScheduleGroup, items: readonly ScheduleItem[], moment: Mo
   return waiting.some(item => !lacksOf(item, moment, group).length) && moment.places.running + moment.places.inLine >= moment.places.most ? { code: 'slow' } : null
 }
 
-export function groupView(schedule: Schedule, group: ScheduleGroup, moment: Moment, shows: Shows): GroupView {
+/** `only`: the projects that whoever asks can see. What stops the list and what it spent are of all of it; its rows and its figures, of those. */
+export function groupView(schedule: Schedule, group: ScheduleGroup, moment: Moment, shows: Shows, only?: ReadonlySet<string>): GroupView {
   const all = itemsOf(schedule, group.id), items = all.filter(({ reason }) => reason?.code !== 'removed'), state = momentOf(group, items, moment.at), order = new Map(items.map(item => [item.id, state === 'ahead' ? Number(item.state === 'left') : rankOf(item, moment)]))
   const money = moneyOf(group, all, moment), begun = items.filter(({ launchedAt }) => launchedAt), silent = begun.find(item => moment.spent(item).some(({ usd }) => usd === null))
-  const isGoing = items.some(item => isUnderWay(item) && !isHeld(item) && stageOf(moment.now(item)) !== 'over')
+  const isGoing = items.some(item => isUnderWay(item) && !isHeld(item) && stageOf(moment.now(item)) !== 'over'), seen = only ? items.filter(({ projectId }) => only.has(projectId)) : items
   return {
-    id: group.id, startsAt: group.startsAt, endsAt: group.endsAt, timeZone: group.timeZone, spendUsd: group.spendUsd, keepFree: group.keepFree, awakeFrom: group.awakeFrom, createdBy: group.createdBy, moment: state, night: nightOf(group)?.day ?? null,
-    counts: countOf(items, moment, shows, state === 'ahead' ? group : null), spentUsd: money.spentUsd, ...(money.isAbout ? { about: true as const } : {}), ...(silent ? { silent: shows.agent(silent) ?? '' } : {}),
-    endedAt: state !== 'over' || !begun.length || isGoing ? null : begun.map(item => item.endedAt ?? item.heldAt ?? group.endsAt).sort().at(-1)!,
+    id: group.id, startsAt: group.startsAt, endsAt: group.endsAt, timeZone: group.timeZone, spendUsd: group.spendUsd, keepFree: group.keepFree, planSpent: group.planSpent.filter(({ used }) => used > 0).map(({ agent, window, used }) => ({ agent, window, used })), awakeFrom: group.awakeFrom, createdBy: group.createdBy, moment: state, night: nightOf(group)?.day ?? null,
+    counts: countOf(seen, moment, shows, state === 'ahead' ? group : null), ...(seen.length < items.length ? { others: items.length - seen.length } : {}), spentUsd: money.spentUsd, ...(money.isAbout ? { about: true as const } : {}), ...(silent ? { silent: shows.agent(silent) ?? '' } : {}),
+    endedAt: state !== 'over' || !begun.length || isGoing ? null : begun.map(item => item.endedAt ?? item.heldAt ?? group.endsAt).sort().slice(-1)[0]!,
     hold: holdOf(group, items, moment, state),
     // Before its hour, in the order of the person.
-    items: [...items].sort((a, b) => order.get(a.id)! - order.get(b.id)!).map(item => itemView(item, schedule.items, moment, shows, group)),
+    items: [...seen].sort((a, b) => order.get(a.id)! - order.get(b.id)!).map(item => itemView(item, schedule.items, moment, shows, group)),
   }
 }
 /** Every list there is something to say of: the ones ahead by their hour, and the ones that are over from the last one back. */
-export function groupViews(schedule: Schedule, moment: Moment, shows: Shows): GroupView[] {
-  const views = schedule.groups.map(group => groupView(schedule, group, moment, shows)).filter(({ items }) => items.length)
+export function groupViews(schedule: Schedule, moment: Moment, shows: Shows, only?: ReadonlySet<string>): GroupView[] {
+  const views = schedule.groups.map(group => groupView(schedule, group, moment, shows, only)).filter(({ items }) => items.length)
   const over = views.filter(({ moment: is }) => is === 'over').sort((a, b) => b.startsAt.localeCompare(a.startsAt))
   return [...views.filter(({ moment: is }) => is !== 'over').sort((a, b) => a.startsAt.localeCompare(b.startsAt)), ...over]
 }
@@ -282,7 +287,7 @@ export function whyNotYet(row: Pick<ScheduleItem, 'projectId' | 'what'>, now: No
 
 /** Something the person could give an hour to, or not yet. `minutes`: what each of its Specs may work at most; null, no limit. `isAsking`: its agent waits for an answer of the person. */
 export interface Offer { projectId: string; what: Scheduled; criteria: number; minutes: number | null; isAsking?: true }
-export interface Choice { what: Scheduled; title: string; count: number; criteria: number; lacks: LackView[]; agent: string | null; minutes: number | null }
+export interface Choice { what: Scheduled; title: string; count: number; /** The ones that are left. */ specs: number[]; criteria: number; lacks: LackView[]; agent: string | null; minutes: number | null }
 export interface Choices {
   projects: Array<{ id: string; name: string; profile?: string; items: Choice[] }>
   notYet: Array<{ projectId: string; what: Scheduled; id: number; title: string; why: Exclude<NotYet, 'finished'>; at?: string; detail?: string }>
@@ -293,7 +298,7 @@ export function choicesOf(offers: readonly Offer[], schedule: Schedule, moment: 
     const row = { projectId, what, engine: null }, now = moment.now(row), title = titleOf(now) ?? '', not = whyNotYet(row, now, schedule, isAsking)
     if (not) { const { why, ...more } = not; if (why !== 'finished') notYet.push({ projectId, what, id: 'spec' in what ? what.spec : numberOf(now), title, why, ...more }); continue }
     const project = projects.get(projectId) ?? { id: projectId, name: projectId, ...shows.project(projectId), items: [] }
-    project.items.push({ what, title, count: leftOf(now), criteria, lacks: moment.lacks(row).map(lackView), agent: shows.agent(row), minutes })
+    project.items.push({ what, title, count: leftOf(now), specs: leftIn(now), criteria, lacks: moment.lacks(row).map(lackView), agent: shows.agent(row), minutes })
     projects.set(projectId, project)
   }
   return { projects: [...projects.values()], notYet }

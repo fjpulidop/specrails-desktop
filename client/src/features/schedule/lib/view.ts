@@ -9,7 +9,7 @@ export type ItemState = 'waiting' | 'launching' | 'launched' | 'left' | 'missed'
 
 export type LackCode =
   | 'agent' | 'signin' | 'commands' | 'repository' | 'no_repository' | 'base_branch' | 'no_access' | 'push' | 'disk' | 'own_limit' | 'question' | 'cloud'
-  | 'fetch' | 'network' | 'provider' | 'engine' | 'quota' | 'limit' | 'opening'
+  | 'fetch' | 'network' | 'provider' | 'engine' | 'quota' | 'plan' | 'limit' | 'opening'
 /** What it lacks to begin. */
 export interface Lack {
   code: LackCode
@@ -20,6 +20,8 @@ export interface Lack {
   repository?: string
   count?: number
   bytes?: number
+  /** `plan`: what its list leaves free of it, in percent. */
+  free?: number
   /** `own_limit`: the one that was used up. */
   minutes?: number
   usd?: number
@@ -64,12 +66,14 @@ export interface Counts {
 
 /** What stops a whole group: said once, under its counts, and not in each row. */
 export interface Hold {
-  code: 'slow' | 'justAwake' | 'quota' | 'quotaNoHour' | 'network' | 'provider' | 'engine' | 'limit' | 'signin' | 'spend' | 'sameCause' | 'hourPassed' | 'slept' | 'closed'
+  code: 'slow' | 'justAwake' | 'quota' | 'quotaNoHour' | 'network' | 'provider' | 'engine' | 'plan' | 'limit' | 'signin' | 'spend' | 'sameCause' | 'hourPassed' | 'slept' | 'closed'
   /** `spend`: only one more does not fit in what is left. `sameCause`: each stopped for its own reason, but both as soon as they began. */
   detail?: 'fits' | 'atOnce'
   agent?: string
   since?: string
   until?: string
+  /** `plan`: what the list leaves free of it, in percent. */
+  free?: number
   from?: string
   to?: string
   /** `sameCause`: the rule both stopped by. */
@@ -134,6 +138,10 @@ export interface GroupView {
   /** Where its hour was chosen. */
   timeZone: string
   spendUsd: number | null
+  /** What it leaves free of the plan of each agent, in percent. Null: nothing. */
+  keepFree: number | null
+  /** What went of the plan of each agent while it worked: of the whole account, whoever used it. */
+  planSpent: Array<{ agent: string; window: PlanLeft['window']; used: number }>
   awakeFrom: string
   createdBy: 'app' | 'mcp'
   moment: 'ahead' | 'working' | 'over'
@@ -161,7 +169,7 @@ export interface ScheduleView {
   /** Built alone and launched by hand: the ones at work, and the ones that ended in the last day. */
   byHand: ItemView[]
   /** What was chosen last time: the dialog begins with it. Null: nothing has been scheduled yet. */
-  last: { hour: string; endHour: string; spendUsd: number | null } | null
+  last: { hour: string; endHour: string; spendUsd: number | null; keepFree: number | null } | null
   /** When what works alone makes no sound: the night there is now, or the next one. */
   quiet: { night: string; from: string; to: string } | null
   /** What is still to be told to the person. The window shows it and answers `POST /told { ids }`. */
@@ -171,6 +179,7 @@ export type Telling =
   | { id: string; kind: 'missing'; groupId: string; startsAt: string; timeZone: string; count: number; first: { projectId: string; spec: number; title: string; lack: Lack } }
   | { id: string; kind: 'night'; night: string; from: string; to: string; /** Of its lists. */ counts: Counts; /** Launched by hand, and ended or still at work that night: apart, in a sentence of its own. */ byHand: Counts; first: { projectId: string; spec: number; title: string; stop: SpecStop } | null; gap: { from: string; to: string; closed?: true } | null }
 
+export interface PlanLeft { agent: string; left: number; window: 'session' | 'weekly' | 'monthly' | 'window'; until?: string }
 /** GET /api/schedule/choices: what can be given an hour, of every project, and what cannot and why. */
 export interface Choices {
   projects: Array<{ id: string; name: string; profile?: string; items: Choice[] }>
@@ -179,8 +188,10 @@ export interface Choices {
   /** Agents of these Specs that do not say what they cost. */
   silent: string[]
   dailyLimit: boolean
-  /** It may leave the plan used up for the first hour of the morning. */
-  planAtDawn: boolean
+  /** What is left now of each window of the plan of each agent that can be read. */
+  plans: PlanLeft[]
+  /** The agents that are paid by what they use: only an amount limits them. */
+  paid: string[]
 }
 export interface Choice { what: Scheduled; title: string; /** Specs left, for a chain. */ count: number; criteria: number; lacks: Lack[]; agent: string | null; /** What each one may work at most. Null: without limit. */ minutes: number | null }
 
@@ -192,6 +203,7 @@ export interface Outcome {
   endsAt: string
   timeZone: string
   spendUsd: number | null
+  keepFree: number | null
   goes: Array<{ projectId: string; project: string; what: Scheduled; title: string; count: number; agent: string | null; lacks: Lack[] }>
   already: Array<{ projectId: string; what: Scheduled; title: string }>
   /** `needsYou`, only on launching: something is missing that the person puts right, so it stays where it was. */

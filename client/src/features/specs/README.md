@@ -19,11 +19,15 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/intent-card/KeptAgreements.tsx](components/intent-card/KeptAgreements.tsx)
 - [components/spec-chain/ChainCard.tsx](components/spec-chain/ChainCard.tsx)
 - [components/spec-chain/ChainChip.tsx](components/spec-chain/ChainChip.tsx)
+- [components/spec-panel/CommandsElsewhere.tsx](components/spec-panel/CommandsElsewhere.tsx)
 - [components/spec-panel/ProjectSpecRulesSection.tsx](components/spec-panel/ProjectSpecRulesSection.tsx)
 - [components/spec-panel/RailFacts.tsx](components/spec-panel/RailFacts.tsx)
 - [components/spec-panel/RailWait.tsx](components/spec-panel/RailWait.tsx)
+- [components/spec-panel/SpecLaunchDialog.tsx](components/spec-panel/SpecLaunchDialog.tsx)
+- [components/spec-panel/SpecRulesEditor.tsx](components/spec-panel/SpecRulesEditor.tsx)
 - [components/spec-panel/StandingPill.tsx](components/spec-panel/StandingPill.tsx)
 - [components/spec-panel/spec-actions.ts](components/spec-panel/spec-actions.ts)
+- [components/spec-panel/spec-conversation.ts](components/spec-panel/spec-conversation.ts)
 - [components/spec-panel/spec-words.ts](components/spec-panel/spec-words.ts)
 - [context/TicketDetailModalContext.tsx](context/TicketDetailModalContext.tsx)
 - [hooks/useRetry.ts](hooks/useRetry.ts)
@@ -45,6 +49,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [lib/specs-view-tier.ts](lib/specs-view-tier.ts)
 - [lib/ticket-status-moves.ts](lib/ticket-status-moves.ts)
 - [lib/trash-api.ts](lib/trash-api.ts)
+- [lib/works-alone.ts](lib/works-alone.ts)
 - [types/spec-sort.ts](types/spec-sort.ts)
 
 ## Feature dependencies
@@ -56,6 +61,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [missions](../missions/README.md)
 - [projects](../projects/README.md)
 - [providers](../providers/README.md)
+- [schedule](../schedule/README.md)
 
 Dependencies record existing collaboration; they do not claim every feature is
 independent or that this is a hexagonal frontend. Pure models should not gain

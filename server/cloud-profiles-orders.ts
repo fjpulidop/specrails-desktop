@@ -63,7 +63,7 @@ export function createOrderHost({ registry, db, port, version, envOf, mcpCall, g
   return {
     version: () => version,
     call: async (from, method, route, body) => createInternalApi({ port, caller: { kind: 'order', device: from } }).call(method, route, body),
-    phone: (device, projectId, tool, args) => answerPhoneFromAfar({ db, call: mcpCall }, device, projectId, tool, args),
+    phone: (device, projectId, tool, args, shared) => answerPhoneFromAfar({ db, call: mcpCall }, device, projectId, tool, args, shared),
     slug: projectId => need(projectId).context.project.slug,
     answerPeer: createAnswerPeer(),
     followMissions(followers, tell) {

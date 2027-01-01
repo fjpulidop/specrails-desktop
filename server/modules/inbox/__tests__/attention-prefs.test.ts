@@ -7,7 +7,7 @@ describe('attention prefs (pure)', () => {
   it('defaults: enabled, every category on, sound off, Dock badge on, nothing muted', () => {
     expect(readAttentionPrefs(undefined)).toEqual({
       enabled: true,
-      categories: { question: true, review: true, failed: true, budget: true, done: true },
+      categories: { question: true, review: true, failed: true, budget: true, done: true, schedule: true },
       sound: false,
       dockBadge: true,
       mutedProjects: [],
@@ -22,7 +22,7 @@ describe('attention prefs (pure)', () => {
     }))
     expect(prefs.enabled).toBe(false)
     expect(prefs.sound).toBe(false)
-    expect(prefs.categories).toEqual({ question: true, review: true, failed: true, budget: true, done: false })
+    expect(prefs.categories).toEqual({ question: true, review: true, failed: true, budget: true, done: false, schedule: true })
     expect(prefs.mutedProjects).toEqual(['p1'])
   })
 

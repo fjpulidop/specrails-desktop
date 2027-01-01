@@ -35,7 +35,7 @@ describe('the routes of the schedule', () => {
   it('take a person from choosing to the morning', async () => {
     const { w, call } = evening()
     const choices = await call('get', '/choices')
-    expect(choices).toMatchObject({ status: 200, answer: { projects: [{ id: 'shop', items: [{ what: { spec: 41 }, minutes: 240 }, {}, {}] }], notYet: [], estimate: null, silent: [], dailyLimit: false, planAtDawn: false } })
+    expect(choices).toMatchObject({ status: 200, answer: { projects: [{ id: 'shop', items: [{ what: { spec: 41 }, minutes: 240 }, {}, {}] }], notYet: [], estimate: null, silent: [], dailyLimit: false } })
 
     const asked = { ...NIGHT, items: [spec(41), spec(42), spec(43)] }
     const seen = await call('post', '/preview', { do: 'add', ...asked })
@@ -119,9 +119,9 @@ describe('the routes of the schedule', () => {
     expect(w.items).toEqual([])
   })
 
-  it('let anybody of the app read, and only the person, here, change something', async () => {
+  it('let anybody of the app read, and only the person, wherever they are, change something', async () => {
     const { w, call } = evening([41]), add = { ...NIGHT, items: [spec(41)] }
-    for (const caller of [{ kind: 'app' }, { kind: 'agent', mission: 'm1' }, { kind: 'phone', device: 'd1' }, { kind: 'order', device: 'k1' }] as const) {
+    for (const caller of [{ kind: 'app' }, { kind: 'agent', mission: 'm1' }, { kind: 'schedule' }] as const) {
       expect((await call('get', '/', undefined, caller)).status, caller.kind).toBe(200)
       expect((await call('get', '/choices', undefined, caller)).status, caller.kind).toBe(200)
       expect((await call('get', '/look?projectId=shop&spec=41', undefined, caller)).status, caller.kind).toBe(200)
@@ -130,6 +130,7 @@ describe('the routes of the schedule', () => {
         expect(await call(does, path, add, caller), `${caller.kind} ${path}`).toMatchObject({ status: 403, answer: { error: 'person-only' } })
     }
     expect(w.items).toEqual([])
+    for (const caller of [{ kind: 'phone', device: 'd1' }, { kind: 'order', device: 'k1' }] as const) expect((await call('post', '/items/look', { ids: [] }, caller)).status, caller.kind).toBe(200)
     // Their own assistant, which asks them first.
     expect((await call('post', '/items', add, { kind: 'mcp' })).status).toBe(200)
     expect((await call('get', '/')).answer.groups[0]).toMatchObject({ createdBy: 'mcp', items: [{ title: 'Spec 41' }] })

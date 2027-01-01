@@ -562,7 +562,8 @@
     "slept": "Cet ordinateur a été en veille de {{from}} à {{to}}.",
     "closed": "Specrails a été fermé de {{from}} à {{to}}.",
     "waiting-delivery": "Son travail est terminé, mais la livraison n’a pas abouti : {{said}}",
-    "waiting-hour": "L’heure limite est passée : elle vous attend."
+    "waiting-hour": "L’heure limite est passée : elle vous attend.",
+    "planKept": "Sa liste laisse libre une partie du forfait : elle reprendra au renouvellement."
   },
   "tasks": {
     "heading": "En attente de vous",

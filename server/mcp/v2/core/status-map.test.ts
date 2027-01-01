@@ -29,7 +29,7 @@ describe('status vocabulary', () => {
   })
 
   it('maps a rail by its standing alone, as the Spec that is on it', () => {
-    expect(['stopped', 'working', 'delivering', 'queued', 'paused-quota', 'paused-signin', 'watching-ci', 'delivered'].map(statusFromRail)).toEqual(['needs_you', 'running', 'running', 'queued', 'blocked', 'needs_you', 'waiting', 'delivered'])
+    expect(['stopped', 'working', 'delivering', 'queued', 'paused-quota', 'paused-signin', 'paused-hour', 'watching-ci', 'delivered'].map(statusFromRail)).toEqual(['needs_you', 'running', 'running', 'queued', 'blocked', 'needs_you', 'needs_you', 'waiting', 'delivered'])
   })
 
   it('maps chains and cards', () => {

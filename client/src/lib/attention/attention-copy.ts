@@ -79,7 +79,7 @@ export function pendingCount(count: number, t: Translate): string {
 type ListFormatCtor = new (language: string, options: { style: 'long'; type: 'conjunction' }) => { format(list: string[]): string }
 
 /** "A, B and C" in the person's language (the client's TS lib predates `Intl.ListFormat`'s types). */
-function joinList(parts: string[], language: string): string {
+export function joinList(parts: string[], language: string): string {
   const ListFormat = (Intl as unknown as { ListFormat?: ListFormatCtor }).ListFormat
   try {
     if (ListFormat) return new ListFormat(language, { style: 'long', type: 'conjunction' }).format(parts)

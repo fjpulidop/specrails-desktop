@@ -75,18 +75,20 @@ export interface CloudProfilesSetup {
   /** What the conversations do when another computer goes on with one of them, when this one does, and when something that was said in the other one arrives after that. */
   missions: { lost: (conversationId: string) => void; taken: (conversationId: string) => void; late: (conversationId: string, messageIds: string[]) => void }
   /** How the builds of this computer go: the other ones are told. */
-  rails: Pick<RailPorts, 'conversation' | 'delivering' | 'limitSpent'>
+  rails: Pick<RailPorts, 'conversation' | 'delivering' | 'limitSpent' | 'holds'>
   announce: (projectId: string, change: SpecChange) => void
   /** Since when the agent of a mission is working here (ISO), or null. */
   working: (conversationId: string) => string | null
   /** The tools, for what a phone does here through the cloud. */
   mcpCall: () => MobileMcpCall | null
   plans: PlanPorts
+  /** Until when what works with nobody there tells the phones nothing, or null. */
+  quietUntil: () => number | null
 }
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, plans }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, plans, quietUntil }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -162,7 +164,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   }
   function progressOf(projectId: string, record: SpecRecord): ReturnType<typeof specProgress> {
     const env = envOf(projectId), delivering = rails.delivering(projectId, record.id), asks = env ? specAsks(record, deliveryWaiting(env, rails.conversation, record, delivering)) : undefined
-    const progress = specProgress(record, rails.conversation, { delivering, limitSpent: () => !!rails.limitSpent?.(projectId), ...(env ? { deliver: readRailState(env, record.id)?.deliver } : {}) })
+    const progress = specProgress(record, rails.conversation, { delivering, limitSpent: () => !!rails.limitSpent?.(projectId), hold: rails.holds?.(projectId, record.id) ?? null, ...(env ? { deliver: readRailState(env, record.id)?.deliver } : {}) })
     return progress && asks ? { ...progress, asks } : progress
   }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token, rests }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
@@ -177,7 +179,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       for (const projectId of new Set([...shared, ...now])) if (shared.has(projectId) !== now.has(projectId)) broadcast({ type: 'spending.invalidated', projectId })
       shared = now
     },
-    notices: { push: createPush(), server: cloudProfilesServer, isMuted: projectId => readAttentionPrefs(settings.get(ATTENTION_PREFS_KEY)).mutedProjects.includes(projectId) },
+    notices: { push: createPush(), server: cloudProfilesServer, isMuted: projectId => readAttentionPrefs(settings.get(ATTENTION_PREFS_KEY)).mutedProjects.includes(projectId), quietUntil },
     projects: {
       files: (projectId, repositories, computers) => {
         const { project, db: projectDb } = contextOf(projectId), ticketStorePath = resolveProjectTicketsPath({ slug: project.slug, path: project.path })

@@ -7,7 +7,7 @@ const LAST_CHOSEN = 'schedule_last_v1'
 
 /** Each column, with the name that it has here. */
 const GROUPS = {
-  id: 'id', starts_at: 'startsAt', ends_at: 'endsAt', time_zone: 'timeZone', spend_usd: 'spendUsd', keep_free: 'keepFree', awake_from: 'awakeFrom', created_at: 'createdAt', created_by: 'createdBy',
+  id: 'id', starts_at: 'startsAt', ends_at: 'endsAt', time_zone: 'timeZone', spend_usd: 'spendUsd', keep_free: 'keepFree', plan_spent: 'planSpent', awake_from: 'awakeFrom', created_at: 'createdAt', created_by: 'createdBy',
   resumed_at: 'resumedAt', closed_at: 'closedAt', warned_at: 'warnedAt', told_at: 'toldAt',
 } as const satisfies Record<string, keyof ScheduleGroup>
 /** `spec_id` or `chain_id` is what it is; the last four are JSON. */
@@ -21,6 +21,9 @@ const readAll = (table: string, columns: Record<string, string>): string => `SEL
 const writeOne = (table: string, columns: Record<string, string>): string =>
   `INSERT INTO ${table} (${Object.keys(columns).join(', ')}) VALUES (${Object.values(columns).map(name => `@${name}`).join(', ')}) ON CONFLICT (id) DO UPDATE SET ${Object.keys(columns).filter(column => column !== 'id').map(column => `${column} = excluded.${column}`).join(', ')}`
 
+/** `plan_spent` is JSON. */
+type GroupRow = Omit<ScheduleGroup, 'planSpent'> & { planSpent: string }
+
 function itemOf({ spec, chain, engine, reason, lacks, specs, ...row }: ItemRow): ScheduleItem {
   return { ...row, what: spec === null ? { chain: chain! } : { spec }, engine: engine && JSON.parse(engine), reason: reason && JSON.parse(reason), lacks: JSON.parse(lacks), specs: JSON.parse(specs) }
 }
@@ -30,7 +33,7 @@ function rowOf({ what, engine, reason, lacks, specs, ...item }: ScheduleItem): I
 
 /** What is scheduled, for whoever has the database and not the service. */
 export function readSchedule(db: DbInstance): Schedule {
-  return { groups: db.prepare(readAll('schedule_groups', GROUPS)).all() as ScheduleGroup[], items: (db.prepare(readAll('schedule_items', ITEMS)).all() as ItemRow[]).map(itemOf) }
+  return { groups: (db.prepare(readAll('schedule_groups', GROUPS)).all() as GroupRow[]).map(({ planSpent, ...row }) => ({ ...row, planSpent: JSON.parse(planSpent) as ScheduleGroup['planSpent'] })), items: (db.prepare(readAll('schedule_items', ITEMS)).all() as ItemRow[]).map(itemOf) }
 }
 
 /** Only the server that has the data folder writes here, so what was read is good until it writes again. */
@@ -39,7 +42,7 @@ export function createScheduleStore(db: DbInstance): ScheduleStore {
   let known: Schedule | null = null
   const read = (): Schedule => known ??= readSchedule(db)
   const write = db.transaction(({ groups = [], items = [] }: Parameters<ScheduleStore['save']>[0]) => {
-    for (const one of groups) group.run(one)
+    for (const one of groups) group.run({ ...one, planSpent: JSON.stringify(one.planSpent) })
     // First the ones that leave their place: in the same step another may take it.
     for (const one of [...items].sort((a, b) => Number(isOnTheList(a)) - Number(isOnTheList(b)))) item.run(rowOf(one))
   })

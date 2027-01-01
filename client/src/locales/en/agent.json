@@ -636,7 +636,8 @@
     "exited": "{{provider}} closed before it finished",
     "signedOut": "{{provider}} asks you to sign in",
     "serviceDown": "{{provider}}’s service failed. Try again in a while.",
-    "refused": "{{provider}} declined to answer this"
+    "refused": "{{provider}} declined to answer this",
+    "planKept": "Stopped to keep part of your plan free"
   },
   "runStrip": {
     "decision": {

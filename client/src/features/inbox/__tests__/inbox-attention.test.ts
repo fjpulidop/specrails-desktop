@@ -186,6 +186,16 @@ describe('useInboxAttention', () => {
     expect(events).toHaveLength(2)
   })
 
+  it('tells once what a list left for the person, and again only when there is more of it', () => {
+    const left = (count: number, halfway = 0): InboxItem[] => [mk({
+      id: 'p1:left:g1', kind: 'left', version: `left:over:${count}:${halfway}`, action: 'open-schedule', subjectId: 'g1', delivery: undefined,
+      schedule: { groupId: 'g1', startsAt: '', endsAt: '', why: 'over', count, halfway },
+    })]
+    let ledger = {}
+    const told = (items: InboxItem[]): number => { const next = planAnnouncements(ledger, items, items, false, 1_000); ledger = next.ledger; return next.announce.length }
+    expect([told(left(2, 1)), told(left(1, 1)), told(left(2, 1)), told(left(3, 1))]).toEqual([1, 0, 0, 1])
+  })
+
   it('a restart (a new session) never announces what was already there', () => {
     const first = setup()
     const a = mk({ id: 'a' })

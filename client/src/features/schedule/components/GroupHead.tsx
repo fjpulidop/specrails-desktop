@@ -1,6 +1,6 @@
 // The head of a list: how its Specs stand, counted; where and until when; and whether the computer will be there.
 
-import { AlertTriangle, Coffee, Laptop, Play, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, Coffee, Play, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../components/ui/button'
@@ -10,10 +10,10 @@ import type { RunState } from '../../../components/ui/run-state/run-state'
 import { announce } from '../../../lib/announce'
 import { cn } from '../../../lib/utils'
 import type { Acts } from '../lib/acts'
-import { amountOf, bareAmount } from '../lib/money'
+import { amountOf, bareAmount, percentOf } from '../lib/money'
 import { holdWords, type Words } from '../lib/said'
 import { needsPerson, waitingOnRail, type GroupView, type Hold, type ScheduleView } from '../lib/view'
-import { hourOf, phrase, range, zones } from '../lib/when'
+import { hourOf, phrase, range, soon, zones } from '../lib/when'
 import { money } from './Facts'
 import { AgainButton } from './WaitsActs'
 
@@ -49,15 +49,17 @@ const Line = ({ icon: Icon, tone, children }: { icon: LucideIcon; tone?: string;
   <p className="mt-1 flex items-start gap-1.5 text-label font-normal text-muted-foreground"><Icon className={cn('mt-px h-3.5 w-3.5 shrink-0', tone)} aria-hidden /><span className="min-w-0">{children}</span></p>
 )
 
-/** «Este ordenador · 2 a la vez, en este orden · no empieza nada después de las 7:00 · hasta 20 US$ entre todas · Cambiar» */
-export function WhereLine({ group, most, words, onChange }: { group: GroupView; most: number; words: Words; onChange?: () => void }) {
-  const { t } = useTranslation('cloudProfiles'), { s, clock, language } = words, start = Date.parse(group.startsAt), end = Date.parse(group.endsAt)
-  const spent = group.spentUsd > 0 || group.moment !== 'ahead' ? money(group.spentUsd, group.about, words) : '', after = s('where.until', { after: phrase(clock, 'after', end) })
-  const spend = group.moment === 'ahead' ? (group.spendUsd === null ? s('where.noSpend') : s('where.spend', { amount: amountOf(group.spendUsd, language) })) : group.spendUsd === null ? spent : s('where.spent', { spent, limit: bareAmount(group.spendUsd, language) })
-  const hours = group.moment === 'ahead' ? [s('where.atOnce', { count: most }), after] : group.moment === 'working' ? [phrase(clock, 'since', start), after] : [group.endedAt ? range(clock, start, Date.parse(group.endedAt)) : phrase(clock, 'since', start)]
-  const parts = [t('computers.here'), ...hours, spend, group.silent ? s('where.partSpent', { agent: group.silent }) : ''].filter(Boolean)
+/** «no empieza nada después de las 7:00 · deja libre un 20 % del plan · Cambiar»; and, of what has begun, since when and what it has cost. */
+function WhereParts({ group, words, lead = [], onChange }: { group: GroupView; words: Words; lead?: Array<string | null | undefined>; onChange?: () => void }) {
+  const { s, clock, language } = words, start = Date.parse(group.startsAt), isAhead = group.moment === 'ahead', isOver = group.moment === 'over'
+  const after = s('where.until', { after: phrase(clock, 'after', Date.parse(group.endsAt)) }), spent = group.spentUsd > 0 ? money(group.spentUsd, group.about, words) : ''
+  const hours = isAhead ? [after] : isOver ? [group.endedAt ? range(clock, start, Date.parse(group.endedAt)) : phrase(clock, 'since', start)] : [phrase(clock, 'since', start), after]
+  const free = group.keepFree === null || isOver ? '' : s('where.keepFree', { free: percentOf(group.keepFree, language) })
+  const spend = group.spendUsd === null ? (isAhead && !free ? s('where.noLimit') : spent) : isAhead ? s('where.spend', { amount: amountOf(group.spendUsd, language) }) : s('where.spent', { spent: spent || amountOf(0, language), limit: bareAmount(group.spendUsd, language) })
+  const used = group.planSpent.map(({ agent, window, used: percent }) => s(`where.planSpent.${window === 'session' ? 'window' : window}`, { agent, used: percentOf(percent, language) }))
+  const parts = [...lead, ...hours, free, ...used, spend, group.silent && (group.spendUsd !== null || spent) ? s('where.partSpent', { agent: group.silent }) : ''].filter(Boolean)
   // Each one goes whole to the next line.
-  return <Line icon={Laptop}>{parts.map((part, index) => <span key={part}>{index > 0 && ' · '}<span className="num inline-block">{part}</span></span>)}{onChange && <> · <button type="button" onClick={onChange} className={LINK}>{s('where.change')}</button></>}</Line>
+  return <span className="text-label font-normal tracking-normal text-muted-foreground">{parts.map((part, index) => <span key={part}><span className="num inline-block">{part}{(onChange || index < parts.length - 1) && ' ·'}</span> </span>)}{onChange && <><button type="button" onClick={onChange} className={LINK}>{s('where.change')}</button></>}</span>
 }
 
 /** What the computer needs in order to be there: said wherever something is given an hour. */
@@ -105,9 +107,11 @@ function HoldLine({ group, words, acts }: { group: GroupView; words: Words; acts
   )
 }
 
+/** With more rows than these, how they stand is counted too. */
+const FEW = 6
 /** `isTitled`: false inside a fold, whose own heading says the name already. */
 export function GroupHead({ title, note, group, view, words, acts, level = 2, isTitled = true, onNeeds }: { title: string; note?: string | null; group: GroupView; view: ScheduleView; words: Words; acts: Acts; level?: 2 | 3; isTitled?: boolean; onNeeds: () => void }) {
-  const { s, clock } = words, isOver = group.moment === 'over', isAhead = group.moment === 'ahead', Title = `h${level}` as 'h2' | 'h3', aside = [note, zones(clock, Date.parse(group.startsAt), group.timeZone)].filter(Boolean).join(' · ')
+  const { s, clock } = words, isOver = group.moment === 'over', isAhead = group.moment === 'ahead', Title = `h${level}` as 'h2' | 'h3', zone = zones(clock, Date.parse(group.startsAt), group.timeZone), aside = [note, zone].filter(Boolean).join(' · ')
   // Of a night in which nothing began there is no hour and no spend to tell.
   const hasBegun = group.items.some(({ state }) => state === 'launched')
   const waiting = group.items.filter(({ state }) => state === 'waiting'), left = group.items.filter(({ waits }) => waits)
@@ -117,16 +121,19 @@ export function GroupHead({ title, note, group, view, words, acts, level = 2, is
     ...(waiting.length ? [{ id: 'remove', label: s('act.removeAll'), hint: s('act.removeAllHint'), destructive: true, onSelect: () => acts.removeAll(group) }] : []),
   ]
   // At work it is said only when something is wrong with it.
-  const isAsked = Date.parse(group.awakeFrom) <= clock.now, isAwakeSaid = isAhead || (group.moment === 'working' && view.awake !== 'plugged' && view.awake !== 'desktop')
-  const sum = <Sum group={group} words={words} onNeeds={onNeeds} className={cn(!isTitled && 'mt-1.5')} />
+  const isAsked = Date.parse(group.awakeFrom) <= clock.now, isAwakeSaid = !isOver && (isAhead && !isAsked ? true : view.awake !== 'plugged' && view.awake !== 'desktop')
+  // Before its hour, few rows say by themselves how they stand, and its head is one line. That it has to be left plugged in is said when it is given its hour.
+  const isPlain = isAhead && isTitled, isCounted = !isPlain || group.items.length > FEW || !!group.hold
+  const where = (!isOver || hasBegun) && <WhereParts group={group} words={words} lead={isPlain ? [note, soon(clock, Date.parse(group.startsAt)), zone] : []} onChange={isAhead ? () => acts.change(group) : undefined} />
+  const sum = isCounted && <Sum group={group} words={words} onNeeds={onNeeds} className={cn(!isTitled && 'mt-1.5')} />
   // The buttons are beside its name, and in a fold beside its counts; everything else has the whole width.
   return (
     <header className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 pb-3">
-      {isTitled ? <Title className={cn('flex min-h-7 flex-wrap items-baseline gap-x-2 text-foreground', level === 3 ? 'text-strong' : 'text-title')}>{title}{aside && <span className="num text-label font-normal tracking-normal text-muted-foreground">{aside}</span>}</Title> : sum}
+      {isTitled ? <Title className={cn('flex min-h-7 flex-wrap items-baseline gap-x-2 text-foreground', level === 3 ? 'text-strong' : 'text-title')}>{title}{isPlain ? where : aside && <span className="num text-label font-normal tracking-normal text-muted-foreground">{aside}</span>}</Title> : sum}
       <div className="col-span-2 row-start-2 min-w-0">
         {isTitled ? sum : aside && <p className="num text-label font-normal text-muted-foreground">{aside}</p>}
         {group.hold && <HoldLine group={group} words={words} acts={acts} />}
-        {(!isOver || hasBegun) && <WhereLine group={group} most={view.places.most} words={words} onChange={isAhead ? () => acts.change(group) : undefined} />}
+        {!isPlain && where && <p>{where}</p>}
         {isAwakeSaid && <AwakeLine awake={view.awake} isAsked={isAsked} words={words} onTurnOn={acts.keepAwake} />}
       </div>
       <div className="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-1 self-start">

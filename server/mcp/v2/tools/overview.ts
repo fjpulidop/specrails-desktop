@@ -1,3 +1,4 @@
+import { addUp, countsWords, lastNightOf, listName, readingOf, scheduleRef, viewOf } from '../core/schedule'
 import { defineTool, type V2CallContext } from '../core/registry'
 import { F, resolveFields } from '../core/views'
 import { asRecord, rowsOf, type Row } from '../core/text'
@@ -101,14 +102,29 @@ const isBuilding = ({ standing }: Row): boolean => standing !== 'stopped' && sta
 
 type Mood = 'idle' | 'working' | 'needs_you'
 
+/** What starts by itself next, and how last night went while it is the last thing that happened. Nothing when nothing is scheduled: no question is asked then. */
+async function readSchedule(ctx: V2CallContext): Promise<{ data: Row; night: string | null; waits: boolean } | null> {
+  const source = await read<Row>(ctx, '/schedule', true)
+  if (!source.ok) return null
+  const reading = readingOf(viewOf(source.value), ctx.v2.t, ctx.v2.lang, itemScope(ctx).slugOf), { view, words } = reading
+  if (!Array.isArray(view.groups)) return null
+  const next = [...view.groups].filter(({ moment }) => moment !== 'over').sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0], night = lastNightOf(view), counts = addUp(night), few = (all: Row): Row => Object.fromEntries(Object.entries(all).filter(([, count]) => count))
+  if (!next && !night.length) return null
+  return {
+    data: { ...(next ? { next: { ref: scheduleRef(next.id), when: listName(next, words), counts: few({ ...next.counts }) } } : {}), ...(night.length ? { lastNight: { lists: night.map(({ id }) => scheduleRef(id)), counts: few({ ...counts }) } } : {}) },
+    night: night.length ? words.s('summary.line', { when: words.s('notice.summary.night'), counts: countsWords(counts, null, words) }) : null, waits: night.some(({ items }) => items.some(({ waits, heldAt }) => waits || heldAt)),
+  }
+}
+
 async function appOverview(ctx: V2CallContext) {
   const detail = ctx.v2.view === 'detail'
   const projects = [...ctx.v2.projects()].sort((a, b) => (b.last_seen_at ?? '').localeCompare(a.last_seen_at ?? '')).slice(0, RAIL_PROJECTS)
-  const [quotaRead, turnsRead, spendRead, inbox, ...railReads] = await Promise.all([
+  const [quotaRead, turnsRead, spendRead, inbox, schedule, ...railReads] = await Promise.all([
     read<{ providers?: ProviderQuotaView[] }>(ctx, '/provider-quota'),
     read<{ turns?: Row[] }>(ctx, '/agent/active-turns', true),
     read<Row>(ctx, '/budget', true),
     readInbox(ctx).then((value) => ({ ok: true as const, value }), (err: unknown) => { if (ctx.signal?.aborted) throw err; return { ok: false as const, error: err instanceof Error ? err.message.slice(0, 120) : 'failed' } }),
+    readSchedule(ctx),
     ...projects.map((project) => read<{ rails?: Row[] }>(ctx, `/projects/${encodeURIComponent(project.id)}/spec-rails`)),
   ])
   const warnings: string[] = []
@@ -157,6 +173,7 @@ async function appOverview(ctx: V2CallContext) {
   // Changes of two computers that collided, or a computer that asks to be let in: both are the person's to answer.
   const { conflicts, computers } = cloud.waiting
   if (conflicts || computers) next.push({ label: ctx.v2.t('overview.next.cloud'), call: { tool: 'specrails_projects', args: { action: 'profiles' } } })
+  if (schedule?.waits) next.unshift({ label: ctx.v2.t('schedule.next.last_night'), call: { tool: 'specrails_specs', args: { action: 'schedule' } } })
   if (!attention.length && buildingRefs.length) next.push({ label: ctx.v2.t('overview.next.wait'), call: { tool: 'specrails_wait', args: { action: 'until', refs: buildingRefs, for: 'settled' } } })
   if (!next.length) next.push({ label: ctx.v2.t('overview.next.projects'), call: { tool: 'specrails_projects', args: { action: 'list' } } })
 
@@ -168,6 +185,7 @@ async function appOverview(ctx: V2CallContext) {
     building: await Promise.all(building.slice(0, limit).map(line)),
     delivered: await Promise.all(delivered.slice(0, limit).map(line)),
     ...(conflicts || computers ? { cloud: { ...(conflicts ? { conflicts } : {}), ...(computers ? { computersToLetIn: computers } : {}) } } : {}),
+    ...(schedule ? { schedule: schedule.data } : {}),
     spend: { todayUsd: costToday === null ? null : Math.round(costToday * 100) / 100, ...(costHere !== null && costOthers > 0 ? { todayHereUsd: Math.round((costHere + costBefore) * 100) / 100 } : {}), ...(limitsReached.length ? { limitsReached } : {}) },
     ...(quota.length ? { quota } : {}),
     ...(turns.length ? { missions: turns.slice(0, limit).map((turn) => formatRef('mission', String(turn.conversationId))) } : {}),
@@ -182,7 +200,7 @@ async function appOverview(ctx: V2CallContext) {
   ].filter(Boolean)
   const spend = costToday === null ? '' : t('overview.summary.spend', { usd: costToday.toFixed(2) })
   const top = attention[0]
-  const summary = `${t('overview.summary.app', { headline: parts.length ? parts.join(', ') : t('overview.mood.idle'), spend })}${top ? t('overview.summary.top', { title: titleOf(ctx, top), project: top.projectName }) : ''}`
+  const summary = `${schedule?.night ? `${schedule.night} ` : ''}${t('overview.summary.app', { headline: parts.length ? parts.join(', ') : t('overview.mood.idle'), spend })}${top ? t('overview.summary.top', { title: titleOf(ctx, top), project: top.projectName }) : ''}`
   return result(data, {
     summary,
     ...(warnings.length ? { warnings } : {}),

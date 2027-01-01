@@ -2,7 +2,7 @@ import { createSchedule, type ScheduleService } from '../application'
 import type { Gap, Moment, PlanUse } from '../domain/moment'
 import type { Answer } from '../domain/pass'
 import { iso, isHeld, type FoundLack, type Lack, type Schedule, type Scheduled, type ScheduleGroup, type ScheduleItem } from '../domain/schedule'
-import type { Now, SpecNow, Standing } from '../domain/seen'
+import { stageOf, type Now, type SpecNow, type Standing } from '../domain/seen'
 import type { SpecShown } from '../domain/view'
 import type { LastChosen, ListChange, SchedulePorts } from '../ports'
 
@@ -29,6 +29,8 @@ interface FakeSpec {
   agent: string
   mergeable?: true
   editedAt?: string
+  /** It is delivered, and its rail says so only in its next round: until then its chain does not go past it. */
+  isClosing?: true
 }
 interface FakeChain { projectId: string; id: string; title: string; state: 'draft' | 'running' | 'held' | 'done'; changedAt: string; specs: number[]; /** Its next one is being started since then. */ turnAt?: string }
 
@@ -68,7 +70,7 @@ export function world({ now: start = at('18:00'), places = 2 }: { now?: string; 
   }
   const chainOf = (projectId: string, id: number): FakeChain | undefined => [...chains.values()].find(chain => chain.projectId === projectId && chain.specs.includes(id))
   const isFinished = ({ standing }: FakeSpec): boolean => standing === 'delivered' || standing === 'merged' || standing === 'closed'
-  const currentOf = (chain: FakeChain): FakeSpec | undefined => chain.specs.map(id => specs.get(key(chain.projectId, id))!).find(spec => spec && spec.standing !== 'discarded' && !isFinished(spec))
+  const currentOf = (chain: FakeChain): FakeSpec | undefined => chain.specs.map(id => specs.get(key(chain.projectId, id))!).find(spec => spec && spec.standing !== 'discarded' && (spec.isClosing || !isFinished(spec)))
   function read(projectId: string, what: Scheduled): Now {
     if (!w.projects.has(projectId)) return { is: 'gone', why: 'project' }
     if (w.opening.has(projectId)) return { is: 'unknown' }
@@ -94,7 +96,7 @@ export function world({ now: start = at('18:00'), places = 2 }: { now?: string; 
       return spec ? [{ spec: id, usd: spec.agent === 'Codex' && !mine.length ? null : mine.reduce((sum, { usd }) => sum + usd, 0) }] : []
     }),
     places: { most: w.most, running: [...specs.values()].filter(isAtWork).length, inLine: [...specs.values()].filter(({ standing }) => standing === 'queued').length },
-    goingOn: [...chains.values()].filter(chain => chain.state === 'running' && currentOf(chain)?.standing === 'saved').map(({ projectId, id }) => ({ projectId, chain: id })),
+    goingOn: [...chains.values()].filter(chain => chain.state === 'running' && stageOf(read(chain.projectId, { chain: chain.id })) === 'next').map(({ projectId, id }) => ({ projectId, chain: id })),
   })
 
   function begin(projectId: string, id: number, by: { by?: string; isByHand?: true }): void {
@@ -145,7 +147,7 @@ export function world({ now: start = at('18:00'), places = 2 }: { now?: string; 
     setOwnLimits: async (projectId, what, limits) => { w.limits.push({ projectId, what, limits }) },
     byHand: since => [...specs.values()].filter(({ started, standing, stop, deliveredAt }) => started && !started.by && started.isByHand && (isAtWork({ standing } as FakeSpec) || standing === 'queued' || standing.startsWith('paused-') || (stop?.at ?? deliveredAt ?? '') >= since)).map(spec => ({ projectId: spec.projectId, projectName: spec.projectId, spec: nowOf(spec), engine: null })),
     offers: () => [...[...specs.values()].filter(({ projectId, id }) => !chainOf(projectId, id)).map(({ projectId, id }) => ({ projectId, what: { spec: id } })), ...[...chains.values()].map(({ projectId, id }) => ({ projectId, what: { chain: id } }))].map(one => ({ ...one, criteria: 3, minutes: 240 })),
-    computer: () => ({ timeZone: MADRID, awake: 'plugged', silent: [], dailyLimit: false, planAtDawn: false, plans: [] }),
+    computer: () => ({ timeZone: MADRID, awake: 'plugged', silent: [], dailyLimit: false, plans: [], paid: [] }),
     changed: lists => { w.sent.push([...lists]) },
   }
   let schedule: ScheduleService = createSchedule(ports)
@@ -153,8 +155,9 @@ export function world({ now: start = at('18:00'), places = 2 }: { now?: string; 
   /** One round of the rails, some minutes after the last one. */
   function rails(minutes: number): void {
     const says = schedule.says()
-    const goOut = (spec: FakeSpec): void => { Object.assign(spec, w.noWayOut ? { standing: `paused-${w.noWayOut}`, pause: { since: spec.pause?.since ?? clock(), toDeliver: true } } : { standing: spec.ends === 'checks' ? 'watching-ci' : 'delivered', deliveredAt: clock(), pause: undefined }) }
+    const goOut = (spec: FakeSpec): void => { Object.assign(spec, w.noWayOut ? { standing: `paused-${w.noWayOut}`, pause: { since: spec.pause?.since ?? clock(), toDeliver: true } } : { standing: spec.ends === 'checks' ? 'watching-ci' : 'delivered', deliveredAt: clock(), pause: undefined, ...(spec.ends === 'checks' ? {} : { isClosing: true }) }) }
     for (const spec of specs.values()) {
+      spec.isClosing = undefined
       if (spec.pause?.toDeliver) { goOut(spec); continue }
       const pause = w.waits.get(spec.agent) ?? w.waits.get('*'), hold = says.holds(spec.projectId, spec.id)
       if (spec.standing === 'working') {
@@ -199,7 +202,7 @@ export function world({ now: start = at('18:00'), places = 2 }: { now?: string; 
     spec: (id: number, projectId = 'shop'): FakeSpec => specs.get(key(projectId, id))!,
     chain: (id: string, projectId = 'shop'): FakeChain => chains.get(key(projectId, id))!,
     has(id: number, more: Partial<FakeSpec> = {}): void { const projectId = more.projectId ?? 'shop'; specs.set(key(projectId, id), { projectId, id, title: `Spec ${id}`, standing: 'saved', minutes: 60, usd: 2, ends: 'delivered', worked: 0, spent: [], agent: 'Claude', ...more }) },
-    hasChain(id: string, members: number[], more: Partial<FakeChain> = {}): void { chains.set(key('shop', id), { projectId: 'shop', id, title: `Chain ${id}`, state: 'draft', changedAt: start, specs: members, ...more }) },
+    hasChain(id: string, members: number[], more: Partial<FakeChain> = {}): void { const projectId = more.projectId ?? 'shop'; chains.set(key(projectId, id), { projectId, id, title: `Chain ${id}`, state: 'draft', changedAt: start, specs: members, ...more }) },
     deletes(id: number, projectId = 'shop'): void { specs.delete(key(projectId, id)) },
     /** The person launches one by hand. */
     byHand(id: number, projectId = 'shop'): void { begin(projectId, id, { isByHand: true }) },

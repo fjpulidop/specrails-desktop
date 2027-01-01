@@ -38,10 +38,18 @@ impl Default for QuitWords {
     }
 }
 
+/// What would not start with the app closed, in the language of the window, which keeps it current: `title` is the question when nothing else runs.
+#[derive(Clone, Default)]
+struct Scheduled {
+    title: String,
+    text: String,
+}
+
 /// What the app keeps to ask with.
 #[derive(Default)]
 pub struct Quit {
     words: Mutex<QuitWords>,
+    scheduled: Mutex<Scheduled>,
     /// Asking, or on its way out: whoever quits again meanwhile adds nothing.
     busy: AtomicBool,
 }
@@ -49,6 +57,11 @@ pub struct Quit {
 impl Quit {
     pub fn say(&self, words: QuitWords) {
         *self.words.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = words;
+    }
+
+    /// An empty `text`: nothing is scheduled.
+    pub fn note(&self, title: String, text: String) {
+        *self.scheduled.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Scheduled { title, text };
     }
 }
 
@@ -71,14 +84,17 @@ fn active_work(port: u16, within: Duration) -> Option<ActiveWork> {
     serde_json::from_str(&read("continuity/active-work", token["token"].as_str()?)?).ok()
 }
 
-/// What quitting now would do, a sentence on each line. `None` when nothing runs.
-fn what_quitting_does(words: &QuitWords, work: &ActiveWork) -> Option<String> {
+/// The title and what quitting now would do, a sentence on each line. `None` when nothing runs and nothing is scheduled.
+fn what_quitting_does(words: &QuitWords, work: &ActiveWork, scheduled: &Scheduled) -> Option<(String, String)> {
     let said = |[one, other]: &[String; 2], count: u64| (count > 0).then(|| if count == 1 { one } else { other }.replace("{{count}}", &count.to_string()));
     let what: Vec<String> = [said(&words.missions, work.missions), said(&words.runs, work.runs)].into_iter().flatten().collect();
-    if what.is_empty() { return None; }
-    let mut sentences = vec![words.stops.replace("{{what}}", &what.join(" · "))];
+    if what.is_empty() && scheduled.text.is_empty() { return None; }
+    let title = if what.is_empty() { &scheduled.title } else { &words.title };
+    let mut sentences = Vec::new();
+    if !what.is_empty() { sentences.push(words.stops.replace("{{what}}", &what.join(" · "))); }
     if work.runs > 0 { sentences.push(words.go_on.clone()); }
-    Some(sentences.join("\n"))
+    if !scheduled.text.is_empty() { sentences.push(scheduled.text.clone()); }
+    Some((title.clone(), sentences.join("\n")))
 }
 
 /// Quit, after asking if something is running. Returns at once; the question and the end of the server have their own thread.
@@ -90,10 +106,11 @@ pub fn ask_to_quit(app: &AppHandle) {
     std::thread::spawn(move || {
         let quit = app.state::<Quit>();
         let words = quit.words.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
-        if let Some(question) = active_work(crate::server_port(), Duration::from_secs(1)).and_then(|work| what_quitting_does(&words, &work)) {
-            let exit = app.dialog().message(question).title(words.title).kind(MessageDialogKind::Warning)
+        let scheduled = quit.scheduled.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+        if let Some((title, question)) = active_work(crate::server_port(), Duration::from_secs(1)).and_then(|work| what_quitting_does(&words, &work, &scheduled)) {
+            let exit = app.dialog().message(question).title(title).kind(MessageDialogKind::Warning)
                 .buttons(MessageDialogButtons::OkCancelCustom(words.exit, words.cancel)).blocking_show();
-            crate::desktop_log(&format!("[quit] asked with work running: {}", if exit { "exit" } else { "cancel" }));
+            crate::desktop_log(&format!("[quit] asked with work running or scheduled: {}", if exit { "exit" } else { "cancel" }));
             if !exit {
                 quit.busy.store(false, Ordering::SeqCst);
                 return;
@@ -154,11 +171,21 @@ mod tests {
     #[test]
     fn says_what_quitting_stops_and_that_only_the_specs_go_on() {
         let words = QuitWords::default();
-        let says = |missions, runs| what_quitting_does(&words, &ActiveWork { missions, runs });
+        let says = |missions, runs| what_quitting_does(&words, &ActiveWork { missions, runs }, &Scheduled::default()).map(|(_, text)| text);
         assert_eq!(says(0, 0), None);
         assert_eq!(says(0, 1).unwrap(), "Quitting now stops 1 Spec being built.\nThe Specs go on when you open Specrails again.");
         assert_eq!(says(1, 2).unwrap(), "Quitting now stops 1 mission turn · 2 Specs being built.\nThe Specs go on when you open Specrails again.");
         assert_eq!(says(3, 0).unwrap(), "Quitting now stops 3 mission turns.");
+    }
+
+    #[test]
+    fn says_what_would_not_start_though_nothing_runs() {
+        let words = QuitWords::default();
+        let note = Scheduled { title: "Quit Specrails?".into(), text: "There are 4 Specs for tonight at 23:30. With Specrails closed they do not start.".into() };
+        assert_eq!(what_quitting_does(&words, &ActiveWork { missions: 0, runs: 0 }, &note).unwrap(), (note.title.clone(), note.text.clone()));
+        let (title, text) = what_quitting_does(&words, &ActiveWork { missions: 0, runs: 1 }, &note).unwrap();
+        assert_eq!(title, "Work is still running");
+        assert_eq!(text, format!("Quitting now stops 1 Spec being built.\nThe Specs go on when you open Specrails again.\n{}", note.text));
     }
 
     #[test]
@@ -168,7 +195,7 @@ mod tests {
             "missions": ["{{count}} turno de misión", "{{count}} turnos de misión"], "runs": ["{{count}} Spec en construcción", "{{count}} Specs en construcción"],
             "goOn": "Las Specs siguen cuando vuelvas a abrir Specrails.", "cancel": "Cancelar", "exit": "Salir",
         })).unwrap();
-        assert_eq!(what_quitting_does(&words, &ActiveWork { missions: 0, runs: 2 }).unwrap(), "Salir ahora detiene 2 Specs en construcción.\nLas Specs siguen cuando vuelvas a abrir Specrails.");
+        assert_eq!(what_quitting_does(&words, &ActiveWork { missions: 0, runs: 2 }, &Scheduled::default()).unwrap().1, "Salir ahora detiene 2 Specs en construcción.\nLas Specs siguen cuando vuelvas a abrir Specrails.");
     }
 
     /// A server that answers each request with what `answer` says of its text, or never when it says nothing.

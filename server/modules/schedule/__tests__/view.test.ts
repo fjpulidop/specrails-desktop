@@ -85,10 +85,10 @@ describe('what can be given an hour', () => {
     const w = world(); w.estimateUsd = 6; w.has(41); w.has(42, { projectId: 'booking' }); w.has(51, { standing: 'delivered' }); w.has(52); w.has(53); w.hasChain('K1', [51, 52, 53]); w.waits.set('Claude', { code: 'quota', detail: 'Claude', since: at('17:00'), until: at('21:00') })
     expect(w.schedule.choices()).toEqual({
       projects: [{ id: 'shop', name: 'shop', items: [
-        { what: { spec: 41 }, title: 'Spec 41', count: 1, criteria: 3, lacks: [{ code: 'quota', person: false, detail: 'Claude', since: at('17:00'), until: at('21:00') }], agent: 'Claude', minutes: 240 },
-        { what: { chain: 'K1' }, title: 'Chain K1', count: 2, criteria: 3, lacks: [expect.objectContaining({ code: 'quota' })], agent: 'Claude', minutes: 240 },
+        { what: { spec: 41 }, title: 'Spec 41', count: 1, specs: [41], criteria: 3, lacks: [{ code: 'quota', person: false, detail: 'Claude', since: at('17:00'), until: at('21:00') }], agent: 'Claude', minutes: 240 },
+        { what: { chain: 'K1' }, title: 'Chain K1', count: 2, specs: [52, 53], criteria: 3, lacks: [expect.objectContaining({ code: 'quota' })], agent: 'Claude', minutes: 240 },
       ] }, { id: 'booking', name: 'booking', items: [expect.objectContaining({ what: { spec: 42 } })] }],
-      notYet: [], estimate: { perSpecUsd: 6 }, silent: [], dailyLimit: false, planAtDawn: false, plans: [],
+      notYet: [], estimate: { perSpecUsd: 6 }, silent: [], dailyLimit: false, plans: [], paid: [],
     })
   })
   it('says why the others cannot yet, and nothing of what is finished', async () => {

@@ -9,6 +9,7 @@ import { registerV2Surface, v2Catalog } from '../index'
 import { approxTokens } from '../core/size-guard'
 import { buildDecisionState } from '../core/decision-state'
 import { clockText, translator } from '../core/lang'
+import { wordsNow } from '../core/schedule'
 import { readInboxDismissals } from '../../../mobile/mobile-inbox'
 import type { InboxItem } from '../../../modules/inbox'
 import { projectHomeDir } from '../../../install-config-path'
@@ -353,6 +354,18 @@ describe('inbox projection against the domain', () => {
   const t = translator('en')
   const env = { translate: t, policyFor: v2Catalog().policyFor, confirmAboveUsd: 0.5 }
   const item = (over: Partial<InboxItem>): InboxItem => ({ id: 'p1:stopped:7', projectId: 'p1', projectName: 'Shop', kind: 'stopped', title: 'Spec', detail: null, at: '2026-11-21T10:00:00.000Z', version: 'v', action: 'open-spec', subjectId: '7', specId: 7, conversationId: 'conv-1', ...over })
+
+  it('what waits of the schedule says what to do with it, in the language of the person, and what it recommends', () => {
+    const START = '2026-12-25T22:30:00.000Z', END = '2026-12-26T06:00:00.000Z', list = { groupId: 'g1', startsAt: START, endsAt: END, count: 2 }
+    const waits = (schedule: object, kind: 'missing' | 'left' = 'missing') => item({ id: `p1:${kind}:g1`, kind, action: 'open-schedule', subjectId: 'g1', schedule: { ...list, ...schedule } as never })
+    const state = (entry: InboxItem, lang: 'en' | 'es' = 'en') => buildDecisionState(inboxStateInput(entry, 'shop', translator(lang), null, () => wordsNow(translator(lang), lang)), { ...env, translate: translator(lang) })
+    const missing = waits({ why: 'missing', lack: { code: 'signin', detail: 'Claude', person: true, since: START } })
+    const over = waits({ why: 'over', halfway: 1 }, 'left'), spend = waits({ why: 'spend', usd: 20 }), same = waits({ why: 'sameCause' })
+    expect([missing, over, spend, same].map(entry => state(entry).offers.map(({ id }) => id))).toEqual([['check', 'see'], ['tonight_all', 'now', 'see'], ['raise', 'see'], ['see', 'go_on']])
+    expect([missing, over, same].map(entry => state(entry).recommended)).toEqual([undefined, 'tonight_all', 'see'])
+    expect(state(spend).hold?.reason).toContain('$20'); expect(state(missing, 'es').hold?.reason).toContain('Claude')
+    for (const entry of [missing, over, spend, same]) expect(state(entry).offers.every(({ call }) => call.args.ref === 'schedule:g1')).toBe(true)
+  })
 
   it('every kind projects to offers the catalog knows (buildDecisionState never throws)', () => {
     const items: InboxItem[] = [

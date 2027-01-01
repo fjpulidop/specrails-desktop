@@ -24,7 +24,7 @@ import { useAttentionPrefs } from '../../../hooks/useAttentionPrefs'
 import { createDockBadge, type DockBadge } from '../../../lib/attention/dock-badge'
 
 /** WS events that can change what needs the person (a Spec, its card in the trash or back from it, a chain, a project that is gone, the spending, a mission card); any of them nudges a refetch. */
-const NUDGE_TYPES = new Set(['spec_record_updated', 'ticket_deleted', 'ticket_created', 'spec_chain_updated', 'desktop.project_removed', 'spending.invalidated', 'agent_network_wait'])
+const NUDGE_TYPES = new Set(['spec_record_updated', 'ticket_deleted', 'ticket_created', 'spec_chain_updated', 'desktop.project_removed', 'spending.invalidated', 'agent_network_wait', 'desktop.schedule'])
 const NUDGE_DEBOUNCE_MS = 400
 const POLL_MS = 60_000
 
@@ -82,7 +82,8 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   const { t, i18n } = useTranslation('inbox')
   const { activeProjectId, setActiveProjectId } = useDesktop()
   const { uiMode } = useUiMode()
-  const navigate = useNavigate()
+  const navigate = useNavigate(), navigateRef = useRef(navigate)
+  navigateRef.current = navigate
   const location = useLocation()
   const place = usePlaceParam(INBOX_PARAM)
   const ws = useContext(SharedWebSocketContext)
@@ -226,6 +227,11 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
     if ((item.action === 'open-mission' || item.action === 'open-chain') && item.conversationId) {
       closePlace()
       requestOpenMission(item.conversationId)
+      return
+    }
+    if (item.action === 'open-schedule') {
+      closePlace()
+      navigateRef.current('/schedule')
       return
     }
     if (item.action === 'retry-engine') {

@@ -16,21 +16,22 @@ import { useChoices } from '../hooks/useChoices'
 import { useFocusOnOpen } from '../hooks/useFocusOnOpen'
 import { useSchedule, useWords } from '../hooks/useSchedule'
 import { useScheduledToast } from '../hooks/useScheduledToast'
-import { chosenOf, draftFor, draftOf, firstHour, groupAt, isGood, isLater, nextNight, planOf, type Draft } from '../lib/plan'
+import { chosenOf, draftFor, draftOf, firstHour, forAgents, groupAt, isGood, isLater, nextNight, planOf, type Draft } from '../lib/plan'
 import { refusalKey, scheduleApi, type Build, type Chosen, type Done } from '../lib/schedule-api'
 import { scheduleStore } from '../lib/schedule-store'
 import { doneWords, toldWords } from '../lib/told'
 import { allLeft, countOf, stillIn, type GroupView, type ItemView } from '../lib/view'
-import { heading, headingOf, phrase, sentence, soon, when } from '../lib/when'
+import { heading, headingOf, sentence, soon, when } from '../lib/when'
 import { AwakeLine } from './GroupHead'
+import { providerLabel } from '../../providers/lib/provider-capabilities'
 import { AgentRuntimeSelector } from '../../missions/components/AgentRuntimeSelector'
 import { useEngineChoice } from '../../missions/components/useEngineChoice'
 import { Builders } from './Builders'
 import { NothingYet, SpecPicker, choiceKey } from './SpecPicker'
-import { DayField, Field, HINT, LimitFields } from './WhenFields'
+import { DayField, FIELDS, Field, HINT, LimitFields } from './WhenFields'
 
 export type Purpose =
-  | { kind: 'new'; /** Marked on the Board, or the one of a row: they come chosen. */ chosen?: Chosen[]; /** How many Specs were marked: the ones that cannot be launched yet are counted from here. */ marked?: number; /** What an agent proposed: it opens with that hour and those limits. */ plan?: Pick<GroupView, 'startsAt' | 'endsAt' | 'spendUsd'> }
+  | { kind: 'new'; /** Marked on the Board, or the one of a row: they come chosen. */ chosen?: Chosen[]; /** How many Specs were marked: the ones that cannot be launched yet are counted from here. */ marked?: number; /** What an agent proposed: it opens with that hour and those limits. */ plan?: Pick<GroupView, 'startsAt' | 'endsAt' | 'spendUsd' | 'keepFree'> }
   | { kind: 'add' | 'change'; group: GroupView }
   /** `raise`: they came to what they may spend together. */
   | { kind: 'raise'; group: GroupView }
@@ -54,9 +55,9 @@ function Content({ purpose, onClose, onDone }: { purpose: Purpose; onClose: () =
   // A list at work has its hour behind, and in no field: what is new goes with it until the person wants another hour.
   const [begun, setBegun] = useState(kind === 'new' && first.startsAt <= clock.now ? first.list?.id : undefined)
   // What is moved goes to another night, at the same hour, until the person says another.
-  const [draft, setDraft] = useState<Draft>(() => { const from = isChange ? purpose.group : kind === 'move' ? nextNight(purpose.group, clock.now) : kind === 'new' && !begun ? purpose.plan : undefined; return from ? draftOf(from, view?.last ?? null) : draftFor(first, view, clock.now) })
-  // From the second time on, what was chosen last is said in a line, and opens at a press. In a window with no room for all of it, the first time too: nothing is left out of sight.
-  const [isOpen, setOpen] = useState(kind !== 'new' || (!begun && (!view?.last || !!purpose.plan) && window.innerHeight >= 800)), [isBusy, setBusy] = useState(false), [build, setBuild] = useState<Build>({ engine: null, budget: null }), choice = useEngineChoice(build.engine, (engine) => setBuild((before) => ({ ...before, engine })))
+  const [typed, setDraft] = useState<Draft>(() => { const from = isChange ? purpose.group : kind === 'move' ? nextNight(purpose.group, clock.now) : kind === 'new' && !begun ? purpose.plan : undefined; return from ? draftOf(from, view?.last ?? null) : draftFor(first, view, clock.now) })
+  // With what goes now with a list at work there is nothing to fill in: it is said in a line, and the fields open at a press.
+  const [isOpen, setOpen] = useState(!begun), [isBusy, setBusy] = useState(false), [build, setBuild] = useState<Build>({ engine: null, budget: null }), choice = useEngineChoice(build.engine, (engine) => setBuild((before) => ({ ...before, engine })))
   const [places, setPlaces] = useState(view?.places.most ?? 2), whenBox = useFocusOnOpen<HTMLElement>(isOpen), confirmRef = useRef<HTMLButtonElement>(null), wasBusy = useRef(false)
   // Refused, the focus goes back to the button: it was off while it was asked.
   useEffect(() => { if (wasBusy.current && !isBusy && document.activeElement === document.body) confirmRef.current?.focus(); wasBusy.current = isBusy }, [isBusy])
@@ -66,14 +67,19 @@ function Content({ purpose, onClose, onDone }: { purpose: Purpose; onClose: () =
   useEffect(() => { if (choices) setChosen((before) => { const still = new Set([...before].filter((key) => all.some((one) => one.key === key))); return still.size === before.size ? before : still }) }, [choices, all])
 
   const picked = all.filter(({ key }) => chosen.has(key)), waitingIn = (list: GroupView): number => allLeft(list.items.filter(({ state }) => state === 'waiting'))
+  // Who builds them: of the ones that have a plan, part of it is left free; of the ones paid by what they use, an amount is the limit.
+  const agents = build.engine ? [providerLabel(build.engine.provider)] : [...new Set((isPicking ? picked.map(({ item }) => item.agent) : 'items' in purpose ? purpose.items.map(({ agent }) => agent) : purpose.group.items.map(({ agent }) => agent)).filter((agent) => agent !== null))]
+  const draft = forAgents(typed, agents, choices?.paid ?? []), plans = choices?.plans.filter(({ agent }) => agents.includes(agent))
   // One hour, one list. What has it already: with a new one or one that is moved, its limits hold; a list that changes its hour brings its own.
   const said = chosenOf(draft, clock.now), atWork = begun ? view?.groups.find(({ id }) => id === begun) : undefined, there = kind === 'add' ? purpose.group : atWork ?? groupAt(view?.groups ?? [], said.startsAt), isOwn = 'group' in purpose && there?.id === purpose.group.id
   const isSame = kind === 'move' && isOwn, joins = (kind === 'new' || kind === 'move') && !isSame ? there : undefined, others = there && (kind === 'add' || !isOwn) ? stillIn(there) : 0, most = kind === 'change' ? places : view?.places.most ?? 2
   const fresh = isPicking ? picked.reduce((sum, { item }) => sum + item.count, 0) : kind === 'move' ? allLeft(purpose.items) : 0
   const count = isChange ? waitingIn(purpose.group) : fresh, rows = isPicking ? picked.length : kind === 'move' ? purpose.items.length : isChange ? purpose.group.items.filter(({ state }) => state === 'waiting').length : 0, spent = hasBegun && said.spendUsd !== null && said.spendUsd <= purpose.group.spentUsd ? purpose.group.spentUsd : null
-  const span = kind === 'add' ? { startsAt: Date.parse(purpose.group.startsAt), endsAt: Date.parse(purpose.group.endsAt), spendUsd: purpose.group.spendUsd } : joins ? { startsAt: Date.parse(joins.startsAt), endsAt: Date.parse(joins.endsAt), spendUsd: joins.spendUsd } : said
+  const span = kind === 'add' ? { startsAt: Date.parse(purpose.group.startsAt), endsAt: Date.parse(purpose.group.endsAt), spendUsd: purpose.group.spendUsd, keepFree: purpose.group.keepFree } : joins ? { startsAt: Date.parse(joins.startsAt), endsAt: Date.parse(joins.endsAt), spendUsd: joins.spendUsd, keepFree: joins.keepFree } : said
   const isReady = kind === 'agent' || (isChange || fresh > 0) && !isSame && (kind === 'add' || !!atWork || (joins ? !said.isPast : hasBegun ? !said.isSpendWrong && spent === null && !said.isEndWrong : isGood(said)))
-  const the = phrase(clock, 'the', span.startsAt), isNow = span.startsAt <= clock.now
+  // What the computer needs goes in the same words, unless something is wrong with it.
+  const isAwake = kind === 'add' || !isLater(draft, clock.now) || draft.isAwakeFromNow, isKept = !!view && isAwake && count > 0 && !isSame && (view.awake === 'plugged' || view.awake === 'desktop')
+  const isNow = span.startsAt <= clock.now
 
   const confirm = async (): Promise<void> => {
     setBusy(true)
@@ -86,7 +92,7 @@ function Content({ purpose, onClose, onDone }: { purpose: Purpose; onClose: () =
       else if (kind === 'move') done = await scheduleApi.move(purpose.items.map(({ id }) => id), to)
       else {
         if (kind === 'change' && view && places !== view.places.most) await scheduleApi.setPlaces(places)
-        await scheduleApi.change(purpose.group.id, !hasBegun ? planOf(draft, clock.now) : { spendUsd: said.spendUsd, ...(asks === 'all' ? { endsAt: new Date(said.endsAt).toISOString() } : {}) })
+        await scheduleApi.change(purpose.group.id, !hasBegun ? planOf(draft, clock.now) : { spendUsd: said.spendUsd, keepFree: said.keepFree, ...(asks === 'all' ? { endsAt: new Date(said.endsAt).toISOString() } : {}) })
       }
       await scheduleStore.refresh()
       // Told as it came out: somebody may have taken one meanwhile.
@@ -108,7 +114,7 @@ function Content({ purpose, onClose, onDone }: { purpose: Purpose; onClose: () =
       onOpenAutoFocus={(event) => { event.preventDefault(); const box = event.currentTarget as HTMLElement; (isPicking && !choices ? box : box.querySelector<HTMLElement>('[data-dialog-body] :is(input, button)') ?? box).focus() }}>
       <DialogHeader>
         <DialogTitle>{s(title[kind])}</DialogTitle>
-        <DialogDescription>{kind === 'new' ? s('dialog.body') : kind === 'move' || kind === 'agent' ? purpose.items.map(({ title: name }) => name).join(', ') : sentence(heading(clock, Date.parse(purpose.group.startsAt)), language)}</DialogDescription>
+        <DialogDescription className={cn(kind === 'new' && 'sr-only')}>{kind === 'new' ? s('dialog.body') : kind === 'move' || kind === 'agent' ? purpose.items.map(({ title: name }) => name).join(', ') : sentence(heading(clock, Date.parse(purpose.group.startsAt)), language)}</DialogDescription>
       </DialogHeader>
       <DialogBody className={cn('flex flex-col pt-1', tells ? 'pb-0' : 'pb-1')}>
         {isNothing ? <NothingYet choices={choices} words={words} /> : isPicking && (hasFailed ? <LoadError message={s('loadFailed')} onRetry={retry} className="py-6" /> : choices ? <SpecPicker choices={choices} chosen={chosen} onChoose={setChosen} words={words} left={left} />
@@ -117,8 +123,10 @@ function Content({ purpose, onClose, onDone }: { purpose: Purpose; onClose: () =
         {kind !== 'add' && kind !== 'agent' && !isNothing && (
           <section ref={whenBox} className={cn(PART, 'space-y-3')}>
             {isOpen ? <>
+              <div className={FIELDS}>
               {!hasBegun && <DayField draft={draft} onChange={setDraft} words={words} />}
               {!joins && !isSame && <LimitFields draft={draft} onChange={setDraft} words={words} count={hasBegun ? 0 : count + others} choices={choices} asks={asks} spent={spent} />}
+              </div>
               {kind === 'new' && picked.length > 0 && <Builders minutes={picked.map(({ item }) => item.minutes)} build={build} choice={choice} onChange={setBuild} words={words} />}
             </> : (
               <Field label={s('dialog.when')}><span className="num text-body text-foreground">{headingOf(clock, span.startsAt)}</span>{!isNow && soon(clock, span.startsAt) && <span className="num text-body text-muted-foreground">{soon(clock, span.startsAt)}</span>}
@@ -132,18 +140,18 @@ function Content({ purpose, onClose, onDone }: { purpose: Purpose; onClose: () =
         </Field></section>}
       </DialogBody>
       {/* Always in sight, whatever the list measures. While something is wrong or loads it is not told, and keeps its room: nothing jumps at each figure that is typed. */}
-      {tells && <section className="mx-5 grid shrink-0 border-t border-border/50 pb-4 pt-3 [&>*]:col-start-1 [&>*]:row-start-1">
+      {tells && <section className="mx-5 mb-4 mt-1 grid shrink-0 rounded-control bg-muted/40 px-3 py-2.5 [&>*]:col-start-1 [&>*]:row-start-1">
         <div className={cn((isWrong || (isPicking && !choices)) && 'invisible')}>
-          <p className="text-pretty text-body text-foreground" role="status">{!count ? s('dialog.told.none') : isSame ? s('dialog.sameHour') : toldWords({ count, rows, others, most, ...span }, words)}</p>
-          {view && <div className="pt-0.5"><AwakeLine awake={view.awake} isAsked={kind === 'add' || !isLater(draft, clock.now) || draft.isAwakeFromNow} words={words} /></div>}
+          <p className="num text-pretty text-body text-muted-foreground" role="status">{!count ? s('dialog.told.none') : isSame ? s('dialog.sameHour') : toldWords({ count, rows, others, most, plans, ...span, endsAt: isOpen && !joins && kind !== 'add' ? undefined : span.endsAt }, words)}{isKept && ` ${s(`awake.${view!.awake}`)}`}</p>
+          {view && count > 0 && !isSame && !isKept && <AwakeLine awake={view.awake} isAsked={isAwake} words={words} />}
         </div>
-        {isWrong && <p className="text-body text-foreground">{s('dialog.told.wrong')}</p>}
+        {isWrong && <p className="text-body text-muted-foreground">{s('dialog.told.wrong')}</p>}
       </section>}
       {isNothing ? <DialogFooter><Button type="button" onClick={onClose}>{s('common:actions.close')}</Button></DialogFooter> : <DialogFooter>
         <Button type="button" variant="ghost" disabled={isBusy} onClick={onClose}>{s('common:actions.cancel')}</Button>
         <Button ref={confirmRef} type="button" disabled={!isReady || isBusy} aria-keyshortcuts={isMacKeyboard() ? 'Meta+Enter' : 'Control+Enter'} onClick={() => void confirm()} data-testid="schedule-confirm">
           {isBusy && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" aria-hidden />}
-          {isChange || kind === 'agent' ? s('dialog.confirmChange') : !fresh ? s(title[kind]) : kind === 'add' || (kind === 'new' && isNow) ? s('dialog.confirmAdd', { count: fresh }) : kind === 'move' ? s('dialog.confirmMove', { when: when(clock, span.startsAt, 'for') }) : s('dialog.confirm', { count: fresh, the })}
+          {isChange || kind === 'agent' ? s('dialog.confirmChange') : !fresh ? s(kind === 'new' ? 'schedule' : title[kind]) : kind === 'add' || (kind === 'new' && isNow) ? s('dialog.confirmAdd', { count: fresh }) : kind === 'move' ? s('dialog.confirmMove', { when: when(clock, span.startsAt, 'for') }) : s('dialog.confirm', { count: fresh })}
         </Button>
       </DialogFooter>}
     </DialogContent>

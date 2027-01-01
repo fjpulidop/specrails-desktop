@@ -111,7 +111,7 @@ export function useScheduleActs(view: ScheduleView | null, words: Words): { acts
   }
   const isPast = start <= clock.now, most = view?.places.most ?? 2, launchWords = (group: GroupView): string => sentences([
     s(isPast ? 'launchNow.bodyLate' : 'launchNow.body', { count: going, atOnce: s('dialog.told.atOnce', { count: Math.min(most, goes.length) }), until: phrase(clock, 'until', start) }),
-    ...limitWords(going, endOfNow(group, clock.now), group.spendUsd, words), unready > 0 && s('launchNow.notReady', { count: unready }),
+    ...limitWords({ count: going, startsAt: clock.now, endsAt: endOfNow(group, clock.now), spendUsd: group.spendUsd, keepFree: group.keepFree }, words), unready > 0 && s('launchNow.notReady', { count: unready }),
   ], words.language)
   const dialogs = <>
     <ScheduleDialog purpose={purpose} onClose={() => setPurpose(null)} />

@@ -58,5 +58,9 @@
   "kind.engine_fails": "L’agent échoue à chaque fois",
   "kind.engine_git": "Git a besoin de vous",
   "hold.engine_sign_in": "Exécutez {{command}} dans un terminal de cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
-  "hold.engine_sign_in_to": "Connectez-vous à {{engine}} sur cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront."
+  "hold.engine_sign_in_to": "Connectez-vous à {{engine}} sur cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
+  "kind.missing": "Il manque quelque chose avant le départ",
+  "kind.left": "Programmé et vous attend",
+  "kinds.missing": "{{count}} à qui il manque quelque chose pour démarrer",
+  "kinds.left": "{{count}} liste(s) programmée(s) en attente"
 }

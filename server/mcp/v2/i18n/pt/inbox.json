@@ -58,5 +58,9 @@
   "kind.engine_fails": "O agente está sempre a falhar",
   "kind.engine_git": "O Git precisa de si",
   "hold.engine_sign_in": "Execute {{command}} num terminal deste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam.",
-  "hold.engine_sign_in_to": "Inicie sessão em {{engine}} neste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam."
+  "hold.engine_sign_in_to": "Inicie sessão em {{engine}} neste computador e depois clique em «Tentar novamente». Todas as Specs que estão à espera continuam.",
+  "kind.missing": "Falta algo antes de começar",
+  "kind.left": "Agendadas à tua espera",
+  "kinds.missing": "{{count}} a que falta algo para começar",
+  "kinds.left": "{{count}} lista(s) agendada(s) à espera"
 }

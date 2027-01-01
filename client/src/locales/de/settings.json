@@ -567,7 +567,7 @@
         "hint": "Eine Spec wurde geliefert (nur wenn du nicht in der App bist)"
       },
       "schedule": {
-        "label": "Geplante Rails",
+        "label": "Geplante Specs",
         "hint": "Eine halbe Stunde vorher, nur wenn etwas fehlt, und morgens eine Zusammenfassung"
       }
     },

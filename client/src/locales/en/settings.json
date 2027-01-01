@@ -567,7 +567,7 @@
         "hint": "A Spec was delivered (only while you’re away from the app)"
       },
       "schedule": {
-        "label": "Scheduled rails",
+        "label": "Scheduled Specs",
         "hint": "Half an hour before, only if something is missing, and one summary in the morning"
       }
     },

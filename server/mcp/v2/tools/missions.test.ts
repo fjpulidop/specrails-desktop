@@ -37,6 +37,9 @@ import { initialProjection, reduceEnvelope, type ProjectionState } from '../../.
 import { ensureSessionCursor } from '../../../modules/missions/runtime/agent-session-store'
 import { MissionSessionProjector } from '../../../modules/missions/runtime/mission-session-projector'
 import { stopCostBackfill } from '../../../modules/accounting/runtime/cost-backfill'
+import { createScheduleRouter } from '../../../modules/schedule/adapters/http'
+import { createSchedulePlanRouter } from '../../../modules/schedule/adapters/plan-http'
+import { at, world, type World } from '../../../modules/schedule/__fixtures__/world'
 import { FLOW, fixture, stamped, writeCoreJournal } from '../../../modules/accounting/runtime/__fixtures__/dunes-session'
 
 // End to end: the MCP tool → loopback HTTP → the real /api/agent router (with a
@@ -46,6 +49,7 @@ import { FLOW, fixture, stamped, writeCoreJournal } from '../../../modules/accou
 type Row = Record<string, any>
 
 let h: Harness
+let night: World
 let client: Client
 let server: Server
 let busy: Set<string>
@@ -201,6 +205,15 @@ beforeEach(async () => {
       return { queueId, queued }
     },
   }))
+  night = world({ now: at('18:00') })
+  night.projects.add('p1')
+  for (const id of [41, 47, 52]) night.has(id, { title: `Title ${id}`, projectId: 'p1' })
+  app.use('/api/agent', createSchedulePlanRouter({
+    schedule: night.schedule, now: () => Date.parse(night.clock()), projectOf: () => 'p1',
+    message: (conversationId, messageId) => { const m = getAgentMessage(h.db, messageId); return m && m.conversation_id === conversationId ? { role: m.role, content: m.content, intents: m.intents } : null },
+    recordAccepted: (messageId, proposalIndex, config) => { setAgentMessageIntent(h.db, messageId, { kind: 'schedule-plan', proposalIndex, status: 'accepted', at: 'now', config }) },
+  }))
+  app.use('/api/schedule', createScheduleRouter(night.schedule))
   app.use('/api/agent', createAgentChatRouter({ manager, desktopDb: h.db }))
   app.use('/api/projects', stubProjectRoutes())
   app.get('/api/inbox', (_req, res) => { res.json({ items: inboxItems, projects: [], generatedAt: '2026-12-19T10:00:00Z' }) })
@@ -914,6 +927,49 @@ describe('specrails_missions: get, cards and links', () => {
     // The reply superseded the chips: they are no longer answerable.
     expect((await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: options.id, decision: '1' })).envelope.error.code).toBe('conflict')
     expect((await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: 'nope:options:0', decision: '0' })).envelope.error.code).toBe('not_found')
+  })
+  it('a proposal to leave Specs for an hour is a card: all of it is said before the yes, and the yes leaves them', async () => {
+    const id = mission()
+    say(id, 'assistant', 'Shall I leave both for tonight?\n```schedule-plan\n{"version":1,"specs":["spec:shop-api/41","spec:shop-api/47"],"at":"tonight","keepFree":30,"reason":"They take long."}\n```')
+    const { data: { pendingCards: [card] }, state } = (await missions({ action: 'get', ref: `mission:${id}` })).envelope
+    expect(card).toMatchObject({ kind: 'schedule-plan' })
+    expect(state).toMatchObject({ status: 'needs_you' })
+    const asked = await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve' }), { preview, confirmToken } = asked.envelope.error
+    expect(preview).toMatchObject({ effect: expect.stringMatching(/^Tonight at 11:30 PM, 2 Specs start on this computer.*Title 41.*Title 47.*If less than 30% of your plan is left/) })
+    expect(night.groups).toEqual([])
+    const done = (await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve', confirm: confirmToken })).envelope
+    expect(done).toMatchObject({ ok: true, summary: '2 Specs scheduled for tonight at 11:30 PM.', data: { schedule: `schedule:${night.groups[0]!.id}`, startsAt: at('23:30') } })
+    expect(night.groups).toMatchObject([{ keepFree: 30, createdBy: 'mcp' }])
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards ?? []).toEqual([])
+    expect((await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve' })).envelope.error.code).toBe('conflict')
+  })
+  it('the phone draws that card by its parts, and accepts it as it is or changed', async () => {
+    h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'phone', external: true, companion: true } as never
+    night.has(53, { projectId: 'p1' }); night.hasChain('K3', [52, 53], { projectId: 'p1' })
+    const id = mission()
+    say(id, 'assistant', '```schedule-plan\n{"version":1,"specs":["chain:shop-api/K3","spec:shop-api/41"],"at":"tonight","keepFree":30}\n```')
+    const { data: { pendingCards: [card] } } = (await missions({ action: 'get', ref: `mission:${id}` })).envelope, approve = { action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve' }
+    const { preview } = (await missions(approve)).envelope.error
+    expect(preview.card).toMatchObject({
+      count: 3, rows: [{ ref: 'chain:shop-api/K3', line: '2 in a chain: #52 and #53', isChain: true }, { ref: 'spec:shop-api/41', title: 'Title 41', line: '3 criteria' }],
+      where: expect.stringMatching(/^Tonight, 11:30 PM · .*7:00.* · .*30%/), start: { at: at('23:30'), until: '07:00', keepFree: 30, spendUsd: null },
+    })
+    const changed = { ...approve, options: { refs: ['spec:shop-api/41'], at: 'tomorrow', keepFree: null } }, asked = (await missions(changed)).envelope.error
+    expect(asked.preview.card).toMatchObject({ count: 1, rows: [{ ref: 'spec:shop-api/41' }], start: { keepFree: null } })
+    expect((await missions({ ...changed, confirm: asked.confirmToken })).envelope).toMatchObject({ ok: true, data: { schedule: `schedule:${night.groups[0]!.id}` } })
+    expect(night.groups[0]).toMatchObject({ keepFree: null }); expect(night.schedule.view().groups[0]!.items.map(({ what }) => what)).toEqual([{ spec: 41 }])
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards ?? []).toEqual([])
+  })
+  it('a yes to that card is of what it came to: with other Specs there by then, it is asked again; and it may be set aside', async () => {
+    const id = mission()
+    say(id, 'assistant', '```schedule-plan\n{"version":1,"specs":["spec:shop-api/41","spec:shop-api/52"],"at":"tonight"}\n```')
+    const { data: { pendingCards: [card] } } = (await missions({ action: 'get', ref: `mission:${id}` })).envelope, decide = { action: 'card_decide', ref: `mission:${id}`, cardId: card.id }
+    const asked = (await missions({ ...decide, decision: 'approve' })).envelope.error
+    night.deletes(52, 'p1')
+    expect((await missions({ ...decide, decision: 'approve', confirm: asked.confirmToken })).envelope.error.code).toBe('stale')
+    expect(night.groups).toEqual([])
+    expect((await missions({ ...decide, decision: 'dismiss' })).envelope).toMatchObject({ ok: true })
+    expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards ?? []).toEqual([])
   })
   it('offers limit_continue after a usage limit and schedules it', async () => {
     const id = mission()

@@ -16,6 +16,7 @@ import { lackView, whyNotYet, type LackView, type NotYet, type Shows } from './v
 export interface Chosen { projectId: string; what: Scheduled }
 /** A list there is, or an hour. What is given with a list is changed in it; an hour that has a list already is that list. */
 export interface Plan { groupId?: string; startsAt?: string; endsAt?: string; timeZone?: string; /** Null: no limit. */ spendUsd?: number | null; /** What is left free of the plan, in percent. Null: nothing. */ keepFree?: number | null; /** For later than tomorrow: awake from now on, and not from the day before. */ awakeFromNow?: boolean }
+/** `said`: its hours as words, read when it is done (`plan-said.ts`). */
 export type Act =
   | ({ do: 'add'; items: Chosen[]; engine?: ScheduledEngine | null; by?: ScheduledFrom } & Plan)
   | ({ do: 'move'; ids: string[]; by?: ScheduledFrom } & Plan)
@@ -82,7 +83,7 @@ function hoursOf({ startsAt, endsAt, timeZone, awakeFromNow }: Plan, at: string,
   if (has && isMoved && at >= has.startsAt) fail('already-begun', 'It has already begun: its hour cannot be another.')
   // The minute it is now in is still in time.
   if (isMoved && start <= now - MINUTE) fail('bad-hour', 'That hour has passed.')
-  if (end <= start || end <= now || end - start > LONGEST) fail('bad-hour', 'The hour limit is after the start, still ahead, and within a day of it.')
+  if (end <= start || end <= now || end - start > LONGEST) fail('bad-end', 'The hour limit is after the start, still ahead, and within a day of it.')
   return { startsAt: iso(start), endsAt: iso(end), timeZone: zone, awakeFrom: has && !isMoved && awakeFromNow === undefined ? has.awakeFrom : iso(awakeFrom(start, now, zone, awakeFromNow)) }
 }
 /** A list with what is given of its limits. The same one, if nothing changes. */
@@ -90,7 +91,7 @@ function changed(group: ScheduleGroup, plan: Plan, at: string): ScheduleGroup {
   const hours = hoursOf(plan, at, group), spendUsd = plan.spendUsd === undefined ? group.spendUsd : spendOf(plan.spendUsd), keepFree = plan.keepFree === undefined ? group.keepFree : keptOf(plan.keepFree), next = { ...group, ...hours, spendUsd, keepFree }
   return JSON.stringify(next) === JSON.stringify(group) ? group : next
 }
-const newList = (id: string, hours: Hours, limits: Pick<ScheduleGroup, 'spendUsd' | 'keepFree'>, at: string, by: ScheduledFrom): ScheduleGroup => ({ id, ...hours, ...limits, createdAt: at, createdBy: by, resumedAt: null, closedAt: null, warnedAt: null, toldAt: null })
+const newList = (id: string, hours: Hours, limits: Pick<ScheduleGroup, 'spendUsd' | 'keepFree'>, at: string, by: ScheduledFrom): ScheduleGroup => ({ id, ...hours, ...limits, planSpent: [], createdAt: at, createdBy: by, resumedAt: null, closedAt: null, warnedAt: null, toldAt: null })
 
 /** A list as it stays, and as it was. Null: there was none. */
 interface Target { group: ScheduleGroup; before: ScheduleGroup | null }

@@ -562,7 +562,8 @@
     "slept": "Questo computer è rimasto in stop dalle {{from}} alle {{to}}.",
     "closed": "Specrails è rimasto chiuso dalle {{from}} alle {{to}}.",
     "waiting-delivery": "Il lavoro è finito, ma non è stato possibile consegnarlo: {{said}}",
-    "waiting-hour": "L’ora limite è passata: ti aspetta."
+    "waiting-hour": "L’ora limite è passata: ti aspetta.",
+    "planKept": "La sua lista lascia libera una parte del piano: riprende quando si rinnova."
   },
   "tasks": {
     "heading": "Tocca a te",

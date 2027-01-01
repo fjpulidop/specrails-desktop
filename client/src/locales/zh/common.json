@@ -127,7 +127,7 @@
       "glossarySpec": "Spec",
       "glossaryRail": "Rail",
       "interfaceLevel": "什么时候出现什么",
-      "scheduledRails": "定时 Rail"
+      "scheduledRails": "已安排的 Spec"
     }
   },
   "errors": {

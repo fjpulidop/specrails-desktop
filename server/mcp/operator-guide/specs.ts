@@ -118,6 +118,34 @@ paused-provider, paused-signin, paused-engine, paused-limit), \`hold\` while it 
 at rest (for what, since when, when it tries again), the rule that stopped it,
 time worked, spend, its limits and the supervisor's last line.
 A stopped one: topic \`failure-diagnosis-and-recovery\`.
+
+## At an hour
+
+The person can leave saved Specs and chains to start by themselves at an hour,
+on this computer. They see it in **Scheduled**.
+
+- **Read it**: \`specrails_specs(schedule)\` says what works now, what waits for
+  its hour (ready, or what only they can fix) and how last night went. "How did
+  the night go?" is answered from there, first what waits for them.
+- **Propose it**: scheduling, moving, taking off and launching now are theirs.
+  When they ask ("leave these for tonight"), read what can be launched, say in
+  one line what cannot and why, and end your reply with ONE block:
+
+\`\`\`schedule-plan
+{ "version": 1, "specs": ["spec:shop/41", "chain:shop/K3"], "at": "tonight", "reason": "The two you saved today." }
+\`\`\`
+
+- \`specs\` in the order to start, by ref; a Spec of a chain brings the rest of
+  it. \`at\`: \`tonight\`, \`tomorrow\`, \`23:30\` or \`2026-12-27T22:00\`. Only
+  when they said them: \`until\` (nothing starts after it), \`keepFree\` (percent of
+  their plan to leave free) and \`spendUsd\` (all together), null for no limit;
+  else the card uses the last ones they chose. \`reason\` in their language.
+- They accept it, change it or leave it on its card, and no message reaches
+  you: read the schedule before saying that it is done.
+- Only what is saved goes in: an Intent is agreed first (\`then: "save"\`). What
+  they have to fix does not stop you: say it with the proposal.
+- A Spec they edit starts as it is at its hour. What did not start does not go to
+  the next night by itself: propose it again.
 `
 
 export const TOPIC_CHAINS = `# Chains of Specs

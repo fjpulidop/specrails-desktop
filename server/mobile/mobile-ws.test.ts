@@ -208,6 +208,15 @@ describe('mission capabilities and live ACL boundaries', () => {
 describe('MobileWsBridge inbox nudges', () => {
   const nudge = (projectId: string, type = 'spec_record_updated') => ({ type, projectId, timestamp: '' }) as unknown as WsMessage
 
+  it('says that what is scheduled changed to every phone, and nothing else of it', () => {
+    const bridge = new MobileWsBridge()
+    const s = new StubSocket()
+    bridge.attach(s, 'dev-1')
+    sub(s, [], [])
+    bridge.dispatch({ type: 'desktop.schedule', lists: ['list-1'] } as never)
+    expect(s.sent).toEqual([{ type: 'desktop.schedule' }])
+  })
+
   it('sends a bare inbox.changed to subscribers of the inbox topic for that project only', () => {
     const bridge = new MobileWsBridge()
     const s = new StubSocket(), noTopic = new StubSocket()

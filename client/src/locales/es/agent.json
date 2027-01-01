@@ -636,7 +636,8 @@
     "exited": "{{provider}} se cerró antes de terminar",
     "signedOut": "{{provider}} te pide que inicies sesión",
     "serviceDown": "Falló el servicio de {{provider}}. Vuelve a intentarlo dentro de un rato.",
-    "refused": "{{provider}} se negó a responder a esto"
+    "refused": "{{provider}} se negó a responder a esto",
+    "planKept": "Parado para dejar libre parte de tu plan"
   },
   "runStrip": {
     "decision": {

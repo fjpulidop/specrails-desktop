@@ -1,22 +1,23 @@
-# Scheduled rails
+# Scheduled
 
 Leave your Specs ready and they start by themselves at the time you choose, on this computer, even if you are not there. In the morning you see what was delivered and what waits for you.
 
-**Scheduled rails** is in the sidebar, above **Plugins**. It says when the next Specs start, and shows a dot when one of them needs you.
+**Scheduled** is in the sidebar, under **Workspace**. It says when the next Specs start, and shows a dot when one of them needs you. You also have it in Companion, on your phone.
 
 ## Schedule them {#schedule}
 
-Choose **Schedule a launch**, or select several Specs on the Board and choose **Schedule…**. The dialog asks for:
+Choose **Schedule**, or select several Specs on the Board and choose **Schedule…**. The dialog asks for:
 
 - **Which Specs**: the ones that can be launched now and have no time yet. **See why** tells you what the others lack. A Spec of a [chain](4-chains.md) brings the rest of its chain, in order.
 - **When**: tonight, tomorrow or another day, and the time.
-- **Time limit**: after it, no other Spec starts. One that is halfway finishes. For a night it is 7:00 unless you change it.
-- **Spend**: what all of them may spend together, or **No limit**. If they reach it, they pause until you raise it. It can go a little over, because what an agent spends is only known when its turn ends. On a subscription plan, it is what the work would cost per use, not money you are [charged](../insights/1-spend-and-limits.md). Each Spec also keeps its own [limit](2-rules-and-limits.md).
+- **Nothing starts after**: the time limit. A Spec that is halfway finishes. For a night it is 7:00 unless you change it.
+- **Leave free of my plan**: how much of your subscription plan stays for you, 20% unless you change it. When less than that is left, the agents stop with their work saved, and go on by themselves when the plan renews, if the time limit has not come. What you use outside Specrails counts too, because it is the same plan. With **Nothing**, they can use all of it.
+- **Add a limit in dollars too**: the most that all of them may spend together. If you pay per use, it is the limit you see first. When they reach it, they pause until you raise it. It can go a little over, because what an agent spends is only known when its turn ends. On a subscription plan, it is what the work would cost per use, not money you are [charged](../insights/1-spend-and-limits.md). Each Spec also keeps its own [limit](2-rules-and-limits.md).
 - **Agent** and **Each one**, under **Change**: the same agent for all of them, and the most that each may work or spend. If you leave them as they are, the agent of each mission builds them with the rules of each Spec.
 
-Before you accept, one sentence tells you how many start, when, how many at once, until when and for how much.
+Before you accept, one sentence tells you how many start, when, how many at once and until when, and how much of your plan is left now.
 
-To schedule a single Spec, choose **Leave it to build alone…** and, instead of **Now**, the list you already have for tonight or **Choose a time**. On an Intent, it is under **When and limits…**.
+To schedule a single Spec, choose **Leave it to build alone…** and, instead of **Now**, tonight or **Another time…**. On an Intent, it is under **When and limits…**.
 
 ## Before they start
 
@@ -31,6 +32,7 @@ When you launch a Spec by hand, the dialog also says if something is missing in 
 ## While they work
 
 - They start in the order of the list, two at once. Change it in **Settings**, under **Rails at once**: up to four. A Spec you launch by hand goes first.
+- The Specs of a chain are built one after another. If one stops, the ones behind it wait for you, and the rest of the list goes on.
 - They follow the same [rules](2-rules-and-limits.md) as any Spec [built alone](1-live-or-alone.md). If the provider's usage limit runs out or the connection drops, they wait and go on by themselves.
 - If two in a row stop for the same reason, or right after starting, no other starts until you say so.
 - Nothing that works alone makes a sound during the night, even if you launched it by hand.

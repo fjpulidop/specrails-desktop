@@ -68,6 +68,6 @@ Eine allein gebaute Spec stoppt nur, wenn eine Regel sie stoppt oder wenn sie et
 **Rails** listet jede Spec, die der Agent allein baut: in der rechten Hälfte des Boards und im Seitenpanel einer Mission. Jede Zeile zeigt ihren Zustand (**Wartet auf einen Platz**, **Arbeitet allein**, **Liefert**, **Beobachtet die Checks**, **Pausiert** und warum, mit **Wiederholen**, **Geliefert** oder **Gestoppt**), Zeit und Ausgaben im Verhältnis zu ihrem Limit und die letzte Zeile der Aufsicht. Klicke auf eine Zeile, um ihr Gespräch zu öffnen. Eine Spec, die zu einer Kette gehört, erscheint stattdessen auf der Karte ihrer Kette, mit denselben Angaben.
 Die Liste hat zwei Tabs. **Aktiv** zeigt, was läuft, auf dich wartet oder noch gemergt werden muss, und noch nicht gestartete Pläne. **Archiviert** zeigt Abgeschlossenes und Abgebrochenes, das Neueste zuerst: Klicke auf eine Kette, um ihre Specs zu sehen. Alles wechselt von selbst.
 
-Wenn ein Rail liefert oder stoppt, darum bittet, ein Kriterium zu ändern, oder deine Anmeldung braucht, bekommst du eine Benachrichtigung auf dem Desktop und, solange Companion offen ist, auf dem Handy.
+Wenn ein Rail liefert oder stoppt, darum bittet, ein Kriterium zu ändern, oder deine Anmeldung braucht, bekommst du eine Benachrichtigung auf dem Desktop und, solange Companion offen ist, auf dem Telefon.
 
 Ist Companion geschlossen, kann dir dein Telefon [über die Cloud](../cloud/4-phone-and-notices.md#notices) Bescheid sagen.

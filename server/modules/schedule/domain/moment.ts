@@ -27,7 +27,7 @@ export interface Moment {
   spent(item: ScheduleItem): readonly Spent[]
   /** How many Specs may work alone at once in this computer, how many do, and how many wait for a place. */
   places: { most: number; running: number; inLine: number }
-  /** The chains whose next Spec has nothing before it any more, whether or not their list lets them go on. */
+  /** The chains whose next Spec has nothing before it any more, or will not in the next round, whether or not their list lets them go on. */
   goingOn: readonly { projectId: string; chain: string }[]
   /** What the last Specs have cost each. Null: there are too few to say it. */
   estimateUsd: number | null

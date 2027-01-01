@@ -43,8 +43,10 @@ function usedHere(record: Used, facts: ConversationFactsReader | null): SpecUsag
   const failing = read && read.held !== 'no' ? read.wait ?? read.own : undefined
   return read && { workedMs: read.workedMs, spentUsd: read.spentUsd, turns: read.turnsEnded, turnLive: read.turnLive, held: read.held, ...(failing ? { wait: waitOf(failing) } : {}), ...(read.workingSince ? { workingSince: read.workingSince } : {}), ...(read.step && (read.turnLive || record.state === 'building') ? { step: read.step } : {}) }
 }
+/** The hour limit of its list holds a rail, and not its engine. */
+const ofEngine = (why: SpecProgress['why']): WaitReason | undefined => why === 'hour' ? undefined : why
 function usedThere({ workedMs, spentUsd, turns, workingSince, held, why, step }: SpecProgress, now: number): SpecUsage {
-  return { workedMs: workedMs + (workingSince ? Math.max(0, now - Date.parse(workingSince)) : 0), spentUsd, turns, turnLive: !!workingSince, held: why ?? held ?? 'no', ...(workingSince ? { workingSince } : {}), ...(step ? { step } : {}) }
+  return { workedMs: workedMs + (workingSince ? Math.max(0, now - Date.parse(workingSince)) : 0), spentUsd, turns, turnLive: !!workingSince, held: ofEngine(why) ?? held ?? 'no', ...(workingSince ? { workingSince } : {}), ...(step ? { step } : {}) }
 }
 /** `told`: what the other computers say of it (`SpecOwnership.told`). One of them may have it: then how it goes is what that one says. */
 export function specUsage(record: Used, facts: ConversationFactsReader | null, { there, others }: ToldOfSpec = {}, now: number = Date.now()): SpecUsage | undefined {
@@ -58,15 +60,15 @@ export function specUsage(record: Used, facts: ConversationFactsReader | null, {
  * How the build of a Spec goes on this computer, as the others are told it. It says since when its agent works and never
  * for how long: nothing in it changes with the clock. What it waits for and its step are of a Spec that is not over.
  */
-export function specProgress(record: Pick<SpecRecord, 'conversationId' | 'savedAt' | 'createdAt' | 'state' | 'mode'>, facts: ConversationFactsReader | null, now: { delivering: boolean; limitSpent: () => boolean; /** What its finished work waits for to go out. */ deliver?: RailState['deliver'] }): SpecProgress | null {
+export function specProgress(record: Pick<SpecRecord, 'conversationId' | 'savedAt' | 'createdAt' | 'state' | 'mode'>, facts: ConversationFactsReader | null, now: { delivering: boolean; limitSpent: () => boolean; /** What its finished work waits for to go out. */ deliver?: RailState['deliver']; /** What the list it was scheduled in holds it for. */ hold?: 'hour' | 'limit' | 'plan' | null }): SpecProgress | null {
   const read = record.conversationId && facts ? facts(record.conversationId, record.savedAt ?? record.createdAt) : undefined
   if (!read) return null
-  const { workingSince, step } = read, held = (!workingSince && now.deliver?.why) || read.held, under = record.state === 'building' || (record.state === 'delivered' && !!workingSince)
+  const { workingSince, step } = read, held = (!workingSince && now.deliver?.why) || (read.held === 'no' && now.hold === 'plan' ? 'quota' : read.held), under = record.state === 'building' || (record.state === 'delivered' && !!workingSince)
   return {
     workedMs: read.endedMs ?? read.workedMs, spentUsd: read.spentUsd, turns: read.turnsEnded,
     ...(workingSince ? { workingSince } : {}), ...(under && held !== 'no' ? held === 'quota' || held === 'network' ? { held } : { held: 'network' as const, why: held } : {}), ...(now.delivering ? { delivering: true as const } : {}),
     // A live build goes on: the person is there.
-    ...(under && record.mode === 'alone' && !workingSince && now.limitSpent() ? { limitSpent: true as const } : {}), ...(under && step ? { step } : {}),
+    ...(under && record.mode === 'alone' && !workingSince && (now.hold === 'hour' || now.hold === 'limit' || now.limitSpent()) ? { limitSpent: true as const, ...(now.hold === 'hour' ? { why: 'hour' as const } : {}) } : {}), ...(under && step ? { step } : {}),
   }
 }
 
@@ -102,7 +104,7 @@ export function railStanding(record: Pick<SpecRecord, 'state' | 'delivery'>, rai
 export function railStandingThere(record: Pick<SpecRecord, 'state' | 'delivery'>, rail: Pick<RailState, 'started' | 'finished'> | undefined, { there, gone }: ToldOfSpec): RailStanding {
   // It waits for what that one says now, also what is delivered. What a delivery waited for here says nothing of the one that goes out there.
   const held = there?.why ?? there?.held, state = { started: false, ...rail, deliver: undefined, ...(held ? { waiting: held } : {}) }
-  const standing = railStanding(record, state, there ? { turnLive: !!there.workingSince, held: held ?? 'no' } : undefined, !!there?.delivering, !!there?.limitSpent)
+  const standing = railStanding(record, state, there ? { turnLive: !!there.workingSince, held: ofEngine(there.why) ?? there.held ?? 'no' } : undefined, !!there?.delivering, !!there?.limitSpent)
   return gone && (standing === 'working' || standing === 'watching-ci') ? 'paused-network' : standing
 }
 

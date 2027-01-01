@@ -19,6 +19,8 @@ import { apiCall, mcpCaller } from '../../tools/types'
 import { refusedFile } from '../../../modules/agent-policy'
 import { internalHeaders } from '../../../internal-api'
 import type { ProjectRow } from '../../../desktop-db'
+import { scheduleActions } from './specs-schedule'
+import { hourField, listName, scheduledMarks, withHour, wordsNow, type Mark } from '../core/schedule'
 import { specRecordActions } from './spec-records'
 
 /**
@@ -121,7 +123,7 @@ const ELSEWHERE_STATE = ['/state/hold/reason', '/state/offers/*/effect'] as cons
 /** The state a write answers with. */
 const freshState = async (ctx: V2CallContext, row: ProjectRow, ticket: Row, id: number) => {
   const [spec, cloud] = await Promise.all([readSpecSummary(ctx, row, id), cloudProject(ctx, row)])
-  return ctx.v2.state(projectSpecState(row, ticket, spec, cloud.spec(id)))
+  return ctx.v2.state(projectSpecState(row, ticket, spec, cloud.spec(id), scheduledMarks(ctx.desktopDb)(row.id, { spec: id })))
 }
 
 async function readTicket(ctx: V2CallContext, row: ProjectRow, id: number): Promise<Row> {
@@ -186,8 +188,9 @@ function fitting(items: readonly unknown[], budget: number): number {
 // ── Decision state (the Spec's own state) ────────────────────────────────────
 
 /** What a Spec can do next (`projectSpec`), with what its card adds. */
-export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: Row; persisted: boolean } | null, there: Elsewhere | null = null): DecisionStateInput {
-  return projectSpec(specRef(row, ticket.id as number), spec?.summary ?? {}, ticket, there)
+export function projectSpecState(row: ProjectRow, ticket: Row, spec: { summary: Row; persisted: boolean } | null, there: Elsewhere | null = null, mark?: Mark): DecisionStateInput {
+  const ref = specRef(row, ticket.id as number)
+  return withHour(ref, projectSpec(ref, spec?.summary ?? {}, ticket, there), mark)
 }
 // ── List / search / get ─────────────────────────────────────────────────────
 
@@ -242,7 +245,9 @@ async function listSpecs(ctx: V2CallContext, args: Row): Promise<unknown> {
   const response = asRecord(await apiCall(ctx, 'GET', `${base(row)}/tickets?${qs.toString()}`))
   const tickets = asArray(response.tickets).map(asRecord)
   const detail = ctx.v2.view === 'detail', cloud = await cloudProject(ctx, row)
-  const all = tickets.map((ticket) => ({ ...listItem(row, ticket, detail), ...elsewhereHold(ctx, cloud.spec(Number(ticket.id))) }))
+  const markOf = scheduledMarks(ctx.desktopDb), words = wordsNow(ctx.v2.t, ctx.v2.lang)
+  const hour = (id: number): Row => { const mark = markOf(row.id, { spec: id }); return mark ? { scheduled: listName(mark, words) } : {} }
+  const all = tickets.map((ticket) => ({ ...listItem(row, ticket, detail), ...hour(Number(ticket.id)), ...elsewhereHold(ctx, cloud.spec(Number(ticket.id))) }))
   const kept = fitting(all, detail ? DETAIL_BUDGET_TOKENS : LIST_BUDGET_TOKENS)
   const items = all.slice(0, kept)
   const matched = typeof response.matched === 'number' ? response.matched : items.length
@@ -285,7 +290,7 @@ async function getSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
   const { row, id, ref } = specTarget(ctx, args)
   const [ticket, spec, cloud] = await Promise.all([readTicket(ctx, row, id), readSpecSummary(ctx, row, id), cloudProject(ctx, row)])
   const description = textOf(ticket.description), there = cloud.spec(id)
-  const state = ctx.v2.state(projectSpecState(row, ticket, spec, there))
+  const mark = scheduledMarks(ctx.desktopDb)(row.id, { spec: id }), state = ctx.v2.state(projectSpecState(row, ticket, spec, there, mark))
   const criteria = criteriaOf(description)
   const sections = resolveFields(args, DETAIL_SECTIONS)
   const detail = ctx.v2.view === 'detail' || sections.length > 0
@@ -298,6 +303,7 @@ async function getSpec(ctx: V2CallContext, args: Row): Promise<unknown> {
     // The Spec itself (state, mode, criteria counts, amendments, the stop, the delivery): specrails_specs(record) reads it whole.
     ...(spec ? { spec: { ...spec.summary, persisted: spec.persisted } } : {}),
     ...(asArray(ticket.prerequisites).length ? { prerequisites: asArray(ticket.prerequisites).map((p) => specRef(row, p as number)) } : {}),
+    ...hourField(mark, ctx.v2.t, ctx.v2.lang),
     ...(ticket.intent ? { intent: ticket.intent } : {}),
     ...(asArray(ticket.nonGoals).length ? { nonGoals: ticket.nonGoals } : {}),
     source: sourceName(ticket),
@@ -591,13 +597,13 @@ const writeSummary = (ctx: V2CallContext, key: string, params: Record<string, st
 export const specsTool = defineTool({
   name: 'specrails_specs',
   title: 'Specs',
-  description: 'Specs: list, get, search, create, edit, bulk edit, trash, attachments; record: a Spec\'s Intent, criteria, rules, building, delivering and chains.',
+  description: 'Specs: list, get, search, create, edit, bulk edit, trash, attachments; record: a Spec\'s Intent, criteria, rules, building, delivering and chains; schedule: Specs that start alone at an hour, and last night.',
   owner: 'WP5',
   alwaysLoad: true,
   fields: {
     ...WRITE_FIELDS,
     fields: F.fields(DETAIL_SECTIONS),
-    refs: F.refs.describe('bulk_update/purge: specs'),
+    refs: F.refs.describe('bulk_update/purge/schedule: specs, chains'),
     query: z.string(),
     title: z.string(),
     body: z.string(),
@@ -606,6 +612,7 @@ export const specsTool = defineTool({
   },
   actions: {
     ...specRecordActions(specTarget),
+    ...scheduleActions(),
     list: {
       tier: 'read', handler: listSpecs,
       doc: 'Paged cards (default 25, max 100). filter: status (draft|todo|in_progress|on_review|done|cancelled|active|all; array or CSV), label (any of), priority, since (ISO); query = text; options.sort updated|priority|id|created. view detail adds summary, order. Where each Spec stands: record with options.op summaries.',

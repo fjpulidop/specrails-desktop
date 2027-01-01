@@ -368,6 +368,12 @@ fn set_tray_labels(
     Ok(())
 }
 
+/// Keep what quitting says of what is scheduled. The main window sends it each time it changes.
+#[tauri::command]
+fn set_quit_note(asks: tauri::State<'_, quit::Quit>, title: String, text: String) {
+    asks.note(title, text);
+}
+
 /// Keep what the dialog of a stopped server says in the language of the app. Invoked together with `set_tray_labels`: once the server is gone it is late to ask.
 #[tauri::command]
 fn set_server_stopped_texts(sidecar: tauri::State<'_, SidecarState>, texts: sidecar_supervisor::StoppedTexts) -> Result<(), String> {
@@ -974,6 +980,7 @@ pub fn run() {
             restart_app,
             set_tray_labels,
             set_server_stopped_texts,
+            set_quit_note,
             set_host_language,
             app_updates::check_app_update,
             desktop_actions::desktop_reveal_path,

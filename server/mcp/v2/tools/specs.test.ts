@@ -420,12 +420,12 @@ describe('spec domain projections', () => {
     expect(offers({ state: 'intent', missing: ['outcome'] })).toEqual(['check', 'auto_check', 'open'])
     expect(offers({ state: 'intent', missing: [], autoCheck: { state: 'running' } })).toEqual(['stop_auto_check', 'open'])
     expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: ['outcome'] })).recommended).toBe('check')
-    expect(offers({ state: 'saved' })).toEqual(['build.alone', 'discard', 'open'])
+    expect(offers({ state: 'saved' })).toEqual(['build.alone', 'schedule.tonight', 'discard', 'open'])
     // While its building is being started, there is nothing to start again.
     expect(offers({ state: 'saved', starting: 'live' })).toEqual(['open'])
     expect(projectSpecState(row, ticket(), spec({ state: 'saved', starting: 'live' })).status).toBe('running')
     expect(offers({ state: 'building' })).toEqual(['state', 'open'])
-    expect(offers({ state: 'stopped', stop: { rule: 'budget', reason: 'Out of time.', at: '2026-12-19T10:00:00Z' } })).toEqual(['build.alone', 'build.live', 'limit.raise', 'discard', 'open'])
+    expect(offers({ state: 'stopped', stop: { rule: 'budget', reason: 'Out of time.', at: '2026-12-19T10:00:00Z' } })).toEqual(['build.alone', 'schedule.tonight', 'build.live', 'limit.raise', 'discard', 'open'])
     expect(offers({ state: 'delivered' })).toEqual(['close', 'open'])
     // What only the person can give comes first, and says which of them it needs to know.
     expect(offers({ state: 'delivered', toFillIn: 1 })).toEqual(['filled_in', 'close', 'open'])

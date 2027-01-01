@@ -2,7 +2,9 @@ import type { DbInstance } from '../../../db'
 import type { CapStatus } from '../../execution'
 import { inboxItemId, type InboxItem } from '../domain'
 import type { ProjectInboxSource } from '../ports'
+import { listAdapters } from '../../../providers'
 import { missionCardItems } from './mission-source'
+import { withSchedule, type ScheduledWork } from './schedule-source'
 import { specInboxItems, waitingOnLimit, type SpecInboxHandle } from './spec-source'
 import type { LimitWaiting } from '../domain'
 
@@ -27,6 +29,8 @@ interface InboxProjectHandle {
    * absent: only this project's Specs are counted.
    */
   appWaiting?: () => LimitWaiting
+  /** What is scheduled, read once for every project of the request. */
+  scheduled?: ScheduledWork
 }
 
 /** "2 Specs on rails and 1 chain wait for it." (null when nothing waits). */
@@ -89,7 +93,9 @@ export function createProjectInboxSource(handle: InboxProjectHandle, now: () => 
         const desktopDb = handle.desktopDb
         guard('missions', () => missionCardItems({ project: handle.project, db: desktopDb }, nowMs))
       }
-      return items
+      const { scheduled } = handle
+      if (!scheduled) return items
+      try { return withSchedule(items, scheduled, handle.project, provider => listAdapters().find(({ id }) => id === provider)?.displayName ?? provider) } catch (err) { console.warn(`[inbox] ${handle.project.id} schedule unavailable:`, err instanceof Error ? err.message : err); return items }
     },
   }
 }

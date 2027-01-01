@@ -58,5 +58,9 @@
   "kind.engine_fails": "The agent keeps failing",
   "kind.engine_git": "Git needs you",
   "hold.engine_sign_in": "Run {{command}} in a terminal on this computer, then press “Retry”. Every Spec that waits for it goes on.",
-  "hold.engine_sign_in_to": "Sign in to {{engine}} on this computer, then press “Retry”. Every Spec that waits for it goes on."
+  "hold.engine_sign_in_to": "Sign in to {{engine}} on this computer, then press “Retry”. Every Spec that waits for it goes on.",
+  "kind.missing": "Something missing before it starts",
+  "kind.left": "Scheduled and waiting for you",
+  "kinds.missing": "{{count}} missing something before the start",
+  "kinds.left": "{{count}} scheduled list(s) waiting"
 }
