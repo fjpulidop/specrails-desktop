@@ -476,6 +476,7 @@ talk over WebRTC without the cloud. **The line is another way for the same order
 - **Where each one is.** Both ask `stun.cloudflare.com` for their public address. Only when it is the same one, so they are behind the same router, does this computer also say its
   local one. Addresses of a private network over the internet, `.local` names and IPv6 are never said. There is no relay: two networks that do not let them through go on by the mailbox.
 - **The ports are open only meanwhile.** They close if nobody connects in 25 s, after 45 s of silence, when the phone leaves, and with too much or anything that no phone says (`LIVE_LIMITS`).
+- **What stays** of one that is over is whether it was opened and after how long (`connected`, `not_connected` in `cloud_orders`), and never an address: that is what would say whether a relay is missed.
 - A Specrails that can have one says so in its own document (`live`). To an earlier one, and from an earlier phone, everything goes by the mailbox.
 
 ## Telling a phone while its app is closed

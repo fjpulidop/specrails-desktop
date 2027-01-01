@@ -32,7 +32,9 @@ export interface LiveLinksDeps {
   changed(): void
 }
 
-interface Line extends LiveLink { watched: Set<string>; peer: LivePeer | null; pass: string; isConnected: boolean; isOver: boolean; bornAt: number; heardAt: number; minute: number; frames: number; reading: number; joins: ReturnType<typeof createJoiner> }
+/** How one that was offered ended: after how long it was open, if it ever was. */
+export type LineEnd = (openedAfter: number | null) => void
+interface Line extends LiveLink { ended?: LineEnd; openedAfter: number | null; watched: Set<string>; peer: LivePeer | null; pass: string; isConnected: boolean; isOver: boolean; bornAt: number; heardAt: number; minute: number; frames: number; reading: number; joins: ReturnType<typeof createJoiner> }
 const MINUTE_MS = 60_000, LOOK_MS = 5_000
 const isSame = (one: string, other: string): boolean => { const [a, b] = [Buffer.from(one), Buffer.from(other)]; return a.length === b.length && timingSafeEqual(a, b) }
 const no = (code: 'not_accepted' | 'too_many' | 'bad_order' | 'failed'): OrderReply => ({ v: 1, state: code === 'failed' ? 'failed' : 'refused', code })
@@ -51,6 +53,7 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
     line.peer?.close(line.isConnected ? JSON.stringify({ t: 'bye' } satisfies ComputerSays) : undefined)
     if (!lines.size && timer) { clearInterval(timer); timer = null }
     if (line.isConnected) { endedAt = now(); changed() }
+    if (line.peer) line.ended?.(line.openedAfter)
   }
   const isOld = (line: Line): boolean => line.isConnected ? now() - line.heardAt > LIVE_LIMITS.silentMs : now() - line.bornAt > LIVE_LIMITS.connectMs
   /** Closes the ones that nobody uses, and the ones of who is not let in any more. */
@@ -72,7 +75,7 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
     switch (said.t) {
       case 'hello': {
         if (!isSame(said.pass, line.pass)) return end(line)
-        line.isConnected = true
+        line.isConnected = true; line.openedAfter = now() - line.bornAt
         line.say({ t: 'welcome' })
         return changed()
       }
@@ -94,7 +97,7 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
 
   return {
     /** What a phone that wants one is answered. */
-    async open(device: string, offer: string): Promise<OrderReply> {
+    async open(device: string, offer: string, ended?: LineEnd): Promise<OrderReply> {
       if (isStopped || !isLetIn(device)) return no('not_accepted')
       look()
       const at = now(), lately = (asked.get(device) ?? []).filter(when => at - when < MINUTE_MS)
@@ -106,7 +109,7 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
       if (own.length >= LIVE_LIMITS.linksOfOne) end(oldest(own)!)
       if (lines.size >= LIVE_LIMITS.links) end(oldest([...lines])!)
       const line: Line = {
-        device, peer: null, pass: randomBytes(32).toString('base64url'), isConnected: false, isOver: false, bornAt: at, heardAt: at, minute: at, frames: 0, reading: 0, watched: new Set(), joins: createJoiner(LIVE_LIMITS.fromPhone),
+        device, ended, openedAfter: null, peer: null, pass: randomBytes(32).toString('base64url'), isConnected: false, isOver: false, bornAt: at, heardAt: at, minute: at, frames: 0, reading: 0, watched: new Set(), joins: createJoiner(LIVE_LIMITS.fromPhone),
         isOpen: () => line.isConnected && !line.isOver,
         say(what) {
           if (!line.isOpen()) return false

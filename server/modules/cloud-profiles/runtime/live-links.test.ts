@@ -160,6 +160,23 @@ describe('over the cloud', () => {
     })
   })
 
+  it('keeps nothing of where this computer was when one is over, only whether it was opened and how long that took', async () => {
+    const kept = (): string[] => (pc.db.prepare("SELECT reply FROM cloud_orders WHERE kind = 'connect' ORDER BY created_at").all() as Array<{ reply: string }>).map(({ reply }) => reply)
+    const on = await line()
+    expect(kept()).toEqual([expect.stringContaining('answer to offer')])
+    on.says({ t: 'bye' })
+    expect(JSON.parse(kept()[0]!)).toEqual({ v: 1, state: 'done', code: 'connected', detail: expect.stringMatching(/^\d+ ms$/) })
+    // Nobody got to connect.
+    pc.clock += 1_000; await connect('another')
+    pc.host.lines.at(-1)!.cut()
+    expect(JSON.parse(kept()[1]!)).toEqual({ v: 1, state: 'done', code: 'not_connected' })
+    // Specrails is closed in the middle, and is not there to say anything.
+    pc.clock += 1_000; await connect('a third'); await pc.cloud.stop()
+    pc.db.prepare("UPDATE cloud_orders SET reply = @reply WHERE created_at = (SELECT MAX(created_at) FROM cloud_orders)").run({ reply: JSON.stringify({ v: 1, state: 'done', sdp: 'where it is', pass: 'p' }) })
+    pc.restart()
+    expect(kept().join()).not.toMatch(/sdp|where it is|answer to/)
+  })
+
   it('looks at the mailbox closely for some minutes after one is gone: the phone that had it asks for another as soon as it is looked at again', async () => {
     const on = await line(), looks = (): number => server.requests.filter(request => request === 'GET /v1/profiles').length
     pc.watched = false

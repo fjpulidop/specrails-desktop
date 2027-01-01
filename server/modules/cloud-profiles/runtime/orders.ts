@@ -190,7 +190,11 @@ export function createOrders(deps: OrdersDeps) {
   async function run(order: Order, id: string, projectId: string, sender: OrderSender): Promise<OrderReply> {
     const project = openProject(order)!, local = order.item as LocalName
     if (order.kind === 'check') return check(order, project)
-    if (order.kind === 'connect') return sender.kind === 'phone' ? links.open(sender.id, order.offer) : refused('not_accepted')
+    if (order.kind === 'connect') return sender.kind !== 'phone' ? refused('not_accepted') : links.open(sender.id, order.offer, openedAfter => {
+      // Where this computer is goes no further than the line. What stays is whether their networks let them through: nothing else says whether a relay is missed.
+      const row = ledger.find('in', id)
+      if (row) ledger.change('in', id, { reply: { v: 1, state: 'done', ...(openedAfter === null ? { code: 'not_connected' } : { code: 'connected', detail: `${openedAfter} ms` }) } }, row.changedAt)
+    })
     if (order.kind === 'call') {
       try {
         const picture = order.picture ? await deps.takePicture(sender, order.picture) : undefined
@@ -266,6 +270,7 @@ export function createOrders(deps: OrdersDeps) {
       })
     },
   })
+  ledger.forgetLines()
   const lineOfLinks = new WeakMap<LiveLink, OrderLine>()
   /** The same one each time, so that an order that is sent twice over it is answered once. */
   function lineOf(link: LiveLink): OrderLine {

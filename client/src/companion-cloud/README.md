@@ -137,7 +137,7 @@ No tool changes anything from here.
 - **A line is only a faster way.** An order is kept here and sealed before it goes over one, and the same bytes are left in the mailbox if nobody says within 3 s that it arrived, or if the line is cut
   before it ends. Of one that may have arrived it is never said that it was not done: the computer is asked. One about the same thing never goes ahead of another that is in the mailbox.
 - A line is asked for with the page on the screen, of up to three computers that were seen less than 10 minutes ago, accept this phone and share a project with it. One that does not work is tried
-  again later and later. In the background there is none: the phone says goodbye.
+  again later and later. In the background nothing is asked of it, so going to another app and back keeps it, and the computer closes it after 45 s of silence.
 - Whether a line is still there is asked every 10 s; every 2 s while somebody waits for something, or has a mission on the screen; and at once when the phone wakes up or the browser doubts it.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
 - Signing out erases first and tells the server afterwards, with a token that is only in memory by then. A server that asks to be left alone is told as

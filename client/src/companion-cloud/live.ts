@@ -190,12 +190,15 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
       if (!line) return false
       let late: ReturnType<typeof setTimeout> | undefined
       try {
-        return await new Promise<boolean>(resolve => {
+        const isThere = await new Promise<boolean>(resolve => {
           line.gots.set(id, resolve)
           line.going.add(id)
           late = setTimeout(() => resolve(false), GOT_MS)
           say(line, { t: 'order', id, body })
         })
+        // It goes on by the mailbox, and nobody waits for it here.
+        if (!isThere) line.going.delete(id)
+        return isThere
       } finally { clearTimeout(late); line.gots.delete(id) }
     },
     /** As it is there at this moment. Null: it could not be asked. */
