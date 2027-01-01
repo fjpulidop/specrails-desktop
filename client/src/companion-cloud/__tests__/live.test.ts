@@ -80,7 +80,7 @@ describe('a line that is open', () => {
 
   it('is asked now and then whether it is there, and opened again at once when it is not', async () => {
     const { live, lines, told } = await opened()
-    await after(60_000)
+    await after(61_000)
     expect(lines.last().said.filter(({ t }) => t === 'ping')).toHaveLength(6)
     expect(live.all()).toEqual(['studio'])
     lines.isDeaf = true
@@ -89,6 +89,33 @@ describe('a line that is open', () => {
     lines.isDeaf = false
     await after(20_000)
     expect(live.all()).toEqual(['studio'])
+  })
+  it('is asked sooner while somebody waits for what went over it', async () => {
+    const { live, lines, told } = await opened(), there = live.order('studio', 'o1', 'sealed')
+    lines.last().tell({ t: 'got', id: 'o1' })
+    await there
+    await after(2_100)
+    expect(lines.last().said.filter(({ t }) => t === 'ping')).toHaveLength(1)
+    lines.isDeaf = true
+    await after(7_000)
+    expect(told.cut).toEqual(['studio'])
+  })
+  it('is not, once it is known how that ended', async () => {
+    const { live, lines } = await opened(), there = live.order('studio', 'o1', 'sealed')
+    lines.last().tell({ t: 'reply', id: 'o1', body: 'sealed too', final: true })
+    expect(await there).toBe(true)
+    await after(9_000)
+    expect(lines.last().said.filter(({ t }) => t === 'ping')).toHaveLength(0)
+  })
+  it('is asked at once when the browser is not sure of it', async () => {
+    const { lines, told } = await opened()
+    lines.last().doubt()
+    await after(1_600)
+    expect(told.cut).toEqual([])
+    lines.isDeaf = true
+    lines.last().doubt()
+    await after(1_600)
+    expect(told.cut).toEqual(['studio'])
   })
   it('has to say something at once when the phone wakes up', async () => {
     const { live, lines, around } = await opened()

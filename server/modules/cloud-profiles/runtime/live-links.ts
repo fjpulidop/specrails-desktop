@@ -42,7 +42,7 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
   const lines = new Set<Line>()
   /** When each phone asked for one. */
   const asked = new Map<string, number[]>()
-  let timer: ReturnType<typeof setInterval> | null = null, isStopped = false
+  let timer: ReturnType<typeof setInterval> | null = null, isStopped = false, endedAt = -Infinity
 
   function end(line: Line): void {
     if (line.isOver) return
@@ -50,7 +50,7 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
     lines.delete(line)
     line.peer?.close(line.isConnected ? JSON.stringify({ t: 'bye' } satisfies ComputerSays) : undefined)
     if (!lines.size && timer) { clearInterval(timer); timer = null }
-    if (line.isConnected) changed()
+    if (line.isConnected) { endedAt = now(); changed() }
   }
   const isOld = (line: Line): boolean => line.isConnected ? now() - line.heardAt > LIVE_LIMITS.silentMs : now() - line.bornAt > LIVE_LIMITS.connectMs
   /** Closes the ones that nobody uses, and the ones of who is not let in any more. */
@@ -130,6 +130,8 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
     },
     now: (): LiveLink[] => [...lines].filter(line => line.isOpen()),
     isAny: (): boolean => [...lines].some(line => line.isOpen()),
+    /** When the last one that was open ended: whoever had it may be about to ask for another. */
+    endedAt: (): number => endedAt,
     /** That phone has one. */
     of: (device: string): boolean => [...lines].some(line => line.device === device && line.isOpen()),
     /** What this computer had to say is in the cloud. */

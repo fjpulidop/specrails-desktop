@@ -2,7 +2,7 @@
 import { gunzipSync } from 'zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindMissionHomes } from '../../agents/runtime/mission-home'
-import { settle, twoComputers, type Atlas } from '../__fixtures__/atlas'
+import { roundOver, settle, twoComputers, type Atlas } from '../__fixtures__/atlas'
 import type { TestComputer, TestLine } from '../__fixtures__/computers'
 import { ALL_FEATURES, startFakeCloud, type FakeCloud } from '../__fixtures__/fake-cloud'
 import { phone, type TestPhone } from '../__fixtures__/phones'
@@ -158,6 +158,22 @@ describe('over the cloud', () => {
       on.says({ t: 'order', ...sealed }); await vi.waitFor(() => expect(replies(on, sealed.id)).toHaveLength(1))
       expect(pc.host.phoned).toHaveLength(1)
     })
+  })
+
+  it('looks at the mailbox closely for some minutes after one is gone: the phone that had it asks for another as soon as it is looked at again', async () => {
+    const on = await line(), looks = (): number => server.requests.filter(request => request === 'GET /v1/profiles').length
+    pc.watched = false
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    const looksIn = async (seconds: number): Promise<number> => { const before = looks(); for (let second = 0; second < seconds; second++) { await vi.advanceTimersByTimeAsync(1_000); await roundOver() } return looks() - before }
+    void pc.cloud.start(); await looksIn(2)
+    // It came, and was let in, long ago.
+    pc.clock += 11 * 60_000; on.says({ t: 'ping', n: 1 }); await looksIn(16)
+    expect(await looksIn(30)).toBeLessThanOrEqual(3)
+    on.says({ t: 'bye' }); await looksIn(16)
+    expect(await looksIn(30)).toBeGreaterThanOrEqual(8)
+    pc.clock += 11 * 60_000; await looksIn(16)
+    expect(await looksIn(30)).toBeLessThanOrEqual(3)
+    void pc.cloud.stop(); vi.useRealTimers()
   })
 
   it('closes them all when the person signs out, and when Specrails closes', async () => {

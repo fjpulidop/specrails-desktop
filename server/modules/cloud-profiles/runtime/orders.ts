@@ -97,6 +97,8 @@ const SHOWN_MS = 10 * 60_000
 const CLOSELY_MS = 3_000, CLOSELY_FOR_MS = 2 * 60_000, AWAITED_MS = 10_000
 /** What was done there comes a moment after its answer, with everything else. */
 const ARRIVES_MS = 15_000
+/** A phone that had a direct line sleeps in a pocket, and asks for another as soon as it is looked at: it is not made to wait. */
+const AFTER_LINE_MS = 10 * 60_000
 /** Whoever sends an order here waits this long for it to be seen. */
 const ACCEPTING_MS = 15_000
 /** What it is called among what is left alone (`rests.ts`). */
@@ -391,7 +393,7 @@ export function createOrders(deps: OrdersDeps) {
     if (!session.offers('orders')) return null
     if (ledger.sentSince(now() - ARRIVES_MS).some(({ state, kind }) => state === 'done' && kind !== null && !isQuiet(kind))) return CLOSELY_MS
     // Whoever has just written in a mission of this computer is probably still in front of it there.
-    if (ledger.cameSince(now() - CLOSELY_FOR_MS)) return CLOSELY_MS
+    if (ledger.cameSince(now() - CLOSELY_FOR_MS) || now() - links.endedAt() < AFTER_LINE_MS) return CLOSELY_MS
     const last = Math.max(0, ...ledger.open('out').map(({ createdAt }) => createdAt))
     return last ? now() - last < CLOSELY_FOR_MS ? CLOSELY_MS : AWAITED_MS : runner.owes() ? SYNC_INTERVAL_MS : ledger.senders().length ? ACCEPTING_MS : null
   }

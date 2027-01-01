@@ -3,7 +3,7 @@ import { createJoiner, readPhone, type ComputerSays, type PhoneSays } from '../.
 import type { OfferPeer, PageHears } from '../live-peer'
 
 export const OFFER = 'v=0 where the phone is', ANSWER = 'v=0 where the computer is', PASS = 'the word'
-export interface FakeLine { said: PhoneSays[]; accepted: string | null; isClosed: boolean; /** What the computer says by itself to each thing. */ says: (what: PhoneSays) => void; tell: (what: ComputerSays) => void; /** Nobody says anything more, and the phone is told (or not). */ cut: () => void; orders: () => Array<PhoneSays & { t: 'order' }> }
+export interface FakeLine { said: PhoneSays[]; accepted: string | null; isClosed: boolean; /** What the computer says by itself to each thing. */ says: (what: PhoneSays) => void; tell: (what: ComputerSays) => void; /** Nobody says anything more, and the phone is told. */ cut: () => void; /** The browser is not sure that it is there. */ doubt: () => void; orders: () => Array<PhoneSays & { t: 'order' }> }
 export function createLines({ knowsWhere = true } = {}) {
   const all: FakeLine[] = []
   const world = {
@@ -20,7 +20,7 @@ export function createLines({ knowsWhere = true } = {}) {
           if (what.t === 'ping') line.tell({ t: 'pong', n: what.n })
         },
         tell: what => { if (!line.isClosed && !world.isDeaf) hears.said(JSON.stringify(what)) },
-        cut: () => { line.isClosed = true; hears.closed() },
+        cut: () => { line.isClosed = true; hears.closed() }, doubt: () => hears.doubted(),
       }
       all.push(line)
       return {

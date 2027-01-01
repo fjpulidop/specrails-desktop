@@ -4,7 +4,7 @@
  */
 import { STUN_SERVERS, outsideOf, sayable } from '../../../server/modules/cloud-profiles/domain/live-link'
 
-export interface PageHears { /** Something can be said. */ opened(): void; said(text: string): void; closed(): void }
+export interface PageHears { /** Something can be said. */ opened(): void; said(text: string): void; /** It may have been cut: the browser does not know yet. */ doubted(): void; closed(): void }
 export interface PagePeer {
   /** Where this phone is, for that computer. */
   readonly sdp: string
@@ -44,7 +44,7 @@ export const offerPeer: OfferPeer = async hears => {
   channel.onopen = () => { if (!isOver) hears.opened() }
   channel.onclose = () => close()
   channel.onmessage = ({ data }) => { if (!isOver && typeof data === 'string') hears.said(data) }
-  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') close() }
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') close(); else if (pc.connectionState === 'disconnected' && !isOver) hears.doubted() }
   try {
     const settling = gathered(pc)
     await pc.setLocalDescription(await pc.createOffer())

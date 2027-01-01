@@ -45,12 +45,15 @@ const OPENS_MS = 15 * SECOND_MS
 const GOT_MS = 3 * SECOND_MS
 /** What is only read is in the copy too: nobody waits long for it. */
 const READ_MS = 6 * SECOND_MS
-/** Nothing was heard for this long after asking. Of one that may be from before the phone slept, much sooner. */
-const SILENT_MS = 6 * SECOND_MS, AWAKE_MS = 1_500
+/** Nothing was heard for this long after asking. Sooner while somebody waits for something that went over it; and of one that may be from before the phone slept, much sooner. */
+const SILENT_MS = 6 * SECOND_MS, AWAITED_MS = 3 * SECOND_MS, AWAKE_MS = 1_500
+/** How often it is looked at whether somebody waits. */
+const BEAT_MS = 2 * SECOND_MS
 
 interface Line {
   to: string; peer: PagePeer | null; isOpen: boolean; isOver: boolean; openedAt: number; /** How many times it has said something. */ heard: number; join: ReturnType<typeof createJoiner>
-  gots: Map<string, (isThere: boolean) => void>; reads: Map<number, (reply: Reply | null) => void>; probe?: ReturnType<typeof setTimeout>; opens?: ReturnType<typeof setTimeout>
+  /** The orders that went over it and have not ended. */ going: Set<string>
+  gots: Map<string, (isThere: boolean) => void>; reads: Map<number, (reply: Reply | null) => void>; probe?: ReturnType<typeof setTimeout>; askedAt: number; opens?: ReturnType<typeof setTimeout>
 }
 interface Place { fails: number; nextAt: number }
 
@@ -87,8 +90,17 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
   function probe(line: Line, within: number): void {
     const { heard } = line
     clearTimeout(line.probe)
+    line.askedAt = now()
     say(line, { t: 'ping', n: number++ })
-    line.probe = setTimeout(() => { if (line.heard === heard) end(line) }, within)
+    line.probe = setTimeout(() => { line.probe = undefined; if (line.heard === heard) end(line) }, within)
+  }
+  /** Each one is asked now and then whether it is there. */
+  function look(): void {
+    if (isHidden()) return
+    for (const line of [...lines.values()]) {
+      if (!line.isOpen || line.probe) continue
+      if (line.going.size || line.reads.size) probe(line, AWAITED_MS); else if (Math.abs(now() - line.askedAt) >= LIVE_LIMITS.pingMs) probe(line, SILENT_MS)
+    }
   }
 
   function hear(line: Line, text: string): void {
@@ -102,7 +114,8 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
       clearTimeout(line.opens)
       line.isOpen = true
       line.openedAt = now()
-      beat ??= setInterval(() => { if (!isHidden()) for (const one of lines.values()) if (one.isOpen) probe(one, SILENT_MS) }, LIVE_LIMITS.pingMs)
+      line.askedAt = now()
+      beat ??= setInterval(look, BEAT_MS)
       if (watched.length) say(line, { t: 'watch', missions: watched })
       return changed()
     }
@@ -110,7 +123,7 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
     if (!line.isOpen) return
     switch (said.t) {
       case 'got': line.gots.get(said.id)?.(true); return
-      case 'reply': line.gots.get(said.id)?.(true); return reply(line.to, said)
+      case 'reply': line.gots.get(said.id)?.(true); if (said.final) line.going.delete(said.id); return reply(line.to, said)
       case 'answer': line.reads.get(said.n)?.({ status: said.status, json: said.packed === undefined ? said.json : { packed: said.packed } }); return
       case 'frame': return frame(line.to, said.frame)
       case 'news': return news()
@@ -119,12 +132,12 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
   }
 
   async function begin(to: string): Promise<void> {
-    const line: Line = { to, peer: null, isOpen: false, isOver: false, openedAt: 0, heard: 0, join: createJoiner(LIVE_LIMITS.fromComputer), gots: new Map(), reads: new Map() }
+    const line: Line = { to, peer: null, isOpen: false, isOver: false, openedAt: 0, heard: 0, join: createJoiner(LIVE_LIMITS.fromComputer), askedAt: 0, going: new Set(), gots: new Map(), reads: new Map() }
     let pass = ''
     lines.set(to, line)
     tries.push(now())
     try {
-      const peer = await offer({ opened: () => say(line, { t: 'hello', pass }), said: text => hear(line, text), closed: () => end(line) })
+      const peer = await offer({ opened: () => say(line, { t: 'hello', pass }), said: text => hear(line, text), doubted: () => { if (line.isOpen && !isHidden()) probe(line, AWAKE_MS) }, closed: () => end(line) })
       if (!peer) return end(line)
       if (line.isOver) return peer.close()
       line.peer = peer
@@ -178,6 +191,7 @@ export function createLive({ offer, there, ask, isHidden, now, reply, frame, new
       try {
         return await new Promise<boolean>(resolve => {
           line.gots.set(id, resolve)
+          line.going.add(id)
           late = setTimeout(() => resolve(false), GOT_MS)
           say(line, { t: 'order', id, body })
         })
