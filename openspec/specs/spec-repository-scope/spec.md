@@ -19,13 +19,8 @@ A project SHALL retain one shared backlog. A spec SHALL support a nonempty, uniq
 - **THEN** the launch SHALL fail before Git preparation or provider execution and identify the missing members
 
 ### Requirement: Preserve scope through authoring and integration
-Spec creation, draft persistence, editing, mission authoring and Jira refreshes SHALL preserve validated repository selections. Repository scope SHALL remain local project metadata while Jira status and ticket effects remain shared.
-
-#### Scenario: Jira refresh
-- **WHEN** a linked Jira issue is refreshed after a local repository selection
-- **THEN** the refreshed spec SHALL retain its repository IDs and existing Jira mapping
+Spec creation, draft persistence, editing and mission authoring SHALL preserve validated repository selections. Repository scope SHALL remain local project metadata while ticket effects remain shared.
 
 #### Scenario: Invalid scope during authoring
 - **WHEN** a creation or edit supplies an empty, duplicate or foreign repository selection
 - **THEN** it SHALL fail without partially replacing the previous valid spec
-

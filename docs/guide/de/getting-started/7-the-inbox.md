@@ -16,7 +16,6 @@ Die Schaltfläche **Offen** in der Titelleiste (**Cmd+Shift+I**, **Ctrl+Alt+I** 
 | **Kette wartet auf eine gestoppte Spec**, **Kette angehalten** | Eine [Kette](../building/4-chains.md) kann erst weitergehen, wenn du handelst |
 | **Niemand baut mehr daran** | Der Computer, der an einer Spec oder einer Kette gebaut hat, gehört nicht mehr zu deinen. Du kannst [auf diesem weitermachen](../cloud/2-several-computers.md#continue-here) |
 | **Arbeit pausiert** | Ein Ausgabenlimit ist aufgebraucht: Rails warten, bis es zurückgesetzt wird oder du es erhöhst. Siehe [Ausgabenlimits](../insights/1-spend-and-limits.md#daily-budget) |
-| **Jira-Sync fehlgeschlagen** | Die Bewegung einer Spec hat ihr Jira-Ticket nicht erreicht. Siehe [Jira](../integrations/3-jira-integration.md) |
 | **Verbindung verloren · wartet auf dich** | Eine Mission konnte ihren KI-Anbieter nicht erreichen und versucht es nicht mehr. Öffne sie, um es erneut zu versuchen |
 
 Die Einträge sind nach Projekt gruppiert. Jede Zeile hat eine Hauptschaltfläche, etwa **Spec öffnen**, **Kette öffnen**, **Mission öffnen**, **Erneut versuchen** oder **Limit erhöhen**. **Weitere Aktionen** bietet **1 Stunde zurückstellen**, **Bis morgen zurückstellen**, **Erledigt**, **Als gelesen markieren** oder **Als ungelesen markieren** und das Stummschalten des Projekts. Ein zurückgestellter oder erledigter Eintrag kommt von selbst zurück, wenn sich sein Zustand ändert.

@@ -30,7 +30,7 @@ Cliquez sur une carte pour lire la Spec comme un document : le problème, le ré
 
 ## Organiser le tableau
 
-Cherchez par titre, numéro, étiquette ou clé Jira, affinez la liste avec **Filtres** (étiquettes, epic, sprint, statut Jira) et enregistrez la disposition avec **Vues**.
+Cherchez par titre, numéro ou étiquette, affinez la liste avec **Filtres** et enregistrez la disposition avec **Vues**.
 
 Pour agir sur plusieurs Specs à la fois, sélectionnez-les avec `x`, Ctrl/Cmd-clic ou Maj-clic. Une barre vous permet de les étiqueter, de leur donner une priorité ou de les supprimer.
 

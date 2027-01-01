@@ -30,7 +30,7 @@ Haz clic en una tarjeta para leer la Spec como un documento: el problema, el res
 
 ## Organiza el tablero
 
-Busca por título, número, etiqueta o clave de Jira, acota la lista con **Filtros** (etiquetas, épica, sprint, estado de Jira) y guarda la disposición con **Vistas**.
+Busca por título, número o etiqueta, acota la lista con **Filtros** y guarda la disposición con **Vistas**.
 
 Para actuar sobre varias Specs a la vez, selecciónalas con `x`, Ctrl/Cmd-clic o Shift-clic. Una barra te deja etiquetarlas, priorizarlas o eliminarlas.
 

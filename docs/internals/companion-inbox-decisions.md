@@ -29,7 +29,6 @@ The inbox is fed by Specs, read through the harness's own records and read model
 | `delivery` | Everything passes and publishing waits for the person's word, or the reviews ran out and only findings block | `open-spec` |
 | `chain` | A chain Specrails held (with its reason), or one a stopped Spec holds with others behind it | `open-chain` |
 | `limit` | A spend limit of the project or the app is reached, with what waits behind it | `raise-limit` |
-| `jira` | A write to Jira that failed for good | `retry-jira` |
 | `mission` | A mission that stopped waiting for its provider's network | `open-mission` |
 
 `specrails_inbox(open)` returns the item with its decision state: the offers are the Spec's own

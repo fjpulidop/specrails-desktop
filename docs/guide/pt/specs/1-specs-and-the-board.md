@@ -30,7 +30,7 @@ Clique num cartão para ler a Spec como um documento: o problema, o resultado e 
 
 ## Organizar o quadro
 
-Pesquise por título, número, etiqueta ou chave do Jira, restrinja a lista com **Filtros** (etiquetas, épico, sprint, estado no Jira) e guarde a disposição com **Vistas**.
+Pesquise por título, número ou etiqueta, restrinja a lista com **Filtros** e guarde a disposição com **Vistas**.
 
 Para agir sobre várias Specs de uma vez, selecione-as com `x`, Ctrl/Cmd+clique ou Shift+clique. Uma barra permite etiquetá-las, definir-lhes a prioridade ou apagá-las.
 

@@ -51,7 +51,7 @@ npm test
   desktop.token         # API token (0600)
   sessions/<scope>/     # Core session journals (owned by Core)
   projects/<slug>/
-    jobs.sqlite         # project database: AI calls, settings, Jira, audit, provenance
+    jobs.sqlite         # project database: AI calls, settings, audit, provenance
     specs/<id>/         # the Spec record (spec.json, spec.md) and what its build left
     worktrees/          # checkouts of Specs being built
     workspace/          # the card store (local-tickets.json) and project files
@@ -80,7 +80,7 @@ Route catalogue: [API reference](api-reference.md).
 ### Projects
 
 `ProjectRegistry` (`server/project-registry.ts`) loads one `ProjectContext`
-per project: its database, Jira sync, file summaries, browser capture, card
+per project: its database, file summaries, browser capture, card
 watcher, spending limit gates, agent actions audit, the trash purge and the
 checkout release timer. Each piece of wiring lives in a
 `server/project-context-*.ts` file.
@@ -114,12 +114,10 @@ installed into the repository.
 | Providers | `server/providers/` |
 | MCP | `server/mcp/` (v2 catalog in `server/mcp/v2/`) |
 | Companion gateway | `server/mobile/` |
-| Jira | `server/jira/`, `server/jira-router.ts` |
 | Webhooks | `server/webhook-manager.ts`, `server/desktop-router-webhooks.ts` |
 | Code explorer | `server/modules/code/` |
 | Terminals, ports | `server/modules/terminals/` |
 | Embedded browser | `server/modules/browser/` |
-| Plugins | `server/plugin-manager.ts`, `server/plugins/`, `server/modules/tapflow/` |
 | Diagnostics, crash notices | `server/modules/diagnostics/` |
 
 Each module has a README with its rules.
@@ -170,7 +168,7 @@ Each module has a README with its rules.
   uncommitted work is first moved to a branch of its own
   (`harness/runtime/checkout-release.ts`).
 - **What follows a Spec.** Every state change goes through
-  `server/spec-state-effects.ts`: the linked Jira issue moves, webhooks fire,
+  `server/spec-state-effects.ts`: webhooks fire,
   and processes the build started stop when it is closed or discarded.
 
 ## Client
@@ -193,7 +191,7 @@ client/src/
 - On a project switch, `useProjectCache` shows the last known data at once and
   refreshes in the background; it never resets to empty.
 - Where the person is lives in the URL (`lib/places.ts`): `?spec=`,
-  `?mission=`, `?overlay=plugins|docs|analytics`. Router history is the Back /
+  `?mission=`, `?overlay=docs|analytics`. Router history is the Back /
   Forward history.
 - Feature folders and their rules: [client features](../../client/src/features/README.md).
 

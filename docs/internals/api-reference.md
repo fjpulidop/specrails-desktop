@@ -9,7 +9,7 @@ This page is a catalogue: one line per route. The routers are the source of
 truth: `server/*-router*.ts`, `server/project-router-*.ts`, the
 `adapters/http.ts` of each module under `server/modules/`,
 `server/modules/missions/runtime/agent-chat-router.ts`,
-`server/modules/code/runtime/code-explorer-router.ts`, `server/jira-router.ts`
+`server/modules/code/runtime/code-explorer-router.ts`
 and `server/mobile/*`. Mounts are in `server/index.ts`.
 
 Endpoints that take a provider accept `claude`, `codex`, `gemini` or `kimi`
@@ -78,12 +78,9 @@ The constant is `API_VERSION` in `server/api-version.ts`. `GET /api/health` and
 | `/api/diagnostics` | app token | Problem reports, crash notices, event-loop stalls |
 | `/api/mobile` | app token, loopback | Companion gateway admin |
 | `/api/mcp-admin` | app token, loopback | Settings ▸ MCP |
-| `/api/global-plugins` | app token | App-wide plugins |
 | `/api/agent` | app token | Missions (agent chat) and Core session hosts |
 | `/api` | app token | App-wide routes below |
 | `/api/projects/:projectId` | app token | Project-scoped routes below |
-| `/_specrails/headroom` | loopback | Relay to the Headroom plugin's proxy |
-| `/tapflow-window/:ticket` | single-use ticket, loopback | Opens a Tapflow device window |
 | `POST /hooks/events` | none | Old hook endpoint; answers `410 Gone` |
 
 Unknown `/api` and `/hooks` paths answer `404` JSON.
@@ -283,17 +280,6 @@ agent or an order.
 | GET | `/missions/:id/continue` | What going on here with that mission would bring besides it: `{ comes: [{ spec, title, chain?: { id, name } }] }`, the Specs that the other computer is building in it, each with its chain when the whole of it comes. Needs no connection |
 | POST | `/missions/:id/continue` | Go on here with a mission that another computer has; already here, nothing to do. Body `{ told?: [{ spec, chain?: "K1" }] }`: what the person was told that comes with it. When something else does, nothing more is taken: `409 more_comes`, with all of it in `comes` (as in the row above) and the name of the computer that has it in `details`. Without `told`, whatever comes is something else. Another one got there first: `409 mission-elsewhere` with its name in `details` |
 
-### Plugins (`/api/global-plugins`)
-
-| Method | Path | What |
-|---|---|---|
-| GET | `/` | App-wide plugins and their state |
-| GET | `/headroom`, `/headroom/diagnostics` | Headroom state |
-| POST | `/headroom/install` / `activate` / `deactivate` / `uninstall` / `port` | Manage Headroom |
-| GET | `/tapflow` | Tapflow state |
-| POST | `/tapflow/install` / `activate` / `deactivate` / `uninstall` | Manage Tapflow |
-| POST | `/tapflow/device-window`, `/tapflow/device-window/release` | Open or release a device window |
-
 ### Missions (`/api/agent`)
 
 A conversation carries `elsewhere: { computerId, name, workingSince?, gone?, coming? }` while another computer of the person has it
@@ -392,7 +378,7 @@ not there, and the same can be done later.
 | POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard (a build under way stops first), restore, close the Spec |
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
 | GET | `/tickets/:id/history?limit=&after=` | What changed in the Spec, newest first: `changes`, `total`, `older` (not kept any more), `unexplained` (how it is now is of no change listed), `next` |
-| GET | `/tickets/:id/history/:change?asNew=1` | What it said then (`version`), next to `now`, and what bringing it back would do: `way` (`card`, `intent`, `amendments`, `new`), `after`, `changes`, `stays`, `jira`, `expect`, and `refused` when it cannot be done |
+| GET | `/tickets/:id/history/:change?asNew=1` | What it said then (`version`), next to `now`, and what bringing it back would do: `way` (`card`, `intent`, `amendments`, `new`), `after`, `changes`, `stays`, `expect`, and `refused` when it cannot be done |
 | POST | `/tickets/:id/history/:change/bring-back` | `{ expect, asNew? }`, with the `expect` of the preview: `409 changed-since` when the Spec is not that one any more; also `being-built`, `nothing-to-bring-back`, `404 unknown-version` |
 | POST | `/tickets/:id/history/:change/forget` | Erase what it said then, for good. Only the person at a computer (`person-only`) |
 | DELETE | `/tickets/:id/history` | Erase the whole history, in the same way |
@@ -515,28 +501,6 @@ repository has no commit a build could start from.
 | POST | `/missions/:chatId/resources/worktree-scan` | Scan its checkouts again |
 | GET | `/agent-actions` | Agent actions audit (JSONL/CSV export) |
 
-### Plugins and Jira
-
-| Method | Path | What |
-|---|---|---|
-| GET | `/plugins` | Project plugins |
-| GET | `/plugins/:name/preview-install` | What installing would do |
-| POST | `/plugins/:name/install` / `activate` / `deactivate` / `update` | Manage a plugin |
-| DELETE | `/plugins/:name` | Uninstall |
-| GET | `/plugins/:name/health` | Health |
-| POST | `/plugins/_prerequisites/:prereq/install`, `/plugins/_marketplace/disable` | Prerequisites, marketplace |
-| GET/PATCH/DELETE | `/jira/connection` | Jira connection |
-| POST | `/jira/test`, `/jira/discover-projects`, `/jira/discover-statuses`, `/jira/connect` | Set up the connection |
-| GET | `/jira/statuses` | Status mapping |
-| POST | `/jira/sync`, `/jira/resume` | Sync now, resume after an error |
-| GET `/jira/outbox`; POST `/jira/outbox/:id/retry` | | Pending writes to Jira |
-| POST | `/jira/specs` | Link or create issues |
-| POST | `/jira/specs/:localId/move-to-status` / `discard` | Move a linked issue |
-| GET | `/jira/specs/:localId/details`, `/jira/links` | Issue details and links |
-
-Jira routes answer `404` when `SPECRAILS_JIRA_SECTION=false`. A linked issue
-follows its Spec: its status moves when the Spec moves.
-
 ## WebSocket
 
 | Path | What |
@@ -558,8 +522,6 @@ plus a few broadcast directly):
 | Missions | `agent_stream`, `agent_message`, `agent_message_withdrawn`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
 | Project | `project.agent_instructions_changed`, `background_process.started`, `background_process.exited`, `background_process.updated` |
 | Code explorer | `file.summary_updated`, `file.summary_failed`, `file.summary_skipped`, `file.story_updated` |
-| Plugins | `plugin.installed`, `plugin.uninstalled`, `plugin.health_changed`, `plugin.install_progress`, `plugin.prereq_install_progress`, `plugin.prereq_installed`, `plugin.headroom_progress`, `plugin.tapflow_status` |
-| Jira | `jira.synced`, `jira.sync_error`, `jira.auth_expired`, `jira.outbox_changed`, `jira.degraded` |
 | Companion | `mobile.device_paired`, `mobile.device_revoked`, `mobile.device_updated`, `mobile.gateway_state`, `mobile.pair_code` |
 | MCP | `mcp.state`, `mcp.activity` |
 

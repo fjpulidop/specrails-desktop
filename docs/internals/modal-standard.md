@@ -24,7 +24,6 @@ working.
 | Confirms and start dialogs | Modal |
 | Settings | Modal (app settings and project settings) |
 | Spec detail, agent activity log | Entity modal (`layer="entity"`), resizable, geometry persisted |
-| Plugins | `fullscreen` modal with the standard header and a visible close. In the desktop app it opens in its own native window instead. |
 | Docs, background-process logs, problem report | `workspace` modal today. Docs and logs are read while working, so they are candidates for a right-side sheet. |
 | Subscription usage, floating agent chat | Non-modal popovers and panels. Not dialogs. |
 
@@ -56,10 +55,9 @@ Pass `size` to `DialogContent`. Call sites do not set `max-w-*`, `w-*` or `h-*`.
 | `form` | `max-w-lg` (512px), auto height | Short forms and pickers |
 | `wide` (default) | `max-w-2xl` (672px), auto height up to 85dvh | Previews and multi-section forms |
 | `workspace` | `92vw × 82vh`, `max-w-5xl` | Settings, Project settings, Docs, background-process logs, problem report |
-| `fullscreen` | `96vw × 92vh` | Plugins |
 
 Below 640px every size fills the window minus a 16px gutter, and `workspace`
-and `fullscreen` fill it minus 8px. Heights are capped below the desktop title
+fills it minus 8px. Heights are capped below the desktop title
 bar (`lib/modal-safe-area.ts`).
 
 ## Anatomy

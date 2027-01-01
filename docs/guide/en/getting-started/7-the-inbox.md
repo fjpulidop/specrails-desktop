@@ -16,7 +16,6 @@ The **Inbox** button in the title bar (**Cmd+Shift+I**, **Ctrl+Alt+I** on Window
 | **Chain waiting on a stopped Spec**, **Chain held** | A [chain](../building/4-chains.md) cannot go on until you act |
 | **Nobody is building it any more** | The computer that was building a Spec or a chain is no longer one of yours. You can [continue it on this one](../cloud/2-several-computers.md#continue-here) |
 | **Work paused** | A spending limit is used up: rails wait until it resets or you raise it. See [spending limits](../insights/1-spend-and-limits.md#daily-budget) |
-| **Jira sync failed** | A Spec's move could not reach its Jira issue. See [Jira](../integrations/3-jira-integration.md) |
 | **Connection lost · waiting for you** | A mission could not reach its AI provider and has stopped trying. Open it to try again |
 
 Items are grouped by project. Each row has one main button, such as **Open Spec**, **Open chain**, **Open mission**, **Retry** or **Raise limit**. **More actions** offers **Snooze 1 hour**, **Snooze until tomorrow**, **Done**, **Mark as read** or **Mark as unread**, and muting the project. A snoozed or done item comes back by itself if its state changes.

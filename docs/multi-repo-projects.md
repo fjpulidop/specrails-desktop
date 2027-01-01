@@ -1,6 +1,6 @@
 # Projects with several repositories
 
-A project can hold a frontend, a backend, libraries and other local repositories. They share one board, one Spec numbering, missions, the Jira connection and project settings. A Spec can name several repositories and the contract between them.
+A project can hold a frontend, a backend, libraries and other local repositories. They share one board, one Spec numbering, missions and project settings. A Spec can name several repositories and the contract between them.
 
 ## Add repositories
 

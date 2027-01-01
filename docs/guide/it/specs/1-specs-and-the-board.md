@@ -30,7 +30,7 @@ Fai clic su una scheda per leggere la Spec come documento: il problema, il risul
 
 ## Organizzare il board
 
-Cerca per titolo, numero, etichetta o chiave Jira, restringi l’elenco con **Filtri** (etichette, epic, sprint, stato Jira) e salva la disposizione con **Viste**.
+Cerca per titolo, numero o etichetta, restringi l’elenco con **Filtri** e salva la disposizione con **Viste**.
 
 Per agire su più Spec insieme, selezionale con `x`, Ctrl/Cmd-clic o Maiusc-clic. Una barra ti permette di etichettarle, dar loro una priorità o eliminarle.
 

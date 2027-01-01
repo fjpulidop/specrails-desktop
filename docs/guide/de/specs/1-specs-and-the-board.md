@@ -30,7 +30,7 @@ Klicke auf eine Karte, um die Spec als Dokument zu lesen: Problem, Ergebnis und 
 
 ## Das Board ordnen
 
-Suche nach Titel, Nummer, Label oder Jira-Schlüssel, grenze die Liste mit **Filter** ein (Labels, Epic, Sprint, Jira-Status) und speichere die Anordnung mit **Ansichten**.
+Suche nach Titel, Nummer oder Label, grenze die Liste mit **Filter** ein und speichere die Anordnung mit **Ansichten**.
 
 Um mehrere Specs gleichzeitig zu bearbeiten, wähle sie mit `x`, Ctrl/Cmd-Klick oder Shift-Klick aus. Eine Leiste lässt dich sie labeln, priorisieren oder löschen.
 

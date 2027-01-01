@@ -30,7 +30,7 @@ Click a card to read the Spec as a document: the problem, outcome and criteria, 
 
 ## Organize the board
 
-Search by title, number, label or Jira key, narrow the list with **Filters** (labels, epic, sprint, Jira status) and save the arrangement with **Views**.
+Search by title, number or label, narrow the list with **Filters** and save the arrangement with **Views**.
 
 To act on several Specs at once, select them with `x`, Ctrl/Cmd-click or Shift-click. A bar lets you label, prioritize or delete them.
 

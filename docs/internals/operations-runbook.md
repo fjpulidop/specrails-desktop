@@ -124,8 +124,7 @@ Set the variable in the server's environment and restart. No data is lost.
 
 - A provider: `SPECRAILS_CODEX_BETA=0` or `SPECRAILS_GEMINI_BETA=0` (only the
   exact string `0`).
-- A feature: `SPECRAILS_JIRA_SECTION=false`, `SPECRAILS_PLUGINS_SECTION=false`,
-  `SPECRAILS_CODE_EXPLORER=false`, and the others in
+- A feature: `SPECRAILS_CODE_EXPLORER=false`, and the others in
   [configuration › Switches](configuration.md#switches).
 
 ### Reset the registry (unregisters every project)
@@ -148,7 +147,7 @@ rm -f ~/.specrails/projects/<slug>/jobs.sqlite*
 specrails-desktop start
 ```
 
-This clears the project's AI call history, settings, Jira state and audit.
+This clears the project's AI call history, settings and audit.
 Spec records (`projects/<slug>/specs/`) and cards (`workspace/`) are kept.
 
 ## Updates

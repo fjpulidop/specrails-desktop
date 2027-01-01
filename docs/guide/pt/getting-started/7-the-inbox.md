@@ -16,7 +16,6 @@ O botão **Pendências** na barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I** no
 | **Cadeia à espera de uma Spec parada**, **Cadeia retida** | Uma [cadeia](../building/4-chains.md) não pode continuar sem que você intervenha |
 | **Já ninguém a constrói** | O computador que estava a construir uma Spec ou uma cadeia já não é um dos seus. Pode [continuá-la neste](../cloud/2-several-computers.md#continue-here) |
 | **Trabalho em pausa** | Esgotou-se um limite de gasto: os rails aguardam até ser reposto ou o aumentar. Veja [os limites de gasto](../insights/1-spend-and-limits.md#daily-budget) |
-| **Falha na sincronização com o Jira** | A mudança de uma Spec não chegou ao respetivo ticket do Jira. Veja [Jira](../integrations/3-jira-integration.md) |
 | **Ligação perdida · à sua espera** | Uma missão não conseguiu chegar ao seu fornecedor de IA e deixou de tentar. Abra-a para tentar de novo |
 
 Os itens estão agrupados por projeto. Cada linha tem um botão principal, como **Abrir Spec**, **Abrir cadeia**, **Abrir missão**, **Tentar novamente** ou **Aumentar limite**. **Mais ações** oferece **Adiar 1 hora**, **Adiar até amanhã**, **Concluído**, **Marcar como lido** ou **Marcar como não lido**, e silenciar o projeto. Um item adiado ou concluído volta sozinho se o seu estado mudar.

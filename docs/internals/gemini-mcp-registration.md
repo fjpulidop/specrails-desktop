@@ -23,8 +23,6 @@ against **gemini-cli 0.49.0**.
   server entry into `<agent-cwd>/.gemini/settings.json` (read-if-exists, only the owned key
   touched) and returns `env: { GEMINI_CLI_TRUST_WORKSPACE: 'true' }` for the spawn. The
   generic `.mcp.json` write still happens alongside; gemini ignores it.
-- **Plugins.** `server/plugin-manager.ts` writes a plugin's MCP entry into the file the
-  adapter's `projectMcpPath()` names; Gemini's is `.gemini/settings.json`.
 
 `mcpRegistration: 'project-json'` means "a JSON file in the project", not `.mcp.json`: a
 provider with its own config surface needs `projectMcpPath()` and, like Gemini, any trust

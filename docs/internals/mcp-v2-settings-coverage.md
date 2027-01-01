@@ -110,8 +110,6 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Setting | GUI location | MCP call | Status |
 |---|---|---|---|
 | App spend limits (daily, weekly, monthly, run) | Analytics | `settings(set, budget, {…})` or `insights(limits_set, scope app)` (costly raise or removal) | rw |
-| Jira connection | Integrations | `integrations(jira_connect / jira_disconnect)` (external) | rw |
-| Headroom and plugins | Plugins | `integrations(plugins_*)` | rw |
 | UI mode, native surfaces, sidebar, filters, panel sizes and other layout state | across the window | — | GUI-only: window storage |
 
 ## Routes with no GUI control

@@ -15,7 +15,7 @@ What Windows covers, the automated gates that check it, and the checks on real d
 | Background applications and logs | A Windows Job Object owns the application before it starts and keeps descendants after launchers exit. Stop waits for them to end; a graceful shutdown drains processes and logs first. |
 | Terminal | The bundled ConPTY helper forks the bundled Node. File drops are quoted for the session's shell. |
 | Files | Same read-only tree, search, activity, diff and summaries; a deleted watcher root degrades and retries instead of looking healthy. |
-| MCP and plugins | Scope stays explicit. A plugin's app-managed Codex MCP configuration is injected into provider processes without replacing your sign-in home. |
+| MCP | Scope stays explicit. The app-managed Codex MCP configuration is given to provider processes without replacing your sign-in home. |
 | Native browser | WebView2 browsing, capture and selection share the host API; remote pages get no privileged desktop IPC. Browser and popup ownership follow the calling window. |
 | Detached mission windows | Independent native windows share the original backend and running agent. Handoffs need the destination's acknowledgement; native close reintegrates, main close hides to tray. |
 | Keyboard, language | Shortcut hints show Windows modifiers; terminal errors are translated in all eight locales. |

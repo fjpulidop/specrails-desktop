@@ -4,8 +4,7 @@ In the desktop app, a modal surface can open as a real OS window instead of an
 in-page Radix modal. The browser build keeps the modal. App Settings and Project
 Settings are the surfaces (`NATIVE_SURFACE_IDS`). The host's `SURFACES` table
 still lists `job-detail` and `live-board` from features that are gone; no client
-opens them. Plugins has its own window (`loop_windows.rs`, opened through
-`useNativeWindowHandoff`). Every other dialog follows the
+opens them. Every other dialog follows the
 [modal standard](modal-standard.md).
 
 | Piece | Where |
@@ -82,7 +81,7 @@ a warning and renders the modal. Nothing is lost.
 
 Who may open: the main window and mission windows
 (`mission_windows::is_trusted_interface`, and `surface_window_open` is in the
-mission windows' command list). Surface and plugin windows cannot, and fall
+mission windows' command list). Surface windows cannot, and fall
 back to the in-window modal.
 
 ## Bootstrapping the window
@@ -274,7 +273,7 @@ before.
 `capabilities/default.json` stays bound to the `main` webview only
 (`invoke_guard` tests pin this). Each surface window gets a capability bound to
 its exact random label (`surface-<id>-<128-bit hex>`), created when the window
-opens, like plugin and mission windows. That is tighter than a static
+opens, like mission windows. That is tighter than a static
 `surface-*` glob, which would match any webview later created with that
 prefix.
 

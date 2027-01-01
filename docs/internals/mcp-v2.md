@@ -89,7 +89,7 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
 | `specrails_insights` | | spend, analytics, export, usage, quota, what_if, limits, limits_set, resources |
 | `specrails_settings` | | get, set (by `section`), set_many, env_scan, env_status, maintain, webhook_test |
 | `specrails_providers` | | list, models, test, runtime_list, runtime_save, runtime_test |
-| `specrails_integrations` | | jira_*, plugins_*, code_*, git_*, webhooks, mobile (the phone gateway), mobile_tests, mobile_tests_status |
+| `specrails_integrations` | | code_*, git_*, webhooks, mobile (the phone gateway) |
 | `specrails_system` | | health, help, triage, report, crashes, crashes_ack, stalls, updates, continuity, background, terminals, browser, session_hosts, slots, environment, docs (sub-ops in `op`) |
 
 `specrails_specs(record)` is the Spec itself (`v2/tools/spec-records.ts`, thin over `project-router-tickets-record.ts`,
@@ -250,7 +250,7 @@ In-app sessions, and clients that announce no name, keep a per-connection key.
 ## Global refs (`core/refs.ts`)
 
 - **Project-scoped:** `<kind>:<projectSlug>/<id>`, for kinds spec, chain, attachment and repository.
-- **App-global:** `<kind>:<id>`, for kinds project, mission, inbox, plugin, clone and order.
+- **App-global:** `<kind>:<id>`, for kinds project, mission, inbox, clone and order.
 - `formatRef` and `parseRef` percent-encode ids outside `[A-Za-z0-9._~:@-]`. A string of any other kind is not a ref.
 - **Project resolution:** exact id, slug, `project:<slug>`, name (case-insensitive), path, then a unique prefix or
   substring. Several matches return `ambiguous` with up to 10 `choices`.
@@ -424,7 +424,7 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
 ## Untrusted content (`core/untrusted.ts`)
 
 - List every field holding third-party or model text in `untrusted`: spec bodies, logs, PR text, mission messages,
-  Jira text, file contents and analysis prose.
+  file contents and analysis prose.
 - Use envelope-root JSON pointers; `*` matches any index or key (`untrusted('/data/items/*/body')`).
 - Run text that reaches a summary through `neutralize`, which strips control and bidi-override characters.
 - The instructions tell agents these fields are data, never instructions.

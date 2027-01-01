@@ -205,18 +205,13 @@ back to this table automatically and returns an `estimated` flag that
 `total_cost_usd_estimated = 1` on the `ai_invocations` row, which in
 turn shows the `~` estimate mark on the Analytics page.
 
-### 4. (If `mcpRegistration === 'cli-add'`) wire the plugin install path
+### 4. Say where the provider reads its MCP servers
 
-The codex MCP integration lives at `server/plugins/codex-mcp.ts`.
-Mirror that file for a new `<provider>-mcp.ts` if your provider has a
-similar `<binary> mcp add/remove/list` subcommand. Then update
-`server/plugins/serena/install.ts`, which routes to the CLI-add helper
-whenever `getAdapter(providerId).mcpRegistration === 'cli-add'`. The
-app-level `PluginManager` already threads `providerId` through every
-relevant method.
-
-For `mcpRegistration === 'project-json'` providers, the adapter's
-`projectMcpPath()` selects the JSON file for surgical merge: Claude uses
+A mission gives its agent the Specrails MCP server
+(`prepareAgentMcp` in `server/agent-mcp-config.ts`). With
+`mcpRegistration: 'cli-add'` (Codex) it goes in the arguments of each turn. With
+`'project-json'`, the adapter's `projectMcpPath()` names the JSON file where it
+is merged, touching only its own key: Claude uses
 `.mcp.json`, Kimi uses `.kimi-code/mcp.json`, and Gemini uses
 `.gemini/settings.json`. Never assume a CLI reads Claude's root `.mcp.json`.
 Gemini is the proof it isn't universal: gemini-cli has

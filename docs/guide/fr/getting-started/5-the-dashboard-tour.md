@@ -28,7 +28,7 @@ La barre latérale droite contient les pages du projet : **Tableau**, **Statisti
 
 ## Ce que les deux modes partagent
 
-- **Barre latérale gauche** : le sélecteur de mode, **Plugins**, et vos projets avec leurs missions. Chaque barre latérale est affichée ou masquée. Utilisez les boutons aux extrémités de la barre de titre ; faites glisser le bord d'une barre latérale pour la redimensionner.
+- **Barre latérale gauche** : le sélecteur de mode et vos projets avec leurs missions. Chaque barre latérale est affichée ou masquée. Utilisez les boutons aux extrémités de la barre de titre ; faites glisser le bord d'une barre latérale pour la redimensionner.
 - **Barre de titre** : **Statistiques de tous les projets**, **Companion**, **Docs**, **Paramètres** et [À traiter](7-the-inbox.md). Avec un thème Graphite, un soleil ou une lune bascule entre clair et sombre.
 - **Profils**, à gauche de la barre de titre, choisit les projets que vous voyez : ceux qui sont seulement sur cet ordinateur, ou ceux d'un [profil dans le cloud](../cloud/1-profiles.md).
 - Les boutons **Précédent** et **Suivant** de la barre de titre ramènent aux endroits déjà visités. Faites un clic droit sur l'un d'eux pour voir la liste.
