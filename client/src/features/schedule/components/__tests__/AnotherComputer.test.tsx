@@ -1,6 +1,7 @@
 // What is scheduled on another computer of the person: looked at, changed and given an hour from this one.
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '../../../../test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import { askableView, OFFICE } from '../../../cloud-profiles/lib/__tests__/cloud-fixtures'
 import { cloudStore } from '../../../cloud-profiles/lib/cloud-store'
 import type { ComputerView } from '../../../cloud-profiles/lib/types'
@@ -74,6 +75,11 @@ describe('the page', () => {
     await act(async () => { fireEvent.click(await screen.findByRole('menuitem', { name: /^Remove/ })) })
     await waitFor(() => expect(asked).toContain('there POST /items/remove'))
     expect(asked.filter((one) => one === 'there GET ')).toEqual([]); expect(screen.queryByText('Title 41')).toBeNull()
+    // And put back there too.
+    const { action } = vi.mocked(toast.success).mock.lastCall![1] as unknown as { action: { onClick: () => void } }
+    there = schedule([group([item(41), item(43)])])
+    await act(async () => { action.onClick() })
+    expect(await screen.findByText('Title 41')).toBeInTheDocument(); expect(asked).toContain('there POST /items/restore')
   })
 
   it('says that it did not answer, and asks again when it is told to', async () => {

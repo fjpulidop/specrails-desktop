@@ -41,7 +41,9 @@ export async function answerScheduleFromAfar(api: InternalApi, shared: readonly 
   const groups = (await view()).groups, groupId = /^\/groups\/([\w-]+)/.exec(path)?.[1] ?? body.groupId, ids = Array.isArray(body.ids) ? body.ids : []
   const group = groups.find(({ id }) => id === groupId), known = new Set(groups.flatMap(({ items }) => items.map(({ id }) => id)))
   if (groupId !== undefined && groupId !== null && !group) return no(404, 'unknown-group', 'There is no such list.')
-  if (ids.some(id => !known.has(String(id)))) return no(404, 'unknown-item', 'There is no such row.')
+  // What was taken off is in no list any more: its route looks for it among the same projects.
+  const isUndone = path === '/items/restore'
+  if (!isUndone && ids.some(id => !known.has(String(id)))) return no(404, 'unknown-item', 'There is no such row.')
 
   /** Asked for, and what it comes to without what is of another project. */
   const asked = async (...call: Parameters<InternalApi['call']>): Promise<ScheduleSaid> => {
@@ -55,7 +57,7 @@ export async function answerScheduleFromAfar(api: InternalApi, shared: readonly 
     if (path === '/retry') return asked('POST', `/projects/${enc(String(body.projectId))}/tickets/${enc(String(body.spec))}/build/retry`, {})
     // Of the settings of this computer, these two and no other.
     if (path === '/settings') return asked('PUT', '/settings', { ...(body.keepAwake === 'runs' ? { keepAwake: 'runs' } : {}), ...(typeof body.railCapacity === 'number' ? { railCapacity: body.railCapacity } : {}) })
-    return asked(method, `/schedule${path}`, body)
+    return asked(method, `/schedule${path}${isUndone ? `?${projects}` : ''}`, body)
   }
   // The order of a list is of everything in it: what is of other projects goes after what was ordered, as it was.
   if (Array.isArray(body.order)) {

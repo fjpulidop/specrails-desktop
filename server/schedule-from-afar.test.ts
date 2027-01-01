@@ -50,6 +50,17 @@ describe('the schedule of this computer, asked from another one', () => {
     await ask('POST', '/items/launch', { ids: [first] })
     expect(w.starts).toMatchObject([{ spec: 'shop/41' }])
   })
+  it('undoes from there what was taken off, and nothing of a project that only this one has', async () => {
+    const { w, ask } = await evening()
+    await w.schedule.act({ do: 'add', ...NIGHT, by: 'app', items: [spec(7, 'booking'), spec(41)] } as never)
+    const own = w.row(41).id, hidden = w.row(7).id
+    await w.schedule.act({ do: 'remove', ids: [hidden] } as never)
+    expect((await ask('POST', '/items/remove', { ids: [own] })).view!.groups.flatMap(({ items }) => items)).toEqual([])
+    const back = await ask('POST', '/items/restore', { ids: [own] })
+    expect([back.status, back.view!.groups[0]!.items.map(({ id }) => id)]).toEqual([200, [own]])
+    expect(await ask('POST', '/items/restore', { ids: [hidden] })).toMatchObject({ status: 404, answer: { code: 'unknown-item' } })
+    expect(w.row(7).state).not.toBe('waiting')
+  })
   it('is never told of a project that only this one has, nor changes what is of it', async () => {
     const { w, ask } = await evening()
     await w.schedule.act({ do: 'add', ...NIGHT, by: 'app', items: [spec(7, 'booking'), spec(41), spec(42)] } as never)
