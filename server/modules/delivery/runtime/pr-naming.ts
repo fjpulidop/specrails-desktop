@@ -1,14 +1,12 @@
 /**
  * Conventional naming for the branch a Spec is built on. Pure string logic (no
  * git/db IO) so the whole matrix is unit-testable; callers thread ticket data
- * (title/labels/jira key) in and run the collision predicate against their own
+ * (title/labels) in and run the collision predicate against their own
  * branch listing.
  *
- * Branch convention:  `<type>/<ref>-<kebab-title>`   e.g. feat/SKILLS-101-add-dark-mode
+ * Branch convention:  `<type>/<ref>-<kebab-title>`   e.g. feat/101-add-dark-mode
  *
- * `<ref>` is the ticket's Jira key when Jira-linked (JIRA ALWAYS PREVAILS —
- * resolved by the caller from the authoritative `jira_links` row first, the
- * ticket's `jira_key` field second), else the local ticket number.
+ * `<ref>` is the local ticket number.
  *
  * `<type>` heuristic (labels checked before the title; first match wins):
  *   bug | bugfix | fix | hotfix            → fix
@@ -22,8 +20,6 @@ export interface TicketNamingInput {
   ticketId: number
   title?: string | null
   labels?: string[] | null
-  /** Resolved Jira key (jira_links row wins over the ticket field), null when unlinked. */
-  jiraKey?: string | null
 }
 
 type ChangeType = 'feat' | 'fix' | 'chore' | 'docs'
@@ -45,23 +41,6 @@ export function classifyChangeType(t: TicketNamingInput): ChangeType {
     if (re.test(title)) return type
   }
   return 'feat'
-}
-
-/**
- * Branch-safe form of the ref. Jira keys (`PROJ-123`) are already ref-safe;
- * anything unusual is folded to the safe subset, and an unusable key falls
- * back to the local ticket number.
- */
-function refSlug(t: TicketNamingInput): string {
-  const key = t.jiraKey?.trim()
-  if (key) {
-    const safe = key
-      .replace(/[^A-Za-z0-9._-]+/g, '-')
-      .replace(/\.{2,}/g, '.')
-      .replace(/^[-.]+|[-.]+$/g, '')
-    if (safe && !/\.lock$/i.test(safe)) return safe
-  }
-  return String(t.ticketId)
 }
 
 /** Branch slug budget: long enough for a title to read as a sentence (`feat/1-alta-sin-clave-de-api-proyecto-de-ejemplo`). */
@@ -108,7 +87,7 @@ export function kebabTitle(raw: string | null | undefined, maxLen = KEBAB_TITLE_
  */
 export function ticketBranchName(t: TicketNamingInput): string {
   const type = classifyChangeType(t)
-  const ref = refSlug(t)
+  const ref = String(t.ticketId)
   const kebab = kebabTitle(t.title)
   const name = kebab ? `${type}/${ref}-${kebab}` : `${type}/${ref}`
   return isValidBranchName(name) ? name : `${type}/${t.ticketId}`

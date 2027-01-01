@@ -115,7 +115,6 @@
   "version.way.amendments": "戻るのは基準だけで、それぞれあなたの変更として記録されます。行った作業とその証明はそのまま残ります。",
   "version.way.new": "このバージョンから新しい Intent を作成します。この Spec はそのまま残ります。",
   "version.stays": "戻らないもの：{{fields}}。",
-  "version.jira": "Jira の課題も変わります：{{fields}}。",
   "refused.version.unknown-version": "当時の内容は、このコンピューターには残っていません。",
   "refused.version.nothing-to-bring-back": "Spec はすでにその内容です。",
   "refused.version.no-criteria-then": "そのバージョンには基準がありませんでした。保存済みの Spec で戻せるのは基準だけです。新しい Intent を作成してください。",

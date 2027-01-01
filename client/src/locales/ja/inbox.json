@@ -14,7 +14,6 @@
     "retry": "再試行"
   },
   "kinds": {
-    "jira": "Jira 同期に失敗",
     "capReached": "作業を一時停止中",
     "stopped": "Spec が停止",
     "amendment": "基準の変更が求められています",
@@ -33,7 +32,6 @@
   },
   "actions": {
     "open": "開く",
-    "retry": "再試行",
     "raiseCap": "上限を引き上げる",
     "openMission": "ミッションを開く",
     "openIntent": "Intent を開く",
@@ -41,7 +39,6 @@
     "openSpec": "Spec を開く",
     "openChain": "チェーンを開く"
   },
-  "working": "処理中…",
   "rowLabel": "{{action}}：{{title}}",
   "abandoned": "実装していた {{computer}} は、もうあなたのコンピューターではありません。ここで続けられます。",
   "lapsed": {
@@ -68,8 +65,6 @@
     "title": "{{label}}（{{shortcut}}）"
   },
   "toast": {
-    "retried": "Jira の更新を再試行しています",
-    "retryFailed": "Jira の更新を再試行できませんでした",
     "done": "完了にしました",
     "snoozed": "{{when}} まで後回しにしました",
     "undo": "元に戻す",

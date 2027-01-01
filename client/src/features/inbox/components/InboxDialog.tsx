@@ -45,7 +45,6 @@ function useProjectMute(projectId: string, projectName: string) {
 function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
   const { t } = useTranslation('inbox')
   const state = inboxItemRunState(item)
-  const working = inbox.busy.has(item.id)
   const age = compactRelativeTime(item.at)
   // Why it waits, in plain words (the server's one line, a limit's figures, a chain's progress).
   const { title, kindLabel, detail: detailText } = useInboxItemText(item)
@@ -78,13 +77,12 @@ function InboxRow({ item, inbox }: { item: InboxItem; inbox: InboxValue }) {
             size="sm"
             variant="outline"
             className="focus-visible:border-primary focus-visible:bg-primary focus-visible:text-primary-foreground"
-            disabled={working}
             data-inbox-primary=""
             data-testid="inbox-primary"
             aria-label={t('rowLabel', { action: t(primaryLabelKey(item)), title })}
             onClick={() => { void inbox.runPrimary(item) }}
           >
-            {working ? t('working') : t(primaryLabelKey(item))}
+            {t(primaryLabelKey(item))}
           </Button>
         </div>
       </div>

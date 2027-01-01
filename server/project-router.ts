@@ -6,10 +6,8 @@ import { repositorySummaryRoot } from './modules/code/runtime/file-summary-manag
 import { discoverProjectCode } from './modules/code/runtime/project-code-discovery'
 import { isCodeExplorerEnabled } from './feature-flags'
 import type { ProjectRegistry, ProjectContext } from './project-registry'
-import { createPluginsRouter } from './plugins-router'
 import { createCodeExplorerRouter, filterCodeExplorerActivityPaths, type CodeAt } from './modules/code/runtime/code-explorer-router'
 import { listCodeActivity, parseCodeActivityQuery, CodeActivityQueryError } from './modules/code/runtime/code-activity'
-import { createJiraRouter } from './jira-router'
 import { resolveProjectExecution, resolveProjectTicketsPath } from './workspace-resolution'
 import { FileStoryManager, buildStorySystemPrompt } from './modules/code/runtime/file-story-manager'
 import { createFileSummaryGenerator } from './modules/code/runtime/file-summary-generator'
@@ -74,14 +72,6 @@ export function createProjectRouter(registry: ProjectRegistry): Router {
   function ctx(req: Request): ProjectContext {
     return req.projectCtx!
   }
-
-  // Mount plugins router under each project (per-project marketplace)
-  const pluginsRouter = createPluginsRouter()
-  router.use('/:projectId/plugins', pluginsRouter)
-
-  // Mount Jira router under each project (per-project Jira board sync)
-  const jiraRouter = createJiraRouter()
-  router.use('/:projectId/jira', jiraRouter)
 
   // Mount Code-Explorer router. FileSummaryManager comes from ProjectContext.
   /** What an agent is shown as a build will have it is remembered: what it says of the code later is of that commit. */

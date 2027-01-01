@@ -93,7 +93,6 @@
     ],
     "dependencies": [
       "cloud-profiles",
-      "integrations",
       "rails",
       "settings",
       "specs"
@@ -125,23 +124,8 @@
     ],
     "dependencies": [
       "cloud-profiles",
-      "integrations",
       "specs"
     ]
-  },
-  "integrations": {
-    "publicEntries": [
-      "components/jira/DiscardSpecDialog.tsx",
-      "components/jira/JiraConnectWizard.tsx",
-      "components/jira/JiraConnectedCard.tsx",
-      "components/jira/JiraSpecDetailsPanel.tsx",
-      "context/JiraDiscardContext.tsx",
-      "hooks/useJiraConnection.ts",
-      "lib/companion-signal.ts",
-      "lib/jira-api.ts",
-      "pages/IntegrationsPage.tsx"
-    ],
-    "dependencies": []
   },
   "missions": {
     "publicEntries": [
@@ -208,16 +192,6 @@
       "specs"
     ]
   },
-  "plugins": {
-    "publicEntries": [
-      "lib/plugin-windows.ts",
-      "pages/PluginsPage.tsx"
-    ],
-    "dependencies": [
-      "integrations",
-      "providers"
-    ]
-  },
   "projects": {
     "publicEntries": [
       "components/AddProjectDialog.tsx",
@@ -281,7 +255,6 @@
     "dependencies": [
       "cloud-profiles",
       "diagnostics",
-      "integrations",
       "missions",
       "projects",
       "providers",
@@ -328,7 +301,6 @@
       "browser",
       "cloud-profiles",
       "code",
-      "integrations",
       "missions",
       "projects",
       "providers"

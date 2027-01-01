@@ -65,7 +65,7 @@ const NOW = '2026-12-18T10:00:00.000Z'
 function createApp(): express.Express {
   broadcast = vi.fn()
   const ctx = { project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' }, db: initDb(':memory:'), queueManager: { getJobs: vi.fn(() => []) } as any, setupManager: {} as any, proposalManager: {} as any, specLauncherManager: {} as any,
-    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any, jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any, broadcast, dailyBudgetRejection: () => spentLimit } as unknown as ProjectContext
+    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any, broadcast, dailyBudgetRejection: () => spentLimit } as unknown as ProjectContext
   desktopDb = initDesktopDb(':memory:')
   const registry = { desktopDb, getContext: vi.fn(() => ctx), getContextByPath: vi.fn(() => undefined), touchProject: vi.fn(), listContexts: vi.fn(() => [ctx]) } as unknown as ProjectRegistry
   const server = express()

@@ -1,4 +1,3 @@
-import { isPluginWindowRoute, openPluginWindow } from './features/plugins/lib/plugin-windows'
 import { startProjectMission, startWorkspaceMission } from './features/missions/lib/workspace-mission'
 import { notifyError } from './lib/notify-error'
 import { MotionConfig } from 'motion/react'
@@ -14,12 +13,11 @@ import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-
 import { useTranslation } from 'react-i18next'
 import { Toaster } from 'sonner'
 import { UndoProvider } from './hooks/useUndo'
-import { Puzzle } from 'lucide-react'
 import { OPEN_DOCS_EVENT, type DocsTarget, type OpenDocsDetail } from './lib/docs-events'
 import { replayTour } from './lib/onboarding-events'
 import { BUDGET_PANEL_PARAM, OPEN_APP_SETTINGS_EVENT, OPEN_BUDGET_PANEL_EVENT, OPEN_PROJECT_SETTINGS_EVENT, PROJECT_SETTINGS_SECTION_PARAM, PROJECT_SETTINGS_SETTING_PARAM, type AppSettingsSection, type OpenAppSettingsDetail, type OpenProjectSettingsDetail } from './lib/app-settings-events'
 import { dispatchTerminalSettingsUpdated } from './features/settings/lib/terminal-settings-events'
-import { Surface, useNativeWindowHandoff } from './components/ui/surface'
+import { Surface } from './components/ui/surface'
 import { TooltipProvider } from './components/ui/tooltip'
 import { isSpareSurfaceWindow, prewarmSurfaceWindow, replaySurfaceStorageWrites, surfaceWindowRoute } from './lib/native-surfaces'
 import { useShowSurfaceToasts, useTrackSurfaceToasts } from './lib/surface-toasts'
@@ -49,8 +47,6 @@ const SettingsDialog = lazy(() => import('./features/settings/pages/GlobalSettin
 // Lazy-loaded pages — never visible at initial render
 const AnalyticsPage = lazy(() => import('./features/analytics/pages/AnalyticsPage'))
 const CodePage = lazy(() => import('./features/code/pages/CodePage'))
-const IntegrationsPage = lazy(() => import('./features/integrations/pages/IntegrationsPage'))
-const PluginsPage = lazy(() => import('./features/plugins/pages/PluginsPage'))
 const DesktopAnalyticsPage = lazy(() => import('./features/analytics/pages/DesktopAnalyticsPage'))
 const DocsPage = lazy(() => import('./features/docs/pages/DocsPage'))
 const DocsDialog = lazy(() => import('./features/docs/components/DocsDialog'))
@@ -107,7 +103,6 @@ import { LiveAnnouncer } from './components/LiveAnnouncer'
 import { ThemeProvider, useTheme } from './features/settings/context/ThemeContext'
 import { LanguageProvider } from './features/settings/context/LanguageContext'
 import { FEATURE_CODE_EXPLORER, FEATURE_TERMINAL_PANEL, FEATURE_AGENT_CHAT } from './lib/feature-flags'
-import { getGlobalRouteModeTransition } from './lib/global-route-mode-transition'
 import { PlaceHistoryProvider, usePlaceHistory } from './hooks/usePlaceHistory'
 import { InboxProvider, useInbox } from './features/inbox/context/InboxContext'
 import { ResumeAfterRestartDialog } from './features/continuity/components/ResumeAfterRestartDialog'
@@ -122,34 +117,18 @@ import { ProviderQuotaBridge } from './features/provider-quota/components/Provid
 
 const STATUSBAR_HEIGHT_PX = 36
 
-/**
- * Standard dialog header of Plugins shown over a mission: icon + DialogTitle +
- * the visible close button that `DialogHeader` renders, with a screen-reader
- * description.
- */
-function PluginsDialogHeader() {
-  const { t } = useTranslation('nav')
-  return (
-    <DialogHeader icon={<Puzzle />}>
-      <DialogTitle>{t('arcSidebar.plugins')}</DialogTitle>
-      <DialogDescription className="sr-only">{t('globalSurfaceModal.pluginsDescription')}</DialogDescription>
-    </DialogHeader>
-  )
-}
-
 // ─── Per-project route memory (in-memory only — resets on app restart) ───────
 
 // Paths that should never be remembered as a project's "last visited" —
 // re-entering a project should never land on a config/admin surface.
-const ROUTE_MEMORY_EXCLUDE = new Set<string>(['/settings', '/settings/', '/plugins'])
+const ROUTE_MEMORY_EXCLUDE = new Set<string>(['/settings', '/settings/'])
 
 // Global (cross-project) routes must never be saved or restored as a project's
 // "last visited" surface — they aren't project-scoped, so persisting one would
-// e.g. restore the global Plugins page when switching back to a project instead
-// of that project's dashboard. Covers exact excludes + the /plugins and /docs
-// route trees.
+// e.g. restore the guide when switching back to a project instead of that
+// project's dashboard. Covers exact excludes + the /docs route tree.
 function isNonProjectRoute(path: string): boolean {
-  return ROUTE_MEMORY_EXCLUDE.has(path) || path.startsWith('/plugins') || path.startsWith('/docs')
+  return ROUTE_MEMORY_EXCLUDE.has(path) || path.startsWith('/docs')
 }
 
 // One-time cleanup of legacy persisted route memory so users upgrading from a
@@ -202,7 +181,7 @@ export function useProjectRouteMemory(activeProjectId: string | null) {
     const entryIsOutgoing = !entryProject || entryProject === prevProjectId.current
 
     // Save the current route for the outgoing project — but never a global
-    // (non-project) route like /plugins or /docs, which would otherwise be
+    // (non-project) route like /docs, which would otherwise be
     // restored as that project's surface on the next switch.
     if (
       prevProjectId.current &&
@@ -315,10 +294,8 @@ function DesktopApp() {
     window.addEventListener(OPEN_BUDGET_PANEL_EVENT, onOpenBudget)
     return () => { cancelAnimationFrame(frame); window.removeEventListener(OPEN_BUDGET_PANEL_EVENT, onOpenBudget) }
   }, [navigate])
-  // Full-page modals are PLACES: `?overlay=plugins|docs|analytics`, pushed on
-  // open so Back closes them. Analytics and Docs are URL-driven in both modes;
-  // Plugins is a modal only in Mission mode (Board mode shows it as a route) so
-  // its open flag stays state, kept in step with the URL below.
+  // Full-page modals are PLACES: `?overlay=docs|analytics`, pushed on open so
+  // Back closes them. Both are URL-driven in both modes.
   const places = usePlaceHistory()
   const overlay = usePlaceParam(OVERLAY_PARAM)
   const uiModeRef = useRef(uiMode)
@@ -335,14 +312,6 @@ function DesktopApp() {
     else closeOverlay('analytics')
   }, [openOverlay, closeOverlay])
   const docsOpen = overlay.value === 'docs'
-  const [pluginsOpen, setPluginsOpen] = useState(false)
-  const closePlugins = useCallback(() => {
-    if (uiModeRef.current === 'agent' && overlayValueRef.current === 'plugins') closeOverlayParam()
-    else setPluginsOpen(false)
-  }, [closeOverlayParam])
-  // In the desktop app Plugins opens in its own native window instead of this
-  // modal; the browser keeps the modal.
-  const pluginsInWindow = useNativeWindowHandoff({ open: pluginsOpen, openWindow: openPluginWindow, onOpened: closePlugins })
   // Stable onClose so memoised DocsDialog doesn't re-render every DesktopApp render.
   // A "Learn more" hint asks for the guide at a section (`lib/docs-events.ts`).
   // The target is not part of the place (`?overlay=docs` is); it is dropped on close.
@@ -364,23 +333,6 @@ function DesktopApp() {
     return () => window.removeEventListener(OPEN_DOCS_EVENT, onOpenDocs)
   }, [openOverlay])
 
-  // URL → modal flag, edge-triggered on the param changing (Back/Forward,
-  // reload, an open that already wrote the URL). Opening never reads the flag
-  // back, so the two sides cannot fight.
-  const prevOverlayRef = useRef<string | null>(null)
-  useEffect(() => {
-    const value = overlay.value
-    if (prevOverlayRef.current === value) return
-    prevOverlayRef.current = value
-    if (uiMode !== 'agent') return
-    setPluginsOpen(value === 'plugins')
-  }, [overlay.value, uiMode])
-
-  // Restoring an entry in the OTHER mode's form: a place is never lost, but
-  // Back/Forward must not flip the mode. Board mode shows Plugins as a route.
-  useEffect(() => {
-    if (uiMode === 'kanban' && overlay.value === 'plugins') navigate('/plugins', { replace: true })
-  }, [uiMode, overlay.value, navigate])
   const workspace = useAgentWorkspace()
 
   // Progressive disclosure: opening a surface is a first use, so it keeps showing from then on.
@@ -420,7 +372,6 @@ function DesktopApp() {
     '/',
     '/analytics',
     ...(FEATURE_CODE_EXPLORER ? ['/code'] : []),
-    '/integrations',
     '/settings',
   ]
   useKeyboardShortcuts({
@@ -479,33 +430,6 @@ function DesktopApp() {
   // Inside a mission the terminal is a tab of its column: no bottom panel or status-bar toggle there.
   const inMission = terminalLivesInMission({ uiMode, onGlobalRoute, hasActiveMission: !!agentChat.active })
   const showRightSidebar = hasRightSidebar({ uiMode, pathname: location.pathname, hasActiveProject: !!activeProject })
-
-  useLayoutEffect(() => {
-    const transition = getGlobalRouteModeTransition({ uiMode, pathname: location.pathname, pluginsOpen })
-    if (!transition) return
-
-    if (transition.kind === 'modalize') {
-      // The route entry the user just pushed (/plugins) is rewritten in place
-      // to its modal form, so it stays ONE place in history.
-      const params = new URLSearchParams(location.search)
-      params.set(OVERLAY_PARAM, 'plugins')
-      setPluginsOpen(true)
-      navigate({ pathname: transition.backgroundPath, search: `?${params.toString()}` }, { replace: true })
-      return
-    }
-
-    setPluginsOpen(false)
-    if (location.pathname !== transition.path) {
-      navigate(transition.path, { replace: true })
-    }
-  }, [
-    activeProjectId,
-    location.pathname,
-    location.search,
-    navigate,
-    pluginsOpen,
-    uiMode,
-  ])
 
   // ─── Hoisted terminal panel (single instance, both modes) ───────────────────
   // BottomPanel lives here (not in ProjectLayout) so the terminal
@@ -570,7 +494,6 @@ function DesktopApp() {
       {/* Arc-style collapsible sidebar */}
       <ArcSidebar
         onAddProject={() => setAddDialogOpen(true)}
-        onOpenPlugins={() => { if (uiMode === 'agent') openOverlay('plugins'); else navigate('/plugins') }}
       />
 
       {/* Main area — navbar + content */}
@@ -596,7 +519,7 @@ function DesktopApp() {
           <ErrorBoundary place={[uiMode, activeProjectId, location.pathname, location.search].join(' ')} projectName={uiMode === 'kanban' && !onGlobalRoute ? activeProject?.name : undefined}>
           {uiMode === 'agent' && !onGlobalRoute ? (
             // Agent Mode replaces the routed dashboard; Docs still falls through
-            // to <Routes>; Plugins opens a modal with an optional window action.
+            // to <Routes>.
             <AgentModeSurface />
           ) : (
             <Suspense fallback={<div className="flex-1 flex items-center justify-center" role="status" aria-label={t('states.loading')}><RailMark size={64} state="travel" /></div>}>
@@ -604,9 +527,6 @@ function DesktopApp() {
                 <Route path="/docs" element={<DocsPage />} />
                 <Route path="/settings" element={null} />
                 <Route path="/docs/:category/:slug" element={<DocsPage />} />
-                {/* Plugins — a GLOBAL route (cross-project), outside ProjectLayout.
-                    In Mission mode it opens a modal over the current mission. */}
-                <Route path="/plugins" element={<PluginsPage />} />
                 {/* Project routes */}
                 {projects.length === 0 ? (
                   <Route path="*" element={<ProfileEmptyScreen otherwise={<WelcomeScreen onAddProject={() => setAddDialogOpen(true)} />} />} />
@@ -615,7 +535,6 @@ function DesktopApp() {
                     <Route path="/" element={<DashboardPage />} />
                     <Route path="/analytics" element={<AnalyticsPage />} />
                     <Route path="/code" element={FEATURE_CODE_EXPLORER ? <CodePage /> : <Navigate to="/" replace />} />
-                    <Route path="/integrations" element={<IntegrationsPage />} />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Route>
                 ) : (
@@ -727,17 +646,6 @@ function DesktopApp() {
           >
             <DesktopAnalyticsPage inDialog />
           </Suspense>
-        </DialogContent>
-      </Dialog>
-      </ErrorBoundary>
-
-      <ErrorBoundary dialog={{ open: pluginsOpen && !pluginsInWindow, onClose: closePlugins }}>
-      <Dialog open={pluginsOpen && !pluginsInWindow} onOpenChange={(open) => { if (!open) closePlugins() }}>
-        <DialogContent size="fullscreen" data-testid="plugins-modal">
-          <PluginsDialogHeader />
-          <DialogBody className="p-0 overflow-auto">
-            <Suspense fallback={null}><PluginsPage onWindowOpened={closePlugins} inDialog /></Suspense>
-          </DialogBody>
         </DialogContent>
       </Dialog>
       </ErrorBoundary>
@@ -902,7 +810,7 @@ function useSurfaceWindowPrewarm(enabled: boolean) {
 function AppRoutes() {
   const secondary = isMissionWindowRoute()
   const surface = surfaceWindowRoute()
-  useSurfaceWindowPrewarm(!secondary && !surface && !isSpareSurfaceWindow() && !isPluginWindowRoute())
+  useSurfaceWindowPrewarm(!secondary && !surface && !isSpareSurfaceWindow())
   useSuppressNativeContextMenu()
   useSurfaceStorageReplay()
   useSurfaceShellRequests()
@@ -913,20 +821,6 @@ function AppRoutes() {
   }
   // The pre-loaded spare: the same shell, waiting for the surface the host gives it.
   if (isSpareSurfaceWindow()) return <SurfaceWindowRoutes><SpareSurfaceWindowContent /></SurfaceWindowRoutes>
-  if (isPluginWindowRoute()) return (
-    <SharedWebSocketProvider url={WS_URL}><ThemeProvider><LanguageProvider>
-      <DesktopProvider isolated><UiModeProvider initialMode="agent" persist={false}>
-        <div className="h-screen flex flex-col overflow-hidden">
-          <TitleBar showSidebarToggles={false} />
-          <InterfaceLevelProvider>
-            <Suspense fallback={null}><div className="flex-1 min-h-0"><PluginsPage /></div></Suspense>
-          </InterfaceLevelProvider>
-          <ThemedToaster />
-        </div>
-      </UiModeProvider></DesktopProvider>
-    </LanguageProvider></ThemeProvider></SharedWebSocketProvider>
-  )
-
   return (
     <div
       style={{

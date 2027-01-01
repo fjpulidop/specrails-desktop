@@ -81,8 +81,6 @@
         "projectTitle": "项目",
         "projectPlaceholder": "选择项目…",
         "noProjects": "没有其他项目。",
-        "loading": "加载中…",
-        "loadFailed": "无法加载选项。",
         "statusSelectedTitle": "将所选内容移至",
         "labelSelectedTitle": "为所选内容添加标签",
         "labelPlaceholder": "选择标签…",

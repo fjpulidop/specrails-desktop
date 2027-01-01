@@ -3,7 +3,7 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
-import { AGENT, HISTORY_LIMITS, JIRA, PERSON, SPECRAILS } from '../domain/spec-history'
+import { AGENT, HISTORY_LIMITS, PERSON, SPECRAILS } from '../domain/spec-history'
 import { acceptCriteria, amend, proposeIntent, saveSpec, setRule, startBuilding, stopBuilding } from '../domain/spec-record'
 import { createSpecHistory, moveSpecHistory, type SpecHistory } from './spec-history'
 import { bindSpecHistory, specHistoryOf } from './spec-history-binding'
@@ -51,7 +51,7 @@ describe('what is written of a card', () => {
   it('says who made it, what each change was, and what it said each time', () => {
     const id = card()
     edit(id, ticket => { ticket.priority = 'high'; ticket.labels = ['billing'] }, { actor: 'person', via: 'mcp' })
-    edit(id, ticket => { ticket.title = 'Export every invoice' }, JIRA)
+    edit(id, ticket => { ticket.title = 'Export every invoice' }, { actor: 'jira', via: 'app' })
     expect(lines(id)).toMatchObject([
       { op: 'edited', actor: 'jira', via: 'app', changed: ['title'], computer: null, kept: true, current: true },
       { op: 'edited', actor: 'person', via: 'mcp', changed: ['priority', 'labels'], current: false },

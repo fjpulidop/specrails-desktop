@@ -4,7 +4,7 @@ import { loadSpecFilters, saveSpecFilters, isEmptySpecFilters, type SpecFilters 
 const KEY = (p: string) => `specrails-desktop:spec-filters:${p}`
 
 function mk(partial: Partial<SpecFilters> = {}): SpecFilters {
-  return { labels: new Set(), epic: null, sprint: null, jiraStatus: null, ...partial }
+  return { labels: new Set(), ...partial }
 }
 
 describe('spec-filters', () => {
@@ -15,8 +15,6 @@ describe('spec-filters', () => {
   it('returns empty filters when projectId is null', () => {
     const f = loadSpecFilters(null)
     expect(f.labels.size).toBe(0)
-    expect(f.epic).toBeNull()
-    expect(f.sprint).toBeNull()
   })
 
   it('returns empty filters when nothing stored', () => {
@@ -28,34 +26,17 @@ describe('spec-filters', () => {
     saveSpecFilters('p1', mk({ labels: new Set(['bug', 'ui']) }))
     const f = loadSpecFilters('p1')
     expect([...f.labels].sort()).toEqual(['bug', 'ui'])
-    expect(f.epic).toBeNull()
-    expect(f.sprint).toBeNull()
-  })
-
-  it('round-trips epic + sprint', () => {
-    saveSpecFilters('p1', mk({ epic: 'PROJ-100', sprint: '42' }))
-    const f = loadSpecFilters('p1')
-    expect(f.epic).toBe('PROJ-100')
-    expect(f.sprint).toBe('42')
-  })
-
-  it('round-trips all three together', () => {
-    saveSpecFilters('p1', { labels: new Set(['x']), epic: 'E-1', sprint: 'S-1' })
-    const f = loadSpecFilters('p1')
-    expect([...f.labels]).toEqual(['x'])
-    expect(f.epic).toBe('E-1')
-    expect(f.sprint).toBe('S-1')
   })
 
   it('scopes storage per projectId', () => {
-    saveSpecFilters('p1', mk({ epic: 'A' }))
-    saveSpecFilters('p2', mk({ epic: 'B' }))
-    expect(loadSpecFilters('p1').epic).toBe('A')
-    expect(loadSpecFilters('p2').epic).toBe('B')
+    saveSpecFilters('p1', mk({ labels: new Set(['A']) }))
+    saveSpecFilters('p2', mk({ labels: new Set(['B']) }))
+    expect([...loadSpecFilters('p1').labels]).toEqual(['A'])
+    expect([...loadSpecFilters('p2').labels]).toEqual(['B'])
   })
 
   it('removes the key (and reads as empty) when all filters cleared', () => {
-    saveSpecFilters('p1', mk({ epic: 'A', labels: new Set(['l']) }))
+    saveSpecFilters('p1', mk({ labels: new Set(['l']) }))
     expect(localStorage.getItem(KEY('p1'))).not.toBeNull()
     saveSpecFilters('p1', mk())
     expect(localStorage.getItem(KEY('p1'))).toBeNull()
@@ -63,7 +44,7 @@ describe('spec-filters', () => {
   })
 
   it('save no-ops when projectId is null', () => {
-    saveSpecFilters(null, mk({ epic: 'A' }))
+    saveSpecFilters(null, mk({ labels: new Set(['A']) }))
     expect(localStorage.length).toBe(0)
   })
 
@@ -77,22 +58,13 @@ describe('spec-filters', () => {
     expect(isEmptySpecFilters(loadSpecFilters('p1'))).toBe(true)
   })
 
-  it('ignores non-string labels and non-string epic/sprint', () => {
+  it('ignores labels that are not text, and what an earlier version stored beside them', () => {
     localStorage.setItem(
       KEY('p1'),
-      JSON.stringify({ labels: ['ok', 3, null], epic: 5, sprint: { x: 1 } }),
+      JSON.stringify({ labels: ['ok', 3, null], epic: 'E-1', sprint: 'S-1', jiraStatus: 'Code Review' }),
     )
     const f = loadSpecFilters('p1')
-    expect([...f.labels]).toEqual(['ok'])
-    expect(f.epic).toBeNull()
-    expect(f.sprint).toBeNull()
-  })
-
-  it('treats empty-string epic/sprint as null', () => {
-    localStorage.setItem(KEY('p1'), JSON.stringify({ labels: [], epic: '', sprint: '' }))
-    const f = loadSpecFilters('p1')
-    expect(f.epic).toBeNull()
-    expect(f.sprint).toBeNull()
+    expect(f).toEqual({ labels: new Set(['ok']) })
   })
 
   it('survives localStorage throwing on read', () => {
@@ -113,32 +85,14 @@ describe('spec-filters', () => {
       throw new Error('quota')
     }
     try {
-      expect(() => saveSpecFilters('p1', mk({ epic: 'A' }))).not.toThrow()
+      expect(() => saveSpecFilters('p1', mk({ labels: new Set(['A']) }))).not.toThrow()
     } finally {
       Storage.prototype.setItem = orig
     }
   })
 
-  it('isEmptySpecFilters reflects each field', () => {
+  it('isEmptySpecFilters reflects the labels', () => {
     expect(isEmptySpecFilters(mk())).toBe(true)
     expect(isEmptySpecFilters(mk({ labels: new Set(['a']) }))).toBe(false)
-    expect(isEmptySpecFilters(mk({ epic: 'E' }))).toBe(false)
-    expect(isEmptySpecFilters(mk({ sprint: 'S' }))).toBe(false)
-    expect(isEmptySpecFilters(mk({ jiraStatus: 'Code Review' }))).toBe(false)
-  })
-
-  it('round-trips jiraStatus (raw Jira workflow status name)', () => {
-    saveSpecFilters('p1', mk({ jiraStatus: 'Code Review' }))
-    const f = loadSpecFilters('p1')
-    expect(f.jiraStatus).toBe('Code Review')
-    expect(f.labels.size).toBe(0)
-  })
-
-  it('reads a pre-jiraStatus blob as jiraStatus null (additive field)', () => {
-    localStorage.setItem(KEY('p1'), JSON.stringify({ labels: ['a'], epic: 'E-1', sprint: null }))
-    const f = loadSpecFilters('p1')
-    expect(f.jiraStatus).toBeNull()
-    expect([...f.labels]).toEqual(['a'])
-    expect(f.epic).toBe('E-1')
   })
 })

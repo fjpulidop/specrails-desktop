@@ -81,8 +81,6 @@
         "projectTitle": "Projets",
         "projectPlaceholder": "Choisissez un projet…",
         "noProjects": "Aucun autre projet.",
-        "loading": "Chargement…",
-        "loadFailed": "Impossible de charger les options.",
         "statusSelectedTitle": "Déplacer la sélection vers",
         "labelSelectedTitle": "Ajouter une étiquette à la sélection",
         "labelPlaceholder": "Choisir une étiquette…",

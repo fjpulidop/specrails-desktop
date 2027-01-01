@@ -203,7 +203,7 @@
       },
       "diagnose": {
         "title": "Diagnostica",
-        "subtitle": "Guarda Git, la configurazione, Jira e ciò che non è riuscito"
+        "subtitle": "Guarda Git, la configurazione e ciò che non è riuscito"
       },
       "compare": {
         "title": "Confronta",
@@ -244,18 +244,6 @@
       "filesTouched": {
         "title": "Mostra i file toccati",
         "subtitle": "Mostra quali file ha toccato il lavoro scelto"
-      },
-      "connectJira": {
-        "title": "Collega Jira",
-        "subtitle": "Lega il progetto a una board di Jira"
-      },
-      "syncJira": {
-        "title": "Sincronizza Jira",
-        "subtitle": "Aggiorna le Spec con Jira"
-      },
-      "installPlugin": {
-        "title": "Installa un plugin",
-        "subtitle": "Mostra che cosa cambia, poi lo installa"
       },
       "setLimit": {
         "title": "Imposta un limite",
@@ -766,10 +754,7 @@
     "kind": {
       "agent-session": "Agente",
       "background-process": "Processo in background",
-      "mission-activity": "Attività della missione",
-      "mobile-device": "Dispositivo mobile",
-      "mobile-build": "Compilazione mobile",
-      "tapflow-service": "Tapflow"
+      "mission-activity": "Attività della missione"
     },
     "finishedAt": "Terminata alle {{time}}",
     "lastActive": "Ultima attività durante l'esecuzione",
@@ -929,40 +914,6 @@
     "force": "Forza l’interruzione",
     "open": "Apri nel terminale",
     "output": "Output di {{command}}"
-  },
-  "appTests": {
-    "title": "Test dell'app",
-    "running": "Esecuzione dei test dell'app…",
-    "passed_one": "Test dell'app: {{count}} test superato",
-    "passed_other": "Test dell'app: passano tutti e {{count}}",
-    "failed_one": "Test dell'app: {{count}} su {{total}} fallisce",
-    "failed_other": "Test dell'app: {{count}} su {{total}} falliscono",
-    "error": "Non è stato possibile eseguire i test dell'app",
-    "state": {
-      "running": "In corso",
-      "passed": "Superati",
-      "failed": "Falliti",
-      "error": "Non eseguiti"
-    },
-    "counts": "{{passed}} su {{total}}",
-    "failedCount_one": "{{count}} fallito",
-    "failedCount_other": "{{count}} falliti",
-    "noTests": "nessun test",
-    "didNotRun": "non eseguito",
-    "moreFailures_one": "{{count}} altro errore nell'output",
-    "moreFailures_other": "altri {{count}} errori nell'output",
-    "clean": "nessun problema",
-    "errorsCount_one": "{{count}} errore",
-    "errorsCount_other": "{{count}} errori",
-    "warningsCount_one": "{{count}} avviso",
-    "warningsCount_other": "{{count}} avvisi",
-    "severity": {
-      "error": "errore",
-      "warning": "avviso"
-    },
-    "lintPassed": "Controlli dell'app: nessun errore di lint",
-    "lintFailed_one": "Controlli dell'app: {{count}} errore di lint",
-    "lintFailed_other": "Controlli dell'app: {{count}} errori di lint"
   },
   "workspacePlan": {
     "heading": "Spazio di lavoro per questo lavoro",

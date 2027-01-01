@@ -7,8 +7,6 @@ mod backend_health;
 mod host_profile;
 mod host_words;
 mod mission_windows;
-mod device_windows;
-mod plugin_windows;
 mod surface_windows;
 mod sidecar_supervisor;
 
@@ -981,9 +979,6 @@ pub fn run() {
             desktop_actions::desktop_focus_state,
             desktop_status::desktop_system_status,
             desktop_status::desktop_set_awake,
-            plugin_windows::plugin_window_open,
-            device_windows::device_window_open,
-            device_windows::device_window_close,
             surface_windows::surface_window_open,
             surface_windows::surface_window_prewarm,
             surface_windows::surface_window_spare_ready,
@@ -1121,7 +1116,6 @@ pub fn run() {
         // browser popup windows actually close and release their owner slot.
         .on_window_event(|window, event| {
             mission_windows::handle_window_event(window, event);
-            plugin_windows::handle_window_event(window, event);
             surface_windows::handle_window_event(window, event);
         })
         .build(tauri::generate_context!())

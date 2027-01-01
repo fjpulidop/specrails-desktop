@@ -65,17 +65,17 @@ export function specHistoryOps(target: Target) {
     const criteria = asRecord(seen.version).criteria, key = code === 'nothing-to-bring-back' && seen.way === 'amendments' && !(Array.isArray(criteria) && criteria.length) ? 'no-criteria-then' : code
     return REFUSALS.includes(code) ? ctx.v2.t(`specs.refused.version.${key}`) : String(asRecord(seen.refused).detail ?? code)
   }
-  /** What would come out of it, in one breath: what changes, what does not come back and what changes in Jira. */
+  /** What would come out of it, in one breath: what changes and what does not come back. */
   const outcome = (ctx: V2CallContext, seen: Row): string => [
     ctx.v2.t(`specs.version.way.${WAYS.includes(String(seen.way)) ? String(seen.way) : 'intent'}`),
-    ...([['changes', seen.changes], ['stays', seen.stays], ['jira', seen.jira]] as const).flatMap(([key, value]) => { const fields = fieldsOf(ctx, value); return fields ? [ctx.v2.t(`specs.version.${key}`, { fields })] : [] }),
+    ...([['changes', seen.changes], ['stays', seen.stays]] as const).flatMap(([key, value]) => { const fields = fieldsOf(ctx, value); return fields ? [ctx.v2.t(`specs.version.${key}`, { fields })] : [] }),
   ].join(' ')
 
   const read = async (ctx: V2CallContext, args: Row): Promise<unknown> => {
     const { ref, path } = place(ctx, args), { after, version } = optionsOf(args), t = ctx.v2.t
     if (version !== undefined) {
       const seen = await look(ctx, args), refused = refusedWords(ctx, seen), differs = fieldsOf(ctx, seen.differs)
-      return result({ ref, line: seen.line, version: seen.version, now: seen.now, bringBack: { way: seen.way, changes: seen.changes, stays: seen.stays, jira: seen.jira, ...(refused ? { refused } : {}) } }, {
+      return result({ ref, line: seen.line, version: seen.version, now: seen.now, bringBack: { way: seen.way, changes: seen.changes, stays: seen.stays, ...(refused ? { refused } : {}) } }, {
         summary: [t('specs.summary.version', { ref, when: whenOf(seen.line) }), differs ? t('specs.version.differs', { fields: differs }) : ''].filter(Boolean).join(' '),
         untrusted: untrusted('/data/version', '/data/now', ...LINE.map((part) => `/data/line${part}`)),
       })
@@ -119,7 +119,7 @@ export function specHistoryOps(target: Target) {
     const expect = shownOf.get(ctx.v2) ?? String((await look(ctx, args)).expect)
     try {
       const body = await api(ctx, 'POST', `${of(version)}/bring-back`, { expect, ...(asNew(args) ? { asNew: true } : {}) }), made = body.way === 'new' ? formatRef('spec', Number(body.id), row.slug) : null
-      return result({ ref: made ?? ref, ...(made ? { from: ref } : {}), version, way: body.way, changes: body.changes, jira: body.jira }, { summary: made ? t('specs.summary.version_new', { ref: made, from: ref }) : t('specs.summary.brought_back', { ref }) })
+      return result({ ref: made ?? ref, ...(made ? { from: ref } : {}), version, way: body.way, changes: body.changes }, { summary: made ? t('specs.summary.version_new', { ref: made, from: ref }) : t('specs.summary.brought_back', { ref }) })
     } catch (error) {
       // It is not what the person said yes to any more: they are asked with what there is now.
       throw refusalCode(error) === 'changed-since' ? new PreviewOutdated() : inWords(ctx, error)

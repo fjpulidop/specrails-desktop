@@ -257,10 +257,8 @@ export function PlaceHistoryProvider({ children }: { children: ReactNode }) {
       resolved = !!title
       label = title ? tt('places.missionTitled', { title }) : tt('places.mission')
     } else if (path.startsWith('/docs')) label = tt('places.routes.docs')
-    else if (path.startsWith('/plugins')) label = tt('places.routes.plugins')
     else if (path === '/analytics') label = tt('places.routes.analytics')
     else if (path === '/code') label = tt('places.routes.code')
-    else if (path === '/integrations') label = tt('places.routes.integrations')
     else if (path === '/settings') label = tt('places.routes.settings')
     else label = modeRef.current === 'agent' ? tt('places.mission') : tt('places.routes.dashboard')
     if (entry.projectId && entry.projectId !== activeProjectRef.current) {

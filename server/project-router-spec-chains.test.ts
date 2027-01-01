@@ -44,7 +44,6 @@ function createApp(): express.Express {
     project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
     db: initDb(':memory:'),
     ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
-    jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved } as any,
     broadcast,
     dailyBudgetRejection: () => spentLimit,
   } as unknown as ProjectContext

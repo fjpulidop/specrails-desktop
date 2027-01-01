@@ -25,7 +25,7 @@ import { specRecordActions } from './spec-records'
  * create, edit, trash, attachments) are thin over the ticket routes
  * (`project-router-tickets-*.ts`); a card's Spec itself (its Intent, criteria,
  * rules, building, delivering, chains) goes through `record`
- * (spec-records.ts). The server owns validation, the trash, Jira write-back and
+ * (spec-records.ts). The server owns validation, the trash and
  * every WebSocket event.
  *
  * Refs: `spec:<project>/<id>`; attachments `attachment:<project>/<specId>:<attachmentId>`.
@@ -167,7 +167,6 @@ function listItem(row: ProjectRow, ticket: Row, detail = false): Row {
     updated: minute(ticket.updated_at),
     ...(detail ? {
       ...(ticket.short_summary ? { summary: ticket.short_summary } : {}),
-      ...(ticket.jira_key ? { jira: ticket.jira_key } : {}),
       ...(typeof ticket.execution_order === 'number' ? { order: ticket.execution_order } : {}),
     } : {}),
   }
@@ -608,7 +607,7 @@ export const specsTool = defineTool({
     ...specRecordActions(specTarget),
     list: {
       tier: 'read', handler: listSpecs,
-      doc: 'Paged cards (default 25, max 100). filter: status (draft|todo|in_progress|on_review|done|cancelled|active|all; array or CSV), label (any of), priority, since (ISO); query = text; options.sort updated|priority|id|created. view detail adds summary, jira, order. Where each Spec stands: record with options.op summaries.',
+      doc: 'Paged cards (default 25, max 100). filter: status (draft|todo|in_progress|on_review|done|cancelled|active|all; array or CSV), label (any of), priority, since (ISO); query = text; options.sort updated|priority|id|created. view detail adds summary, order. Where each Spec stands: record with options.op summaries.',
     },
     get: {
       tier: 'read', required: ['ref'], handler: getSpec,

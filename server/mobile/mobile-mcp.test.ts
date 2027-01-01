@@ -170,7 +170,7 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     // The cards and their Specs as the phone drives them (record: the Intent, building, delivering, chains); no purge.
     expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['attach', 'create', 'delete', 'get', 'list', 'record', 'restore', 'search', 'trash', 'update'])
     // Of Git, only the first commit of a repository that has none.
-    expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'git_initial_commit', 'mobile_tests', 'mobile_tests_status'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'git_initial_commit'])
     // The inbox as the phone handles it; never `act`, which re-dispatches past this list.
     expect([...MOBILE_MCP_ACTIONS.specrails_inbox].sort()).toEqual(['done', 'list', 'open', 'snooze'])
     expect([...MOBILE_MCP_ACTIONS.specrails_overview].sort()).toEqual(['app', 'project'])

@@ -91,7 +91,7 @@ describe('attention category of an item', () => {
     expect(attentionCategoryOf(mk({ kind: 'limit' }))).toBe('budget')
     expect(attentionCategoryOf(mk({ kind: 'stopped' }))).toBe('failed')
     expect(attentionCategoryOf(mk({ kind: 'chain' }))).toBe('failed')
-    expect(attentionCategoryOf(mk({ kind: 'jira' }))).toBe('failed')
+    expect(attentionCategoryOf(mk({ kind: 'stopped' }))).toBe('failed')
   })
 })
 
@@ -109,7 +109,6 @@ describe('inbox item text and place', () => {
     expect(inboxAttentionCopy(mk({ kind: 'stopped' })).kind).toBe('stopped')
     expect(inboxAttentionCopy(mk({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'stopped', done: 0, total: 2 } })).kind).toBe('stopped')
     expect(inboxAttentionCopy(mk({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'held', done: 0, total: 2 } })).kind).toBe('held')
-    expect(inboxAttentionCopy(mk({ kind: 'jira' })).kind).toBe('generic')
     expect(inboxAttentionCopy(mk({ kind: 'mission' })).kind).toBe('generic')
     // A reached limit is about the project's spending, not one Spec.
     const limit = { scope: 'project', period: 'day', limitUsd: 5, spentUsd: 5.1, resetsAt: '' } as const
@@ -122,7 +121,7 @@ describe('inbox item text and place', () => {
     expect(inboxItemOnScreen(item, { pathname: '/', search: '?mission=c1&spec=12' })).toBe(true)
     expect(inboxItemOnScreen(item, { pathname: '/', search: '?spec=13' })).toBe(false)
     expect(inboxItemOnScreen(item, { pathname: '/', search: '?mission=c1' })).toBe(false)
-    expect(inboxItemOnScreen(mk({ kind: 'jira', action: 'retry-jira' }), { pathname: '/', search: '' })).toBe(false)
+    expect(inboxItemOnScreen(mk({ kind: 'limit', action: 'raise-limit' }), { pathname: '/', search: '' })).toBe(false)
   })
 })
 

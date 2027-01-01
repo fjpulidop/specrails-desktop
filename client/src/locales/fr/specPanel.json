@@ -982,7 +982,6 @@
       "new": "Cette version devient un nouvel Intent, et cette Spec reste telle quelle."
     },
     "stays": "Ce qui ne revient pas : {{fields}}.",
-    "jira": "Son ticket Jira change aussi : {{fields}}.",
     "bringBack": "Rétablir cette version",
     "makeNew": "Créer un nouvel Intent",
     "newInstead": "Plutôt en faire un nouvel Intent",

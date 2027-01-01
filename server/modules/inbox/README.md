@@ -11,7 +11,7 @@ every item is projected from state other capabilities already persist, one proje
 | Item vocabulary (`INBOX_KINDS`, `INBOX_ACTIONS`), ordering, id/version rules, per-project cap | [domain.ts](domain.ts) (pure) |
 | Per-project source port | [ports.ts](ports.ts) |
 | Collect across projects, isolate failures, cap per project (`collectInbox`) | [application.ts](application.ts) |
-| One project's sources: Specs and chains, dead Jira outbox operations, reached spend limits | [adapters/project-source.ts](adapters/project-source.ts) |
+| One project's sources: Specs and chains, reached spend limits | [adapters/project-source.ts](adapters/project-source.ts) |
 | What the Specs and chains ask of the person, read from the harness's records | [adapters/spec-source.ts](adapters/spec-source.ts) |
 | Missions that stopped waiting for their provider's network, read from the app database once per request for every project (`readMissionCards`, `sharedMissionCards`) | [adapters/mission-source.ts](adapters/mission-source.ts) |
 | `GET /api/inbox`; `createInboxSources` (one source per project); `readInboxSourcesInSlices` | [adapters/http.ts](adapters/http.ts), registered by [desktop-router.ts](../../desktop-router.ts) |
@@ -43,7 +43,6 @@ every item is projected from state other capabilities already persist, one proje
   action `raise-limit`, with what waits behind it (`waiting`: Specs on rails and
   chains). It leaves on its own once raised or after the reset; an app-wide limit
   is listed once, under the first project.
-- `jira`: a Jira outbox operation that failed for good (`retry-jira`).
 - `mission`: a mission pinned to the project whose wait for its provider's network
   stopped (`mission_network_wait:<id>` in mode `manual`), action `open-mission`
   with a `network-wait` card. Archived and deleted missions never count.

@@ -1,4 +1,4 @@
-export type SpecSortMode = 'default' | 'ticket-id' | 'priority' | 'jira-key'
+export type SpecSortMode = 'default' | 'ticket-id' | 'priority'
 export type SpecSortDir = 'asc' | 'desc'
 
 export const DEFAULT_SPEC_SORT_MODE: SpecSortMode = 'default'

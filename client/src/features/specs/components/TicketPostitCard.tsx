@@ -229,16 +229,6 @@ export function TicketPostitCard({
               {t('badges.raw')}
             <span className="sr-only"> ({t('badges.rawTitle')})</span></Badge>
           )}
-          {ticket.jira_key && (
-            <Badge
-              variant="outline"
-              className="h-5 px-1.5 text-caption font-mono border-accent-info/50 text-accent-info"
-              title={ticket.jira_key}
-              data-testid={`jira-badge-${ticket.id}`}
-            >
-              {ticket.jira_key}
-            </Badge>
-          )}
           {ticket.priority && !isDraft && !isOnReview && (
             <PriorityBadge priority={ticket.priority} />
           )}

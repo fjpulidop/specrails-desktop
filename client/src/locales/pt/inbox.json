@@ -14,7 +14,6 @@
     "retry": "Tentar novamente"
   },
   "kinds": {
-    "jira": "Falha na sincronização com o Jira",
     "capReached": "Trabalho em pausa",
     "stopped": "Spec parada",
     "amendment": "Pedida alteração de um critério",
@@ -33,7 +32,6 @@
   },
   "actions": {
     "open": "Abrir",
-    "retry": "Tentar novamente",
     "raiseCap": "Aumentar limite",
     "openMission": "Abrir missão",
     "openIntent": "Abrir Intent",
@@ -41,7 +39,6 @@
     "openSpec": "Abrir Spec",
     "openChain": "Abrir cadeia"
   },
-  "working": "A processar…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "{{computer}} estava a construí-la e já não é um dos seus computadores. Pode continuar aqui.",
   "lapsed": {
@@ -68,8 +65,6 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "retried": "A tentar novamente a atualização do Jira",
-    "retryFailed": "Não foi possível tentar de novo a atualização do Jira",
     "done": "Marcado como concluído",
     "snoozed": "Adiado até {{when}}",
     "undo": "Desfazer",

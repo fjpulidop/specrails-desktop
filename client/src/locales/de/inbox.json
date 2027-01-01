@@ -14,7 +14,6 @@
     "retry": "Erneut versuchen"
   },
   "kinds": {
-    "jira": "Jira-Sync fehlgeschlagen",
     "capReached": "Arbeit pausiert",
     "stopped": "Spec gestoppt",
     "amendment": "Änderung eines Kriteriums angefragt",
@@ -33,7 +32,6 @@
   },
   "actions": {
     "open": "Öffnen",
-    "retry": "Erneut versuchen",
     "raiseCap": "Limit erhöhen",
     "openMission": "Mission öffnen",
     "openIntent": "Intent öffnen",
@@ -41,7 +39,6 @@
     "openSpec": "Spec öffnen",
     "openChain": "Kette öffnen"
   },
-  "working": "Läuft …",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "{{computer}} hat daran gebaut und ist keiner deiner Computer mehr. Du kannst hier weitermachen.",
   "lapsed": {
@@ -68,8 +65,6 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "retried": "Jira-Aktualisierung wird erneut versucht",
-    "retryFailed": "Jira-Update konnte nicht wiederholt werden",
     "done": "Als erledigt markiert",
     "snoozed": "Zurückgestellt bis {{when}}",
     "undo": "Rückgängig",

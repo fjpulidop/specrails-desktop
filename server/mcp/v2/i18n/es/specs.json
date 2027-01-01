@@ -115,7 +115,6 @@
   "version.way.amendments": "Solo vuelven los criterios, cada uno como un cambio tuyo. El trabajo hecho y sus pruebas se quedan como están.",
   "version.way.new": "Con esta versión se hace un Intent nuevo, y esta Spec se queda como está.",
   "version.stays": "Lo que no vuelve: {{fields}}.",
-  "version.jira": "También cambia su ticket de Jira: {{fields}}.",
   "refused.version.unknown-version": "Lo que decía entonces no se conserva en este ordenador.",
   "refused.version.nothing-to-bring-back": "La Spec ya dice eso.",
   "refused.version.no-criteria-then": "Esa versión no tenía criterios, y de una Spec guardada solo pueden volver los criterios. Haz un Intent nuevo con ella.",

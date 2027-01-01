@@ -19,8 +19,8 @@ HTTP, storage and native-shell effects belong in hooks or adapters.
 Features: [analytics](analytics/README.md), [background](background/README.md),
 [browser](browser/README.md), [cloud-profiles](cloud-profiles/README.md), [code](code/README.md), [continuity](continuity/README.md),
 [dashboard](dashboard/README.md), [diagnostics](diagnostics/README.md), [docs](docs/README.md),
-[inbox](inbox/README.md), [integrations](integrations/README.md), [missions](missions/README.md),
-[onboarding](onboarding/README.md), [plugins](plugins/README.md), [projects](projects/README.md),
+[inbox](inbox/README.md), [missions](missions/README.md),
+[onboarding](onboarding/README.md), [projects](projects/README.md),
 [provider-quota](provider-quota/README.md), [providers](providers/README.md), [rails](rails/README.md),
 [settings](settings/README.md), [specs](specs/README.md), [subscription-usage](subscription-usage/README.md),
 [terminals](terminals/README.md), [user-environment](user-environment/README.md).
@@ -86,8 +86,8 @@ two controls (`settings/components/AccessibilitySection.tsx`, anchors `density` 
   flush); a project switch drops what was queued. Sonner toasts already live in their own polite region:
   do not announce them again.
 - **Keyboard moves**: `m` on a focused spec card opens `specs/components/SpecMovePicker`
-  (status targets) running the bulk handlers (`SpecBulkHandlers`), so Jira moves and undo
-  match drag and drop. It acts on the whole selection when
+  (status targets) running the bulk handlers (`SpecBulkHandlers`), so undo
+  matches drag and drop. It acts on the whole selection when
   the card belongs to it. The palette action `spec.moveFocused` opens the same picker.
 - **Focus and hints**: the global base ring in `globals.css` covers every button, link,
   `role=button|tab|switch` and `[tabindex]`. An element that sets `outline-none` must
@@ -208,7 +208,7 @@ each action has an `id`, i18n label, `group`, icon, `shortcut` (shown through `k
 - **Actions own no business logic.** They call what the buttons call. The surface that owns a
   handler registers it with `useRegisterPaletteSurface(key, surface)`
   ([`lib/palette-bridge.ts`](../lib/palette-bridge.ts)): the specs column (`specs`: New spec, move
-  the focused card), the dashboard (`board`: status move with Undo or the Jira workflow move,
+  the focused card), the dashboard (`board`: status move with Undo,
   `dashboard/hooks/useBoardPalette.ts`), the specs board's multi-selection and saved views
   (`selection`: Select all in column, bulk Move / Label / Priority / Delete while specs are
   selected, Save current view, Switch view). A surface that is not mounted is
@@ -223,8 +223,8 @@ each action has an `id`, i18n label, `group`, icon, `shortcut` (shown through `k
   `>` alone shows only actions. Hard caps: `MAX_ACTION_ROWS` leading, `MAX_TRAILING_ACTION_ROWS`
   trailing. The mission/project/spec groups and their ranking are untouched.
 - **Argument pages** (cmdk pages): a stack of `ArgPage`s inside the same dialog (never a nested
-  dialog). Backspace on an empty query, or the back chevron, pops one. Options may `load()` async
-  (status targets, Jira workflow statuses), may be `disabled` with a hint, and may lead to a
+  dialog). Backspace on an empty query, or the back chevron, pops one. Options are
+  an array, may be `disabled` with a hint, and may lead to a
   further page (pick a spec, then a status). The spec an action defaults to is the one
   open in the detail modal (`?spec=`); the palette sits on the `stacked` layer so it opens over it.
 - **Empty query:** *Recent actions* (last 5 ids, per viewer, `localStorage` in try/catch, only

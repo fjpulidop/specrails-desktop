@@ -33,7 +33,7 @@ const tAny = ((key: string, options?: Record<string, unknown>) => (key.startsWit
 function board(overrides: Partial<PaletteBoardSurface> = {}): PaletteBoardSurface {
   return {
     specs: () => [{ id: 14, title: 'Reviewable', status: 'on_review' }, { id: 15, title: 'Add achievements', status: 'todo' }],
-    statusOptions: async () => [{ id: 'todo', label: 'To do', current: true }, { id: 'done', label: 'Done', current: false }],
+    statusOptions: () => [{ id: 'todo', label: 'To do', current: true }, { id: 'done', label: 'Done', current: false }],
     moveStatus: vi.fn(),
     ...overrides,
   }
@@ -216,10 +216,10 @@ describe('rankActions', () => {
 })
 
 describe('argument pages', () => {
-  it('Move loads the status options and disables the current one', async () => {
+  it('Move lists the status options and disables the current one', async () => {
     const c = ctx({ focusedSpecId: 15, surfaces: { board: board() } })
     const page = PALETTE_ACTIONS.find((a) => a.id === 'spec.move')!.page!(c)!
-    const options = await page.load!()
+    const options = page.options!
     expect(options.map((o) => [o.id, o.disabled])).toEqual([['status-todo', true], ['status-done', false]])
     expect(options[1].arg).toEqual({ ticketId: 15, optionId: 'done' })
   })
@@ -322,7 +322,7 @@ describe('board selection and saved views (CD4)', () => {
       count: () => count,
       selectAllInColumn: vi.fn(),
       clear: vi.fn(),
-      statusOptions: async () => [{ id: 'local:done', label: 'Done', current: false }],
+      statusOptions: () => [{ id: 'local:done', label: 'Done', current: false }],
       moveStatus: vi.fn(),
       priorityOptions: () => [{ id: 'high', label: 'high' }],
       setPriority: vi.fn(),
@@ -399,7 +399,7 @@ describe('board selection and saved views (CD4)', () => {
   it('argument pages hand the picked option to the surface', async () => {
     const sel = selection(2)
     const c = ctx({ surfaces: { selection: sel } })
-    const status = await action('selection.move').page!(c)!.load!()
+    const status = action('selection.move').page!(c)!.options!
     expect(status).toEqual([expect.objectContaining({ label: 'Done', arg: 'local:done' })])
     action('selection.move').run(c, status[0].arg)
     expect(sel.moveStatus).toHaveBeenCalledWith('local:done')

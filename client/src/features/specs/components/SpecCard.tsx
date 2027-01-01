@@ -222,16 +222,6 @@ export function SpecCard({
           {t('badges.raw')}
         <span className="sr-only"> ({t('badges.rawTitle')})</span></Badge>
       ) : null}
-      {ticket.jira_key ? (
-        <Badge
-          variant="outline"
-          className="text-caption shrink-0 font-mono border-accent-info/50 text-accent-info"
-          title={ticket.jira_key}
-          data-testid={`jira-badge-${ticket.id}`}
-        >
-          {ticket.jira_key}
-        </Badge>
-      ) : null}
       {/* Where its Spec stands: Intent, saved, being built, stopped (and by which rule), delivered, closed, discarded. */}
       <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
       {/* Its place in a chain, when it is in one: the chain's name and "2/3". */}

@@ -4,7 +4,6 @@ import type { CloudSceneText } from '../cloud-text'
 import type { CompanionSceneText } from '../companion-text'
 import type { IntentSceneText } from '../intent-text'
 import type { McpSceneText } from '../mcp-text'
-import type { PluginsSceneText } from '../plugins-text'
 import type { ProjectsSceneText } from '../projects-text'
 import type { RailsSceneText } from '../rails-text'
 import { de } from './de'
@@ -21,7 +20,6 @@ export interface SceneTexts {
   analytics: AnalyticsSceneText
   mcp: McpSceneText
   companion: CompanionSceneText
-  plugins: PluginsSceneText
   cloud: CloudSceneText
 }
 

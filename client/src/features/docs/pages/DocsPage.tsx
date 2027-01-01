@@ -17,11 +17,11 @@ function DocsSidebar({
   activeCategory?: string
   activeSlug?: string
 }) {
-  const { t } = useTranslation('integrations')
+  const { t } = useTranslation('docs')
   // Mirrors the Settings dialog's left nav grammar: rounded-lg rows, xs text,
   // accent-primary/15 active state, muted hover.
   return (
-    <nav aria-label={t('docs.navLabel')} className="w-56 flex-shrink-0 border-r border-border overflow-y-auto py-4 px-3 space-y-4">
+    <nav aria-label={t('navLabel')} className="w-56 flex-shrink-0 border-r border-border overflow-y-auto py-4 px-3 space-y-4">
       <Link
         to="/docs"
         className={cn(
@@ -32,7 +32,7 @@ function DocsSidebar({
         )}
       >
         <BookOpen className="w-3.5 h-3.5 shrink-0" />
-        <span className="truncate">{t('docs.title')}</span>
+        <span className="truncate">{t('title')}</span>
       </Link>
 
       {categories.map((cat) => (
@@ -48,7 +48,7 @@ function DocsSidebar({
             )}
           </div>
           {cat.docs.length === 0 ? (
-            <p className="px-2.5 text-xs text-muted-foreground italic">{t('docs.sidebarEmpty')}</p>
+            <p className="px-2.5 text-xs text-muted-foreground italic">{t('sidebarEmpty')}</p>
           ) : (
             <ul className="space-y-0.5">
               {cat.docs.map((doc) => {
@@ -82,7 +82,7 @@ function DocsSidebar({
 // ─── Index view ───────────────────────────────────────────────────────────────
 
 function DocsIndex({ categories }: { categories: DocCategory[] }) {
-  const { t } = useTranslation('integrations')
+  const { t } = useTranslation('docs')
   const total = categories.reduce((sum, c) => sum + c.docs.length, 0)
   const nonEmptyCategories = categories.filter((c) => c.docs.length > 0).length
 
@@ -93,14 +93,14 @@ function DocsIndex({ categories }: { categories: DocCategory[] }) {
       <div className="space-y-1.5">
         <h1 className="flex items-center gap-2 text-lg font-semibold">
           <BookOpen className="w-4 h-4" />
-          {t('docs.title')}
+          {t('title')}
         </h1>
         <p className="text-sm text-muted-foreground">
           {total === 0
-            ? t('docs.indexEmpty')
-            : t('docs.summary', {
-                documents: t('docs.documentCount', { count: total }),
-                categories: t('docs.categoryCount', { count: nonEmptyCategories }),
+            ? t('indexEmpty')
+            : t('summary', {
+                documents: t('documentCount', { count: total }),
+                categories: t('categoryCount', { count: nonEmptyCategories }),
               })}
         </p>
       </div>
@@ -111,7 +111,7 @@ function DocsIndex({ categories }: { categories: DocCategory[] }) {
             {cat.name}
           </h2>
           {cat.docs.length === 0 ? (
-            <p className="text-xs text-muted-foreground italic pl-2">{t('docs.categoryEmpty')}</p>
+            <p className="text-xs text-muted-foreground italic pl-2">{t('categoryEmpty')}</p>
           ) : (
             <ul className="space-y-2">
               {cat.docs.map((doc) => (
@@ -138,7 +138,7 @@ function DocsIndex({ categories }: { categories: DocCategory[] }) {
 
 export default function DocsPage() {
   const { category, slug } = useParams<{ category?: string; slug?: string }>()
-  const { t, i18n } = useTranslation('integrations')
+  const { t, i18n } = useTranslation('docs')
   const navigate = useNavigate()
   const lang = i18n.language || 'en'
   const [index, setIndex] = useState<DocsIndexData | null>(null)
@@ -165,7 +165,7 @@ export default function DocsPage() {
     <div className="flex h-full overflow-hidden">
       {/* Sidebar */}
       {indexLoading ? (
-        <div className="w-56 flex-shrink-0 border-r border-border flex items-center justify-center" role="status" aria-label={t('docs.loading')}>
+        <div className="w-56 flex-shrink-0 border-r border-border flex items-center justify-center" role="status" aria-label={t('loading')}>
           <RailTrack running className="w-16 shrink-0" />
         </div>
       ) : (

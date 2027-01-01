@@ -35,18 +35,17 @@ function openFilters() {
   return screen.getByTestId('specs-filters-panel')
 }
 
-function makeTicket(id: number, title: string, epicKey?: string, epicName?: string): LocalTicket {
+function makeTicket(id: number, title: string, label: string): LocalTicket {
   return {
-    id, title, description: '', status: 'todo', priority: 'medium', labels: [], assignee: null,
+    id, title, description: '', status: 'todo', priority: 'medium', labels: [label], assignee: null,
     prerequisites: [], metadata: {}, created_at: '2024-01-01T00:00:00Z', updated_at: '2024-01-01T00:00:00Z',
-    created_by: 'tester', source: epicKey ? 'jira' : 'manual',
-    ...(epicKey ? { jira_epic_key: epicKey, jira_epic_name: epicName ?? epicKey } : {}),
+    created_by: 'tester', source: 'manual',
   }
 }
 
 const tickets = [
-  makeTicket(1, 'Auth spec', 'PROJ-100', 'Authentication'),
-  makeTicket(2, 'Billing spec', 'PROJ-200', 'Billing'),
+  makeTicket(1, 'Auth spec', 'auth'),
+  makeTicket(2, 'Billing spec', 'billing'),
 ]
 
 const onTicketClick = vi.fn()
@@ -61,18 +60,18 @@ describe('SpecsBoard filter persistence', () => {
     h.activeId = 'proj-A'
   })
 
-  it('restores the epic filter after a remount (app close/reopen)', () => {
+  it('restores the label filter after a remount (app close/reopen)', () => {
     renderBoard()
-    // Pick the Authentication epic → Billing disappears.
+    // Pick the auth label → Billing disappears.
     openFilters()
-    fireEvent.click(screen.getByRole('option', { name: /Authentication/ }))
+    fireEvent.click(screen.getByRole('option', { name: /auth/ }))
     expect(screen.queryByText('Billing spec')).toBeNull()
 
     // Simulate app close/reopen: unmount + fresh mount, same project.
     cleanup()
     renderBoard()
 
-    // Filter survived: still scoped to Authentication.
+    // Filter survived: still scoped to auth.
     expect(screen.getByText('Auth spec')).toBeInTheDocument()
     expect(screen.queryByText('Billing spec')).toBeNull()
   })
@@ -80,15 +79,15 @@ describe('SpecsBoard filter persistence', () => {
   it('persisted the filter to a per-project localStorage key', () => {
     renderBoard()
     openFilters()
-    fireEvent.click(screen.getByRole('option', { name: /Authentication/ }))
-    expect(localStorage.getItem('specrails-desktop:spec-filters:proj-A')).toContain('PROJ-100')
+    fireEvent.click(screen.getByRole('option', { name: /auth/ }))
+    expect(localStorage.getItem('specrails-desktop:spec-filters:proj-A')).toContain('auth')
   })
 
   it('keeps filters separate per project on switch', () => {
     const { rerender } = renderBoard()
-    // Filter proj-A to Authentication.
+    // Filter proj-A to auth.
     openFilters()
-    fireEvent.click(screen.getByRole('option', { name: /Authentication/ }))
+    fireEvent.click(screen.getByRole('option', { name: /auth/ }))
     expect(screen.queryByText('Billing spec')).toBeNull()
 
     // Switch to proj-B (no saved filter) → all specs visible.
@@ -103,19 +102,19 @@ describe('SpecsBoard filter persistence', () => {
     rerender(<SpecsBoard tickets={tickets} doneTickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
     expect(screen.getByText('Auth spec')).toBeInTheDocument()
     expect(screen.queryByText('Billing spec')).toBeNull()
-    // The toolbar says why: the chip row and the Filters badge show the epic.
-    expect(screen.getByTestId('specs-active-filters')).toHaveTextContent('Epic: Authentication')
+    // The toolbar says why: the chip row and the Filters badge show the label.
+    expect(screen.getByTestId('specs-active-filters')).toHaveTextContent('Label: auth')
     expect(screen.getByTestId('specs-filters-count')).toHaveTextContent('1')
   })
 
   it('clearing the filter removes the persisted key', () => {
     renderBoard()
     openFilters()
-    fireEvent.click(screen.getByRole('option', { name: /Authentication/ }))
+    fireEvent.click(screen.getByRole('option', { name: /auth/ }))
     expect(localStorage.getItem('specrails-desktop:spec-filters:proj-A')).not.toBeNull()
-    // Re-open and choose "All epics".
+    // Re-open and choose "All labels".
     openFilters()
-    fireEvent.click(screen.getByTestId('spec-epic-filter-all'))
+    fireEvent.click(screen.getByRole('option', { name: /All labels/ }))
     expect(localStorage.getItem('specrails-desktop:spec-filters:proj-A')).toBeNull()
   })
 })

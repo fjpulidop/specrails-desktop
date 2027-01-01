@@ -24,7 +24,6 @@ export const REF_KINDS = {
   repository: 'project',
   mission: 'global',
   inbox: 'global',
-  plugin: 'global',
   clone: 'global',
   /** Something asked of another computer of the person. */
   order: 'global',

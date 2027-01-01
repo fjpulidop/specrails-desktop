@@ -54,41 +54,4 @@ describe('the scenes of the films', () => {
     await specApi.launchChain(project, chain.id, {})
     await until(async () => (await specApi.chains(project))[0]!.state === 'done')
   })
-
-  it('plugins: connected to Jira, its issues become cards that follow their Specs', async () => {
-    open('plugins')
-    const jira = `/api/projects/${project}/jira`
-    const cards = async () => (await call<{ tickets: LocalTicket[] }>('GET', `/api/projects/${project}/tickets`)).tickets.filter(card => card.source === 'jira')
-    expect(await call('GET', `${jira}/connection`)).toEqual({ connected: false })
-    expect(await call('POST', `${jira}/test`)).toMatchObject({ ok: true, displayName: 'Ana Vega' })
-    expect(await call('POST', `${jira}/discover-projects`, { query: 'shop' })).toMatchObject({ projects: [{ key: 'SHOP' }] })
-    const { statuses } = await call<{ statuses: Array<{ name: string }> }>('POST', `${jira}/discover-statuses`, {})
-    expect(statuses).toHaveLength(4)
-    expect(await cards()).toEqual([])
-    await call('POST', `${jira}/connect`, { baseUrl: 'https://acme.atlassian.net/', jiraProjectKey: 'SHOP' })
-    await call('POST', `${jira}/sync`)
-    await until(async () => (await cards()).length === 3)
-    const first = (await cards()).find(card => card.jira_key === 'SHOP-214')!
-    expect(first).toMatchObject({ jira_url: 'https://acme.atlassian.net/browse/SHOP-214', jira_status: statuses[0]!.name, jira_epic_key: 'SHOP-180' })
-    // An issue is only an Intent: its person says what has to be true at the end before it is built.
-    await specApi.editIntent(project, first.id, { outcome: 'The order says where it is.', criteria: [{ text: 'The order shows its status.', kind: 'checkable' }] })
-    await specApi.agree(project, first.id, { then: 'alone', seen: (await specApi.standing(project, first.id)).summary.intent!.version })
-    await until(async () => (await specApi.standing(project, first.id)).record.state === 'delivered')
-    await until(async () => (await cards()).find(card => card.id === first.id)!.jira_status === statuses[2]!.name)
-    expect(await call('GET', `${jira}/specs/${first.id}/details`)).toMatchObject({ development: { pullRequests: [{ status: 'OPEN' }] } })
-    await call('DELETE', `${jira}/connection`)
-    expect(await call('GET', `${jira}/connection`)).toEqual({ connected: false })
-  })
-
-  it('plugins: each one is installed and turned on where it belongs', async () => {
-    open('plugins')
-    const of = async () => (await call<{ plugins: Array<{ name: string; status: string }> }>('GET', `/api/projects/${project}/plugins`)).plugins
-    expect(await of()).toMatchObject([{ name: 'serena', status: 'not-installed' }])
-    expect(await call('GET', `/api/projects/${project}/plugins/serena/preview-install`)).toMatchObject({ files: [{ path: '.mcp.json' }, { path: '.serena/project.yml' }] })
-    await call('POST', `/api/projects/${project}/plugins/serena/install`)
-    expect(await of()).toMatchObject([{ name: 'serena', status: 'installed' }])
-    // A new visit starts with nothing installed.
-    open('plugins')
-    expect(await of()).toMatchObject([{ name: 'serena', status: 'not-installed' }])
-  })
 })

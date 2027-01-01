@@ -85,7 +85,6 @@
     "version.way.amendments": "specPanel:history.way.amendments",
     "version.way.new": "specPanel:history.way.new",
     "version.stays": "specPanel:history.stays",
-    "version.jira": "specPanel:history.jira",
     "refused.version.unknown-version": "specPanel:history.refused.unknown-version",
     "refused.version.nothing-to-bring-back": "specPanel:history.refused.nothing-to-bring-back",
     "refused.version.no-criteria-then": "specPanel:history.refused.no-criteria-then",

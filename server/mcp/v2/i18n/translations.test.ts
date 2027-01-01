@@ -21,7 +21,6 @@ const AREAS = I18N_AREAS.filter((area) => area !== 'core')
  * preview or summary is never mixed-language.
  */
 const IDENTICAL_OK: Record<string, readonly string[]> = {
-  'inbox.kinds.jira': ['fr', 'de', 'it'],
   // The product's word and a number.
   'cloud.word.spec': ['es', 'fr', 'de', 'pt', 'it', 'zh', 'ja'],
   'inbox.summary.open': ['it'], 'insights.category.code': ['fr'], 'insights.category.missions': ['fr'], 'insights.category.specs': ['es', 'fr', 'de', 'pt'],
@@ -80,7 +79,7 @@ describe('v2 translations', () => {
       for (const [key, raw] of Object.entries(CATALOGS.es[area] ?? {})) {
         if (FIELD_NAMES.has(`${area}.${key}`)) continue
         const text = raw.replace(/\{\{[^}]*\}\}|specrails_\w+(\([^)]*\))?|`[^`]*`/g, '')
-        if (/\b(runs?|jobs?|dashboard|presupuestos?)\b|especificaci[oó]n/i.test(text) || (/\btickets?\b/i.test(text) && !/jira/i.test(text))) bad.push(`${area}.${key}: ${raw}`)
+        if (/\b(runs?|jobs?|dashboard|presupuestos?)\b|especificaci[oó]n/i.test(text) || /\btickets?\b/i.test(text)) bad.push(`${area}.${key}: ${raw}`)
       }
     }
     expect(bad).toEqual([])

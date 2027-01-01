@@ -37,8 +37,6 @@ function ticket(id: number, overrides: Partial<LocalTicket> = {}): LocalTicket {
 
 function handlers(overrides: Partial<SpecBulkHandlers> = {}): SpecBulkHandlers {
   return {
-    jiraConnected: false,
-    loadJiraStatuses: vi.fn(async () => ['To Do', 'Code Review']),
     allLabels: ['bug', 'ui'],
     onStatus: vi.fn(async () => {}),
     onLabel: vi.fn(async () => {}),
@@ -145,7 +143,7 @@ describe('SpecsBoard keyboard move picker (BB4)', () => {
     const { bulk } = renderBoard()
     fireEvent.keyDown(card(2), { key: 'm' })
     fireEvent.click(screen.getByTestId('move-picker-status-done'))
-    expect(bulk.onStatus).toHaveBeenCalledWith([2], { kind: 'local', status: 'done' })
+    expect(bulk.onStatus).toHaveBeenCalledWith([2], 'done')
     expect(picker()).toBeNull()
   })
 
@@ -156,7 +154,7 @@ describe('SpecsBoard keyboard move picker (BB4)', () => {
     fireEvent.keyDown(card(2), { key: 'm' })
     expect(within(screen.getByTestId('spec-move-picker')).getByText('Move 2 Specs')).toBeInTheDocument()
     fireEvent.click(screen.getByTestId('move-picker-status-done'))
-    expect(bulk.onStatus).toHaveBeenCalledWith([1, 2], { kind: 'local', status: 'done' })
+    expect(bulk.onStatus).toHaveBeenCalledWith([1, 2], 'done')
   })
 
   it('moves only the focused card when it is outside the selection', () => {
@@ -165,17 +163,7 @@ describe('SpecsBoard keyboard move picker (BB4)', () => {
     fireEvent.keyDown(card(2), { key: 'x' })
     fireEvent.keyDown(card(4), { key: 'm' })
     fireEvent.click(screen.getByTestId('move-picker-status-cancelled'))
-    expect(bulk.onStatus).toHaveBeenCalledWith([4], { kind: 'local', status: 'cancelled' })
-  })
-
-  it('offers Jira workflow statuses for a Jira-backed spec and moves it through the Jira path', async () => {
-    const jira = ticket(7, { source: 'jira', jira_key: 'PRJ-7' } as Partial<LocalTicket>)
-    const { bulk } = renderBoard({ bulk: handlers({ jiraConnected: true }), tickets: [ticket(1), jira] })
-    fireEvent.keyDown(card(7), { key: 'm' })
-    const dialog = screen.getByTestId('spec-move-picker')
-    expect(within(dialog).queryByTestId('move-picker-status-done')).toBeNull()
-    fireEvent.click(await within(dialog).findByTestId('move-picker-jira-Code Review'))
-    expect(bulk.onStatus).toHaveBeenCalledWith([7], { kind: 'jira', status: 'Code Review' })
+    expect(bulk.onStatus).toHaveBeenCalledWith([4], 'cancelled')
   })
 
   it('does nothing while typing, with a modifier, or without bulk handlers', () => {

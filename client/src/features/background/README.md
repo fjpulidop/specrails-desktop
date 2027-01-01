@@ -2,7 +2,7 @@
 
 Processes and machine resources: a mission's background processes (chip, panel, logs, history),
 the mission resources popover, the app-wide resources footer in the status bar (CPU, memory, ports
-of the Specs' checkouts, execution slots, simulator/emulator devices).
+of the Specs' checkouts, execution slots).
 
 <!-- audit-client-features:begin (generated: public subpaths and feature dependencies; edit outside this block) -->
 ## Public subpaths
@@ -67,8 +67,7 @@ process listening inside a checkout's assigned block is flagged with the warning
 (AlertTriangle): that build's server would fail with "address already in use".
 
 The same popover shows Core's execution slots (`ExecutionSlotsSection`, `GET /api/execution-slots`,
-the `slots.state` broadcast: a holder can be released after a confirmation, stale entries cleaned up) and, for a
-simulator or emulator holding runaway memory, `MemoryNotice` / `DeviceActions` with *Shut down*.
+the `slots.state` broadcast: a holder can be released after a confirmation, stale entries cleaned up).
 
 ## Spec checkouts on disk
 

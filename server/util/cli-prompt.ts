@@ -27,11 +27,6 @@ import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'no
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { resolveWindowsBinary, spawnCli } from './win-spawn'
-import {
-  headroomRelayBaseUrlForBinary,
-  registerHeadroomRoutedChild,
-  withHeadroomSpawnEnv,
-} from '../headroom-routing'
 import { assertProcessAdmission } from '../process-admission'
 import { withWindowsProviderShell } from './windows-provider-shell'
 
@@ -50,18 +45,6 @@ const CLAUDE_PROMPT_FLAGS = new Set([
 interface WindowsTransform {
   args: string[]
   stdinPayload: string | null
-}
-
-/**
- * Codex's configured `model_provider` owns the request URL. Overriding only
- * `openai_base_url` is therefore insufficient: a user-level custom provider can
- * keep its own `model_providers.<name>.base_url` and bypass the trusted relay.
- * Pin the built-in OpenAI provider AND its base URL as the final config values
- * (later `-c` values win). Callers retain their original args.
- */
-export function appendCodexHeadroomRelayOverride(args: string[], relayBaseUrl: string): string[] {
-  const value = `openai_base_url=${JSON.stringify(`${relayBaseUrl}/v1`)}`
-  return [...args, '-c', 'model_provider="openai"', '-c', value]
 }
 
 export function transformClaudeArgsForWindows(args: string[]): WindowsTransform {
@@ -178,11 +161,9 @@ export function ensureStdinPipe(stdio: StdioOptions | undefined): StdioOptions {
 export function spawnClaude(args: string[], options: SpawnOptions = {}): ChildProcess {
   assertProcessAdmission()
   options = withWindowsProviderShell('claude', options)
-  options = withHeadroomSpawnEnv('claude', options)
   let child: ChildProcess
   if (!isWin()) {
     child = spawnCli('claude', args, options)
-    registerHeadroomRoutedChild('claude', options.env, child)
     return child
   }
   /* c8 ignore start -- Windows-only branch; coverage runs on Linux/macOS */
@@ -205,14 +186,12 @@ export function spawnClaude(args: string[], options: SpawnOptions = {}): ChildPr
       }
       child = spawnCli('claude', streamArgs, options)
       if (directory) { child.once('error', cleanup); child.once('close', cleanup) }
-      registerHeadroomRoutedChild('claude', options.env, child)
       return child
     } catch (error) { cleanup(); throw error }
   }
   const { args: winArgs, stdinPayload } = transformClaudeArgsForWindows(args)
   if (stdinPayload === null) {
     child = spawnCli('claude', winArgs, options)
-    registerHeadroomRoutedChild('claude', options.env, child)
     return child
   }
   const spawnOptions = {
@@ -220,7 +199,6 @@ export function spawnClaude(args: string[], options: SpawnOptions = {}): ChildPr
     stdio: ensureStdinPipe(options.stdio),
   }
   child = spawnCli('claude', winArgs, spawnOptions)
-  registerHeadroomRoutedChild('claude', spawnOptions.env, child)
   if (child.stdin) child.stdin.end(stdinPayload)
   return child
   /* c8 ignore stop */
@@ -232,20 +210,15 @@ export function spawnClaude(args: string[], options: SpawnOptions = {}): ChildPr
  */
 export function spawnCodex(args: string[], options: SpawnOptions = {}): ChildProcess {
   assertProcessAdmission()
-  options = withHeadroomSpawnEnv('codex', options)
-  const relayBaseUrl = headroomRelayBaseUrlForBinary('codex', options.env)
-  if (relayBaseUrl) args = appendCodexHeadroomRelayOverride(args, relayBaseUrl)
   let child: ChildProcess
   if (!isWin()) {
     child = spawnCli('codex', args, options)
-    registerHeadroomRoutedChild('codex', options.env, child)
     return child
   }
   /* c8 ignore start -- Windows-only branch; coverage runs on Linux/macOS */
   const { args: winArgs, stdinPayload } = transformCodexArgsForWindows(args)
   if (stdinPayload === null) {
     child = spawnCli('codex', winArgs, options)
-    registerHeadroomRoutedChild('codex', options.env, child)
     return child
   }
   const spawnOptions = {
@@ -253,7 +226,6 @@ export function spawnCodex(args: string[], options: SpawnOptions = {}): ChildPro
     stdio: ensureStdinPipe(options.stdio),
   }
   child = spawnCli('codex', winArgs, spawnOptions)
-  registerHeadroomRoutedChild('codex', spawnOptions.env, child)
   if (child.stdin) child.stdin.end(stdinPayload)
   return child
   /* c8 ignore stop */

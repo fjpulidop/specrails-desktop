@@ -982,7 +982,6 @@
       "new": "このバージョンから新しい Intent を作成します。この Spec はそのまま残ります。"
     },
     "stays": "戻らないもの：{{fields}}。",
-    "jira": "Jira の課題も変わります：{{fields}}。",
     "bringBack": "このバージョンに戻す",
     "makeNew": "新しい Intent を作成",
     "newInstead": "代わりに新しい Intent を作成",

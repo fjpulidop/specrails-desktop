@@ -34,7 +34,7 @@ function DocsSidebar({
   onSelect: (category: string, slug: string) => void
   filterRef: React.RefObject<HTMLInputElement | null>
 }) {
-  const { t } = useTranslation('integrations')
+  const { t } = useTranslation('docs')
   const [query, setQuery] = useState('')
   const visible = useMemo(() => filterDocCategories(categories, query), [categories, query])
   const filtering = query.trim().length > 0
@@ -50,16 +50,16 @@ function DocsSidebar({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('docs.filterPlaceholder')}
-            aria-label={t('docs.filterPlaceholder')}
+            placeholder={t('filterPlaceholder')}
+            aria-label={t('filterPlaceholder')}
             data-testid="docs-filter"
             className="pl-8"
           />
         </div>
       </div>
-      <nav aria-label={t('docs.navLabel')} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
+      <nav aria-label={t('navLabel')} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
         {filtering && visible.length === 0 && (
-          <p className="px-2.5 text-xs text-muted-foreground" role="status">{t('docs.filterNoResults', { query: query.trim() })}</p>
+          <p className="px-2.5 text-xs text-muted-foreground" role="status">{t('filterNoResults', { query: query.trim() })}</p>
         )}
         {visible.map((cat) => (
           <div key={cat.slug} className="space-y-0.5">
@@ -74,7 +74,7 @@ function DocsSidebar({
               )}
             </div>
             {cat.docs.length === 0 ? (
-              <p className="px-2.5 text-xs text-muted-foreground italic">{t('docs.sidebarEmpty')}</p>
+              <p className="px-2.5 text-xs text-muted-foreground italic">{t('sidebarEmpty')}</p>
             ) : (
               <ul className="space-y-0.5">
                 {cat.docs.map((doc) => {
@@ -141,7 +141,7 @@ interface DocsDialogProps {
 }
 
 function DocsDialogImpl({ open, onClose, target = null, showReplayTour = true }: DocsDialogProps) {
-  const { t, i18n } = useTranslation('integrations')
+  const { t, i18n } = useTranslation('docs')
   const { t: tOnboarding } = useTranslation('onboarding')
   const lang = i18n.language || 'en'
   const [index, setIndex] = useState<DocsIndex | null>(null)
@@ -244,18 +244,18 @@ function DocsDialogImpl({ open, onClose, target = null, showReplayTour = true }:
             </Button>
           }
         >
-          <DialogTitle>{t('docs.title')}</DialogTitle>
+          <DialogTitle>{t('title')}</DialogTitle>
           <DialogDescription>
             {indexLoading
-              ? t('docs.loading')
+              ? t('loading')
               : total > 0
-                ? t('docs.guideCount', { count: total })
-                : t('docs.dialogDescription')}
+                ? t('guideCount', { count: total })
+                : t('dialogDescription')}
           </DialogDescription>
         </DialogHeader>
         <DialogBody className="flex p-0 overflow-hidden">
           {indexLoading ? (
-            <DocsSidebarSkeleton label={t('docs.loading')} />
+            <DocsSidebarSkeleton label={t('loading')} />
           ) : (
             total > 0 && (
               <DocsSidebar
@@ -272,7 +272,7 @@ function DocsDialogImpl({ open, onClose, target = null, showReplayTour = true }:
           <div
             ref={scrollRef}
             role="region"
-            aria-label={t('docs.title')}
+            aria-label={t('title')}
             className="min-w-0 flex-1 overflow-y-auto px-5 py-4"
           >
             {isDocView && activeCategory && activeSlug ? (
@@ -287,9 +287,9 @@ function DocsDialogImpl({ open, onClose, target = null, showReplayTour = true }:
                 className="py-2 px-1"
               />
             ) : indexLoading ? null : total === 0 ? (
-              <p className="mx-auto max-w-2xl text-body text-muted-foreground">{t('docs.indexEmpty')}</p>
+              <p className="mx-auto max-w-2xl text-body text-muted-foreground">{t('indexEmpty')}</p>
             ) : (
-              <p role="alert" className="mx-auto max-w-2xl text-sm text-destructive">{t('docs.loadError')}</p>
+              <p role="alert" className="mx-auto max-w-2xl text-sm text-destructive">{t('loadError')}</p>
             )}
           </div>
         </DialogBody>

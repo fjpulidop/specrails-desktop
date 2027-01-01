@@ -165,7 +165,7 @@ describe('the person\'s instructions and workspace plans', () => {
     // The core as it is sent when nobody wrote instructions of their own.
     for (const text of ['', '   \n ']) {
       const digest = createHash('sha256').update(buildOperatorSystemPrompt(text)).digest('hex')
-      expect(digest).toBe('70d3d1ef450745f3c7b1ad6890221e2b16fd3f66bbeb94f0b4dfe28869d0c994')
+      expect(digest).toBe('243d0743b6386366d43d98dcdaeec223d02038dd03df5f341e76afc3d1ecc916')
     }
   })
 

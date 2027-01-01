@@ -64,7 +64,6 @@ describe('getConfig', () => {
     // The slash-command scan is gone: Desktop installs no commands into a project.
     expect(config).not.toHaveProperty('commands')
     expect(config.issueTracker).toHaveProperty('github')
-    expect(config.issueTracker).toHaveProperty('jira')
     expect(config.issueTracker).toHaveProperty('active')
     expect(config.issueTracker).toHaveProperty('labelFilter')
   })
@@ -141,7 +140,6 @@ describe('getConfig', () => {
     mockExecSync.mockImplementation((cmd: string) => {
       if (cmd === 'which gh') return Buffer.from('/usr/bin/gh')
       if (cmd === 'gh auth status') return Buffer.from('Logged in')
-      if (cmd === 'which jira') throw new Error('not found')
       return Buffer.from('')
     })
 
@@ -177,7 +175,7 @@ describe('getConfig with db parameter', () => {
     const mockDb = {
       prepare: vi.fn((sql: string) => ({
         get: vi.fn(() => {
-          if (sql.includes('active_tracker')) return { value: 'jira' }
+          if (sql.includes('active_tracker')) return { value: 'github' }
           if (sql.includes('label_filter')) return { value: 'my-label' }
           return undefined
         }),
@@ -186,7 +184,7 @@ describe('getConfig with db parameter', () => {
 
     const config = await getConfig('/some/project/specrails/web-manager', mockDb)
 
-    expect(config.issueTracker.active).toBe('jira')
+    expect(config.issueTracker.active).toBe('github')
     expect(config.issueTracker.labelFilter).toBe('my-label')
   })
 
@@ -233,35 +231,32 @@ describe('tracker detection memo (H19)', () => {
     vi.useRealTimers()
   })
 
-  function mockTrackerProbes(counters: { gh: number; jira: number }) {
+  function mockTrackerProbes(counters: { gh: number }) {
     mockExecSync.mockImplementation((cmd: string) => {
       if (cmd === 'which gh') { counters.gh++; return Buffer.from('/usr/bin/gh') }
       if (cmd === 'gh auth status') return Buffer.from('Logged in')
-      if (cmd === 'which jira') { counters.jira++; throw new Error('not found') }
       return Buffer.from('')
     })
   }
 
-  it('probes gh/jira once and reuses the result across getConfig calls within the TTL', async () => {
-    const counters = { gh: 0, jira: 0 }
+  it('probes gh once and reuses the result across getConfig calls within the TTL', async () => {
+    const counters = { gh: 0 }
     mockTrackerProbes(counters)
 
     const first = await getConfig('/project/one')
     const second = await getConfig('/project/two')
 
     expect(counters.gh).toBe(1)
-    expect(counters.jira).toBe(1)
     expect(second.issueTracker.github).toEqual(first.issueTracker.github)
     expect(second.issueTracker.github.authenticated).toBe(true)
   })
 
   it('still probes the project-dependent git remote on every call', async () => {
-    const counters = { gh: 0, jira: 0 }
+    const counters = { gh: 0 }
     let gitCalls = 0
     mockExecSync.mockImplementation((cmd: string) => {
       if (cmd === 'which gh') { counters.gh++; return Buffer.from('/usr/bin/gh') }
       if (cmd === 'gh auth status') return Buffer.from('Logged in')
-      if (cmd === 'which jira') throw new Error('not found')
       if (cmd === 'git remote get-url origin') { gitCalls++; return Buffer.from('https://github.com/o/r.git') }
       return Buffer.from('')
     })
@@ -276,7 +271,7 @@ describe('tracker detection memo (H19)', () => {
   it('re-probes after the TTL expires', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
-    const counters = { gh: 0, jira: 0 }
+    const counters = { gh: 0 }
     mockTrackerProbes(counters)
 
     await getConfig('/project/one')
@@ -294,7 +289,7 @@ describe('tracker detection memo (H19)', () => {
   })
 
   it('re-probes after an explicit cache reset', async () => {
-    const counters = { gh: 0, jira: 0 }
+    const counters = { gh: 0 }
     mockTrackerProbes(counters)
 
     await getConfig('/project/one')

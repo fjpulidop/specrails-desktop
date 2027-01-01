@@ -233,9 +233,7 @@ Spec and its plan.
   button that is gone. One whose run goes on in the conversation behind (`autoFoldToken`) folds by itself, once.
 
 Things that happened in the mission are one event line each
-([`AgentRunEventLine`](components/AgentRunEventLine.tsx)). A run of the app's own
-tests (`mobile-tests` row) renders as
-[`AgentMobileTestsCard`](components/AgentMobileTestsCard.tsx), updated in place.
+([`AgentRunEventLine`](components/AgentRunEventLine.tsx)).
 
 ## Conversation and composer
 

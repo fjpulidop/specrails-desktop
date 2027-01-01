@@ -62,7 +62,6 @@ describe('what an item says it does', () => {
     expect(primaryLabelKey(item({ kind: 'chain', action: 'open-chain' }))).toBe('actions.openChain')
     expect([primaryLabelKey(item({ kind: 'start' })), primaryLabelKey(item({ kind: 'start', action: 'open-chain' }))]).toEqual(['actions.openSpec', 'actions.openPlan'])
     expect(primaryLabelKey(item({ kind: 'limit', action: 'raise-limit' }))).toBe('actions.raiseCap')
-    expect(primaryLabelKey(item({ kind: 'jira', action: 'retry-jira' }))).toBe('actions.retry')
     expect(primaryLabelKey(item({ kind: 'mission', action: 'open-mission' }))).toBe('actions.openMission')
     expect(attentionCategoryOf(item())).toBe('review')
     expect(attentionCategoryOf(item({ kind: 'amendment' }))).toBe('question')

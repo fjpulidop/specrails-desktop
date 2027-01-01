@@ -75,10 +75,6 @@ describe('kebabTitle (sanitization matrix)', () => {
 })
 
 describe('ticketBranchName', () => {
-  it('jira-linked: <type>/<KEY>-<kebab>', () => {
-    expect(ticketBranchName(t({ jiraKey: 'SKILLS-101', title: 'Add dark mode' }))).toBe('feat/SKILLS-101-add-dark-mode')
-    expect(ticketBranchName(t({ jiraKey: 'OPS-9', title: 'Fix crash on save', labels: ['bug'] }))).toBe('fix/OPS-9-fix-crash-on-save')
-  })
 
   it('local: <type>/<id>-<kebab>', () => {
     expect(ticketBranchName(t({ title: 'Add dark mode' }))).toBe('feat/37-add-dark-mode')
@@ -87,29 +83,14 @@ describe('ticketBranchName', () => {
 
   it('missing/emoji-only title → <type>/<ref> with no trailing dash', () => {
     expect(ticketBranchName(t())).toBe('feat/37')
-    expect(ticketBranchName(t({ title: '🎉🎊', jiraKey: 'PROJ-1' }))).toBe('feat/PROJ-1')
-  })
-
-  it('a hostile jira key is folded or dropped; result always passes isValidBranchName', () => {
-    const hostile: TicketNamingInput[] = [
-      t({ jiraKey: '--evil', title: 'x' }),
-      t({ jiraKey: 'A..B', title: 'x' }),
-      t({ jiraKey: 'k.lock', title: 'x' }),
-      t({ jiraKey: 'sp ace/key', title: 'x' }),
-      t({ jiraKey: '💥', title: '💥' }),
-      t({ title: '..' }),
-    ]
-    for (const input of hostile) {
-      const name = ticketBranchName(input)
-      expect(isValidBranchName(name), name).toBe(true)
-    }
+    expect(ticketBranchName(t({ title: '🎉🎊' }))).toBe('feat/37')
   })
 
   it('every generated name passes isValidBranchName (unicode/long/invalid-char sweep)', () => {
     const titles = ['ñandú über 東京 🚀', 'a'.repeat(500), '~^:?*[]\\', 'CON.lock', '   ', 'fix: crash']
     for (const title of titles) {
       expect(isValidBranchName(ticketBranchName(t({ title }))), title).toBe(true)
-      expect(isValidBranchName(ticketBranchName(t({ title, jiraKey: 'PROJ-12' }))), title).toBe(true)
+      expect(isValidBranchName(ticketBranchName(t({ title }))), title).toBe(true)
     }
   })
 })

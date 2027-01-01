@@ -33,7 +33,7 @@ env:
   # gh_<v>_checksums.txt. Bump deliberately via PR.
   GH_BUNDLE_VERSION: "2.63.2"
   # Bundled uv (Astral standalone binary) powers transparent app-managed Python
-  # tools such as Headroom AI. Each job verifies the adjacent .sha256 file from
+  # tools that agents start with `uvx`. Each job verifies the adjacent .sha256 file from
   # the immutable uv release.
   UV_BUNDLE_VERSION: "0.11.28"
   # Bundle a published specrails-core into the app: the Core Desktop starts

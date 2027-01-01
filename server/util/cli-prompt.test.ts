@@ -21,7 +21,6 @@ import {
   transformClaudeArgsForWindows,
   transformCodexArgsForWindows,
   ensureStdinPipe,
-  appendCodexHeadroomRelayOverride,
   spawnClaude,
   spawnCodex,
   spawnGemini,
@@ -30,14 +29,6 @@ import {
   parseNpmCmdShimEntry,
 } from './cli-prompt'
 import { resolveWindowsBinary, spawnCli } from './win-spawn'
-import {
-  headroomRoutedChildCount,
-  setHeadroomRoutingState,
-} from '../headroom-routing'
-
-afterEach(() => {
-  setHeadroomRoutingState({ port: 8787, activeProviders: {} })
-})
 
 describe('transformClaudeArgsForWindows', () => {
   it('returns args unchanged when no prompt flags are present', () => {
@@ -219,28 +210,6 @@ describe('transformCodexArgsForWindows', () => {
     const out = transformCodexArgsForWindows(args)
     expect(out.args).toEqual(args)
     expect(out.stdinPayload).toBeNull()
-  })
-
-  it('keeps the final relay override authoritative and consumes its -c value on Windows', () => {
-    const relay = 'http://127.0.0.1:4200/_specrails/headroom/runtime-token'
-    const args = appendCodexHeadroomRelayOverride([
-      'exec',
-      '-c',
-      'model_provider="custom-local"',
-      '-c',
-      'openai_base_url="http://127.0.0.1:8787/v1"',
-      'multi\nline prompt',
-    ], relay)
-
-    expect(args.slice(-4)).toEqual([
-      '-c',
-      'model_provider="openai"',
-      '-c',
-      `openai_base_url="${relay}/v1"`,
-    ])
-    const transformed = transformCodexArgsForWindows(args)
-    expect(transformed.stdinPayload).toBe('multi\nline prompt')
-    expect(transformed.args.slice(-4)).toEqual(args.slice(-4))
   })
 
   it('keeps single-line exec prompt as positional argv', () => {
@@ -540,58 +509,6 @@ describe('spawnKimi cross-platform launch', () => {
       platformSpy.mockRestore()
       rmSync(directory, { recursive: true, force: true })
     }
-  })
-})
-
-describe('spawnCodex Headroom relay integration', () => {
-  it('appends the authoritative config override and leases the routed child until close', () => {
-    const relay = 'http://127.0.0.1:4200/_specrails/headroom/runtime-token'
-    setHeadroomRoutingState({
-      port: 4200,
-      relayBaseUrl: relay,
-      activeProviders: { codex: true },
-    })
-    const child = new EventEmitter() as ChildProcess
-    Object.assign(child, {
-      pid: undefined,
-      exitCode: null,
-      signalCode: null,
-      stdin: null,
-      stdout: null,
-      stderr: null,
-    })
-    vi.mocked(spawnCli).mockImplementationOnce(() => child)
-
-    const originalArgs = [
-      'exec',
-      '-c',
-      'model_provider="custom-local"',
-      '-c',
-      'openai_base_url="http://127.0.0.1:8787/v1"',
-      'prompt',
-    ]
-    spawnCodex(originalArgs, { env: { PATH: '/bin', HEADROOM_PORT: '8787' } })
-    const spawnedArgs = vi.mocked(spawnCli).mock.calls.at(-1)![1]
-
-    expect(originalArgs).toEqual([
-      'exec',
-      '-c',
-      'model_provider="custom-local"',
-      '-c',
-      'openai_base_url="http://127.0.0.1:8787/v1"',
-      'prompt',
-    ])
-    expect(spawnedArgs.slice(-4)).toEqual([
-      '-c',
-      'model_provider="openai"',
-      '-c',
-      `openai_base_url="${relay}/v1"`,
-    ])
-    expect(vi.mocked(spawnCli).mock.calls.at(-1)![2]?.env?.HEADROOM_PORT).toBeUndefined()
-    expect(headroomRoutedChildCount()).toBe(1)
-
-    child.emit('close', 0, null)
-    expect(headroomRoutedChildCount()).toBe(0)
   })
 })
 

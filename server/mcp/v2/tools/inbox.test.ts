@@ -11,7 +11,6 @@ import { buildDecisionState } from '../core/decision-state'
 import { clockText, translator } from '../core/lang'
 import { readInboxDismissals } from '../../../mobile/mobile-inbox'
 import type { InboxItem } from '../../../modules/inbox'
-import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { projectHomeDir } from '../../../install-config-path'
 import { acceptCriteria, amend, applyReaderPass, applyReview, registerProof, saveSpec, startBuilding, stopBuilding, type SpecMode } from '../../../modules/specs/domain/spec-record'
 import { changeSpec, specHash } from '../../../modules/specs/runtime/spec-records'
@@ -76,23 +75,17 @@ function intent(env: BuildEnv, conversationId: string, openQuestions: Array<{ qu
   changeSpec(PERSON, env, id, (record, at) => closeReading(applyReaderPass(record, [], specHash, at), specHash, at))
   return id
 }
-function deadJira(db: DbInstance, issue: string): number {
-  const id = enqueueOutbox(db, { jiraIssueId: issue, opType: 'transition', idempotencyKey: `k-${issue}`, payload: {} })
-  markOutboxDead(db, id, 'Transition not allowed')
-  return id
-}
 
 let shop: BuildEnv, blogEnv: BuildEnv
-let ids: { stopped: number; amendment: number; amendmentId: string; delivery: number; jira: number }
+let ids: { stopped: number; amendment: number; amendmentId: string; delivery: number }
 
 function seedMixed() {
   const stoppedId = stopped(shop, 'conv-stop')
   const asked = amendment(shop, 'conv-amend')
   const delivery = deliveryWaiting(blogEnv, 'conv-deliver')
-  const jira = deadJira(blog, 'BLOG-1')
   // An app-wide limit: the first project speaks for it, so it is listed once.
   desktop.caps = [{ scope: 'desktop', period: 'week', budgetUsd: 20, spentUsd: 21, exhausted: true, resetsAt: '2026-12-21T00:00:00.000Z' }] as never
-  ids = { stopped: stoppedId, amendment: asked.id, amendmentId: asked.amendmentId, delivery, jira }
+  ids = { stopped: stoppedId, amendment: asked.id, amendmentId: asked.amendmentId, delivery }
 }
 
 beforeEach(async () => {
@@ -120,9 +113,9 @@ describe('specrails_inbox(list)', () => {
     seedMixed()
     const { envelope, isError } = await inbox({ action: 'list' })
     expect(isError).toBe(false)
-    expect(envelope.data.total).toBe(5)
-    expect(envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['amendment', 'delivery', 'stopped', 'limit', 'jira'])
-    expect(envelope.data.byKind).toEqual({ amendment: 1, delivery: 1, stopped: 1, limit: 1, jira: 1 })
+    expect(envelope.data.total).toBe(4)
+    expect(envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['amendment', 'delivery', 'stopped', 'limit'])
+    expect(envelope.data.byKind).toEqual({ amendment: 1, delivery: 1, stopped: 1, limit: 1 })
     const [asked, delivery, stop] = envelope.data.items
     expect(asked).toMatchObject({ ref: itemRef('p1', 'amendment', `${ids.amendment}:${ids.amendmentId}`), project: 'shop-api', subject: `spec:shop-api/${ids.amendment}`, detail: 'Unpaid orders are drafts.' })
     expect(asked.choices.map((choice: { id: string }) => choice.id)).toEqual(['amendment.accept', 'amendment.reject'])
@@ -131,7 +124,7 @@ describe('specrails_inbox(list)', () => {
     expect(stop).toMatchObject({ rule: 'budget', detail: 'The 240 minutes of work set for this Spec are used up.', subject: `spec:shop-api/${ids.stopped}` })
     expect(stop.why).toBeUndefined()
     expect(stop.choices.map((choice: { id: string }) => choice.id)).toContain('limit.raise')
-    expect(envelope.summary).toMatch(/^5 things need the person/)
+    expect(envelope.summary).toMatch(/^4 things need the person/)
     // Nothing of the old world: no runs, loops, reviews or questions.
     expect(JSON.stringify(envelope.data)).not.toMatch(/"kind":"(question|review|failed|blocked|budget)"|run:|open-run/)
   })
@@ -155,8 +148,8 @@ describe('specrails_inbox(list)', () => {
 
   it('reads several projects at once, and filters by project and kind', async () => {
     seedMixed()
-    expect((await inbox({ action: 'list', filter: { project: ['shop-api', 'blog'] } })).envelope.data.total).toBe(5)
-    expect((await inbox({ action: 'list', filter: { project: 'blog' } })).envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['delivery', 'jira'])
+    expect((await inbox({ action: 'list', filter: { project: ['shop-api', 'blog'] } })).envelope.data.total).toBe(4)
+    expect((await inbox({ action: 'list', filter: { project: 'blog' } })).envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['delivery'])
     expect((await inbox({ action: 'list', filter: { kind: 'stopped' } })).envelope.data.total).toBe(1)
   })
 
@@ -205,7 +198,7 @@ describe('specrails_inbox(open)', () => {
     seedMixed()
     const { envelope } = await inbox({ action: 'open', ref: 'inbox:p1:stopped:999' })
     expect(envelope.error.code).toBe('not_found')
-    expect(envelope.error.choices.length).toBe(5)
+    expect(envelope.error.choices.length).toBe(4)
   })
 
   it('needs ref', async () => {
@@ -218,28 +211,29 @@ describe('specrails_inbox(snooze / done)', () => {
     seedMixed()
     const ref = itemRef('p1', 'stopped', ids.stopped)
     expect((await inbox({ action: 'done', ref })).envelope.summary).toMatch(/Marked done/)
-    expect((await inbox({ action: 'list' })).envelope.data).toMatchObject({ total: 4, dismissed: 1 })
+    expect((await inbox({ action: 'list' })).envelope.data).toMatchObject({ total: 3, dismissed: 1 })
     const all = await inbox({ action: 'list', options: { includeDismissed: true } })
     expect(all.envelope.data.items.find((item: { ref: string }) => item.ref === ref).dismissed.kind).toBe('done')
     // A new stop re-arms it.
     changeSpec(PERSON, shop, ids.stopped, (record, at) => startBuilding(record, 'alone', at, 'conv-stop'))
     changeSpec(PERSON, shop, ids.stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, new Date(Date.parse(at) + 1000).toISOString()))
-    expect((await inbox({ action: 'list' })).envelope.data.total).toBe(5)
+    expect((await inbox({ action: 'list' })).envelope.data.total).toBe(4)
     await inbox({ action: 'done', ref })
     expect((await inbox({ action: 'done', ref, options: { undo: true } })).envelope.data.restored).toBe(true)
-    expect((await inbox({ action: 'list' })).envelope.data.total).toBe(5)
+    expect((await inbox({ action: 'list' })).envelope.data.total).toBe(4)
   })
 
   it('done refuses a state the person did not see (options.version), a snooze does not care', async () => {
     seedMixed()
-    const ref = itemRef('p2', 'jira', ids.jira)
+    const ref = itemRef('p1', 'stopped', ids.stopped)
     const seen = (await inbox({ action: 'open', ref })).envelope.state.version
-    blog.prepare('UPDATE jira_outbox SET attempts = attempts + 1, updated_at = datetime(\'now\', \'+1 minute\')').run()
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => startBuilding(record, 'alone', at, 'conv-stop'))
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, new Date(Date.parse(at) + 1000).toISOString()))
     expect((await inbox({ action: 'done', ref, options: { version: seen } })).envelope.error.code).toBe('stale')
     expect(readInboxDismissals(h.db)).toEqual({})
     const current = (await inbox({ action: 'open', ref })).envelope.state.version
     expect((await inbox({ action: 'done', ref, options: { version: current } })).envelope.ok).toBe(true)
-    expect((await inbox({ action: 'snooze', ref: itemRef('p1', 'stopped', ids.stopped), until: '1h', options: { version: 'older' } })).envelope.ok).toBe(true)
+    expect((await inbox({ action: 'snooze', ref: itemRef('p1', 'amendment', `${ids.amendment}:${ids.amendmentId}`), until: '1h', options: { version: 'older' } })).envelope.ok).toBe(true)
   })
 
   it('snoozes until a time (relative forms too) and refuses a past one', async () => {
@@ -265,17 +259,6 @@ describe('specrails_inbox(snooze / done)', () => {
 })
 
 describe('specrails_inbox(act)', () => {
-  it('keeps the target\'s confirmation protocol: an external offer asks, and the token round-trips through act to the target\'s own handler', async () => {
-    seedMixed()
-    desktop.on('GET', '/projects/p2/jira/outbox', { ops: [{ id: ids.jira, opType: 'transition', state: 'dead', attempts: 1 }] })
-    desktop.on('POST', `/projects/p2/jira/outbox/${ids.jira}/retry`, { ok: true })
-    const ref = itemRef('p2', 'jira', ids.jira)
-    const first = await inbox({ action: 'act', ref, offerId: 'jira.retry' })
-    expect(first.envelope.error).toMatchObject({ code: 'confirmation_required', confirmToken: expect.stringMatching(/^ct1\./), preview: { class: 'external' } })
-    const second = await inbox({ action: 'act', ref, offerId: 'jira.retry', confirm: first.envelope.error.confirmToken })
-    expect(second.envelope.ok).toBe(true)
-    expect(desktop.calls.some((c) => c.method === 'POST' && c.path === `/projects/p2/jira/outbox/${ids.jira}/retry`)).toBe(true)
-  })
 
   it('an Intent waits for the person\'s yes, given from here as from its own card', async () => {
     const id = intent(shop, 'conv-define'), ref = itemRef('p1', 'intent', id)
@@ -337,7 +320,7 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:chain:K1', kind: 'chain', action: 'open-chain', subjectId: 'K1', chain: { id: 'K1', name: 'Checkout', standing: 'held', heldReason: 'No room.', current: 7, done: 0, total: 2 } }),
       item({ id: 'p1:chain:K2', kind: 'chain', action: 'open-chain', subjectId: 'K2', chain: { id: 'K2', name: 'Checkout', standing: 'stopped', current: 7, done: 0, total: 2 } }),
       item({ id: 'p1:limit:desktop-day', kind: 'limit', action: 'raise-limit', subjectId: 'desktop:day', specId: undefined, limit: { scope: 'desktop', period: 'day', limitUsd: 5, spentUsd: 5.5, resetsAt: '2026-11-22T00:00:00.000Z' } }),
-      item({ id: 'p1:jira:12', kind: 'jira', action: 'retry-jira', subjectId: '12', specId: undefined }),
+      item({ id: 'p1:stopped:12', specId: 12, subjectId: '12', stop: { rule: 'person', reason: 'Stopped by hand.' } }),
       item({ id: 'p1:intent:K3', kind: 'intent', action: 'open-chain', subjectId: 'K3', intent: { stage: 'asks', asks: 2, first: { question: 0, asked: 'Who may export?' } } }),
       item({ id: 'p1:intent:K4', kind: 'intent', action: 'open-chain', subjectId: 'K4', intent: { stage: 'ready', asks: 0 } }),
       item({ id: 'p1:intent:7', kind: 'intent', intent: { stage: 'failed', asks: 0 } }),
@@ -362,7 +345,6 @@ describe('inbox projection against the domain', () => {
     // Scope and period words come translated, never as raw English inside another language.
     expect(state(6, 'es').hold?.reason).toBe(`Se alcanzó el límite de gasto diario de toda la app: 5.50 de 5.00 USD; se reinicia ${clockText('es', '2026-11-22T00:00:00.000Z')}.`)
     expect(state(6).offers.map((offer) => [offer.id, offer.call.args.scope, offer.needs])).toEqual([['limit.view', 'app', undefined], ['limit.raise', 'app', ['options.limits']]])
-    expect(state(7).offers[0]).toMatchObject({ id: 'jira.retry', external: true, needsConfirm: true, call: { args: { project: 'shop', id: '12' } } })
     // A plan is answered where it asks, and agreed to as a whole; one that could not be read may be read again.
     expect(state(8)).toMatchObject({ recommended: 'answer', hold: { reason: '2 questions only you can answer hold it back.' }, offers: [{ id: 'answer', call: { args: { ref: 'spec:shop/7' } } }, { id: 'auto_check' }, { id: 'open' }] })
     expect(state(9)).toMatchObject({ recommended: 'agree.live', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.live', call: { args: { options: { op: 'agree_chain', then: 'live', chain: 'K4' } } } }, { id: 'agree.alone' }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
@@ -388,7 +370,6 @@ describe('inbox projection against the domain', () => {
     expect(subjectRefOf(item({}), 'shop')).toBe('spec:shop/7')
     expect(subjectRefOf(item({ action: 'open-chain', subjectId: 'K1' }), 'shop')).toBe('chain:shop/K1')
     expect(subjectRefOf(item({ action: 'open-mission' }), 'shop')).toBe('mission:conv-1')
-    expect(subjectRefOf(item({ action: 'retry-jira' }), 'shop')).toBeNull()
   })
 
   it('orders by urgency, then newest', () => {

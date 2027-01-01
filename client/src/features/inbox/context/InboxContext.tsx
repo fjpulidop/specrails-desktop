@@ -11,7 +11,7 @@ import { OPEN_INBOX_EVENT } from '../../../lib/inbox-events'
 import { requestOpenMission } from '../../../lib/mission-events'
 import { INBOX_PARAM, PLACE_PUSH_STATE } from '../../../lib/places'
 import { useComputersLeft } from '../../cloud-profiles/hooks/useLastSeen'
-import { fetchInbox, retryInboxJira } from '../lib/inbox-api'
+import { fetchInbox } from '../lib/inbox-api'
 import {
   doneDismissal, groupByProject, inboxItemKey, inboxTarget, isDismissed, isUnseen, markSeen, markUnseen, nextSnoozeExpiry, readDismissals,
   readSeenMarks, snoozeDismissal, unseenCount, writeDismissals, writeSeenMarks,
@@ -20,10 +20,9 @@ import {
 import { useInboxAttention } from '../hooks/useInboxAttention'
 import { useAttentionPrefs } from '../../../hooks/useAttentionPrefs'
 import { createDockBadge, type DockBadge } from '../../../lib/attention/dock-badge'
-import { notifyError } from '../../../lib/notify-error'
 
-/** WS events that can change what needs the person (a Spec, its card in the trash or back from it, a chain, a project that is gone, the Jira outbox, the spending, a mission card); any of them nudges a refetch. */
-const NUDGE_TYPES = new Set(['spec_record_updated', 'ticket_deleted', 'ticket_created', 'spec_chain_updated', 'desktop.project_removed', 'jira.outbox_changed', 'spending.invalidated', 'agent_network_wait'])
+/** WS events that can change what needs the person (a Spec, its card in the trash or back from it, a chain, a project that is gone, the spending, a mission card); any of them nudges a refetch. */
+const NUDGE_TYPES = new Set(['spec_record_updated', 'ticket_deleted', 'ticket_created', 'spec_chain_updated', 'desktop.project_removed', 'spending.invalidated', 'agent_network_wait'])
 const NUDGE_DEBOUNCE_MS = 400
 const POLL_MS = 60_000
 
@@ -57,11 +56,9 @@ export interface InboxValue {
   groups: InboxGroup[]
   /** Badge number: the items that currently need the person. */
   count: number
-  /** Item ids whose primary action is in flight. */
-  busy: ReadonlySet<string>
   refresh: () => Promise<void>
-  /** The primary action of the row: open the Spec, the chain or the mission, raise the limit, retry the Jira write. */
-  runPrimary: (item: InboxItem) => Promise<void>
+  /** The primary action of the row: open the Spec, the chain or the mission, raise the limit. */
+  runPrimary: (item: InboxItem) => void
   snooze: (item: InboxItem, choice: SnoozeChoice) => void
   done: (item: InboxItem) => void
   /** Items whose current version the person has not seen yet (outside muted projects: the Dock badge). */
@@ -93,7 +90,6 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   const [stale, setStale] = useState(false)
   const [dismissals, setDismissals] = useState<Dismissals>(() => readDismissals())
   const [now, setNow] = useState(() => Date.now())
-  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set())
   const [seen, setSeen] = useState<SeenMarks>(() => readSeenMarks())
   const { prefs: attentionPrefs, loaded: attentionPrefsLoaded } = useAttentionPrefs()
 
@@ -220,7 +216,7 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   }, [activeProjectId])
 
   // ── Primary action: open where the decision is made, or the same call the existing buttons make
-  const runPrimary = useCallback(async (item: InboxItem) => {
+  const runPrimary = useCallback((item: InboxItem) => {
     markReadRef.current(item)
     // A mission card, and a chain (its plan lives in the mission that holds it), are seen in their mission:
     // the missions feature opens it (switching project when pinned elsewhere).
@@ -229,17 +225,8 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
       requestOpenMission(item.conversationId)
       return
     }
-    if (item.action !== 'retry-jira') { openItem(item); return }
-    setBusy((current) => new Set(current).add(item.id))
-    try {
-      const outcome = await retryInboxJira(item)
-      if (outcome.kind === 'ok') toast.success(t('toast.retried'))
-      else notifyError(t('toast.retryFailed'), { detail: outcome.detail })
-    } finally {
-      if (alive.current) setBusy((current) => { const next = new Set(current); next.delete(item.id); return next })
-    }
-    void refresh()
-  }, [openItem, closePlace, refresh, t])
+    openItem(item)
+  }, [openItem, closePlace])
 
   // ── Seen / unseen (per viewer, keyed by id and version like Snooze / Done)
   const persistSeen = useCallback((updater: (current: SeenMarks) => SeenMarks) => {
@@ -320,17 +307,12 @@ export function InboxProvider({ children, dockBadge: injectedBadge }: { children
   }, [persist, undoDismissal, t])
 
   // ── Announcements: new item versions go through the attention pipeline once.
-  const openFromAttention = useCallback((item: InboxItem) => {
-    // An open-type item lands on its place; one whose primary acts (Retry) opens the inbox instead.
-    if (item.action === 'retry-jira') openPlace('1')
-    else void runPrimary(item)
-  }, [runPrimary, openPlace])
-  useInboxAttention({ status, snapshot: snapshotItems, visible: items, locationRef, open: openFromAttention })
+  useInboxAttention({ status, snapshot: snapshotItems, visible: items, locationRef, open: runPrimary })
 
   const value = useMemo<InboxValue>(() => ({
-    isOpen, openInbox, closeInbox, toggleInbox, status, stale, items, groups, count: items.length, busy, refresh, runPrimary, snooze, done,
+    isOpen, openInbox, closeInbox, toggleInbox, status, stale, items, groups, count: items.length, refresh, runPrimary, snooze, done,
     unseenCount: unseen, showsUnseen, markRead, markUnread,
-  }), [isOpen, openInbox, closeInbox, toggleInbox, status, stale, items, groups, busy, refresh, runPrimary, snooze, done, unseen, showsUnseen, markRead, markUnread])
+  }), [isOpen, openInbox, closeInbox, toggleInbox, status, stale, items, groups, refresh, runPrimary, snooze, done, unseen, showsUnseen, markRead, markUnread])
 
   return (
     <InboxContext.Provider value={value}>

@@ -39,8 +39,8 @@ import { PROJECT_SETTINGS_SECTION_IDS } from '../../features/settings/lib/projec
  * and a shortcut that teaches the key.
  *
  * Actions own no business logic. They call what the buttons call: handlers
- * published by the mounted surfaces through `lib/palette-bridge` (Jira-backed
- * status moves, the board's selection) or the app-level callbacks in
+ * published by the mounted surfaces through `lib/palette-bridge` (a card's
+ * moves, the board's selection) or the app-level callbacks in
  * `PaletteContext.go`. A surface that is not mounted is absent,
  * so the actions depending on it are not offered.
  */
@@ -106,10 +106,7 @@ export interface ArgPage {
   /** Heading of the page. */
   title: string
   placeholder: string
-  /** Options known now... */
-  options?: ArgOption[]
-  /** ...or loaded when the page opens. */
-  load?: () => Promise<ArgOption[]>
+  options: ArgOption[]
   emptyLabel: string
 }
 
@@ -151,7 +148,7 @@ function statusPage(ctx: PaletteContext, ticketId: number): ArgPage {
     title: ctx.t('palette.actions.pages.statusTitle', { id: ticketId }),
     placeholder: ctx.t('palette.actions.pages.statusPlaceholder'),
     emptyLabel: ctx.t('palette.actions.pages.noStatuses'),
-    load: async () => (await (board?.statusOptions(ticketId) ?? Promise.resolve([]))).map((o) => ({
+    options: (board?.statusOptions(ticketId) ?? []).map((o) => ({
       id: `status-${o.id}`,
       label: o.label,
       hint: o.current ? ctx.t('palette.actions.pages.current') : undefined,
@@ -227,14 +224,14 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
   },
   {
     id: 'selection.move', labelKey: 'palette.actions.moveSelected', group: 'board', icon: MoveRight,
-    keywords: ['move', 'status', 'selected', 'bulk', 'close', 'done', 'discard', 'jira'],
+    keywords: ['move', 'status', 'selected', 'bulk', 'close', 'done', 'discard'],
     resolveLabel: (ctx) => ctx.t('palette.actions.moveSelectedN', { count: selectionCount(ctx) }),
     when: (ctx) => selectionCount(ctx) > 0,
     page: (ctx) => ({
       title: ctx.t('palette.actions.pages.statusSelectedTitle', { count: selectionCount(ctx) }),
       placeholder: ctx.t('palette.actions.pages.statusPlaceholder'),
       emptyLabel: ctx.t('palette.actions.pages.noStatuses'),
-      load: async () => (await (ctx.surfaces.selection?.statusOptions() ?? Promise.resolve([]))).map((o) => ({ id: `status-${o.id}`, label: o.label, arg: o.id })),
+      options: (ctx.surfaces.selection?.statusOptions() ?? []).map((o) => ({ id: `status-${o.id}`, label: o.label, arg: o.id })),
     }),
     run: (ctx, arg) => ctx.surfaces.selection?.moveStatus(arg as string),
   },

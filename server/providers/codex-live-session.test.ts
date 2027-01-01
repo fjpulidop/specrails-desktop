@@ -8,7 +8,7 @@ import { runCodexLiveSession } from './codex-live-session'
 import { getAdapter } from './index'
 import type { AdapterEvent } from './types'
 import { LiveInputDeliveryError, type LiveInputSink, type LiveSessionHooks } from './live-session-types'
-import { appendCodexHeadroomRelayOverride, transformCodexArgsForWindows } from '../util/cli-prompt'
+import { transformCodexArgsForWindows } from '../util/cli-prompt'
 import { estimateCostUsd } from '../modules/accounting/runtime/pricing'
 import { finaliseInvocationResult } from '../modules/accounting/runtime/result-event'
 
@@ -428,11 +428,5 @@ describe('native Codex app-server live session', () => {
     const noSession = launch(undefined, { action: 'chat-resume' })
     expect((await noSession.done).spawnFailed).toBe(true)
     expect(noSession.spawn).not.toHaveBeenCalled()
-  })
-
-  it('keeps app-server relay overrides authoritative and leaves Windows stdin available for JSON-RPC', () => {
-    const args = appendCodexHeadroomRelayOverride(['app-server', '--listen', 'stdio://', '-c', 'model_provider="custom"'], 'http://127.0.0.1:4200/relay-token')
-    expect(args.slice(-4)).toEqual(['-c', 'model_provider="openai"', '-c', 'openai_base_url="http://127.0.0.1:4200/relay-token/v1"'])
-    expect(transformCodexArgsForWindows(args)).toEqual({ args, stdinPayload: null })
   })
 })

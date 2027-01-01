@@ -60,6 +60,7 @@ import { getProjectSettings } from './modules/project-settings/adapters/sqlite'
 import { projectEnvFileSecretValues } from './worktree-env-files'
 import { resolveSubagentPolicy } from './modules/agent-sessions'
 import { runLegacyMigrationSweep } from './legacy-migration'
+import { clearRetiredPlugins } from './retired-plugins'
 import { createProjectRouter } from './project-router'
 import { deleteMissionResourceHistory } from './project-router-mission-resources'
 import { createDocsRouter } from './docs-router'
@@ -67,8 +68,6 @@ import {
   requireAuth,
   requireLoopback,
   hostValidationMiddleware,
-  isAllowedHost,
-  isLoopbackAddress,
   safeEqual,
   loadOrGenerateToken,
   tokenFromUpgradeRequest,
@@ -125,9 +124,6 @@ import { setAgentChatManager } from './modules/missions/runtime/agent-chat-regis
 import type { BrowserWsClient } from './modules/browser/runtime/browser-capture-manager'
 import type { BrowserInputEvent } from './modules/browser/runtime/browser-capture-types'
 import { isNavigableUrl } from './modules/browser/runtime/browser-playwright'
-import { HEADROOM_RELAY_PATH, HeadroomManager } from './headroom-manager'
-import { createGlobalPluginsRouter } from './global-plugins-router'
-import { createTapflowRuntime, tapflowDeviceWindows, type TapflowPlugin } from './modules/tapflow'
 import { startCostBackfill } from './modules/accounting/runtime/cost-backfill'
 import { fillSearchIndex } from './modules/agents/runtime/search-index'
 import { setUsageBillingLookup } from './modules/accounting/runtime/mission-usage'
@@ -292,21 +288,6 @@ app.use(onlyAppOrigins(pagesOfTheApp))
 app.use('/api', apiVersionHeader)
 app.use('/api/host', createHostControlRouter({ token: hostControlToken, onShutdown: shutdown }))
 
-// Provider traffic uses the desktop listener as a stable relay. Mount before
-// every body parser so large/streaming request bodies and Codex event streams
-// pass through byte-for-byte; the relay verifies the connected Headroom backend
-// owner before forwarding any credential-bearing headers or body bytes.
-app.use(HEADROOM_RELAY_PATH, requireLoopback, (req, res) => {
-  if (!_headroomManager) {
-    res.status(503).json({ error: 'Headroom relay is not ready' })
-    return
-  }
-  void _headroomManager.handleRelayRequest(req, res).catch(() => {
-    if (!res.headersSent) res.status(502).json({ error: 'Headroom relay failed' })
-    else res.destroy()
-  })
-})
-
 // ─── Body size limit (MED-02) ─────────────────────────────────────────────────
 
 // ─── MCP streamable-HTTP transport (design D1) ───────────────────────────────
@@ -434,8 +415,6 @@ let _mobileGateway: MobileGateway | null = null
 let _mcpManager: McpServerManager | null = null
 let _agentChatManager: AgentChatManager | null = null
 let _sessionHosts: SessionHostRegistry | null = null
-let _headroomManager: HeadroomManager | null = null
-let _tapflowPlugin: TapflowPlugin | null = null
 /** Null with the feature switched off: every project is only on this computer. */
 let _cloudProfiles: CloudProfiles | null = null
 
@@ -443,14 +422,6 @@ server.on('upgrade', (request, socket, head) => {
   if (!isAppOrigin(pagesOfTheApp, request.headers.origin)) return rejectUpgrade(socket, 403, 'Forbidden')
   const urlStr = request.url ?? '/'
   const pathOnly = urlStr.split('?')[0]
-  if (pathOnly === HEADROOM_RELAY_PATH || pathOnly.startsWith(`${HEADROOM_RELAY_PATH}/`)) {
-    if (!isLoopbackAddress(request.socket.remoteAddress) || !isAllowedHost(request.headers.host)) {
-      return rejectUpgrade(socket, 403, 'Forbidden')
-    }
-    if (!_headroomManager) return rejectUpgrade(socket, 503, 'Service Unavailable')
-    void _headroomManager.handleRelayUpgrade(request, socket, head).catch(() => socket.destroy())
-    return
-  }
   if (!hasToken(request)) return rejectUpgrade(socket, 401, 'Unauthorized')
 
   // Terminal PTY WebSocket endpoint: /ws/terminal/:id?projectId=...
@@ -613,10 +584,6 @@ app.get('/api/token', requireLoopback, (_req, res) => {
   res.json({ token: loadOrGenerateToken() })
 })
 
-// Tapflow device windows open here with a single-use ticket the authenticated API issued (a native
-// window's navigation carries no bearer): sign in to Tapflow, set its cookie, redirect to the device.
-app.get('/tapflow-window/:ticket', requireLoopback, (req, res) => { void tapflowDeviceWindows().handler(req, res) })
-
 // Signing in to cloud profiles ends here: the browser carries no bearer, only the answer to an attempt this server started.
 app.get('/api/cloud/callback', requireLoopback, (req, res) => { void cloudCallback(() => _cloudProfiles, () => (_registry && getDesktopSetting(_registry.desktopDb, 'ui_language')) ?? 'en')(req, res) })
 
@@ -735,6 +702,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // The Specs of a sample project that an older Desktop created could not be built (server/modules/onboarding).
   void registry.whenWarm().then(() => completeSampleProject({ registry, broadcast })).catch(logRejection('sample project'))
 
+  // What the plugins of an older Desktop left on this computer, once.
+  void registry.whenWarm().then(() => clearRetiredPlugins({ db: registry.desktopDb, home: resolveSpecrailsHome(), projects: registry.listProjects() })).catch(logRejection('retired plugins'))
+
   // ─── App-level provider detection (global-core-zero-friction) ───────────────
   // Providers are a machine property: one detection snapshot feeds
   // provider-selection (per-invocation validation) and desktop-db's project-row
@@ -805,23 +775,6 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
 
   // ─── App-global agent chat (drives the app via its own MCP) ────────────────
-  const headroomManager = new HeadroomManager(registry.desktopDb, broadcast, () =>
-    registry.installedProvidersUnion().filter((provider): provider is 'codex' | 'claude' =>
-      provider === 'codex' || provider === 'claude',
-    ),
-    { relayOrigin: `http://127.0.0.1:${port}` },
-  )
-  _headroomManager = headroomManager
-  // Tapflow (iOS Simulator / Android emulator): not installed and inactive by default; a service that was
-  // active when the app stopped starts again.
-  const tapflowPlugin = createTapflowRuntime({ db: registry.desktopDb, broadcast: (message) => broadcast(message as unknown as WsMessage) })
-  _tapflowPlugin = tapflowPlugin
-  tapflowPlugin.restoreOnBoot().catch((err) => console.error('[tapflow] boot start failed:', err))
-  app.use('/api/global-plugins', createGlobalPluginsRouter(headroomManager, tapflowPlugin))
-  headroomManager.startActiveProxyOnBoot().catch((err) => {
-    console.error('[headroom] boot start failed:', err)
-  })
-
   const agentChatManager = new AgentChatManager(broadcast, registry.desktopDb, port, registry)
   // provider-quota: continues the person scheduled at a usage-limit reset survive restarts.
   agentChatManager.restoreLimitContinues()
@@ -1380,14 +1333,10 @@ async function shutdown(exitCode = 0): Promise<void> {
   // BEFORE the teardown interrupts them.
   _continuity?.recordShutdown()
   eventLoopProbe.stop()
-  // Headroom lifecycle commands use their own direct process spawner. Close
-  // that admission now, but leave the proxy alive until provider owners drain.
-  _headroomManager?.beginShutdown()
   removePidFile()
   releaseDataHomeLock()
   // Stop every provider owner independently. A failure in Mobile/MCP must not
-  // skip Agent Chat, and Headroom must remain available until all routed AI
-  // children have received their termination signal.
+  // skip Agent Chat.
   await Promise.allSettled([
     Promise.resolve().then(() => _usageService?.dispose()),
     Promise.resolve().then(() => _power?.dispose()),
@@ -1397,7 +1346,6 @@ async function shutdown(exitCode = 0): Promise<void> {
     Promise.resolve().then(() => bindExecutionSlots(null)),
     Promise.resolve().then(() => _registry?.shutdown()),
     Promise.resolve().then(() => getTerminalManager().shutdown()),
-    Promise.resolve().then(() => _tapflowPlugin?.shutdown()),
     Promise.resolve().then(() => _mobileGateway?.stop()),
     Promise.resolve().then(() => _mcpManager?.stop()),
     Promise.resolve().then(() => _agentChatManager?.shutdown()),
@@ -1417,9 +1365,6 @@ async function shutdown(exitCode = 0): Promise<void> {
     remainingBackground.map(({ pid, processId, error }) => ({ pid, processId, error })))
   try { closeBackgroundProcessPersistence() }
   catch (error) { console.error('[shutdown] background process history could not be flushed:', error) }
-  try {
-    await _headroomManager?.shutdown()
-  } catch { /* ignore */ }
   try { wss.close() } catch { /* ignore */ }
   try { terminalWss.close() } catch { /* ignore */ }
   try { browserWss.close() } catch { /* ignore */ }

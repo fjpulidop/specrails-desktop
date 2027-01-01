@@ -94,15 +94,12 @@ describe('ticket intent over HTTP (intent-mode)', () => {
     expect(none.body.ticket).not.toHaveProperty('intent')
   })
 
-  it('edits the intent with PATCH, clears it with null and never pushes it to Jira', async () => {
-    const jira = { onSpecEdited: vi.fn() }
-    ;(ctx as unknown as { jiraSyncManager: unknown }).jiraSyncManager = jira
+  it('edits the intent with PATCH and clears it with null', async () => {
     const app = createApp(ctx)
     const id = (await request(app).post('/api/projects/proj-1/tickets').send({ title: 'T' })).body.ticket.id
     const patched = await request(app).patch(`/api/projects/proj-1/tickets/${id}`).send({ intent: { ...INTENT, outcome: 'Changed' } })
     expect(patched.status).toBe(200)
     expect(stored(id).intent?.outcome).toBe('Changed')
-    expect(jira.onSpecEdited).not.toHaveBeenCalled()
     await request(app).patch(`/api/projects/proj-1/tickets/${id}`).send({ intent: null })
     expect(stored(id)).not.toHaveProperty('intent')
     expect((await request(app).patch(`/api/projects/proj-1/tickets/${id}`).send({ intent: [] })).status).toBe(400)

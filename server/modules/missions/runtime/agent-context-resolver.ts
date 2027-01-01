@@ -227,9 +227,6 @@ function formatTicket(
     `spec.prerequisites: ${(ticket.prerequisites ?? []).join(', ') || 'none'}`,
   )
   if (ticket.short_summary) lines.push(`spec.short_summary: ${safe(ticket.short_summary, 500)}`)
-  if (ticket.jira_key || ticket.jira_url || ticket.jira_status) {
-    lines.push(`jira: ${[ticket.jira_key, ticket.jira_status, ticket.jira_url].filter(Boolean).join(' | ')}`)
-  }
   if (ticket.needs_review) lines.push('spec.needs_review: true')
   lines.push(`spec.created_at: ${ticket.created_at}`, `spec.updated_at: ${ticket.updated_at}`)
   if (ticket.description) {

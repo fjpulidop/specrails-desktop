@@ -27,7 +27,6 @@ import { resolveProjectTicketsPath } from './workspace-resolution'
 import { startProjectEnvWarmup, stopProjectEnvWarmup } from './project-env'
 import { removeWorkspace } from './workspace-manager'
 import { readStore } from './modules/specs/runtime/ticket-store'
-import { JiraSyncManager } from './jira/jira-sync-manager'
 import { createProjectAgentAudit, type ProjectAgentAudit } from './modules/audit/adapters/runtime'
 import type { WsMessage } from './types'
 import {
@@ -66,9 +65,8 @@ export interface ProjectContext {
   fileSummaryManager: FileSummaryManager
   ticketWatcher: TicketWatcher
   browserCaptureManager: BrowserCaptureManager
-  jiraSyncManager: JiraSyncManager
   broadcast: (msg: WsMessage) => void
-  /** A card's own fields (title, labels, Jira key): what names a checkout or a file's story needs. */
+  /** A card's own fields (title, labels): what names a checkout or a file's story needs. */
   getTicketSpec: (ticketId: number) => TicketSpec | undefined
   /** The 409 body while the project's or the app-wide daily limit is spent, else null. Absent in bare test contexts. */
   dailyBudgetRejection?: () => DailyBudgetRejection | null
@@ -356,8 +354,6 @@ export class ProjectRegistry {
       try { killTransientChildren(id) } catch { /* ignore */ }
       // Tear down the embedded browser (closes pages + persistent context).
       void ctx.browserCaptureManager.shutdown().catch(() => { /* ignore */ })
-      // Stop the Jira sync poll/drain timers (no children, just intervals).
-      try { ctx.jiraSyncManager.stop() } catch { /* ignore */ }
       try { ctx.missionResourceRecorder?.stop() } catch { /* ignore */ }
       // Kill any terminal sessions belonging to this project
       try { getTerminalManager().killAllForProject(id) } catch { /* ignore */ }
@@ -565,7 +561,6 @@ export class ProjectRegistry {
     for (const ctx of this._contexts.values()) {
       try { killTransientChildren(ctx.project.id) } catch { /* ignore */ }
       void ctx.browserCaptureManager.shutdown().catch(() => { /* ignore */ })
-      try { ctx.jiraSyncManager.stop() } catch { /* ignore */ }
       try { ctx.missionResourceRecorder?.stop() } catch { /* ignore */ }
       // Release chokidar watchers + abort in-flight generations so a restart
       // does not leak handles/children — mirror removeProject()'s per-project teardown.
@@ -600,8 +595,7 @@ export class ProjectRegistry {
    *  1. Process admission closes before anything can spawn and reopens once the
    *     context is registered.
    *  2. The bound broadcast exists first.
-   *  3. JiraSyncManager precedes the ticket watcher (late-bound write notifier).
-   *  4. The context object is assembled before the services that need it
+   *  3. The context object is assembled before the services that need it
    *     (mission resources, trash purge) and registered before env warmup.
    * Teardown (removeProject/shutdown) releases these in its own documented order.
    */
@@ -618,8 +612,6 @@ export class ProjectRegistry {
     const boundBroadcast = createProjectBroadcast({ projectId: project.id, broadcast: (msg) => this._broadcast(msg) })
     const tickets = createProjectTicketAccess(project)
 
-    // Jira sync (per-project, inert until a connection is configured).
-    const jiraSyncManager = new JiraSyncManager({ db, projectId: project.id, projectPath: project.path, projectSlug: project.slug, broadcast: boundBroadcast })
     // Agent actions audit (one batched writer per project connection). Retention
     // runs shortly after startup and daily, reading the project setting each time.
     const agentAudit = createProjectAgentAudit(db, {
@@ -628,7 +620,7 @@ export class ProjectRegistry {
     })
 
     const fileSummaryManager = createProjectFileSummaryManager({ project, db, broadcast: boundBroadcast, desktopDb })
-    const ticketWatcher = startProjectTicketWatcher({ project, broadcast: boundBroadcast, jiraSyncManager })
+    const ticketWatcher = startProjectTicketWatcher({ project, broadcast: boundBroadcast })
     const browserCaptureManager = createProjectBrowserCapture({ project, db, broadcast: boundBroadcast, contextPool: this._browserContextPool })
 
     const budget = createProjectBudgetGates({
@@ -638,7 +630,7 @@ export class ProjectRegistry {
     })
 
     const ctx: ProjectContext = {
-      project, db, fileSummaryManager, ticketWatcher, browserCaptureManager, jiraSyncManager,
+      project, db, fileSummaryManager, ticketWatcher, browserCaptureManager,
       broadcast: boundBroadcast, getTicketSpec: tickets.getTicketSpec, desktopDb, ...budget, agentAudit,
     }
     attachProjectServices(ctx, { db, ticketStorePath: tickets.ticketStorePath })

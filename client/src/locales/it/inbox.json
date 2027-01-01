@@ -14,7 +14,6 @@
     "retry": "Riprova"
   },
   "kinds": {
-    "jira": "Sincronizzazione Jira non riuscita",
     "capReached": "Lavoro in pausa",
     "stopped": "Spec fermata",
     "amendment": "Richiesta modifica di un criterio",
@@ -33,7 +32,6 @@
   },
   "actions": {
     "open": "Apri",
-    "retry": "Riprova",
     "raiseCap": "Aumenta limite",
     "openMission": "Apri missione",
     "openIntent": "Apri Intent",
@@ -41,7 +39,6 @@
     "openSpec": "Apri Spec",
     "openChain": "Apri catena"
   },
-  "working": "In corso…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "La stava costruendo {{computer}}, che non è più uno dei tuoi computer. Puoi continuare qui.",
   "lapsed": {
@@ -68,8 +65,6 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "retried": "Nuovo tentativo di aggiornare Jira",
-    "retryFailed": "Impossibile ritentare l'aggiornamento Jira",
     "done": "Segnato come fatto",
     "snoozed": "Posticipato a {{when}}",
     "undo": "Annulla",

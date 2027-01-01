@@ -5,12 +5,11 @@ import { companionScene } from './companion'
 import { SCENE_IDS, type SceneId } from './ids'
 import { dayScene, deliverScene, ideaScene, intentScene } from './intent'
 import { mcpScene } from './mcp'
-import { pluginsScene } from './plugins'
 import { projectsScene } from './projects'
 import { launchScene, railsScene } from './rails'
 
 const SCENES: Record<SceneId, (language: string) => Scene> = {
-  intent: intentScene, idea: ideaScene, day: dayScene, deliver: deliverScene, rails: railsScene, launch: launchScene, plugins: pluginsScene, projects: projectsScene, analytics: analyticsScene, mcp: mcpScene, companion: companionScene, cloud: cloudScene,
+  intent: intentScene, idea: ideaScene, day: dayScene, deliver: deliverScene, rails: railsScene, launch: launchScene, projects: projectsScene, analytics: analyticsScene, mcp: mcpScene, companion: companionScene, cloud: cloudScene,
 }
 const isScene = (id: string | null): id is SceneId => SCENE_IDS.some(known => known === id)
 

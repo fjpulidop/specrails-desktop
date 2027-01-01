@@ -28,7 +28,6 @@ const WATCHED_MISSIONS_MAX = 8
 const INBOX_NUDGE_TYPES: ReadonlySet<string> = new Set([
   // A Spec stopped, asked for an amendment, waits for its delivery; a chain was held or stopped.
   'spec_record_updated', 'spec_chain_updated',
-  'jira.outbox_changed',
   // Spend moved: a spending limit may be used up now (or have room again), and the rails behind it wait.
   'spending.invalidated',
   // A mission that stopped waiting for its provider's network (or stopped needing the person).

@@ -16,7 +16,7 @@ Modules: [accepted-commands](accepted-commands/README.md), [accounting](accounti
 [missions](missions/README.md), [onboarding](onboarding/README.md), [power](power/README.md),
 [project-rules](project-rules/README.md), [project-settings](project-settings/README.md),
 [provider-quota](provider-quota/README.md), [repository-access](repository-access/README.md),
-[specs](specs/README.md), [subscription-usage](subscription-usage/README.md), [tapflow](tapflow/README.md),
+[specs](specs/README.md), [subscription-usage](subscription-usage/README.md),
 [terminals](terminals/README.md), [user-environment](user-environment/README.md),
 [workspace-setup](workspace-setup/README.md).
 
@@ -31,8 +31,7 @@ is infrastructure-free. Existing SQLite transactions and provider strategies ret
 their ownership and failure contracts.
 
 Server startup/project-route composition, common protocol types, database
-migrations, platform/resource-location adapters and the providers/Jira/plugins/
-mobile/MCP subsystems keep their established entry points outside this tree.
+migrations, platform/resource-location adapters and the providers/mobile/MCP subsystems keep their established entry points outside this tree.
 Those are shared infrastructure or already cohesive subsystems, not unassigned
 feature code.
 

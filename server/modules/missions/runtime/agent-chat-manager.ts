@@ -33,9 +33,7 @@ import { missionReadOnlyGap, missionSpawnPolicy } from './mission-tool-policy'
 import { followProcessTurn } from './process-turn'
 import { isLastStopped } from './turn-rows'
 import { imageImporter, isShownInText, keepOpenPiece, saidInTurn } from './turn-transcript'
-import { prepareAgentMcp, removeAgentCapabilityFile, type AgentMcpServerSpec } from '../../../agent-mcp-config'
-import { buildCodexPluginArgs, resolveCodexPluginMcpServers } from '../../../plugins/codex-spawn'
-import { resolveProjectExecution } from '../../../workspace-resolution'
+import { prepareAgentMcp, removeAgentCapabilityFile } from '../../../agent-mcp-config'
 import { resolveExternalEntries } from '../../../external-mcp'
 import type { MissionConnectors } from './mission-connectors-discovery'
 import { writeClaudeConnectorDenyFile, writeGeminiExcluded } from './mission-connectors-discovery'
@@ -974,13 +972,6 @@ export class AgentChatManager {
     return resolveAgentInstructions(readProjectAgentInstructions(slug), getMissionAgentInstructions(this._db))
   }
 
-  private _pluginMcpServers(providerId: string, projectId: string | null): AgentMcpServerSpec[] {
-    const project = projectId ? this._registry?.getProjectRow?.(projectId) : null
-    if (!project) return []
-    const execution = resolveProjectExecution(project)
-    return resolveCodexPluginMcpServers({ providerId, stateRoot: execution.cwd, repositoryPath: project.path, legacyProviderId: project.provider })
-  }
-
   /** Rebuild a mission's session projection from Core's journal (operator repair). */
   async rebuildSessionProjection(conversationId: string): Promise<{ lastSeq: number; subagents: number } | null> {
     const conversation = getAgentConversation(this._db, conversationId)
@@ -1791,9 +1782,8 @@ export class AgentChatManager {
         // Core agent sessions: a resident session presents this turn's capability
         // through structured MCP specs (no provider-specific argv).
         const external = resolveExternalEntries(adapter.id, this._db)
-        const plugins = this._pluginMcpServers(adapter.id, conversation.pinned_project_id)
         const coreContext = this._coreSessions
-          ? await this._coreSessions.prepareTurn(conversation, adapter, { capability: agentCapability, external, plugins, flow: flowTurn })
+          ? await this._coreSessions.prepareTurn(conversation, adapter, { capability: agentCapability, external, flow: flowTurn })
           : null
         if (coreContext && !flowTurn) missionCoreTurn = true
         if (coreContext) coreContext.onNextTurn = (startedAt) => { if (this._turnStartedAt.has(conversationId)) this._turnStartedAt.set(conversationId, startedAt) }
@@ -1806,7 +1796,7 @@ export class AgentChatManager {
               : ensureAgentCwd(cwdPrompt)
         if (coreContext && !flowTurn && adapter.id === 'codex' && conversation.pinned_project_id) coreContext.operatorProjectId = operatorProjectId
 
-        const reservedMcp = ['specrails', ...external.map((server) => server.name), ...plugins.map((server) => server.name)]
+        const reservedMcp = ['specrails', ...external.map((server) => server.name)]
         // In-turn policy hook (agent-policy): Claude reads it from the app-owned
         // cwd's local settings at process start, next to the connector deny-list.
         // Intent turns run in their worktree, which the worktree overlay covers when it is laid out;
@@ -1829,11 +1819,6 @@ export class AgentChatManager {
           mcpArgs = wiring.extraArgs
           mcpEnv = wiring.env
           if (!flowTurn) mcpArgs.push(...this.applyConnectorSwitches(adapter.id, cwd, reservedMcp, true, conversation.pinned_project_id ?? null))
-          const project = conversation.pinned_project_id ? this._registry?.getProjectRow?.(conversation.pinned_project_id) : null
-          if (adapter.id === 'codex' && project) {
-            const execution = resolveProjectExecution(project)
-            mcpArgs.push(...buildCodexPluginArgs({ providerId: adapter.id, stateRoot: execution.cwd, repositoryPath: project.path, legacyProviderId: project.provider }))
-          }
         } catch (err) {
           throw new Error('Specrails could not prepare its MCP tools. The agent was not launched. Check the app installation and retry. ' + (err instanceof Error ? err.message : String(err)))
         }

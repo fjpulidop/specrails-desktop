@@ -9,14 +9,12 @@ import { missionCheckout, type MissionCheckout } from '../../modules/terminals/r
 import { onceItSpeaks, withAppUrls } from '../../modules/terminals/runtime/app-urls'
 import { getProjectRepositories } from '../../project-repositories'
 import { actionEnum, type ActionFields } from './actions'
-import { mobileTests } from '../../modules/tapflow'
 import { refusedCommand } from '../../modules/agent-policy'
 import { isLastingCommand } from '../../modules/terminals/domain/lasting-command'
 
 /**
  * `specrails_background`: long-running application processes (dev servers,
- * watchers) owned by an authenticated in-app agent conversation, and the
- * mobile app's own tests.
+ * watchers) owned by an authenticated in-app agent conversation.
  */
 
 const APP_URLS_HINT = 'appUrls are the addresses this process announced. Give the user each as a clickable markdown link: local opens on this computer; network opens from a phone or another device on the same Wi-Fi/VPN. No network URL means the server only listens on this computer (it was started without its host/LAN flag).'
@@ -36,18 +34,14 @@ async function startAnswer(started: BackgroundProcess): Promise<Record<string, u
   return { process, ...(ended ? { lines, hint: globalThis.process.platform === 'win32' ? `${ENDED_HINT} ${WINDOWS_SHELL}` : ENDED_HINT } : { hint: process.appUrls ? APP_URLS_HINT : READ_LOGS_HINT }) }
 }
 
-export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill', 'mobile_tests', 'mobile_status'] as const
+export const BACKGROUND_ACTIONS = ['start', 'list', 'logs', 'kill'] as const
 
 const BACKGROUND_ACTION_FIELDS: Record<string, ActionFields> = {
   start: { required: ['command', 'confirmed'], optional: ['repositoryId', 'cwd'] },
   list: { optional: ['chatId', 'includeFinished', 'limit', 'offset'] },
   logs: { required: ['pid'], optional: ['processId', 'chatId', 'limit'] },
   kill: { required: ['pid'], optional: ['processId'] },
-  mobile_tests: { optional: ['platforms', 'filter'] },
-  mobile_status: { required: ['runId'] },
 }
-
-const TESTS_HINT = 'Running the app\'s own tests in the mission\'s Processes (the mission shows their card). Read specrails_integrations(mobile_tests_status, options.runId) until state is passed, failed or error; for failures, read the file:line each one names and fix the code (or the test, when the test is wrong), then run mobile_tests again. Report passed/failed per suite in one or two lines. Linter suites list issues as error or warning with the rule and file:line: fix the errors (they fail the suite) and the warnings your change introduced.'
 
 /**
  * The checkout the authenticated conversation builds its Spec in, while the build is at work in it. A
@@ -78,9 +72,6 @@ function isOrdinaryBackground(ctx: McpToolContext, projectId: string, args: Reco
  */
 export function flowBackgroundException(ctx: McpToolContext, args: Record<string, unknown>): boolean {
   const action = args.action
-  if (action === 'mobile_tests' || action === 'mobile_status') {
-    try { return ownBuild(requireProject(ctx, args.projectId as string | undefined), ctx.originConversationId) !== null } catch { return false }
-  }
   if (action !== 'start' && action !== 'kill') return false
   let projectCtx: ProjectContext
   try { projectCtx = requireProject(ctx, args.projectId as string | undefined) } catch { return false }
@@ -110,11 +101,9 @@ export function backgroundTool(): McpToolSpec {
       'Long-running application processes (dev servers, watchers) of an in-app agent conversation. ' +
       'Actions: start (destructive, in-app agent only; live, an ordinary command starts at once, and one that deletes, installs, publishes or is seen from the network takes confirmed:true after the person approved it; while you build your Spec it runs in that Spec\'s checkout; elsewhere the call first answers confirmation_required and runs on a resend after the person agreed), ' +
       'list (read; running first, then recent history), logs (read; bounded stdout/stderr and lifecycle), ' +
-      'kill (destructive, in-app agent only; stopping is not yet stopped), ' +
-      'mobile_tests (write: run the app\'s own tests — XCTest on the simulator, Gradle unit/instrumented, flutter test, Jest — and the linters it set up — SwiftLint, Android Lint, detekt, ktlint, the Dart analyzer, ESLint — in the checkout of the Spec you are building, else the project; platforms; filter {scope: "unit" | "lint" | "device"} for only those; returns runId), ' +
-      'mobile_status (read: a mobile_tests run by its runId: each suite\'s counts and failures with file:line). Arguments per action: specrails_describe.',
+      'kill (destructive, in-app agent only; stopping is not yet stopped). Arguments per action: specrails_describe.',
     hintTier: 'read',
-    tier: (a) => (a.action === 'start' || a.action === 'kill' ? 'destructive' : a.action === 'mobile_tests' ? 'write' : 'read'),
+    tier: (a) => (a.action === 'start' || a.action === 'kill' ? 'destructive' : 'read'),
     tierException: flowBackgroundException,
     actionFields: BACKGROUND_ACTION_FIELDS,
     inputSchema: {
@@ -130,9 +119,6 @@ export function backgroundTool(): McpToolSpec {
       includeFinished: z.boolean().optional().describe('list: include finished/disconnected executions (default true)'),
       limit: z.number().int().positive().max(200).optional().describe('list: page size (default 50); logs: last N lines (default 100)'),
       offset: z.number().int().nonnegative().optional().describe('list: page offset'),
-      platforms: z.array(z.enum(['ios', 'android'])).optional().describe('mobile_tests: ["ios"], ["android"] or both (default: every platform the project has)'),
-      runId: z.string().max(100).optional().describe('mobile_status: the runId mobile_tests returned'),
-      filter: z.record(z.string(), z.unknown()).optional().describe('mobile_tests: {scope: "unit" | "lint" | "device"} for only those suites ("unit" needs no device)'),
     },
     async handler(ctx, args) {
       const action = args.action as string
@@ -166,24 +152,6 @@ export function backgroundTool(): McpToolSpec {
           const process = startBackgroundProcess(command.trim(), cwd, chatId.trim(), projectCtx.project.id,
             backgroundProcessHooks(ctx.broadcast), { repositoryId: repository.id, repositoryName: repository.name })
           return { ok: true, repositoryId: repository.id, ...await startAnswer(process) }
-        }
-
-        case 'mobile_tests': {
-          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
-          const started = mobileTests.run(projectCtx, {
-            conversationId: ctx.originConversationId ?? null,
-            ...(Array.isArray(args.platforms) ? { platforms: (args.platforms as string[]).filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android') } : {}),
-            // filter.scope "unit" | "lint" | "device": only those suites (default: all).
-            ...(['unit', 'lint', 'device'].includes(String((args.filter as { scope?: unknown } | undefined)?.scope)) ? { scopes: [(args.filter as { scope: 'unit' | 'lint' | 'device' }).scope] } : {}),
-          })
-          return { ok: true, runId: started.runId, hint: TESTS_HINT }
-        }
-
-        case 'mobile_status': {
-          const projectCtx = requireProject(ctx, args.projectId as string | undefined)
-          const tests = mobileTests.get(projectCtx, String(args.runId ?? ''))
-          if (!tests) throw new Error('No run of the app\'s tests with that runId in this project.')
-          return { ...tests, ...(tests.state === 'running' ? { hint: 'Still running: read it again in a minute (a device suite builds the app first).' } : {}) }
         }
 
         case 'list': {

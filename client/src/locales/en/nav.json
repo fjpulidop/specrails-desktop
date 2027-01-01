@@ -40,7 +40,6 @@
     "analytics": "All-projects analytics",
     "companion": "Companion",
     "settings": "Settings",
-    "plugins": "Plugins",
     "landmark": "Projects and missions",
     "resize": "Resize sidebar",
     "sectionTools": "Workspace",
@@ -49,9 +48,6 @@
     "showEverythingHint": "Show the Board, Specs, rails and Intent now, even before you use them",
     "showEverythingDone": "Everything is shown. Settings ▸ Appearance ▸ Interface brings back the adaptive view.",
     "showEverythingFailed": "Could not show everything. Try again."
-  },
-  "globalSurfaceModal": {
-    "pluginsDescription": "Plugins are open in the mission window."
   },
   "rightSidebar": {
     "projectTitle": "Project",
@@ -103,10 +99,8 @@
       "dashboard": "Board",
       "analytics": "Analytics",
       "code": "Code",
-      "integrations": "Integrations",
       "settings": "Project settings",
-      "docs": "Docs",
-      "plugins": "Plugins"
+      "docs": "Docs"
     },
     "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
@@ -114,7 +108,6 @@
     "missionTitled": "Mission · {{title}}",
     "inbox": "Inbox",
     "overlays": {
-      "plugins": "Plugins",
       "docs": "Docs",
       "analytics": "All-projects analytics"
     },

@@ -20,7 +20,7 @@ export const SPEC_PARAM = 'spec'
 export const MISSION_PARAM = 'mission'
 /** `?inbox=1` — the "Needs you" inbox panel, over whatever place the person is on. */
 export const INBOX_PARAM = 'inbox'
-/** `?overlay=plugins|docs|analytics` — a full-page modal. */
+/** `?overlay=docs|analytics` — a full-page modal. */
 export const OVERLAY_PARAM = 'overlay'
 /**
  * `?view=<savedViewId>` — a saved specs-board view (CD4). NOT a place: opening a
@@ -31,7 +31,7 @@ export const VIEW_PARAM = 'view'
 /** `?p=<projectId>` — the project a place belongs to (Back across a project switch restores it). */
 export const PROJECT_PARAM = 'p'
 
-const OVERLAY_KINDS = ['plugins', 'docs', 'analytics'] as const
+const OVERLAY_KINDS = ['docs', 'analytics'] as const
 export type OverlayKind = (typeof OVERLAY_KINDS)[number]
 
 export function parseOverlay(value: string | null): OverlayKind | null {
@@ -61,28 +61,22 @@ export interface PlaceEntry extends PlaceLocation {
  * something that looks like a no-op.
  *
  * - Board mode: the route (+ spec, + docs/analytics overlays). `?mission` is
- *   meaningless there; the plugins overlay is the same place as its route form
- *   (`/plugins`).
+ *   meaningless there.
  * - Mission mode: the mission + overlays (spec, overlay). Board routes
  *   (`/analytics`...) render nothing there, so they collapse onto the mission
- *   itself; `/docs` stays a real routed place; `/plugins` maps to its modal
- *   form. See `isComposeKey` for the compose screen.
+ *   itself; `/docs` stays a real routed place. See `isComposeKey` for the compose screen.
  */
 export function placeKey(entry: PlaceLocation & { projectId?: string | null }, mode: PlaceMode): string | null {
   const params = new URLSearchParams(entry.search)
   const path = entry.pathname
   const spec = params.get(SPEC_PARAM) ?? ''
-  let overlay: string = parseOverlay(params.get(OVERLAY_PARAM)) ?? ''
-  if (path.startsWith('/plugins')) overlay = 'plugins'
+  const overlay: string = parseOverlay(params.get(OVERLAY_PARAM)) ?? ''
   const project = entry.projectId ?? ''
   // Appended only while open, so the key of every other place keeps its shape.
   const inbox = params.get(INBOX_PARAM) === '1' ? '|i=1' : ''
 
   if (mode === 'kanban') {
-    // The param-form overlay that only exists as a modal in Mission mode collapses onto its route.
-    const asRoute = overlay === 'plugins' && !path.startsWith('/plugins') ? '/plugins' : path
-    const kanbanOverlay = overlay === 'docs' || overlay === 'analytics' ? overlay : ''
-    return `k|${project}|${asRoute}|s=${spec}|o=${kanbanOverlay}${inbox}`
+    return `k|${project}|${path}|s=${spec}|o=${overlay}${inbox}`
   }
 
   const mission = params.get(MISSION_PARAM) ?? ''

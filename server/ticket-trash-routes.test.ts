@@ -145,23 +145,4 @@ describe('soft-deleted specs: HTTP surface', () => {
     }
     expect(await purgeProjectTrash(deps)).toBe(0)
   })
-
-  it('the Jira outbox is untouched by a delete followed by a restore', async () => {
-    const id = await makeTicket('Linked')
-    const onSpecEdited = vi.fn()
-    ctx.jiraSyncManager = { onSpecEdited } as any
-    await request(app).delete(`${base}/${id}`)
-    await request(app).post(`${base}/${id}/restore`)
-    expect(onSpecEdited).not.toHaveBeenCalled()
-  })
-
-  it('a label-only edit holds its Jira write past the undo window', async () => {
-    const id = await makeTicket('Linked')
-    const onSpecEdited = vi.fn()
-    ctx.jiraSyncManager = { onSpecEdited } as any
-    await request(app).patch(`${base}/${id}`).send({ labels: ['x'] })
-    expect(onSpecEdited).toHaveBeenCalledWith(id, { labels: ['x'] }, { holdMs: 10_000 })
-    await request(app).patch(`${base}/${id}`).send({ title: 'Renamed' })
-    expect(onSpecEdited).toHaveBeenLastCalledWith(id, { title: 'Renamed' }, {})
-  })
 })

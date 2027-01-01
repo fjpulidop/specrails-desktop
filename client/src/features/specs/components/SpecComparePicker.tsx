@@ -45,10 +45,7 @@ export function SpecComparePicker({ tickets, excludeIds, onSelect }: SpecCompare
 
   const filtered = useMemo(() => {
     const exclude = new Set(excludeIds)
-    // Any non-cancelled spec is comparable. The picker previously showed only
-    // `todo` specs, which hid every Jira-backed spec whose board column maps to
-    // in_progress/done/draft — so on a Jira-connected project the picker came
-    // up empty. Cancelled specs are intent-closed, so they stay excluded.
+    // Any non-cancelled spec is comparable. Cancelled specs are intent-closed, so they stay excluded.
     const comparable = tickets.filter((t) => t.status !== 'cancelled' && !exclude.has(t.id))
     if (!search.trim()) return comparable
     const q = search.toLowerCase()

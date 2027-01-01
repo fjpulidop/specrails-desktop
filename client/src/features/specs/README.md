@@ -47,7 +47,6 @@ load every UI component. Changes to this surface require updating the boundary m
 - [browser](../browser/README.md)
 - [cloud-profiles](../cloud-profiles/README.md)
 - [code](../code/README.md)
-- [integrations](../integrations/README.md)
 - [missions](../missions/README.md)
 - [projects](../projects/README.md)
 - [providers](../providers/README.md)
@@ -171,8 +170,7 @@ The Specs half of Board mode composes its header from
 
 - Row 1: [`SpecSearchField`](components/SpecSearchField.tsx) (ephemeral, `/` to focus,
   matching via [`lib/spec-search.ts`](lib/spec-search.ts)),
-  [`SpecFiltersPopover`](components/SpecFiltersPopover.tsx) (labels, epic, sprint and
-  Jira-status sections built from the `Spec*FilterOptions` lists),
+  [`SpecFiltersPopover`](components/SpecFiltersPopover.tsx) (labels),
   [`SpecsDisplayControls`](components/SpecsDisplayControls.tsx) (sort + view) and New spec
   (it starts a mission). In the narrowest window the search has a line of its own under them.
 - Row 2: [`SpecStatusFilter`](components/SpecStatusFilter.tsx), a radiogroup that
@@ -210,11 +208,8 @@ without it cards stay plain buttons.
   only what `cardMoves` ([`lib/ticket-status-moves.ts`](lib/ticket-status-moves.ts)) says its Spec allows, the
   same rule as the server's `followCardMove`; several cards get the moves they share. Every move offers
   Undo but the closing of a Spec, which is not opened again.
-- **Jira.** The Move to menu splits the selection: local specs get their own moves, Jira-backed
-  specs get the board's workflow statuses and move through `moveJiraSpecToStatus` (the outbox
-  call, `quiet` so a batch reports once). Jira moves are not undoable locally.
 - **Saved views** ([`lib/spec-views.ts`](lib/spec-views.ts), [`SpecsViewsMenu`](components/SpecsViewsMenu.tsx)):
-  status selector + labels/epic/sprint/Jira status + sort + density (never the search text), named,
+  status selector + labels + sort + density (never the search text), named,
   per project, in `localStorage` under `specrails-desktop:spec-views:<project>` (try/catch,
   best-effort). Save current, apply, rename, update from the board, delete, copy link. A link is
   `?p=<project>&view=<id>` (`VIEW_PARAM` in `lib/places.ts`): it is NOT a place. The board applies the

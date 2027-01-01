@@ -172,8 +172,8 @@ describe('help', () => {
   })
 
   it('describes an action and validates arguments', async () => {
-    const described = await sys({ action: 'help', options: { describe: 'specrails_integrations.jira_disconnect' } })
-    expect(described.envelope.data).toMatchObject({ tool: 'specrails_integrations', action: 'jira_disconnect', tier: 'destructive', confirm: 'irreversible', implemented: true })
+    const described = await sys({ action: 'help', options: { describe: 'specrails_integrations.git_initial_commit' } })
+    expect(described.envelope.data).toMatchObject({ tool: 'specrails_integrations', action: 'git_initial_commit', implemented: true })
     const ops = await sys({ action: 'help', options: { describe: 'specrails_system.updates', args: { op: 'apply' } } })
     expect(ops.envelope.data).toMatchObject({ tier: 'destructive', ops: ['status', 'check', 'apply'] })
     const bad = await sys({ action: 'help', options: { validate: { tool: 'specrails_integrations', action: 'code_read', args: { file: 'x' } } } })
@@ -191,8 +191,8 @@ describe('help', () => {
       const next = await sys({ action: 'help', topic: 'platform-model', cursor: first.envelope.page.cursor })
       expect(next.envelope.data.text).not.toBe(first.envelope.data.text)
     }
-    const search = await sys({ action: 'help', query: 'jira' })
-    expect(search.envelope.data.items.some((hit: any) => hit.describe?.startsWith('specrails_integrations.jira_'))).toBe(true)
+    const search = await sys({ action: 'help', query: 'webhook' })
+    expect(search.envelope.data.items.some((hit: any) => hit.describe?.startsWith('specrails_integrations.webhook'))).toBe(true)
   })
 })
 

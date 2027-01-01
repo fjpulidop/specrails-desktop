@@ -176,20 +176,6 @@ export const de: SceneTexts = {
     anything: 'Das hier ist eine Demo, meine Antworten stehen also schon fest. Alles andere ist echt: Starte die Kette, sieh dir die gestoppte Spec an oder merge den Pull Request, hier oder am Computer.',
     talks: ['Warum sich der Warenkorb von selbst leert', 'Ideen für die Bestellseite', 'Was sich in der letzten Version geändert hat'],
   },
-  plugins: {
-    project: 'Online-Shop',
-    statuses: ['Zu erledigen', 'In Arbeit', 'In Prüfung', 'Fertig'],
-    fields: { reporter: 'Autor', type: 'Typ', story: 'Fehler' },
-    epic: 'Kasse',
-    issues: [
-      { title: 'Postleitzahlen mit Leerzeichen werden abgelehnt', description: 'Wer vor oder nach der Postleitzahl ein Leerzeichen eingibt, kann die Bestellung nicht abschließen.' },
-      { title: 'Die Bestätigungsmail zeigt eine falsche Summe', description: 'Hat eine Bestellung einen Rabatt, steht in der Mail noch der Preis ohne ihn.' },
-      { title: 'Lieferdatum in der Bestellliste zeigen', description: 'Der Support öffnet jede Bestellung, nur um ihr Datum zu lesen.' },
-    ],
-    step: { name: 'Die Postleitzahl vor der Prüfung bereinigen', says: 'Geprüft wird der Text so, wie er eingegeben wurde. Geprüft werden soll die Postleitzahl selbst.' },
-    review: 'Die Prüfung und das Gespeicherte nutzen denselben bereinigten Wert. Kein Befund blockiert.',
-    anything: 'Das hier ist eine Demo, meine Antworten stehen also schon fest. Alles andere ist echt: Probier das Board, die Plugins und die Verbindung mit Jira aus.',
-  },
   cloud: {
     office: 'Bürocomputer', laptop: 'Anas Laptop', phone: 'Anas Telefon', profile: 'Shop',
     price: 'Den heutigen.',

@@ -36,7 +36,6 @@ import { AgentAutomaticTurn, automaticTurnKey, isFromThePerson, isQueuedByThePer
 import { AgentMcpActionLine, parseMcpActionRow } from './AgentMcpActionLine'
 import { AgentMessage } from './AgentMessage'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
-import { AgentMobileTestsCard, parseMobileTestsRow } from './AgentMobileTestsCard'
 import { AgentQueuedMessage } from './AgentQueuedMessage'
 import { AgentSessionHandoffLine, parseSessionHandoffRow } from './AgentSessionHandoffLine'
 import { AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from './AgentSessionIndicators'
@@ -257,9 +256,6 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
       return <TurnWorkLine id={row.id} conversationId={row.conversation_id} work={line} isLive={isLive || isOpen} hasAgentsCard={hasAgentsCard} />
     }
     if (line) return <TurnEndLine end={line} />
-    // tapflow: a run of the app's own tests (XCTest, Gradle, Flutter, Jest).
-    const mobileTests = parseMobileTestsRow(row.content)
-    if (mobileTests) return <AgentMobileTestsCard row={mobileTests} />
     // An external MCP client's change (mission-journal): one event line.
     const mcpAction = parseMcpActionRow(row.content)
     if (mcpAction) return <AgentMcpActionLine row={mcpAction} />

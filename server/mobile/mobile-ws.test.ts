@@ -216,7 +216,6 @@ describe('MobileWsBridge inbox nudges', () => {
     bridge.dispatch(nudge('p1'))
     bridge.dispatch(nudge('p2'))
     bridge.dispatch(nudge('p1', 'spec_chain_updated'))
-    bridge.dispatch(nudge('p1', 'jira.outbox_changed'))
     bridge.dispatch(nudge('p1', 'spending.invalidated'))
     // What no longer exists moves nothing.
     bridge.dispatch(nudge('p1', 'rail.pr_state'))
@@ -225,7 +224,6 @@ describe('MobileWsBridge inbox nudges', () => {
     expect(s.sent).toEqual([
       { type: 'inbox.changed', projectId: 'p1', reason: 'spec_record_updated' },
       { type: 'inbox.changed', projectId: 'p1', reason: 'spec_chain_updated' },
-      { type: 'inbox.changed', projectId: 'p1', reason: 'jira.outbox_changed' },
       { type: 'inbox.changed', projectId: 'p1', reason: 'spending.invalidated' },
     ])
     expect(noTopic.sent).toEqual([])

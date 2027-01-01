@@ -20,7 +20,6 @@ function words(scene: Scene): string[] {
     // What Specrails tells an agent by itself is one quiet line on the screen, in the app's own words.
     ...scene.missions.flatMap(({ conversation, messages }) => [conversation.title ?? '', ...messages.filter(row => !automaticTurnKey(row)).map(({ content }) => content)]),
     ...(scene.chains ?? []).map(({ name }) => name),
-    ...(scene.jira?.issues ?? []).flatMap(({ title, description }) => [title, description]),
   ]
   return list
 }

@@ -970,8 +970,6 @@
       ],
       "runtime/project-files.ts": [
         "../../../db",
-        "../../../jira/jira-db",
-        "../../../jira/types",
         "../../../project-repositories",
         "../../accepted-commands/domain/command-hash",
         "../../accepted-commands/runtime/project-commands",
@@ -1005,7 +1003,6 @@
       ],
       "runtime/project-rename.ts": [
         "../../../db",
-        "../../../jira/jira-db",
         "../../harness/runtime/spec-workspace",
         "../../onboarding/domain",
         "../../specs/runtime/spec-history",
@@ -1312,7 +1309,6 @@
         "../../../db",
         "../../../ids",
         "../../../integration-branch",
-        "../../../jira/jira-db",
         "../../../project-registry",
         "../../../project-repositories",
         "../../../providers",
@@ -2328,7 +2324,6 @@
       ],
       "adapters/project-source.ts": [
         "../../../db",
-        "../../../jira/jira-db",
         "../../execution",
         "../domain",
         "../ports",
@@ -2412,7 +2407,6 @@
         "../../../desktop-db",
         "../../../external-mcp",
         "../../../mcp/agent-capability",
-        "../../../plugins/codex-spawn",
         "../../../project-env",
         "../../../project-repositories",
         "../../../provider-limit",
@@ -2427,7 +2421,6 @@
         "../../../util/cli-prompt",
         "../../../util/log-rejection",
         "../../../util/win-spawn",
-        "../../../workspace-resolution",
         "../../accounting/runtime/mission-cost",
         "../../accounting/runtime/result-event",
         "../../agent-instructions",
@@ -3299,155 +3292,6 @@
         "../ports",
         "node:crypto"
       ]
-    }
-  },
-  "tapflow": {
-    "publicEntries": [
-      "index.ts"
-    ],
-    "dependencies": {
-      "adapters/android-toolchain.ts": [
-        "../domain",
-        "node:child_process",
-        "node:fs",
-        "node:os",
-        "node:path"
-      ],
-      "adapters/device-window.ts": [
-        "./android-toolchain",
-        "./relay",
-        "express",
-        "node:child_process",
-        "node:crypto"
-      ],
-      "adapters/devices.ts": [
-        "../mobile-project",
-        "./android-toolchain",
-        "./process",
-        "./relay",
-        "@modelcontextprotocol/sdk/client/index.js",
-        "@modelcontextprotocol/sdk/client/stdio.js",
-        "node:child_process",
-        "node:path"
-      ],
-      "adapters/footprint.ts": [
-        "../domain",
-        "node:child_process"
-      ],
-      "adapters/http.ts": [
-        "../application",
-        "./device-window",
-        "express"
-      ],
-      "adapters/mobile-build.ts": [
-        "../../../util/specrails-home",
-        "../android-flavors",
-        "../domain",
-        "../mobile-project",
-        "../xcode-project",
-        "./android-toolchain",
-        "./user-shell-env",
-        "node:child_process",
-        "node:crypto",
-        "node:fs",
-        "node:path",
-        "tree-kill"
-      ],
-      "adapters/mobile-tests-service.ts": [
-        "../../../project-registry",
-        "../../../project-repositories",
-        "../../missions/runtime/agent-chat-registry",
-        "../../terminals/runtime/background-process-service",
-        "../../terminals/runtime/mission-checkout",
-        "../app-tests",
-        "../mobile-project",
-        "./mobile-tests"
-      ],
-      "adapters/mobile-tests.ts": [
-        "../../../db",
-        "../../../transient-children",
-        "../app-tests",
-        "../mobile-project",
-        "./mobile-build",
-        "node:child_process",
-        "node:crypto",
-        "node:fs",
-        "node:os",
-        "node:path"
-      ],
-      "adapters/pinned.ts": [
-        "../pinned/package-lock.json",
-        "../pinned/package.json"
-      ],
-      "adapters/process.ts": [
-        "../../../util/specrails-home",
-        "../application",
-        "../domain",
-        "./android-toolchain",
-        "./pinned",
-        "node:child_process",
-        "node:fs",
-        "node:os",
-        "node:path"
-      ],
-      "adapters/relay.ts": [
-        "../application",
-        "node:crypto",
-        "node:fs",
-        "node:path"
-      ],
-      "adapters/simulator-names.ts": [
-        "node:child_process"
-      ],
-      "adapters/store.ts": [
-        "../../../db",
-        "../../../desktop-db",
-        "../application",
-        "../domain"
-      ],
-      "adapters/user-shell-env.ts": [
-        "node:child_process"
-      ],
-      "android-flavors.ts": [
-        "./mobile-project"
-      ],
-      "app-tests.ts": [
-        "./mobile-project"
-      ],
-      "application.ts": [
-        "./domain"
-      ],
-      "domain.ts": [],
-      "index.ts": [
-        "./adapters/http",
-        "./application",
-        "./domain",
-        "./runtime"
-      ],
-      "mobile-project.ts": [
-        "./xcode-project"
-      ],
-      "runtime.ts": [
-        "../../db",
-        "../../external-mcp",
-        "../../path-resolver",
-        "../terminals/runtime/terminal-manager",
-        "./adapters/android-toolchain",
-        "./adapters/device-window",
-        "./adapters/devices",
-        "./adapters/footprint",
-        "./adapters/mobile-build",
-        "./adapters/mobile-tests",
-        "./adapters/mobile-tests-service",
-        "./adapters/process",
-        "./adapters/relay",
-        "./adapters/simulator-names",
-        "./adapters/store",
-        "./application",
-        "./domain",
-        "node:child_process"
-      ],
-      "xcode-project.ts": []
     }
   },
   "terminals": {

@@ -203,7 +203,7 @@
       },
       "diagnose": {
         "title": "診断",
-        "subtitle": "Git、セットアップ、Jira、失敗した内容を調べます"
+        "subtitle": "Git、セットアップ、失敗した内容を調べます"
       },
       "compare": {
         "title": "比較",
@@ -244,18 +244,6 @@
       "filesTouched": {
         "title": "変更されたファイルを表示",
         "subtitle": "選んだ作業がどのファイルに触れたかを確認します"
-      },
-      "connectJira": {
-        "title": "Jira を接続",
-        "subtitle": "プロジェクトを Jira ボードにつなぎます"
-      },
-      "syncJira": {
-        "title": "Jira を同期",
-        "subtitle": "Spec を Jira に合わせて最新にします"
-      },
-      "installPlugin": {
-        "title": "プラグインをインストール",
-        "subtitle": "変更内容を確認してからインストールします"
       },
       "setLimit": {
         "title": "上限を設定",
@@ -766,10 +754,7 @@
     "kind": {
       "agent-session": "エージェント",
       "background-process": "バックグラウンドプロセス",
-      "mission-activity": "ミッションのアクティビティ",
-      "mobile-device": "モバイルデバイス",
-      "mobile-build": "モバイルビルド",
-      "tapflow-service": "Tapflow"
+      "mission-activity": "ミッションのアクティビティ"
     },
     "finishedAt": "{{time}} に終了",
     "lastActive": "実行中の最後のアクティビティ",
@@ -929,40 +914,6 @@
     "force": "強制的に停止",
     "open": "ターミナルで開く",
     "output": "{{command}} の出力"
-  },
-  "appTests": {
-    "title": "アプリのテスト",
-    "running": "アプリのテストを実行中…",
-    "passed_one": "アプリのテスト：{{count}} 件成功",
-    "passed_other": "アプリのテスト：{{count}} 件すべて成功",
-    "failed_one": "アプリのテスト：{{total}} 件中 {{count}} 件失敗",
-    "failed_other": "アプリのテスト：{{total}} 件中 {{count}} 件失敗",
-    "error": "アプリのテストを実行できませんでした",
-    "state": {
-      "running": "実行中",
-      "passed": "成功",
-      "failed": "失敗",
-      "error": "未実行"
-    },
-    "counts": "{{total}} 件中 {{passed}} 件",
-    "failedCount_one": "{{count}} 件失敗",
-    "failedCount_other": "{{count}} 件失敗",
-    "noTests": "テストなし",
-    "didNotRun": "未実行",
-    "moreFailures_one": "出力にさらに {{count}} 件の失敗",
-    "moreFailures_other": "出力にさらに {{count}} 件の失敗",
-    "clean": "問題なし",
-    "errorsCount_one": "エラー {{count}} 件",
-    "errorsCount_other": "エラー {{count}} 件",
-    "warningsCount_one": "警告 {{count}} 件",
-    "warningsCount_other": "警告 {{count}} 件",
-    "severity": {
-      "error": "エラー",
-      "warning": "警告"
-    },
-    "lintPassed": "アプリのチェック：lint エラーなし",
-    "lintFailed_one": "アプリのチェック：lint エラー {{count}} 件",
-    "lintFailed_other": "アプリのチェック：lint エラー {{count}} 件"
   },
   "workspacePlan": {
     "heading": "この作業のワークスペース",

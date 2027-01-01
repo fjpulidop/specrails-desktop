@@ -152,7 +152,7 @@ describe('prepareIsolatedWorktree', () => {
     const io = { ...baseIo(), git }
     const project = ctx()
     const result = await prepareIsolatedWorktree({ ctx: project, ticketId: 4, provider: 'claude', runId: 'run-4' }, io)
-    const expectedBranch = ticketBranchName({ ticketId: 4, title: 'Add login 4', labels: ['feature'], jiraKey: null })
+    const expectedBranch = ticketBranchName({ ticketId: 4, title: 'Add login 4', labels: ['feature'] })
     expect(calls[0]).toEqual(['fetch', 'origin'])
     expect(io.create).toHaveBeenCalledWith(git, expect.objectContaining({
       repoDir: '/repo', worktreesRoot: path.join(isolatedWorktreesRoot('p'), 'run-4'), ticketId: 4,
@@ -189,7 +189,7 @@ describe('prepareIsolatedWorktree', () => {
     expect(io.create).toHaveBeenLastCalledWith(git, expect.objectContaining({ baseRef: 'release/1', branch: 'flow/5-x', fresh: true }))
     expect(explicit).toMatchObject({ baseRef: 'release/1', integrationBranch: 'release/1' })
 
-    const taken = ticketBranchName({ ticketId: 6, title: 'Add login 6', labels: ['feature'], jiraKey: null })
+    const taken = ticketBranchName({ ticketId: 6, title: 'Add login 6', labels: ['feature'] })
     const colliding = gitRecorder((args) => args[0] === 'for-each-ref' ? { code: 0, stdout: `${taken}\n`, stderr: '' } : undefined)
     const suffixed = await prepareIsolatedWorktree({ ctx: ctx(), ticketId: 6, provider: 'claude' }, { ...baseIo(), git: colliding.git })
     expect(suffixed.branch).toBe(`${taken}-2`)

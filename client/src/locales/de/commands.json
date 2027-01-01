@@ -81,8 +81,6 @@
         "projectTitle": "Projekte",
         "projectPlaceholder": "Projekt wählen…",
         "noProjects": "Keine weiteren Projekte.",
-        "loading": "Wird geladen…",
-        "loadFailed": "Die Optionen konnten nicht geladen werden.",
         "statusSelectedTitle": "Auswahl verschieben nach",
         "labelSelectedTitle": "Label zur Auswahl hinzufügen",
         "labelPlaceholder": "Label wählen…",

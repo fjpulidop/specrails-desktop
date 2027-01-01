@@ -60,7 +60,7 @@ beforeEach(() => {
     mk({}),
     mk({ id: 'p2:amendment:4:a1', projectId: 'p2', projectName: 'Beta', kind: 'amendment', title: 'Checkout', detail: 'No network in the tests', subjectId: '4', specId: 4, conversationId: null, version: 'amendment:a1', delivery: null }),
     mk({ id: 'p2:stopped:9', projectId: 'p2', projectName: 'Beta', kind: 'stopped', title: 'Search', detail: 'Spent its limit', subjectId: '9', specId: 9, conversationId: null, version: 'stopped:budget:t', delivery: null, stop: { rule: 'budget', reason: 'Spent its limit' } }),
-    mk({ id: 'p1:jira:5', projectId: 'p1', kind: 'jira', title: 'PROJ-1 · transition', detail: 'Transition not allowed', action: 'retry-jira', subjectId: '5', conversationId: null, version: 'dead:3:x' }),
+    mk({ id: 'p1:limit:project-day', projectId: 'p1', kind: 'limit', title: 'Daily limit of the project reached', detail: '1 Spec waits for it.', action: 'raise-limit', subjectId: 'project:day', conversationId: null, version: 'limit:day:x' }),
   ]
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = String(input)
@@ -302,15 +302,6 @@ describe('Primary actions call the real handlers', () => {
     await waitFor(() => expect(opened).toHaveBeenCalledTimes(1))
     window.removeEventListener(OPEN_BUDGET_PANEL_EVENT, opened)
   })
-
-  it('Retry re-queues the dead Jira op of the item\'s project', async () => {
-    mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p1:jira:5')!
-    expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Retry')
-    fireEvent.click(within(row).getByTestId('inbox-primary'))
-    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/projects/p1/jira/outbox/5/retry'))).toBe(true))
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Retrying the Jira update'))
-  })
 })
 
 describe('Row actions: one primary, the rest behind "More actions"', () => {
@@ -460,7 +451,6 @@ describe('Refresh from live events', () => {
     items = items.slice(0, 1)
     act(() => {
       handlers.get('inbox')!({ type: 'spec_chain_updated', projectId: 'p2' })
-      handlers.get('inbox')!({ type: 'jira.outbox_changed', projectId: 'p1' })
     })
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('1'), { timeout: 2000 })
     expect(reads()).toBe(base + 1)

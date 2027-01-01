@@ -1,5 +1,5 @@
 /**
- * Some links of the app open another page: a pull request, Jira, somebody's site. The frame of the demo
+ * Some links of the app open another page: a pull request, somebody's site. The frame of the demo
  * may not, and the pull requests of an example lead nowhere. It says so, as a link that does nothing
  * looks broken.
  */

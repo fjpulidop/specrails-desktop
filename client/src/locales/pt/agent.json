@@ -203,7 +203,7 @@
       },
       "diagnose": {
         "title": "Diagnosticar",
-        "subtitle": "Vê o Git, a configuração, o Jira e o que falhou"
+        "subtitle": "Vê o Git, a configuração e o que falhou"
       },
       "compare": {
         "title": "Comparar",
@@ -244,18 +244,6 @@
       "filesTouched": {
         "title": "Mostrar os ficheiros tocados",
         "subtitle": "Mostra que ficheiros o trabalho escolhido tocou"
-      },
-      "connectJira": {
-        "title": "Ligar o Jira",
-        "subtitle": "Liga o projeto a um quadro do Jira"
-      },
-      "syncJira": {
-        "title": "Sincronizar o Jira",
-        "subtitle": "Põe as Specs em dia com o Jira"
-      },
-      "installPlugin": {
-        "title": "Instalar um plugin",
-        "subtitle": "Mostra o que altera e depois instala-o"
       },
       "setLimit": {
         "title": "Definir um limite",
@@ -766,10 +754,7 @@
     "kind": {
       "agent-session": "Agente",
       "background-process": "Processo em segundo plano",
-      "mission-activity": "Atividade da missão",
-      "mobile-device": "Dispositivo móvel",
-      "mobile-build": "Compilação móvel",
-      "tapflow-service": "Tapflow"
+      "mission-activity": "Atividade da missão"
     },
     "finishedAt": "Terminou às {{time}}",
     "lastActive": "Última atividade durante a execução",
@@ -929,40 +914,6 @@
     "force": "Forçar a paragem",
     "open": "Abrir no terminal",
     "output": "Saída de {{command}}"
-  },
-  "appTests": {
-    "title": "Testes da app",
-    "running": "A executar os testes da app…",
-    "passed_one": "Testes da app: {{count}} teste passou",
-    "passed_other": "Testes da app: todos os {{count}} passam",
-    "failed_one": "Testes da app: {{count}} de {{total}} falha",
-    "failed_other": "Testes da app: {{count}} de {{total}} falham",
-    "error": "Não foi possível executar os testes da app",
-    "state": {
-      "running": "Em curso",
-      "passed": "Passaram",
-      "failed": "Falharam",
-      "error": "Não executados"
-    },
-    "counts": "{{passed}} de {{total}}",
-    "failedCount_one": "{{count}} falhou",
-    "failedCount_other": "{{count}} falharam",
-    "noTests": "sem testes",
-    "didNotRun": "não executado",
-    "moreFailures_one": "Mais {{count}} falha na saída",
-    "moreFailures_other": "Mais {{count}} falhas na saída",
-    "clean": "sem problemas",
-    "errorsCount_one": "{{count}} erro",
-    "errorsCount_other": "{{count}} erros",
-    "warningsCount_one": "{{count}} aviso",
-    "warningsCount_other": "{{count}} avisos",
-    "severity": {
-      "error": "erro",
-      "warning": "aviso"
-    },
-    "lintPassed": "Verificações da app: sem erros de lint",
-    "lintFailed_one": "Verificações da app: {{count}} erro de lint",
-    "lintFailed_other": "Verificações da app: {{count}} erros de lint"
   },
   "workspacePlan": {
     "heading": "Espaço de trabalho para este trabalho",

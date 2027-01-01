@@ -20,7 +20,7 @@ const SUPPORT_TOPICS = [
   'building',
   'git',
   'spend',
-  'plugins_integrations',
+  'integrations',
   'general_usage',
 ] as const
 
@@ -83,7 +83,7 @@ function inferTopic(question: string): SupportTopic {
   if (/\b(rail|build|building|stopped|stuck|failed|verification|verify|deliver|chain|logs?)\b/.test(q)) return 'building'
   if (/\b(github|pr|pull request|remote|branch|merge)\b/.test(q)) return 'git'
   if (/\b(cost|spend|limit|analytics|tokens?)\b/.test(q)) return 'spend'
-  if (/\b(plugin|integration|jira|webhook|marketplace)\b/.test(q)) return 'plugins_integrations'
+  if (/\b(integration|connector|webhook)\b/.test(q)) return 'integrations'
   if (/\b(spec|intent|criteri(a|on)|acceptance|amend)\b/.test(q)) return 'specs'
   return 'general_usage'
 }
@@ -188,11 +188,10 @@ function nextSteps(topic: SupportTopic): string[] {
         'Distinguish the app-wide spend limits from a project\'s own limits (specrails_settings(get, section:"budget")).',
         'Prefix cost with ~ when the provider reports estimates.',
       ]
-    case 'plugins_integrations':
+    case 'integrations':
       return [
-        'Use specrails_integrations plugins_list/plugins_health/plugins_preview before suggesting install/uninstall.',
-        'For Jira, read jira_connection and jira_outbox before changing anything.',
-        'Changing plugins or integrations needs explicit confirmation; uninstalling is destructive and needs the person\'s yes (not available while a Spec is built alone).',
+        'The connectors an agent uses (an issue tracker, a design tool) belong to its AI provider: specrails_settings(get, section:"connectors") lists them.',
+        'A webhook is tested with specrails_settings(webhook_test), which needs the person\'s yes.',
       ]
     case 'general_usage':
       return [
@@ -225,8 +224,8 @@ function suggestedTools(topic: SupportTopic): string[] {
       return ['specrails_integrations(git_info|git_status|git_gh|git_pr)']
     case 'spend':
       return ['specrails_insights(spend)', 'specrails_settings(get)']
-    case 'plugins_integrations':
-      return ['specrails_integrations(plugins_list|plugins_health|plugins_preview|jira_connection)']
+    case 'integrations':
+      return ['specrails_settings(get, section:"connectors")', 'specrails_integrations(webhooks)']
     case 'general_usage':
       return ['specrails_system(help)']
   }

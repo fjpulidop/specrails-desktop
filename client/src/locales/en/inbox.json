@@ -14,7 +14,6 @@
     "retry": "Try again"
   },
   "kinds": {
-    "jira": "Jira sync failed",
     "capReached": "Work paused",
     "stopped": "Spec stopped",
     "amendment": "Change to a criterion asked",
@@ -33,7 +32,6 @@
   },
   "actions": {
     "open": "Open",
-    "retry": "Retry",
     "raiseCap": "Raise limit",
     "openMission": "Open mission",
     "openIntent": "Open Intent",
@@ -41,7 +39,6 @@
     "openSpec": "Open Spec",
     "openChain": "Open chain"
   },
-  "working": "Working…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "{{computer}} was building it and is no longer one of your computers. You can continue it here.",
   "lapsed": {
@@ -68,8 +65,6 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "retried": "Retrying the Jira update",
-    "retryFailed": "Couldn't retry the Jira update",
     "done": "Marked done",
     "snoozed": "Snoozed until {{when}}",
     "undo": "Undo",

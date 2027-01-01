@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
     { processId: 'bp1', pid: 300, command: 'npm run dev', status: 'running', chatId: 'm1', projectId: 'p1' },
     { processId: 'bp2', pid: 301, command: 'old', status: 'exited', chatId: 'm1', projectId: 'p1' },
     // Work Specrails runs itself (the app's own tests): listed only while one of its steps has a process.
-    { processId: 'bp3', pid: 0, command: 'App tests · iOS', status: 'running', chatId: 'm1', projectId: 'p1', observed: true },
   ]),
   terminals: vi.fn(() => [{ id: 't1', projectId: 'p1', name: 'zsh', pid: 400 }]),
 }))
@@ -73,17 +72,6 @@ describe('GET /api/resources', () => {
     ])
     expect(res.body.categories[3]).toMatchObject({ processCount: 1, memoryBytes: 300 * MB, cpuPercent: 10 })
     expect(typeof res.body.measuredAt).toBe('number')
-  })
-
-  it('shuts down a simulator Tapflow runs, by its id, and refuses anything else', async () => {
-    const shutdownDevice = vi.fn(async (_table: unknown, id: string) => (id === 'D656F70B-FFE8-46C9-83BE-D1FBC13B8779' ? { ok: true as const, name: 'iPhone 17 Pro (iOS Simulator)' } : { ok: false as const, status: 404, error: 'No simulator or emulator with that id is running under Tapflow.' }))
-    const router = Router()
-    registerAppResourceRoutes(router, registry, { readProcessTable: async () => table, serverPid: SERVER, shutdownDevice })
-    const app = express().use('/api', router)
-    expect((await request(app).post('/api/resources/devices/D656F70B-FFE8-46C9-83BE-D1FBC13B8779/shutdown').expect(200)).body).toEqual({ ok: true, name: 'iPhone 17 Pro (iOS Simulator)' })
-    await request(app).post('/api/resources/devices/avd:tapflow-phone/shutdown').expect(404)
-    await request(app).post('/api/resources/devices/..%2F..%2Fetc/shutdown').expect(400)
-    expect(shutdownDevice).toHaveBeenCalledTimes(2)
   })
 
   it('answers 500 when sampling throws', async () => {

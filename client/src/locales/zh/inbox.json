@@ -14,7 +14,6 @@
     "retry": "重试"
   },
   "kinds": {
-    "jira": "Jira 同步失败",
     "capReached": "工作已暂停",
     "stopped": "Spec 已停止",
     "amendment": "请求修改一条标准",
@@ -33,7 +32,6 @@
   },
   "actions": {
     "open": "打开",
-    "retry": "重试",
     "raiseCap": "调高上限",
     "openMission": "打开任务",
     "openIntent": "打开 Intent",
@@ -41,7 +39,6 @@
     "openSpec": "打开 Spec",
     "openChain": "打开链"
   },
-  "working": "处理中…",
   "rowLabel": "{{action}}：{{title}}",
   "abandoned": "之前构建它的 {{computer}} 已不再是你的电脑。你可以在这里继续。",
   "lapsed": {
@@ -68,8 +65,6 @@
     "title": "{{label}}（{{shortcut}}）"
   },
   "toast": {
-    "retried": "正在重试 Jira 更新",
-    "retryFailed": "无法重试 Jira 更新",
     "done": "已标记为完成",
     "snoozed": "已推迟到 {{when}}",
     "undo": "撤销",

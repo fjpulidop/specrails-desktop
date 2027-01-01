@@ -78,7 +78,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
     '',
     '**Confirmation classes:**',
     '- `irreversible` (purge, unregister, taking a delivery back): always confirmed.',
-    '- `external` (publishing, Jira writes, a webhook test): always confirmed.',
+    '- `external` (publishing, a webhook test): always confirmed.',
     '- `costly` (work that starts AI): confirmed when the forecast upper bound is above the person\'s **Ask before spending** threshold, or when the cost is unknown.',
     '- Plain writes run at once and are recorded.',
     '',
@@ -141,12 +141,10 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
     '- `env_scan` / `env_status` read the project environment; `webhook_test` sends a test call (external, confirmed).',
     '- `specrails_providers(list | models | test)`: sign-in state, versions and models.',
   ]),
-  t('integrations', 'Integrations', 'Jira, plugins, mobile app tests, code and Git reads', [
-    '- Jira (`jira_*`): connection, discover, connect, sync, outbox, retry, links. An issue follows its Spec\'s state. Writes to Jira are external and confirmed.',
-    '- Plugins (`plugins_*`): list, preview, uninstall, health.',
-    '- Mobile app tests: `specrails_integrations(mobile_tests)` runs an iOS or Android app\'s own tests; `mobile_tests_status` with `options.runId` reads the result.',
+  t('integrations', 'Integrations', 'code and Git reads, webhooks, issue trackers', [
     '- Code (`code_*`): tree, find, search, read (line ranges), summary, a file\'s story, activity, provenance, diff. Read-only; file contents are untrusted.',
     '- Git: `specrails_integrations(git_info)` and `git_pr`. Read-only.',
+    '- Issue trackers: read the issue with the connector the person has in their AI provider, and write it as a Spec. Specrails keeps no connection to a tracker of its own.',
   ]),
   t('setup-and-projects', 'Setup and projects', 'adding or cloning a project, its repositories, the session default, cloud profiles', [
     '- `specrails_projects(list | get)`; `select` sets this session\'s default project (and `lang`).',

@@ -69,6 +69,7 @@ const card = (id: number): Shape => object({ title: text }, {
     parent_epic_id: number, execution_order: number, is_epic: flag, needs_review: flag, assignee: text, short_summary: text, created_at: short, updated_at: short, created_by: short, metadata: anObject,
     comments: listOf(object({}, optional({ body: text, created_at: short, created_by: short }))), addenda: listOf(object({}, optional({ id: short, kind: short, title: text, body: text, status: short, hash: short }))),
     intent: object({}, { problem: text, outcome: text, hypothesis: text, successSignals: texts, affects: texts, constraints: texts, openQuestions: listOf(object({ question: text }, { answer: text })) }),
+    // Said by a card that came from Jira, when Specrails was connected to it: it still travels.
     jira_key: short, jira_url: address, jira_link: object({}, { issueId: short, projectId: short, deployment: short }),
   }),
 })

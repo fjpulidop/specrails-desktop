@@ -97,21 +97,16 @@ describe('mission resources routes', () => {
     expect(res.body.history[1]).toEqual({ at: 2000, cpuPercent: 0.7, memoryBytes: 70, processCount: 2 })
   })
 
-  it('counts what runs in the checkout of the Spec the mission builds, and a step of work Specrails reports itself', async () => {
+  it('counts what runs in the checkout of the Spec the mission builds', async () => {
     tableReader.mockResolvedValue([
       { pid: 10, ppid: 1, cpuPercent: 5, rssBytes: 1000, command: 'claude' },
       { pid: 20, ppid: 1, cpuPercent: 1, rssBytes: 500, command: 'node /tmp/wt/node_modules/.bin/vitest' },
-      { pid: 30, ppid: 1, cpuPercent: 2, rssBytes: 700, command: 'xcodebuild test' },
       { pid: 99, ppid: 1, cpuPercent: 50, rssBytes: 9999, command: 'unrelated' },
     ])
-    vi.mocked(listBackgroundProcesses).mockReturnValue([
-      // The app's own tests: listed while a step runs (pid 30), not between steps (no pid).
-      { processId: 'o1', pid: 30, command: 'App tests · iOS', chatId: 'chat-1', projectId: 'p1', observed: true } as never,
-      { processId: 'o2', pid: 0, command: 'App tests · Android', chatId: 'chat-1', projectId: 'p1', observed: true } as never,
-    ])
+    vi.mocked(listBackgroundProcesses).mockReturnValue([])
     const res = await request(app('/tmp/wt')).get('/api/projects/p1/missions/chat-1/resources')
-    expect(res.body.entries.map((e: { kind: string; pid: number }) => [e.kind, e.pid])).toEqual([['agent-session', 10], ['background-process', 30], ['mission-activity', 20]])
-    expect(res.body.totals.processCount).toBe(3)
+    expect(res.body.entries.map((e: { kind: string; pid: number }) => [e.kind, e.pid])).toEqual([['agent-session', 10], ['mission-activity', 20]])
+    expect(res.body.totals.processCount).toBe(2)
   })
 
   it('[spec:mission-resources/resource-snapshots-measure-selected-process-trees] shows nothing for another mission', async () => {

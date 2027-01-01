@@ -982,7 +982,6 @@
       "new": "用这个版本创建一个新的 Intent，当前 Spec 保持不变。"
     },
     "stays": "不会恢复的内容：{{fields}}。",
-    "jira": "它的 Jira 工单也会更改：{{fields}}。",
     "bringBack": "恢复此版本",
     "makeNew": "创建新的 Intent",
     "newInstead": "改为用它创建新的 Intent",

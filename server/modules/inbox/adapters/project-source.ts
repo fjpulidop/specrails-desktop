@@ -1,14 +1,11 @@
 import type { DbInstance } from '../../../db'
 import type { CapStatus } from '../../execution'
-import { getLinkByIssueId, listOutbox } from '../../../jira/jira-db'
-import { inboxItemId, oneLine, toIso, type InboxItem } from '../domain'
+import { inboxItemId, type InboxItem } from '../domain'
 import type { ProjectInboxSource } from '../ports'
 import { missionCardItems } from './mission-source'
 import { specInboxItems, waitingOnLimit, type SpecInboxHandle } from './spec-source'
 import type { LimitWaiting } from '../domain'
 
-/** Dead Jira operations listed per project (newest first). */
-const MAX_DEAD_JIRA_OPS = 20
 
 interface InboxProjectHandle {
   project: { id: string; name: string }
@@ -39,25 +36,6 @@ function waitingLine(waiting: LimitWaiting | undefined): string | null {
   const chains = waiting.chains ? `${waiting.chains} ${waiting.chains === 1 ? 'chain' : 'chains'}` : ''
   const both = [rails, chains].filter(Boolean)
   return `${both.join(' and ')} ${both.length > 1 || waiting.rails > 1 || (!waiting.rails && waiting.chains > 1) ? 'wait' : 'waits'} for it.`
-}
-
-function jiraItems(handle: InboxProjectHandle, nowIso: string): InboxItem[] {
-  return listOutbox(handle.db, { state: 'dead', limit: MAX_DEAD_JIRA_OPS }).map((op) => {
-    const key = getLinkByIssueId(handle.db, op.jiraIssueId)?.jiraKey ?? op.jiraIssueId
-    return {
-      id: inboxItemId(handle.project.id, 'jira', String(op.id)),
-      projectId: handle.project.id,
-      projectName: handle.project.name,
-      kind: 'jira' as const,
-      title: `${key} · ${op.opType}`,
-      detail: oneLine(op.deadReason ?? op.lastError),
-      at: toIso(op.updatedAt, nowIso),
-      version: `dead:${op.attempts}:${op.updatedAt}`,
-      action: 'retry-jira' as const,
-      subjectId: String(op.id),
-      conversationId: null,
-    }
-  })
 }
 
 /**
@@ -103,7 +81,6 @@ export function createProjectInboxSource(handle: InboxProjectHandle, now: () => 
         const specs = handle.specs
         guard('specs', () => specInboxItems({ project: handle.project, ...specs }, nowIso))
       }
-      guard('jira', () => jiraItems(handle, nowIso))
       guard('limits', () => limitItems(handle, nowIso))
       if (handle.missionCards) {
         const missionCards = handle.missionCards

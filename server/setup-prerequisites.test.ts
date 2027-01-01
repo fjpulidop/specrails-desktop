@@ -402,7 +402,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     })
 
     const status = (await getSetupPrerequisitesStatus())
-    const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'uv' && p.key !== 'gh')
+    const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'gh')
     expect(tools.every((t) => t.bundled === true)).toBe(true)
     expect(tools.every((t) => t.installed === true)).toBe(true)
     expect(tools.every((t) => t.executable === true)).toBe(true)
@@ -438,7 +438,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     })
 
     const status = (await getSetupPrerequisitesStatus())
-    const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'uv' && p.key !== 'gh')
+    const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'gh')
     expect(tools.every((t) => t.meetsMinimum === true)).toBe(true)
   })
 
@@ -521,7 +521,7 @@ describe('getSetupPrerequisitesStatus — desktop mode', () => {
     })
 
     const status = (await getSetupPrerequisitesStatus())
-    const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'uv' && p.key !== 'gh')
+    const tools = status.prerequisites.filter((p) => p.kind === 'tool' && p.key !== 'gh')
     expect(tools.every((t) => t.bundled === undefined)).toBe(true)
     expect(tools.every((t) => t.error === undefined)).toBe(true)
     expect(tools.every((t) => t.installed === true)).toBe(true)

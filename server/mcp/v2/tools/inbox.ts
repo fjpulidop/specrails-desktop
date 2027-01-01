@@ -21,7 +21,7 @@ import { applyInboxDismissals, dismissInboxItem, restoreInboxItem } from '../../
  * the same projection the desktop inbox shows): a Spec that stopped, an
  * amendment that waits for an answer, an Intent that waits for the person's yes
  * or their answer, a delivery that waits for their word, a chain that waits, a plan that ended and is not merged, what a computer that left the account was building, a
- * spend limit that is reached, a write to Jira that failed, a mission that stopped
+ * spend limit that is reached, a mission that stopped
  * waiting for the network. Every item carries a `DecisionState` whose offers come from the domain projectors
  * (core/decision-sources.ts) and run through `act`. Snooze / Done are
  * server-side (mobile-inbox.ts dismissals), shared with the paired phone.
@@ -32,11 +32,10 @@ const record = asRecord
 
 const INBOX = 'specrails_inbox'
 const INSIGHTS = 'specrails_insights'
-const INTEGRATIONS = 'specrails_integrations'
 const MISSIONS = 'specrails_missions'
 
 /** What waits hardest on the person first: an agent that waits for an answer, then a decision, then what is stopped. */
-const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, jira: 9, finished: 10 }
+const URGENCY: Record<InboxKind, number> = { amendment: 0, delivery: 1, intent: 2, start: 3, stopped: 4, chain: 5, abandoned: 6, mission: 7, limit: 8, finished: 9 }
 
 export function compareUrgency(a: InboxItem, b: InboxItem): number {
   const rank = (URGENCY[a.kind] ?? 11) - (URGENCY[b.kind] ?? 11)
@@ -110,14 +109,6 @@ export function inboxStateInput(item: InboxItem, slug: string, translate: (key: 
       offers: [
         { id: 'limit.view', labelKey: 'inbox.offer.limit_view', call: { tool: INSIGHTS, args: { action: 'limits', scope, ...where } } },
         { id: 'limit.raise', labelKey: 'inbox.offer.limit_raise', call: { tool: INSIGHTS, args: { action: 'limits_set', scope, ...where } }, needs: ['options.limits'] },
-      ],
-    }
-  } else if (item.kind === 'jira') {
-    projected = {
-      status: 'failed',
-      offers: [
-        { id: 'jira.retry', labelKey: 'inbox.offer.jira_retry', call: { tool: INTEGRATIONS, args: { action: 'jira_retry', project: slug, id: item.subjectId } } },
-        { id: 'jira.outbox', labelKey: 'inbox.offer.jira_outbox', call: { tool: INTEGRATIONS, args: { action: 'jira_outbox', project: slug } } },
       ],
     }
   } else projected = { status: 'waiting', offers: [] }
@@ -274,7 +265,7 @@ export const inboxTool = defineTool({
   actions: {
     list: {
       tier: 'read',
-      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|start|delivery|chain|finished|abandoned|limit|jira|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
+      doc: 'filter: { project (or a list), kind: stopped|amendment|intent|start|delivery|chain|finished|abandoned|limit|mission (or a list) }; options.includeDismissed lists snoozed/done items too. Default limit 8 (detail 25). Lean items list write offers; open or detail has the full state.',
       handler: async (ctx, args) => {
         const filter = record(args.filter)
         const options = optionsOf(args)

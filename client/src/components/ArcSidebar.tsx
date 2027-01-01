@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Puzzle, Archive, ArchiveRestore } from 'lucide-react'
+import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -447,7 +447,6 @@ function ConversationRow({
 
 interface ArcSidebarProps {
   onAddProject: () => void
-  onOpenPlugins: () => void
 }
 
 /** The move is announced by name once it lands (moveProject); dnd-kit's generic lines would read ids. */
@@ -883,7 +882,6 @@ function GroupHeader({
 
 export function ArcSidebar({
   onAddProject,
-  onOpenPlugins,
 }: ArcSidebarProps) {
   const { t } = useTranslation('nav')
   const { t: tAgent } = useTranslation('agent')
@@ -892,8 +890,7 @@ export function ArcSidebar({
   const { projects, hidden: hiddenProjects } = useShownProjects()
   const navigate = useNavigate()
   const location = useLocation()
-  const onPluginsRoute = location.pathname.startsWith('/plugins')
-  const onGlobalRoute = onPluginsRoute || location.pathname.startsWith('/docs')
+  const onGlobalRoute = location.pathname.startsWith('/docs')
   const { leftMode, setLeftMode } = useSidebarPin()
   const { uiMode, requestedMode, toggleUiMode } = useUiMode()
   // Progressive disclosure: the Board switch appears once it is useful (or on screen).
@@ -1020,7 +1017,7 @@ export function ArcSidebar({
     })
   }
 
-  // Also leaves a global route (/plugins, /docs, /settings) so the thread is visible on the agent surface.
+  // Also leaves a global route (/docs, /settings) so the thread is visible on the agent surface.
   const handleSelectConversation = useOpenMission()
 
   const pendingMissionActionsRef = useRef(new Set<string>())
@@ -1079,7 +1076,7 @@ export function ArcSidebar({
   }
 
   // Selecting a project from the sidebar. When the user is on a GLOBAL route
-  // (/plugins, /docs) and taps a project, switching activeProjectId alone doesn't
+  // (/docs) and taps a project, switching activeProjectId alone doesn't
   // leave the global page — and tapping the ALREADY-active project is a no-op
   // (no state change → the route-memory effect never fires). So when on a global
   // route, navigate the active project back to its dashboard explicitly; a
@@ -1286,24 +1283,6 @@ export function ArcSidebar({
           )}
         </div>
       )}
-
-      {/* Plugins — a global tool, above the project list */}
-      <nav aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
-        {expanded && <div className={SECTION_LABEL} aria-hidden>{t('arcSidebar.sectionTools')}</div>}
-        <button
-          type="button"
-          onClick={onOpenPlugins}
-          className={rowClass(onPluginsRoute)}
-          aria-label={t('arcSidebar.plugins')}
-          aria-current={onPluginsRoute ? 'page' : undefined}
-          title={!expanded ? t('arcSidebar.plugins') : undefined}
-        >
-          {onPluginsRoute && <NavRailIndicator />}
-          <Puzzle className={cn('w-4 h-4 flex-shrink-0', onPluginsRoute && 'text-accent-primary')} />
-          {expanded && <span className="text-xs whitespace-nowrap">{t('arcSidebar.plugins')}</span>}
-        </button>
-      </nav>
-      <div className="border-t border-border" aria-hidden />
 
       {/* Projects list */}
       <nav data-tour="sidebar-projects" aria-label={t('arcSidebar.sectionProjects')} className="flex-1 overflow-y-auto py-2 px-1.5 space-y-0.5">

@@ -1,6 +1,6 @@
 /**
  * "Needs you" inbox: pure vocabulary. The inbox is a read-model projected from
- * state other capabilities already own (the Specs and their chains, the Jira
+ * state other capabilities already own (the Specs and their chains, the
  * outbox, the spend limits, missions); it has no store of its own. Dismissal
  * (Snooze / Done) is kept apart, per viewer.
  */
@@ -16,14 +16,13 @@
  * - `finished`: a plan whose Specs are all built, with something it delivered still to be merged;
  * - `abandoned`: a Spec or a chain that was being built on a computer that is not in the person's account any more: nobody goes on with it until it is continued here;
  * - `limit`: a spend limit of the project or the app is reached;
- * - `jira`: a write to Jira that failed for good;
  * - `mission`: a mission that stopped waiting for its provider's network.
  */
-const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'start', 'delivery', 'chain', 'finished', 'abandoned', 'limit', 'jira', 'mission'] as const
+const INBOX_KINDS = ['stopped', 'amendment', 'intent', 'start', 'delivery', 'chain', 'finished', 'abandoned', 'limit', 'mission'] as const
 export type InboxKind = (typeof INBOX_KINDS)[number]
 
 /** Where the item's primary action leads (each surface maps it to its own screen or call). */
-export const INBOX_ACTIONS = ['open-spec', 'open-chain', 'raise-limit', 'retry-jira', 'open-mission'] as const
+export const INBOX_ACTIONS = ['open-spec', 'open-chain', 'raise-limit', 'open-mission'] as const
 export type InboxAction = (typeof INBOX_ACTIONS)[number]
 
 export interface InboxItem {

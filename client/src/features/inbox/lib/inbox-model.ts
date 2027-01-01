@@ -1,7 +1,7 @@
 /**
  * "Needs you" inbox: client-side model. The server projects the items
- * (GET /api/inbox, a read-model over the Specs and their chains, the Jira
- * outbox, the spend limits and the missions; server/modules/inbox/domain.ts);
+ * (GET /api/inbox, a read-model over the Specs and their chains,
+ * the spend limits and the missions; server/modules/inbox/domain.ts);
  * this module is everything pure on the client: the item shape, per-viewer
  * Snooze / Done, grouping and where an item leads.
  */
@@ -10,11 +10,11 @@ import { MISSION_PARAM, SPEC_PARAM } from '../../../lib/places'
 /**
  * What waits for the person: a Spec that `stopped`, an `amendment` the agent asked for, a `delivery` that waits
  * for the person's word, an `intent` (or a plan of several) that waits for them to agree to it, a `start` they agreed to that could not happen, a `chain` that waits, a plan that `finished` and is not merged yet, a Spec or a chain `abandoned` by a computer that is not the
- * person's any more, a reached spend `limit`, a failed `jira` write, a `mission` that stopped waiting for its
+ * person's any more, a reached spend `limit`, a `mission` that stopped waiting for its
  * provider's network.
  */
-export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'finished' | 'intent' | 'jira' | 'limit' | 'mission' | 'start' | 'stopped'
-type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit' | 'retry-jira'
+export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'finished' | 'intent' | 'limit' | 'mission' | 'start' | 'stopped'
+type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit'
 
 /** `amendment`: a change to a criterion the agent asked for. */
 interface InboxAmendment {
@@ -98,8 +98,8 @@ export interface InboxSnapshot {
   generatedAt: string
 }
 
-const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'finished', 'intent', 'jira', 'limit', 'mission', 'start', 'stopped']
-const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit', 'retry-jira']
+const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'finished', 'intent', 'limit', 'mission', 'start', 'stopped']
+const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit']
 const CARD_KINDS: readonly string[] = ['network-wait']
 
 type Raw = Record<string, unknown>
@@ -308,7 +308,6 @@ export function groupByProject(items: readonly InboxItem[]): InboxGroup[] {
 /** i18n key (inbox namespace) of the primary action's label. */
 export function primaryLabelKey(item: Pick<InboxItem, 'kind' | 'action'>): string {
   if (item.action === 'raise-limit') return 'actions.raiseCap'
-  if (item.action === 'retry-jira') return 'actions.retry'
   if (item.action === 'open-mission') return 'actions.openMission'
   if (item.kind === 'intent') return item.action === 'open-chain' ? 'actions.openPlan' : 'actions.openIntent'
   if (item.action === 'open-chain') return item.kind === 'start' || item.kind === 'finished' ? 'actions.openPlan' : 'actions.openChain'
@@ -330,7 +329,7 @@ interface InboxTarget {
 /**
  * The place a Spec item lands on, per UI mode (see `places.ts`): the Spec panel (`?spec=`). Mission mode keeps
  * the mission that defines or builds the Spec under it; Board mode opens it over the board. Null when the item
- * opens no Spec (a chain or a card shown in its mission, a limit, a Jira write).
+ * opens no Spec (a chain or a card shown in its mission, a limit).
  */
 export function inboxTarget(item: Pick<InboxItem, 'action' | 'specId' | 'chain' | 'conversationId'>, mode: 'kanban' | 'agent'): InboxTarget | null {
   const opensSpec = item.action === 'open-spec' || (item.action === 'open-chain' && !item.conversationId)
