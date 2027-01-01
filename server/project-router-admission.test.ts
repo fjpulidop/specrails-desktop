@@ -54,10 +54,14 @@ describe('a request to a project that is still being registered', () => {
   })
 
   it('answers a retryable 409 when the app shuts down while the request waits', async () => {
-    const { app } = setup(dir)
+    const { app, registry } = setup(dir)
     beginProjectProcessQuiescence('proj-1')
-    setTimeout(() => { beginAppProcessQuiescence(); openProjectProcessAdmission('proj-1') }, 30)
-    const res = await request(app).post('/api/projects/proj-1/tickets').send({ title: 'During shutdown' })
+    const pending = request(app).post('/api/projects/proj-1/tickets').send({ title: 'During shutdown' }).then((res) => res)
+    // The request is parked on its admission: only now does the app shut down.
+    await vi.waitFor(() => expect(registry.getContext).toHaveBeenCalledWith('proj-1'))
+    beginAppProcessQuiescence()
+    openProjectProcessAdmission('proj-1')
+    const res = await pending
     expect(res.status).toBe(409)
     expect(res.body).toEqual({ error: 'project_recovery_in_progress', retryable: true })
     expect(res.headers['retry-after']).toBe('2')
