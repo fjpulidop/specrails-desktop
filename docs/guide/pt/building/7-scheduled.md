@@ -8,7 +8,7 @@ Deixe as suas Specs prontas e elas começam sozinhas à hora que escolher, neste
 
 Escolha **Agendar**, ou selecione várias Specs no Quadro e escolha **Agendar…**. A janela pede-lhe:
 
-- **Onde**: este computador ou [outro dos seus](#another-computer), se tiver algum no Specrails Cloud.
+- **Onde**: este computador ou [outro dos seus](../cloud/3-ask-another-computer.md#schedule-there), se tiver algum no Specrails Cloud.
 - **Que Specs**: as que já podem ser lançadas e ainda não têm hora. **Ver porquê** diz-lhe o que falta às outras. Uma Spec de uma [cadeia](4-chains.md) traz o resto da sua cadeia, por ordem.
 - **Quando**: esta noite, amanhã ou outro dia, e a hora.
 - **Nada começa depois de**: a hora limite. A Spec que estiver a meio termina. Para uma noite são as 7:00, se não a alterar.
@@ -53,15 +53,6 @@ Desde que agenda algo até terminar, o Specrails mantém o computador ativo. Par
 - Na lista toda: **Lançar agora…**, **Alterar hora e limites…**, **Adicionar Specs…** ou **Remover todas…**.
 - Numa Spec: arraste-a para a mudar de lugar, ou escolha **Lançar agora…**, **Mudar para outra hora…** ou **Remover da lista**. Uma Spec removida fica guardada.
 - Escreva na missão de uma Spec que está a trabalhar e ela continua consigo. Após meia hora sem mensagens volta a trabalhar sozinha, ou antes, se escolher **Deixá-lo continuar sozinho…**.
-
-## Noutro computador {#another-computer}
-
-Se um projeto está no Specrails Cloud, as suas Specs podem começar noutro dos seus computadores. Escolha-o no canto superior direito de **Agendadas** para ver o que tem e alterá-lo daqui, ou em **Onde** quando agenda ou lança.
-
-- Tem de estar ligado, com o Specrails aberto e atualizado, ter o projeto e [aceitar o que lhe pede a partir deste](../cloud/3-ask-another-computer.md#accept-orders).
-- A hora, os agentes e o plano são os desse computador.
-- O que vê dele é como estava na última leitura. **Atualizar** lê-o de novo.
-- Uma Spec que tinha hora aqui sai desta lista quando lhe dá hora lá.
 
 ## Pedi-lo por palavras {#words}
 

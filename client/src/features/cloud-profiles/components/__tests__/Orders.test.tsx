@@ -32,7 +32,7 @@ describe('who this computer takes orders from', () => {
     expect(accept).toHaveAttribute('aria-checked', 'false')
     fireEvent.click(accept)
     const dialog = await screen.findByTestId('accept-orders-dialog')
-    for (const words of ['build, stop, answer, deliver and discard Specs on this computer', 'accepts here the commands of the project', 'No order can merge']) expect(dialog).toHaveTextContent(words)
+    for (const words of ['build, schedule, stop, answer, deliver and discard Specs on this computer', 'accepts here the commands of the project', 'No order can merge']) expect(dialog).toHaveTextContent(words)
     expect(server.calls).toEqual([])
     fireEvent.click(within(dialog).getByText('Cancel'))
     expect(server.calls).toEqual([])

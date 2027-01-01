@@ -8,7 +8,7 @@ Lascia pronte le tue Spec e partono da sole all’ora che scegli, su questo comp
 
 Scegli **Programma**, oppure seleziona più Spec sulla Board e scegli **Programma…**. La finestra ti chiede:
 
-- **Dove**: questo computer o [un altro dei tuoi](#another-computer), se ne hai uno in Specrails Cloud.
+- **Dove**: questo computer o [un altro dei tuoi](../cloud/3-ask-another-computer.md#schedule-there), se ne hai uno in Specrails Cloud.
 - **Quali Spec**: quelle che si possono già lanciare e non hanno ancora un’ora. **Vedi perché** ti dice che cosa manca alle altre. Una Spec di una [catena](4-chains.md) porta con sé il resto della catena, in ordine.
 - **Quando**: stasera, domani o un altro giorno, e l’ora.
 - **Dopo non parte più nulla**: l’ora limite. Una Spec a metà finisce. Per una notte sono le 7:00, se non la cambi.
@@ -53,15 +53,6 @@ Alle 7:00, o all’ora limite se è più tardi, un solo avviso riassume tutta la
 - Per tutto l’elenco: **Lancia ora…**, **Modifica ora e limiti…**, **Aggiungi Spec…** o **Rimuovi tutte…**.
 - Per una Spec: trascinala per cambiarle posto, oppure scegli **Lancia ora…**, **Sposta a un’altra ora…** o **Rimuovi dall’elenco**. Una Spec rimossa resta salvata.
 - Scrivi nella missione di una Spec che sta lavorando e prosegue con te. Dopo mezz’ora senza messaggi torna a lavorare da sola, o prima se scegli **Lascialo proseguire da solo…**.
-
-## Su un altro computer {#another-computer}
-
-Se un progetto è in Specrails Cloud, le sue Spec possono partire su un altro dei tuoi computer. Sceglilo in alto a destra in **Programmate** per vedere che cosa ha e cambiarlo da qui, oppure in **Dove** quando programmi o lanci.
-
-- Deve essere acceso, con Specrails aperto e aggiornato, avere il progetto e [accettare ciò che chiedi da questo](../cloud/3-ask-another-computer.md#accept-orders).
-- L’ora, gli agenti e il piano sono quelli di quel computer.
-- Quello che vedi è com’era all’ultima lettura. **Aggiorna** lo legge di nuovo.
-- Una Spec che aveva un’ora qui lascia questa lista quando gliene dai una là.
 
 ## Chiederlo a parole {#words}
 
