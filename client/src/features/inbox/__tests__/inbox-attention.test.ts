@@ -91,7 +91,7 @@ describe('attention category of an item', () => {
     expect(attentionCategoryOf(mk({ kind: 'limit' }))).toBe('budget')
     expect(attentionCategoryOf(mk({ kind: 'stopped' }))).toBe('failed')
     expect(attentionCategoryOf(mk({ kind: 'chain' }))).toBe('failed')
-    expect(attentionCategoryOf(mk({ kind: 'jira' }))).toBe('failed')
+    expect(attentionCategoryOf(mk({ kind: 'stopped' }))).toBe('failed')
   })
 })
 
@@ -109,8 +109,9 @@ describe('inbox item text and place', () => {
     expect(inboxAttentionCopy(mk({ kind: 'stopped' })).kind).toBe('stopped')
     expect(inboxAttentionCopy(mk({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'stopped', done: 0, total: 2 } })).kind).toBe('stopped')
     expect(inboxAttentionCopy(mk({ kind: 'chain', chain: { id: 'c', name: 'C', standing: 'held', done: 0, total: 2 } })).kind).toBe('held')
-    expect(inboxAttentionCopy(mk({ kind: 'jira' })).kind).toBe('generic')
     expect(inboxAttentionCopy(mk({ kind: 'mission' })).kind).toBe('generic')
+    // An engine has not stopped: it waits for them.
+    expect(inboxAttentionCopy(mk({ kind: 'engine', title: 'Claude', engine: { of: 'claude', why: 'signin' } }))).toEqual({ kind: 'generic', project: 'Alpha', subject: 'Claude' })
     // A reached limit is about the project's spending, not one Spec.
     const limit = { scope: 'project', period: 'day', limitUsd: 5, spentUsd: 5.1, resetsAt: '' } as const
     expect(inboxAttentionCopy(mk({ kind: 'limit', action: 'raise-limit', limit }))).toEqual({ kind: 'paused', project: 'Alpha', subject: null })
@@ -122,7 +123,7 @@ describe('inbox item text and place', () => {
     expect(inboxItemOnScreen(item, { pathname: '/', search: '?mission=c1&spec=12' })).toBe(true)
     expect(inboxItemOnScreen(item, { pathname: '/', search: '?spec=13' })).toBe(false)
     expect(inboxItemOnScreen(item, { pathname: '/', search: '?mission=c1' })).toBe(false)
-    expect(inboxItemOnScreen(mk({ kind: 'jira', action: 'retry-jira' }), { pathname: '/', search: '' })).toBe(false)
+    expect(inboxItemOnScreen(mk({ kind: 'limit', action: 'raise-limit' }), { pathname: '/', search: '' })).toBe(false)
   })
 })
 
@@ -170,6 +171,29 @@ describe('useInboxAttention', () => {
     const limit = (scope: 'project' | 'desktop') => ['p1', 'p2'].map((projectId) => mk({ id: `${projectId}:limit:${scope}`, projectId, kind: 'limit', subjectId: `${scope}:day`, limit: { scope, period: 'day', limitUsd: 5, spentUsd: 5, resetsAt: '2026-12-26T00:00:00.000Z' } }))
     expect(new Set(subjects(limit('desktop'))).size).toBe(1)
     expect(new Set(subjects(limit('project'))).size).toBe(2)
+  })
+
+  it('announces once what an engine needs, whichever Spec of whichever project asks for it, and again when it is needed anew', () => {
+    const { events, props } = setup()
+    const { rerender } = renderHook((p) => useInboxAttention(p), { initialProps: props([]) })
+    const asks = (over: Partial<InboxItem> = {}): InboxItem => mk({ id: 'p1:engine:claude', kind: 'engine', action: 'retry-engine', title: 'Claude', version: 'engine:signin:22:40', engine: { of: 'claude', why: 'signin', command: 'claude auth login' }, ...over })
+    rerender(props([asks()]))
+    expect(events).toMatchObject([{ category: 'failed', subjectKey: 'failed:engine:claude', title: 'Sign-in needed' }])
+    // The Spec that asked is over: one of another project asks for the same.
+    rerender(props([asks({ id: 'p2:engine:claude', projectId: 'p2', projectName: 'Beta', subjectId: '4', specId: 4 })]))
+    expect(events).toHaveLength(1)
+    rerender(props([asks({ version: 'engine:signin:03:10' })]))
+    expect(events).toHaveLength(2)
+  })
+
+  it('tells once what a list left for the person, and again only when there is more of it', () => {
+    const left = (count: number, halfway = 0): InboxItem[] => [mk({
+      id: 'p1:left:g1', kind: 'left', version: `left:over:${count}:${halfway}`, action: 'open-schedule', subjectId: 'g1', delivery: undefined,
+      schedule: { groupId: 'g1', startsAt: '', endsAt: '', why: 'over', count, halfway },
+    })]
+    let ledger = {}
+    const told = (items: InboxItem[]): number => { const next = planAnnouncements(ledger, items, items, false, 1_000); ledger = next.ledger; return next.announce.length }
+    expect([told(left(2, 1)), told(left(1, 1)), told(left(2, 1)), told(left(3, 1))]).toEqual([1, 0, 0, 1])
   })
 
   it('a restart (a new session) never announces what was already there', () => {

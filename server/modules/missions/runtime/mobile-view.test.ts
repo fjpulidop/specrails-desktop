@@ -154,6 +154,12 @@ describe('the phone\'s whole mission screen', () => {
     expect(view.messages.map((message) => message.card)).toEqual([card, end])
   })
 
+  it('carries what a Spec built with nobody present waits for, and that it is over', () => {
+    const wait = { kind: 'rail-wait', code: 'waiting-provider', since: 's', said: 'API Error: 529 Overloaded' }
+    const view = missionSnapshot({ messages: [system('w', { ...wait, v: 1, dedupeKey: 'private' }), system('o', { ...wait, v: 1, isOver: true })] }, () => null, { rich: true })
+    expect(view.messages.map((message) => message.card)).toEqual([wait, { ...wait, isOver: true }])
+  })
+
   it('says which piece of each turn is open, without what the call was given', () => {
     const now = { toolId: 'c1', tool: 'Bash', do: 'run', input: 'cat /private', startedAt: 's' }
     const work = { kind: 'turn-work', v: 1, turnId: 't1', startedAt: 's', endedAt: null, calls: 1, running: 1, failed: 0, asked: 0, did: [] }
@@ -178,12 +184,12 @@ describe('the phone\'s whole mission screen', () => {
   it('sends the cards it knows to a phone that knows them, and none to one that does not', () => {
     const messages = [
       system('u', { kind: 'usage-limit', provider: 'claude', resumeAt: 'r', message: 'm', projectId: 'private' }),
-      system('t', { kind: 'mobile-tests', runId: 'r1', state: 'passed', platforms: ['ios'], suites: [{ label: 'Login', platform: 'ios', status: 'passed', total: 3, passed: 3, failed: 0, skipped: 0, durationMs: 9, log: 'private' }], at: 't' }),
+      system('t', { kind: 'session-summary', summary: 'Login is done', at: 't', path: 'private' }),
       system('m', { kind: 'spec-framing.committed', publication: { private: true } }),
     ]
     const all = missionSnapshot({ messages }, () => null, { rich: true })
-    expect(all.messages.map((m) => (m.card as { kind: string }).kind)).toEqual(['usage-limit', 'mobile-tests'])
-    expect(all.messages[1]!.card).toMatchObject({ runId: 'r1', state: 'passed', suites: [{ label: 'Login', passed: 3 }] })
+    expect(all.messages.map((m) => (m.card as { kind: string }).kind)).toEqual(['usage-limit', 'session-summary'])
+    expect(all.messages[1]!.card).toMatchObject({ summary: 'Login is done', at: 't' })
     expect(JSON.stringify(all)).not.toContain('private')
     expect(missionSnapshot({ messages }).messages).toEqual([])
   })

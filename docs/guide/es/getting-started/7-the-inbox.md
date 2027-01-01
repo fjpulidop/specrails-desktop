@@ -16,7 +16,7 @@ El botón **Pendientes** de la barra de título (**Cmd+Shift+I**, **Ctrl+Alt+I**
 | **Cadena a la espera de una Spec parada**, **Cadena retenida** | Una [cadena](../building/4-chains.md) no puede seguir hasta que actúes |
 | **Ya no la construye nadie** | El ordenador que estaba construyendo una Spec o una cadena ya no es uno de los tuyos. Puedes [seguir con ella en este](../cloud/2-several-computers.md#continue-here) |
 | **Trabajo en pausa** | Se ha agotado un límite de gasto: los rails esperan hasta que se renueve o lo subas. Consulta [límites de gasto](../insights/1-spend-and-limits.md#daily-budget) |
-| **Falló la sincronización con Jira** | El movimiento de una Spec no pudo llegar a su ticket de Jira. Consulta [Jira](../integrations/3-jira-integration.md) |
+| **Falta iniciar sesión**, **El agente no deja de fallar**, **Git te necesita** | Las Specs que se construyen solas necesitan un agente, o Git, y solo tú puedes arreglarlo. La fila dice qué hacer y vale por todas: hazlo, pulsa **Reintentar** y [siguen](../building/1-live-or-alone.md#waits) |
 | **Conexión perdida · te espera** | Una misión no ha podido llegar a su proveedor de IA y ha dejado de intentarlo. Ábrela para probar de nuevo |
 
 Los elementos se agrupan por proyecto. Cada fila tiene un botón principal, como **Abrir Spec**, **Abrir cadena**, **Abrir misión**, **Reintentar** o **Subir límite**. **Más acciones** ofrece **Posponer 1 hora**, **Posponer hasta mañana**, **Hecho**, **Marcar como leído** o **Marcar como no leído**, y silenciar el proyecto. Un elemento pospuesto o hecho vuelve solo si cambia su estado.
@@ -35,6 +35,6 @@ Specrails te avisa cuando algo te necesita. Cómo lo hace depende de dónde est�
 - **Dentro de la app, en otro sitio**: un aviso pequeño.
 - **Ya lo estás viendo**: nada.
 
-En **Ajustes ▸ Notificaciones**, **Avisarme** activa o desactiva todo. En **Avisarme de**, elige de qué quieres enterarte: preguntas y respuestas, revisiones listas (una entrega que te espera), fallos (una Spec que se ha parado), límites de gasto y trabajo terminado mientras estás fuera.
+En **Ajustes ▸ Notificaciones**, **Avisarme** activa o desactiva todo. En **Avisarme de**, elige de qué quieres enterarte: preguntas y respuestas, revisiones listas (una entrega que te espera), fallos (una Spec que se ha parado o no puede seguir sin ti), límites de gasto y trabajo terminado mientras estás fuera.
 
 También puedes añadir un sonido, ocultar la **Insignia del Dock** (cuántos elementos de Pendientes no has visto) o desactivar un proyecto. Los elementos de un proyecto silenciado siguen apareciendo en Pendientes.

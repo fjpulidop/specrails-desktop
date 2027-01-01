@@ -14,7 +14,7 @@ Cada tarjeta muestra el estado de su Spec:
 | --- | --- |
 | **Intent** | Espera tu sí |
 | **Guardada** | Lista para construir |
-| **En construcción** | Un agente la construye, contigo o **En un rail** |
+| **En construcción** | Un agente la construye contigo. La que construye solo muestra el estado de su [rail](../building/1-live-or-alone.md#rails-list), como **Trabajando sola** |
 | **Parada** | Construida sola, se ha parado; la tarjeta dice qué regla la paró |
 | **Entregada** | Su pull request está abierta |
 | **Cerrada** | Su trabajo ya está dentro: la pull request se fusionó, o la cerraste tú |
@@ -30,7 +30,7 @@ Haz clic en una tarjeta para leer la Spec como un documento: el problema, el res
 
 ## Organiza el tablero
 
-Busca por título, número, etiqueta o clave de Jira, acota la lista con **Filtros** (etiquetas, épica, sprint, estado de Jira) y guarda la disposición con **Vistas**.
+Busca por título, número o etiqueta, acota la lista con **Filtros** y guarda la disposición con **Vistas**.
 
 Para actuar sobre varias Specs a la vez, selecciónalas con `x`, Ctrl/Cmd-clic o Shift-clic. Una barra te deja etiquetarlas, priorizarlas o eliminarlas.
 

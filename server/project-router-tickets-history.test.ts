@@ -8,7 +8,6 @@ import { callerMark, type MarkedCaller } from './caller'
 import { initDb } from './db'
 import { initDesktopDb } from './desktop-db'
 import { projectHomeDir } from './install-config-path'
-import { insertLinkWithId } from './jira/jira-db'
 import { bindProjectOwnership } from './modules/cloud-profiles/runtime/binding'
 import { FakeOwnership } from './modules/harness/__fixtures__/fake-ownership'
 import { createSpecHistory } from './modules/specs/runtime/spec-history'
@@ -18,15 +17,15 @@ import { createProjectRouter } from './project-router'
 import type { ProjectContext, ProjectRegistry } from './project-registry'
 
 let root: string, previousHome: string | undefined, app: express.Express, ctx: ProjectContext, unbind: () => void
-const broadcast = vi.fn(), onSpecEdited = vi.fn()
+const broadcast = vi.fn()
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'spec-history-routes-'))
   previousHome = process.env.SPECRAILS_REGISTRY_HOME
   process.env.SPECRAILS_REGISTRY_HOME = path.join(root, 'home')
-  broadcast.mockClear(); onSpecEdited.mockClear()
+  broadcast.mockClear()
   ctx = {
     project: { id: 'proj-1', slug: 'proj', name: 'Test', path: path.join(root, 'project'), db_path: ':memory:', added_at: '', last_seen_at: '' }, db: initDb(':memory:'), broadcast,
-    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() }, jiraSyncManager: { onSpecEdited, isActive: () => true },
+    ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() },
   } as unknown as ProjectContext
   fs.mkdirSync(ctx.project.path, { recursive: true })
   const ticketStorePath = () => resolveTicketStoragePath(ctx.project.path)
@@ -75,19 +74,17 @@ describe('the history of a Spec', () => {
 })
 
 describe('bringing a version back', () => {
-  it('does what was shown, tells the windows and writes to Jira what the board would', async () => {
+  it('does what was shown, tells the windows and says who did it', async () => {
     const id = await card()
-    insertLinkWithId(ctx.db, { localId: id, jiraIssueId: '10001', jiraKey: 'ABC-1', jiraProjectId: '1', deployment: 'cloud' })
     const first = (await history(id)).changes[0].id
     await call('patch', `/tickets/${id}`, { title: 'Other', labels: ['x'], assignee: 'me' })
-    onSpecEdited.mockClear(); broadcast.mockClear()
+    broadcast.mockClear()
     const preview = (await call('get', `/tickets/${id}/history/${first}`)).body
-    expect(preview).toMatchObject({ way: 'card', changes: ['title', 'labels', 'assignee'], stays: [], jira: ['title', 'labels'], version: { title: 'Export customers' }, now: { title: 'Other' } })
+    expect(preview).toMatchObject({ way: 'card', changes: ['title', 'labels', 'assignee'], stays: [], version: { title: 'Export customers' }, now: { title: 'Other' } })
     expect((await call('post', `/tickets/${id}/history/${first}/bring-back`, {})).status).toBe(400)
     expect((await call('post', `/tickets/${id}/history/${first}/bring-back`, { expect: 'other' })).body).toMatchObject({ error: 'changed-since' })
     const done = await call('post', `/tickets/${id}/history/${first}/bring-back`, { expect: preview.expect }, { kind: 'phone', device: 'phone-1' })
-    expect(done.body).toEqual({ way: 'card', id, changes: ['title', 'labels', 'assignee'], jira: ['title', 'labels'] })
-    expect(onSpecEdited.mock.calls).toEqual([[id, { title: 'Export customers', labels: [] }]])
+    expect(done.body).toEqual({ way: 'card', id, changes: ['title', 'labels', 'assignee'] })
     expect(types()).toEqual(['ticket_updated'])
     expect((await history(id)).changes[0]).toMatchObject({ op: 'brought_back', actor: 'person', via: 'companion', ref: first })
   })
@@ -100,7 +97,6 @@ describe('bringing a version back', () => {
     expect([made.status, made.body]).toEqual([201, expect.objectContaining({ way: 'new', id: id + 1 })])
     expect(types()).toEqual(['ticket_created', 'spec_record_updated'])
     expect((await call('get', `/tickets/${id + 1}/record`)).body.record).toMatchObject({ state: 'intent', title: 'Export customers', problem: 'By hand.' })
-    expect(onSpecEdited).not.toHaveBeenCalled()
   })
 
   it('is refused to an agent', async () => {

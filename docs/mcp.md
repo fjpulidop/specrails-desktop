@@ -49,7 +49,7 @@ Code loads the four everyday ones up front (`overview`, `inbox`, `wait`,
 | `specrails_insights` | Spend, analytics, subscription usage, provider quotas, what-if pricing, spend limits, machine resources |
 | `specrails_settings` | App and project settings by section |
 | `specrails_providers` | AI providers, their models and runtimes |
-| `specrails_integrations` | Jira, plugins, code and Git reads, webhooks, the phone gateway, a mobile app's own tests |
+| `specrails_integrations` | Code and Git reads, webhooks, the phone gateway |
 | `specrails_system` | Health, help and guide topics, problems, updates, background processes, terminals |
 
 **A Spec through `specrails_specs(record)`.** Without `options.op` it reads the
@@ -237,7 +237,7 @@ opt-out** — read is always on; untick any of the other three in
 | **Read** | Always on | Queries and resources (list Specs, read spend, a Spec's state) |
 | **Write** | On | Mutating but non-destructive: create and edit cards, change settings, shape an Intent |
 | **AI-spawn** | On | Actions that start an AI and **cost money**: build a Spec, verify, deliver, launch a chain, send a mission a message |
-| **Destructive** | On | Delete data, kill processes, or change an external system (e.g. unregister a project, take a delivery back, Jira writes) |
+| **Destructive** | On | Delete data, kill processes, or change an external system (e.g. unregister a project, take a delivery back) |
 
 A client you only half-trust can be dropped to read-only with three unticks,
 and **destructive and cost-incurring actions can be withheld independently**.
@@ -381,9 +381,10 @@ one.)
   process — there is no standalone daemon. The Tauri shell keeps it alive even
   when you close the main window: closing the window **minimizes to the system
   tray / menu bar** and leaves the embedded server running, so your MCP client
-  stays connected. The server stops only when you choose **Exit** from the tray
-  menu (or the OS truly quits the app). If the app isn't running, the bridge
-  tells you to start it.
+  stays connected. The server stops only when you quit the app: **Exit** in the
+  tray menu, or **Quit** in the app's menu or the Dock on a Mac. While something
+  is running, it asks first. If the app isn't running, the bridge tells you to
+  start it.
 
 ## Limitations — what is *not* exposed
 
@@ -442,7 +443,7 @@ bundled runtime, and warns when it can only find a versioned path.
 **My client can't connect / "app is not running"** — start the Specrails
 Desktop app. The MCP server is embedded in the app process; it isn't a separate
 daemon. If the window is hidden, the app is still running in the tray/menu bar —
-look for the Specrails icon there. Only the tray **Exit** stops the server.
+look for the Specrails icon there. Only quitting the app stops the server.
 
 **Every tool is refused with a "permission tier" message** — the action needs a
 tier you haven't enabled. Open **Settings ▸ MCP** and turn on **Write** /

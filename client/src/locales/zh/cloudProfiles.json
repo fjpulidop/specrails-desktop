@@ -561,7 +561,8 @@
       "only_there": "这会影响 Specrails 之外的内容，因此只能在拥有它的电脑上回答。",
       "built_alone": "它正在无人在场的情况下构建 Spec。请改为停止该 Spec。",
       "limit": "那台电脑的一个支出上限已用完。",
-      "other": "在那里被拒绝了。"
+      "other": "在那里被拒绝了。",
+      "no_access": "那台电脑无法访问项目的仓库：请在那里登录 Git。"
     },
     "byOrder": "从 {{computer}} 发送",
     "there": {

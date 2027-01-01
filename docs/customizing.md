@@ -102,7 +102,6 @@ Most settings live in the app. A few switches are environment-only (set them in 
 |----------|--------|
 | `SPECRAILS_CORE_BIN` | Use another `specrails-core` package instead of the bundled one |
 | `SPECRAILS_LOGIN_SHELL_TIMEOUT_MS` | How long to wait for your login shell when reading project environment names (default `10000`, max `120000`) |
-| `SPECRAILS_JIRA_SECTION=false` | Turn off the Jira integration |
 | `SPECRAILS_PLUGINS_SECTION=false` | Turn off the plugins routes |
 | `SPECRAILS_TERMINAL_PANEL=false` | Turn off the terminal panel |
 | `SPECRAILS_CODE_EXPLORER=false` | Turn off the Code section |
@@ -110,7 +109,7 @@ Most settings live in the app. A few switches are environment-only (set them in 
 | `SPECRAILS_CODEX_BETA=0` | Turn off the Codex provider |
 | `SPECRAILS_ALLOW_LOCAL_WEBHOOKS=1` | Allow webhooks to loopback or private addresses |
 
-Build-time client flags (default on): `VITE_FEATURE_TERMINAL_PANEL`, `VITE_FEATURE_CODE_EXPLORER`, `VITE_FEATURE_JIRA`. The full list is in [Configuration](internals/configuration.md).
+Build-time client flags (default on): `VITE_FEATURE_TERMINAL_PANEL`, `VITE_FEATURE_CODE_EXPLORER`. The full list is in [Configuration](internals/configuration.md).
 
 The port is not an environment variable: use `--port <n>` (see the [CLI](cli.md)).
 

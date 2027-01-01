@@ -15,7 +15,6 @@ export const REQUIRED_FILES = [
   'server/dist/modules/agent-runtime/runtime/agent-runtime-loader.js',
   'server/dist/core-node-runtime.js',
   'server/dist/chromium-archive.cjs',
-  'server/dist/plugins/serena/templates/instructions.md',
   ...['bash-shim.bash', 'zsh-shim.zsh', 'fish-shim.fish', 'powershell-shim.ps1'].map(name => `server/dist/shell-integration/${name}`),
 ]
 

@@ -15,5 +15,6 @@
   "reason.chain_stopped": "One of its Specs stopped; the ones behind it wait.",
   "reason.intent_asks": "It waits for an answer only you can give.",
   "reason.intent_ready": "It is ready and waits for your yes.",
-  "reason.intent_failed": "It could not be read: agree to it as it is, or have it read again."
+  "reason.intent_failed": "It could not be read: agree to it as it is, or have it read again.",
+  "reason.schedule": "Something of this list needs you."
 }

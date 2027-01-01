@@ -218,10 +218,13 @@ describe('strip panel', () => {
     await openPanel()
     expect(panel()).toHaveStyle({ maxHeight: '588px' })
     // The column is as tall as it was: only the conversation, which gives the composer its room, is told that it changed.
-    top = 660
     const said = screen.getByText('hello there')
-    act(() => { for (const [part, tell] of watched) if (part.contains(said) && !part.contains(strip())) tell([], {} as ResizeObserver) })
+    const growTo = (next: number): void => { top = next; act(() => { for (const [part, tell] of watched) if (part.contains(said) && !part.contains(strip())) tell([], {} as ResizeObserver) }) }
+    growTo(660)
     expect(panel()).toHaveStyle({ maxHeight: '548px' })
+    // In the smallest window there is little: it is short, and what does not fit is scrolled.
+    growTo(200)
+    expect(panel()).toHaveStyle({ maxHeight: '88px' })
     vi.unstubAllGlobals()
     rect.mockRestore()
   })

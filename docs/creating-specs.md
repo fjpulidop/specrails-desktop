@@ -40,10 +40,10 @@ A **chain** is several saved Specs in order. Launched together, they are built a
 
 ## The board
 
-- **Search** narrows by title, number, label or Jira key. `/` jumps to it, `Esc` clears it.
-- **Filters** by label, and on Jira-linked projects by epic, sprint and Jira status.
+- **Search** narrows by title, number or label. `/` jumps to it, `Esc` clears it.
+- **Filters** by label.
 - **Status**: **Active** (default), **All**, or one status, each with a live count.
-- **Sort and view**: default, Spec number, priority (and Jira key on Jira projects); List or Post-it view.
+- **Sort and view**: default, Spec number, priority; List or Post-it view.
 - **Views** save the current status, filters, sort and density per project, with a shareable link.
 - **Select several** cards to move, label, set priority or delete them together.
 - **Compare** opens a second Spec side by side from the detail view.
@@ -55,8 +55,6 @@ Filters and the status pick are remembered per project.
 - **Delete spec**: applies at once with **Undo** (also `⌘Z` / `Ctrl+Z`) for a few seconds. The Spec goes to **Settings → Recently deleted** for 30 days. If it is being built, its build stops first.
 - **Change status**: only what the Spec allows. **Discarded**, **Closed** once it is delivered, **Restore** when it was discarded. A closed Spec has no moves left.
 - **Set priority**.
-
-On a Jira-backed Spec the first item is **Move to `<status>`**, which moves the linked issue, with a separate discard flow.
 
 ## Where it is kept
 

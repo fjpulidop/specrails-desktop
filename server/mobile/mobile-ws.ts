@@ -28,7 +28,6 @@ const WATCHED_MISSIONS_MAX = 8
 const INBOX_NUDGE_TYPES: ReadonlySet<string> = new Set([
   // A Spec stopped, asked for an amendment, waits for its delivery; a chain was held or stopped.
   'spec_record_updated', 'spec_chain_updated',
-  'jira.outbox_changed',
   // Spend moved: a spending limit may be used up now (or have room again), and the rails behind it wait.
   'spending.invalidated',
   // A mission that stopped waiting for its provider's network (or stopped needing the person).
@@ -84,6 +83,8 @@ function topicFor(type: string): TopicName | 'hub' | null {
     // A chain of Specs changed: it rides with the Specs it is made of.
     case 'spec_chain_updated': return 'rails'
     case 'spending.invalidated': return 'spending'
+    // What starts by itself at an hour: of all the projects.
+    case 'desktop.schedule':
     case 'desktop.projects':
     case 'desktop.project_added':
     case 'desktop.project_removed': return 'hub' // mobile-app v1 wire compat — topic name frozen
@@ -257,6 +258,8 @@ export class MobileWsBridge {
           if (allowed === null) this.sendText(s, shared(() => redact(toMobileWire(msg))))
           else this.send(s, redact(toMobileWire({ ...msg, projects: msg.projects.filter(project => allowed.has(project.id)) })))
         } else if (msg.type === 'desktop.project_added') { if (allowed === null || allowed.has(msg.project.id)) this.sendText(s, shared(() => redact(toMobileWire(msg)))) }
+        // Only that it changed: each phone reads what it may see of it.
+        else if (msg.type === 'desktop.schedule') this.sendText(s, shared(() => ({ type: msg.type })))
         else if (msg.type === 'desktop.project_removed' && (allowed === null || allowed.has(msg.projectId))) this.sendText(s, shared(() => redact(toMobileWire(msg))))
         continue
       }

@@ -9,14 +9,15 @@ import { registerV2Surface, v2Catalog } from '../index'
 import { approxTokens } from '../core/size-guard'
 import { buildDecisionState } from '../core/decision-state'
 import { clockText, translator } from '../core/lang'
+import { wordsNow } from '../core/schedule'
 import { readInboxDismissals } from '../../../mobile/mobile-inbox'
 import type { InboxItem } from '../../../modules/inbox'
-import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { projectHomeDir } from '../../../install-config-path'
 import { acceptCriteria, amend, applyReaderPass, applyReview, registerProof, saveSpec, startBuilding, stopBuilding, type SpecMode } from '../../../modules/specs/domain/spec-record'
 import { changeSpec, specHash } from '../../../modules/specs/runtime/spec-records'
 import { writeSpecChain } from '../../../modules/specs/runtime/spec-record-store'
 import { storeVerification } from '../../../modules/harness/runtime/spec-workspace'
+import { readRailState, resetRailState, writeRailState } from '../../../modules/harness/runtime/rail-supervisor'
 import { presentIntent } from '../../../modules/harness/runtime/intent-service'
 import { closeReading } from '../../../modules/specs/domain/intent-card'
 import type { BuildEnv } from '../../../modules/harness/runtime/build-service'
@@ -25,6 +26,7 @@ import { manyProjects, startDesktop, type FakeDesktop } from './__fixtures__/wp2
 import type { DbInstance } from '../../../db'
 import { allAccepted } from '../../../modules/accepted-commands/__fixtures__/all-accepted'
 import { PERSON } from '../../../modules/specs/domain/spec-history'
+import { getAdapter } from '../../../providers'
 
 // specrails_inbox over the REAL inbox route, project databases and Spec records
 // (fake desktop, a temporary Specrails home), so every item, hold and offer comes
@@ -57,6 +59,13 @@ function stopped(env: BuildEnv, conversationId: string, title?: string): number 
   changeSpec(PERSON, env, id, (record, at) => stopBuilding(record, { rule: 'budget', reason: 'The 240 minutes of work set for this Spec are used up.' }, at))
   return id
 }
+/** A Spec built alone whose rail waits, and asks the person for all that wait for the same. */
+function asking(env: BuildEnv, conversationId: string, asks: { why: 'signin' | 'engine'; of: string; said: string }): number {
+  const id = spec(env, conversationId)
+  resetRailState(env, id)
+  writeRailState(env, id, { ...readRailState(env, id)!, asks: { ...asks, since: ago(HOUR) } })
+  return id
+}
 function amendment(env: BuildEnv, conversationId: string): { id: number; amendmentId: string } {
   const id = spec(env, conversationId, 'live')
   const asked = changeSpec(PERSON, env, id, (record, at) => { const out = amend(record, { change: 'changed', criterionId: 'C1', text: 'It lists the paid orders.', reason: 'Unpaid orders are drafts.', by: 'agent' }, 'live', at); return { record: out.record, value: out.amendment.id } })
@@ -76,23 +85,17 @@ function intent(env: BuildEnv, conversationId: string, openQuestions: Array<{ qu
   changeSpec(PERSON, env, id, (record, at) => closeReading(applyReaderPass(record, [], specHash, at), specHash, at))
   return id
 }
-function deadJira(db: DbInstance, issue: string): number {
-  const id = enqueueOutbox(db, { jiraIssueId: issue, opType: 'transition', idempotencyKey: `k-${issue}`, payload: {} })
-  markOutboxDead(db, id, 'Transition not allowed')
-  return id
-}
 
 let shop: BuildEnv, blogEnv: BuildEnv
-let ids: { stopped: number; amendment: number; amendmentId: string; delivery: number; jira: number }
+let ids: { stopped: number; amendment: number; amendmentId: string; delivery: number }
 
 function seedMixed() {
   const stoppedId = stopped(shop, 'conv-stop')
   const asked = amendment(shop, 'conv-amend')
   const delivery = deliveryWaiting(blogEnv, 'conv-deliver')
-  const jira = deadJira(blog, 'BLOG-1')
   // An app-wide limit: the first project speaks for it, so it is listed once.
   desktop.caps = [{ scope: 'desktop', period: 'week', budgetUsd: 20, spentUsd: 21, exhausted: true, resetsAt: '2026-12-21T00:00:00.000Z' }] as never
-  ids = { stopped: stoppedId, amendment: asked.id, amendmentId: asked.amendmentId, delivery, jira }
+  ids = { stopped: stoppedId, amendment: asked.id, amendmentId: asked.amendmentId, delivery }
 }
 
 beforeEach(async () => {
@@ -120,9 +123,9 @@ describe('specrails_inbox(list)', () => {
     seedMixed()
     const { envelope, isError } = await inbox({ action: 'list' })
     expect(isError).toBe(false)
-    expect(envelope.data.total).toBe(5)
-    expect(envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['amendment', 'delivery', 'stopped', 'limit', 'jira'])
-    expect(envelope.data.byKind).toEqual({ amendment: 1, delivery: 1, stopped: 1, limit: 1, jira: 1 })
+    expect(envelope.data.total).toBe(4)
+    expect(envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['amendment', 'delivery', 'stopped', 'limit'])
+    expect(envelope.data.byKind).toEqual({ amendment: 1, delivery: 1, stopped: 1, limit: 1 })
     const [asked, delivery, stop] = envelope.data.items
     expect(asked).toMatchObject({ ref: itemRef('p1', 'amendment', `${ids.amendment}:${ids.amendmentId}`), project: 'shop-api', subject: `spec:shop-api/${ids.amendment}`, detail: 'Unpaid orders are drafts.' })
     expect(asked.choices.map((choice: { id: string }) => choice.id)).toEqual(['amendment.accept', 'amendment.reject'])
@@ -131,7 +134,7 @@ describe('specrails_inbox(list)', () => {
     expect(stop).toMatchObject({ rule: 'budget', detail: 'The 240 minutes of work set for this Spec are used up.', subject: `spec:shop-api/${ids.stopped}` })
     expect(stop.why).toBeUndefined()
     expect(stop.choices.map((choice: { id: string }) => choice.id)).toContain('limit.raise')
-    expect(envelope.summary).toMatch(/^5 things need the person/)
+    expect(envelope.summary).toMatch(/^4 things need the person/)
     // Nothing of the old world: no runs, loops, reviews or questions.
     expect(JSON.stringify(envelope.data)).not.toMatch(/"kind":"(question|review|failed|blocked|budget)"|run:|open-run/)
   })
@@ -155,8 +158,8 @@ describe('specrails_inbox(list)', () => {
 
   it('reads several projects at once, and filters by project and kind', async () => {
     seedMixed()
-    expect((await inbox({ action: 'list', filter: { project: ['shop-api', 'blog'] } })).envelope.data.total).toBe(5)
-    expect((await inbox({ action: 'list', filter: { project: 'blog' } })).envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['delivery', 'jira'])
+    expect((await inbox({ action: 'list', filter: { project: ['shop-api', 'blog'] } })).envelope.data.total).toBe(4)
+    expect((await inbox({ action: 'list', filter: { project: 'blog' } })).envelope.data.items.map((item: { kind: string }) => item.kind)).toEqual(['delivery'])
     expect((await inbox({ action: 'list', filter: { kind: 'stopped' } })).envelope.data.total).toBe(1)
   })
 
@@ -168,6 +171,29 @@ describe('specrails_inbox(list)', () => {
     expect(listed[0].choices.map((choice: { id: string }) => choice.id)).toEqual(['chain.launch', 'chain.dissolve'])
     const { envelope } = await inbox({ action: 'open', ref: 'chain:shop-api/K1' })
     expect(envelope).toMatchObject({ ok: true, data: { chain: { id: 'K1', standing: 'held' } }, refs: { subject: 'chain:shop-api/K1' } })
+  })
+
+  it('asks the person to sign in to an engine by its name and with what to type for it, never with what it answered', async () => {
+    const id = asking(shop, 'conv-out', { why: 'signin', of: 'claude', said: 'API Error: 401 {"type":"authentication_error"}' })
+    const { envelope } = await inbox({ action: 'list' }), [item] = envelope.data.items
+    expect(item).toMatchObject({ ref: itemRef('p1', 'engine', 'claude'), kind: 'engine', status: 'needs_you', title: 'Claude Code', subject: `spec:shop-api/${id}`, choices: [{ id: 'engine.retry', recommended: true }] })
+    expect(item.why).toContain('claude auth login')
+    expect(JSON.stringify(envelope)).not.toContain('authentication_error')
+    expect(envelope.summary).toContain('Sign-in needed · Claude Code')
+    expect((await inbox({ action: 'list', filter: { kind: 'engine' } })).envelope.data.total).toBe(1)
+    // What it answered is in the detail, as what others said.
+    const opened = (await inbox({ action: 'open', ref: item.ref })).envelope
+    expect(opened).toMatchObject({ data: { engine: { of: 'claude', why: 'signin', command: 'claude auth login' }, detail: 'API Error: 401 {"type":"authentication_error"}' }, state: { hold: { kind: 'signin' }, offers: [{ id: 'engine.retry' }, { id: 'open' }] } })
+    expect(opened.untrusted).toContain('/data/detail')
+    expect(opened.summary).toMatch(/Sign-in needed.+Claude Code/)
+  })
+
+  it('says of git, and of an engine that fails, what was said: there is nothing better to say', async () => {
+    asking(shop, 'conv-key', { why: 'signin', of: 'git', said: 'gpg failed to sign the data' })
+    asking(blogEnv, 'conv-broken', { why: 'engine', of: 'codex', said: 'spawn codex ENOENT' })
+    const { items } = (await inbox({ action: 'list' })).envelope.data
+    expect(Object.fromEntries(items.map((item: { title: string; why: string }) => [item.title, item.why]))).toEqual({ Git: 'gpg failed to sign the data', [getAdapter('codex').displayName]: 'spawn codex ENOENT' })
+    expect((await inbox({ action: 'list', lang: 'es', filter: { project: 'shop-api' } })).envelope.summary).toContain('Git te necesita')
   })
 
   it('says so when nothing waits', async () => {
@@ -205,7 +231,7 @@ describe('specrails_inbox(open)', () => {
     seedMixed()
     const { envelope } = await inbox({ action: 'open', ref: 'inbox:p1:stopped:999' })
     expect(envelope.error.code).toBe('not_found')
-    expect(envelope.error.choices.length).toBe(5)
+    expect(envelope.error.choices.length).toBe(4)
   })
 
   it('needs ref', async () => {
@@ -218,28 +244,29 @@ describe('specrails_inbox(snooze / done)', () => {
     seedMixed()
     const ref = itemRef('p1', 'stopped', ids.stopped)
     expect((await inbox({ action: 'done', ref })).envelope.summary).toMatch(/Marked done/)
-    expect((await inbox({ action: 'list' })).envelope.data).toMatchObject({ total: 4, dismissed: 1 })
+    expect((await inbox({ action: 'list' })).envelope.data).toMatchObject({ total: 3, dismissed: 1 })
     const all = await inbox({ action: 'list', options: { includeDismissed: true } })
     expect(all.envelope.data.items.find((item: { ref: string }) => item.ref === ref).dismissed.kind).toBe('done')
     // A new stop re-arms it.
     changeSpec(PERSON, shop, ids.stopped, (record, at) => startBuilding(record, 'alone', at, 'conv-stop'))
     changeSpec(PERSON, shop, ids.stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, new Date(Date.parse(at) + 1000).toISOString()))
-    expect((await inbox({ action: 'list' })).envelope.data.total).toBe(5)
+    expect((await inbox({ action: 'list' })).envelope.data.total).toBe(4)
     await inbox({ action: 'done', ref })
     expect((await inbox({ action: 'done', ref, options: { undo: true } })).envelope.data.restored).toBe(true)
-    expect((await inbox({ action: 'list' })).envelope.data.total).toBe(5)
+    expect((await inbox({ action: 'list' })).envelope.data.total).toBe(4)
   })
 
   it('done refuses a state the person did not see (options.version), a snooze does not care', async () => {
     seedMixed()
-    const ref = itemRef('p2', 'jira', ids.jira)
+    const ref = itemRef('p1', 'stopped', ids.stopped)
     const seen = (await inbox({ action: 'open', ref })).envelope.state.version
-    blog.prepare('UPDATE jira_outbox SET attempts = attempts + 1, updated_at = datetime(\'now\', \'+1 minute\')').run()
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => startBuilding(record, 'alone', at, 'conv-stop'))
+    changeSpec(PERSON, shop, ids.stopped, (record, at) => stopBuilding(record, { rule: 'noProgress', reason: 'The same failure three times.' }, new Date(Date.parse(at) + 1000).toISOString()))
     expect((await inbox({ action: 'done', ref, options: { version: seen } })).envelope.error.code).toBe('stale')
     expect(readInboxDismissals(h.db)).toEqual({})
     const current = (await inbox({ action: 'open', ref })).envelope.state.version
     expect((await inbox({ action: 'done', ref, options: { version: current } })).envelope.ok).toBe(true)
-    expect((await inbox({ action: 'snooze', ref: itemRef('p1', 'stopped', ids.stopped), until: '1h', options: { version: 'older' } })).envelope.ok).toBe(true)
+    expect((await inbox({ action: 'snooze', ref: itemRef('p1', 'amendment', `${ids.amendment}:${ids.amendmentId}`), until: '1h', options: { version: 'older' } })).envelope.ok).toBe(true)
   })
 
   it('snoozes until a time (relative forms too) and refuses a past one', async () => {
@@ -265,17 +292,6 @@ describe('specrails_inbox(snooze / done)', () => {
 })
 
 describe('specrails_inbox(act)', () => {
-  it('keeps the target\'s confirmation protocol: an external offer asks, and the token round-trips through act to the target\'s own handler', async () => {
-    seedMixed()
-    desktop.on('GET', '/projects/p2/jira/outbox', { ops: [{ id: ids.jira, opType: 'transition', state: 'dead', attempts: 1 }] })
-    desktop.on('POST', `/projects/p2/jira/outbox/${ids.jira}/retry`, { ok: true })
-    const ref = itemRef('p2', 'jira', ids.jira)
-    const first = await inbox({ action: 'act', ref, offerId: 'jira.retry' })
-    expect(first.envelope.error).toMatchObject({ code: 'confirmation_required', confirmToken: expect.stringMatching(/^ct1\./), preview: { class: 'external' } })
-    const second = await inbox({ action: 'act', ref, offerId: 'jira.retry', confirm: first.envelope.error.confirmToken })
-    expect(second.envelope.ok).toBe(true)
-    expect(desktop.calls.some((c) => c.method === 'POST' && c.path === `/projects/p2/jira/outbox/${ids.jira}/retry`)).toBe(true)
-  })
 
   it('an Intent waits for the person\'s yes, given from here as from its own card', async () => {
     const id = intent(shop, 'conv-define'), ref = itemRef('p1', 'intent', id)
@@ -304,6 +320,17 @@ describe('specrails_inbox(act)', () => {
     expect((await inbox({ action: 'act', ref })).envelope.data.question).toBe('Export the customers — Who may export?')
   })
 
+  it('tries an engine again from here, for all that wait for it, and whoever waits for the Spec is told that it asks and what to run', async () => {
+    const id = asking(shop, 'conv-out', { why: 'signin', of: 'claude', said: '401' }), ref = `spec:shop-api/${id}`
+    // Nothing had been told of this Spec since the app was opened: how it stands is read where it is kept.
+    const waited = await call(client, 'specrails_wait', { action: 'until', refs: [ref] })
+    expect(waited.envelope.data).toMatchObject({ timedOut: false, fired: [{ ref, status: 'needs_you', needs: 'blocked', reason: 'Waiting for you to sign in.', next: { tool: 'specrails_specs', args: { action: 'record', ref, options: { op: 'retry' } } } }] })
+    desktop.on('POST', `/projects/p1/tickets/${id}/build/retry`, { retrying: 'claude' })
+    const acted = await inbox({ action: 'act', ref: itemRef('p1', 'engine', 'claude'), offerId: 'engine.retry' })
+    expect(acted.envelope).toMatchObject({ ok: true, data: { retrying: 'claude' }, summary: 'Retrying…' })
+    expect(desktop.calls.at(-1)).toMatchObject({ method: 'POST', path: `/projects/p1/tickets/${id}/build/retry` })
+  })
+
   it('refuses an unknown offer and a stale version', async () => {
     seedMixed()
     const ref = itemRef('p1', 'stopped', ids.stopped)
@@ -328,6 +355,18 @@ describe('inbox projection against the domain', () => {
   const env = { translate: t, policyFor: v2Catalog().policyFor, confirmAboveUsd: 0.5 }
   const item = (over: Partial<InboxItem>): InboxItem => ({ id: 'p1:stopped:7', projectId: 'p1', projectName: 'Shop', kind: 'stopped', title: 'Spec', detail: null, at: '2026-11-21T10:00:00.000Z', version: 'v', action: 'open-spec', subjectId: '7', specId: 7, conversationId: 'conv-1', ...over })
 
+  it('what waits of the schedule says what to do with it, in the language of the person, and what it recommends', () => {
+    const START = '2026-12-25T22:30:00.000Z', END = '2026-12-26T06:00:00.000Z', list = { groupId: 'g1', startsAt: START, endsAt: END, count: 2 }
+    const waits = (schedule: object, kind: 'missing' | 'left' = 'missing') => item({ id: `p1:${kind}:g1`, kind, action: 'open-schedule', subjectId: 'g1', schedule: { ...list, ...schedule } as never })
+    const state = (entry: InboxItem, lang: 'en' | 'es' = 'en') => buildDecisionState(inboxStateInput(entry, 'shop', translator(lang), null, () => wordsNow(translator(lang), lang)), { ...env, translate: translator(lang) })
+    const missing = waits({ why: 'missing', lack: { code: 'signin', detail: 'Claude', person: true, since: START } })
+    const over = waits({ why: 'over', halfway: 1 }, 'left'), spend = waits({ why: 'spend', usd: 20 }), same = waits({ why: 'sameCause' })
+    expect([missing, over, spend, same].map(entry => state(entry).offers.map(({ id }) => id))).toEqual([['check', 'see'], ['tonight_all', 'now', 'see'], ['raise', 'see'], ['see', 'go_on']])
+    expect([missing, over, same].map(entry => state(entry).recommended)).toEqual([undefined, 'tonight_all', 'see'])
+    expect(state(spend).hold?.reason).toContain('$20'); expect(state(missing, 'es').hold?.reason).toContain('Claude')
+    for (const entry of [missing, over, spend, same]) expect(state(entry).offers.every(({ call }) => call.args.ref === 'schedule:g1')).toBe(true)
+  })
+
   it('every kind projects to offers the catalog knows (buildDecisionState never throws)', () => {
     const items: InboxItem[] = [
       item({ stop: { rule: 'budget', reason: 'Used up.' } }),
@@ -337,7 +376,7 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:chain:K1', kind: 'chain', action: 'open-chain', subjectId: 'K1', chain: { id: 'K1', name: 'Checkout', standing: 'held', heldReason: 'No room.', current: 7, done: 0, total: 2 } }),
       item({ id: 'p1:chain:K2', kind: 'chain', action: 'open-chain', subjectId: 'K2', chain: { id: 'K2', name: 'Checkout', standing: 'stopped', current: 7, done: 0, total: 2 } }),
       item({ id: 'p1:limit:desktop-day', kind: 'limit', action: 'raise-limit', subjectId: 'desktop:day', specId: undefined, limit: { scope: 'desktop', period: 'day', limitUsd: 5, spentUsd: 5.5, resetsAt: '2026-11-22T00:00:00.000Z' } }),
-      item({ id: 'p1:jira:12', kind: 'jira', action: 'retry-jira', subjectId: '12', specId: undefined }),
+      item({ id: 'p1:stopped:12', specId: 12, subjectId: '12', stop: { rule: 'person', reason: 'Stopped by hand.' } }),
       item({ id: 'p1:intent:K3', kind: 'intent', action: 'open-chain', subjectId: 'K3', intent: { stage: 'asks', asks: 2, first: { question: 0, asked: 'Who may export?' } } }),
       item({ id: 'p1:intent:K4', kind: 'intent', action: 'open-chain', subjectId: 'K4', intent: { stage: 'ready', asks: 0 } }),
       item({ id: 'p1:intent:7', kind: 'intent', intent: { stage: 'failed', asks: 0 } }),
@@ -350,6 +389,7 @@ describe('inbox projection against the domain', () => {
       item({ id: 'p1:intent:K8', kind: 'intent', action: 'open-chain', subjectId: 'K8', intent: { stage: 'asks', asks: 1, first: { question: 0, asked: 'Who may import?' }, lapsed: { then: 'alone', why: 'asks', at: '2026-11-21T10:00:00.000Z' } } }),
       item({ id: 'p1:intent:10', kind: 'intent', intent: { stage: 'ready', asks: 0, lapsed: { then: 'live', why: 'refused', reason: 'It is no Git repository.', code: 'no-repository', at: '2026-11-21T10:00:00.000Z' } } }),
       item({ id: 'p1:finished:K9', kind: 'finished', action: 'open-chain', subjectId: 'K9', chain: { id: 'K9', name: 'Checkout', standing: 'done', done: 2, total: 2 } }),
+      item({ id: 'p1:engine:claude', kind: 'engine', action: 'retry-engine', subjectId: 'claude', title: 'Claude Code', detail: '401', engine: { of: 'claude', why: 'signin', command: 'claude auth login' } }),
     ]
     for (const entry of items) expect(() => buildDecisionState(inboxStateInput(entry, 'shop', t), env)).not.toThrow()
     const state = (index: number, lang = 'en') => buildDecisionState(inboxStateInput(items[index]!, 'shop', translator(lang)), { ...env, translate: translator(lang) })
@@ -362,7 +402,6 @@ describe('inbox projection against the domain', () => {
     // Scope and period words come translated, never as raw English inside another language.
     expect(state(6, 'es').hold?.reason).toBe(`Se alcanzó el límite de gasto diario de toda la app: 5.50 de 5.00 USD; se reinicia ${clockText('es', '2026-11-22T00:00:00.000Z')}.`)
     expect(state(6).offers.map((offer) => [offer.id, offer.call.args.scope, offer.needs])).toEqual([['limit.view', 'app', undefined], ['limit.raise', 'app', ['options.limits']]])
-    expect(state(7).offers[0]).toMatchObject({ id: 'jira.retry', external: true, needsConfirm: true, call: { args: { project: 'shop', id: '12' } } })
     // A plan is answered where it asks, and agreed to as a whole; one that could not be read may be read again.
     expect(state(8)).toMatchObject({ recommended: 'answer', hold: { reason: '2 questions only you can answer hold it back.' }, offers: [{ id: 'answer', call: { args: { ref: 'spec:shop/7' } } }, { id: 'auto_check' }, { id: 'open' }] })
     expect(state(9)).toMatchObject({ recommended: 'agree.live', hold: { reason: 'The plan is ready and waits for your yes.' }, offers: [{ id: 'agree.live', call: { args: { options: { op: 'agree_chain', then: 'live', chain: 'K4' } } } }, { id: 'agree.alone' }, { id: 'agree.save' }, { id: 'auto_check' }, { id: 'open' }] })
@@ -382,13 +421,14 @@ describe('inbox projection against the domain', () => {
     // A plan that ended says so, and that what it delivered is not merged: merging it is confirmed first.
     expect(state(19, 'es')).toMatchObject({ status: 'delivered', appState: 'done', recommended: 'merge_state', hold: { kind: 'merge', reason: 'El plan está terminado, 2 de 2. Lo que ha entregado aún no está fusionado.' } })
     expect(state(19).offers.map((offer) => [offer.id, offer.tier, offer.irreversible ?? false, offer.call.args.options])).toEqual([['merge_state', 'read', false, { op: 'merge_state', chain: 'K9' }], ['merge', 'destructive', true, { op: 'merge', chain: 'K9' }]])
+    expect(state(20, 'es')).toMatchObject({ recommended: 'engine.retry', hold: { kind: 'signin', reason: expect.stringContaining('claude auth login') }, offers: [{ id: 'engine.retry', label: 'Reintentar', tier: 'ai-spawn', call: { args: { ref: 'spec:shop/7', options: { op: 'retry' } } } }, { id: 'open' }] })
   })
 
   it('opening an item leads to its Spec, its chain or its mission', () => {
     expect(subjectRefOf(item({}), 'shop')).toBe('spec:shop/7')
     expect(subjectRefOf(item({ action: 'open-chain', subjectId: 'K1' }), 'shop')).toBe('chain:shop/K1')
     expect(subjectRefOf(item({ action: 'open-mission' }), 'shop')).toBe('mission:conv-1')
-    expect(subjectRefOf(item({ action: 'retry-jira' }), 'shop')).toBeNull()
+    expect(subjectRefOf(item({ action: 'retry-engine', subjectId: 'claude' }), 'shop')).toBe('spec:shop/7')
   })
 
   it('orders by urgency, then newest', () => {

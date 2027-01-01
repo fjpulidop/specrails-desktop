@@ -117,7 +117,7 @@ export interface PowerStatus {
   platform: PowerPlatform
   state: AssertionState
   guarantee: WakeGuarantee
-  /** Who asks for the assertion right now (`run:<project>/<id>`, `mission`, `resume:<id>`, `always`). */
+  /** Who asks for the assertion right now (`work:mission:<id>`, `work:rail:<project>/<spec>`, `always`). */
   holders: string[]
   powerSource: PowerSource
   /** Why it is not held, when it should be. */

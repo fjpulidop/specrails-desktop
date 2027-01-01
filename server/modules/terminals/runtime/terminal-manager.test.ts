@@ -474,6 +474,12 @@ describe('TerminalManager lifecycle', () => {
     expect(elapsed).toBeLessThan(5_000)
   }, 10_000)
 
+  it('shutdown waits for nobody when no terminal is open', async () => {
+    const started = Date.now()
+    await tm.shutdown()
+    expect(Date.now() - started).toBeLessThan(1_000)
+  })
+
   it('auto-names subsequent terminals with the same shell', () => {
     const prev = process.env.SHELL
     process.env.SHELL = '/bin/zsh'

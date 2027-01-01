@@ -26,7 +26,7 @@ Codex does not report cost. Specrails estimates it from the recorded tokens (inp
 
 ## MCP servers
 
-For MCP servers outside the managed plugins, use Codex's own configuration. Codex sessions started by Specrails read it. **Settings → AI providers → Connectors in missions** turns individual servers off for missions.
+For your own MCP servers, use Codex's configuration. Codex sessions started by Specrails read it. **Settings → AI providers → Connectors in missions** turns individual servers off for missions.
 
 ## Troubleshooting
 
@@ -44,6 +44,5 @@ Set `SPECRAILS_CODEX_BETA=0` in the environment the app starts with. Only the ex
 - `server/providers/codex-adapter.ts`: the adapter, models and version floor. Fixtures under `server/providers/__fixtures__/codex/`.
 - `server/providers/codex-live-session.ts`: the long-lived session used by missions.
 - `server/modules/accounting/runtime/pricing.ts`: price list and estimates.
-- `server/plugins/codex-mcp.ts`: `codex mcp add/remove/list` with a per-project `CODEX_HOME`.
 
 See also [Adding a provider](internals/adding-a-provider.md).

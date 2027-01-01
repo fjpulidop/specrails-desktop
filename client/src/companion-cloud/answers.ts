@@ -42,6 +42,7 @@ const RECORD_READS: readonly string[] = ['', 'state', 'summaries', 'rails', 'arc
 const APART: ReadonlyArray<[path: RegExp, what: string]> = [
   [/^(?:\/projects\/[^/]+)?\/budget\/caps$/, 'the spending limits'],
   [/^\/provider-quota$/, 'what is left of each provider'],
+  [/^\/schedule$/, 'what starts by itself at an hour'],
   [/^\/projects\/[^/]+\/settings$/, 'the settings of the project'],
   [/^\/projects\/[^/]+\/tickets\/\d+\/attachments$/, 'the files of the Spec'],
   [/^\/projects\/[^/]+(?:\/repositories\/[^/]+)?\/code\/provenance$/, 'the code the Spec changed'],

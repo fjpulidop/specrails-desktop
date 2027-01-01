@@ -22,7 +22,6 @@ export const stopOwnedBackgroundProcess = onlyOnAComputer
 export const onceItSpeaks = onlyOnAComputer
 export const missionCheckout = (): null => null
 export const withAppUrls = <Row>(rows: Row): Row => rows
-export const mobileTests = () => null
 export const getTerminalManager = onlyOnAComputer
 
 export const spawnCli = onlyOnAComputer

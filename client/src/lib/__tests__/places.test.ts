@@ -6,7 +6,7 @@ const loc = (path: string, search = '', key = `${path}${search}`) => ({ key, pat
 describe('placeKey', () => {
   it('ignores filters, sort and search: they are not places', () => {
     const base = placeKey({ pathname: '/', search: '' }, 'kanban')
-    expect(placeKey({ pathname: '/', search: '?status=done&jiraStatus=Open' }, 'kanban')).toBe(base)
+    expect(placeKey({ pathname: '/', search: '?status=done&label=x' }, 'kanban')).toBe(base)
     expect(placeKey({ pathname: '/', search: '?q=login&sort=priority&compare=3&compareSide=left' }, 'kanban')).toBe(base)
     const mission = placeKey({ pathname: '/', search: '?mission=m1' }, 'agent')
     expect(placeKey({ pathname: '/', search: '?mission=m1&status=done&q=x' }, 'agent')).toBe(mission)
@@ -26,7 +26,7 @@ describe('placeKey', () => {
       placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'),
       placeKey({ pathname: '/', search: '?mission=m2' }, 'agent'),
       placeKey({ pathname: '/', search: '?mission=m1&spec=15' }, 'agent'),
-      placeKey({ pathname: '/', search: '?mission=m1&overlay=plugins' }, 'agent'),
+      placeKey({ pathname: '/', search: '?mission=m1&overlay=analytics' }, 'agent'),
       placeKey({ pathname: '/', search: '?mission=m1&overlay=docs' }, 'agent'),
       placeKey({ pathname: '/', search: '?mission=m1&inbox=1' }, 'agent'),
     ])
@@ -38,13 +38,11 @@ describe('placeKey', () => {
       .not.toBe(placeKey({ pathname: '/', search: '', projectId: 'b' }, 'kanban'))
   })
 
-  it('Board mode: ?mission means nothing, the route form of an overlay is the same place', () => {
+  it('Board mode: ?mission means nothing', () => {
     expect(placeKey({ pathname: '/', search: '?mission=m1' }, 'kanban')).toBe(placeKey({ pathname: '/', search: '' }, 'kanban'))
-    expect(placeKey({ pathname: '/', search: '?overlay=plugins' }, 'kanban')).toBe(placeKey({ pathname: '/plugins', search: '' }, 'kanban'))
   })
 
-  it('Mission mode: the modal form and the route form are the same place; Board routes collapse onto the mission', () => {
-    expect(placeKey({ pathname: '/plugins', search: '?mission=m1' }, 'agent')).toBe(placeKey({ pathname: '/', search: '?mission=m1&overlay=plugins' }, 'agent'))
+  it('Mission mode: Board routes collapse onto the mission', () => {
     expect(placeKey({ pathname: '/code', search: '?mission=m1' }, 'agent')).toBe(placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'))
     expect(placeKey({ pathname: '/analytics', search: '?mission=m1' }, 'agent')).toBe(placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'))
     expect(placeKey({ pathname: '/docs/a/b', search: '' }, 'agent')).not.toBeNull()
@@ -52,7 +50,7 @@ describe('placeKey', () => {
 
   it('Mission mode: the empty compose screen is recognised', () => {
     expect(isComposeKey(placeKey({ pathname: '/', search: '' }, 'agent'))).toBe(true)
-    expect(isComposeKey(placeKey({ pathname: '/', search: '?p=a&overlay=plugins' }, 'agent'))).toBe(true)
+    expect(isComposeKey(placeKey({ pathname: '/', search: '?p=a&overlay=docs' }, 'agent'))).toBe(true)
     expect(isComposeKey(placeKey({ pathname: '/', search: '?mission=m1' }, 'agent'))).toBe(false)
     expect(isComposeKey(placeKey({ pathname: '/docs/a/b', search: '' }, 'agent'))).toBe(false)
     expect(isComposeKey(placeKey({ pathname: '/', search: '' }, 'kanban'))).toBe(false)
@@ -145,7 +143,7 @@ describe('PlaceStack', () => {
   })
 
   it('but Back from an overlay over the compose screen returns to the compose screen', () => {
-    const stack = stackOf(['/', ''], ['/', '?overlay=plugins'])
+    const stack = stackOf(['/', ''], ['/', '?overlay=docs'])
     expect(stack.findTarget(-1, agentKey)).toBe(0)
   })
 

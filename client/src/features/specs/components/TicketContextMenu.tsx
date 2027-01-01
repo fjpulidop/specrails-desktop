@@ -4,8 +4,6 @@ import { useTranslation } from 'react-i18next'
 import { Trash2, ChevronRight, Circle, AlertCircle, Flag, ArrowUp, ArrowRight, ArrowDown } from 'lucide-react'
 import { getActiveProjectId } from '../../../lib/api'
 import { cn } from '../../../lib/utils'
-import { useJiraDiscard } from '../../integrations/context/JiraDiscardContext'
-import { DiscardSpecDialog } from '../../integrations/components/jira/DiscardSpecDialog'
 import type { TicketPriority, LocalTicket } from '../../../types'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { CARD_MOVE_LABEL, cardMoves, type CardMove } from '../lib/ticket-status-moves'
@@ -43,7 +41,7 @@ const PRIORITY_ITEMS: { value: TicketPriority; labelKey: string; icon: React.Rea
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface TicketContextMenuProps {
-  ticket: Pick<LocalTicket, 'id' | 'title' | 'status' | 'priority' | 'source' | 'jira_key'>
+  ticket: Pick<LocalTicket, 'id' | 'title' | 'status' | 'priority'>
   onDelete: (ticketId: number) => void
   onStatusChange: (ticketId: number, status: CardMove) => void
   onPriorityChange: (ticketId: number, priority: TicketPriority) => void
@@ -70,9 +68,6 @@ interface ContextMenuPortalProps {
   onStatusChange: (status: CardMove) => void
   onPriorityChange: (priority: TicketPriority) => void
   onDeleteRequest: () => void
-  /** When set, the first item is "Move to <label>" instead of Delete (Jira). */
-  discardLabel?: string
-  onDiscardRequest?: () => void
   extraItems?: (close: () => void) => React.ReactNode
   onClose: () => void
 }
@@ -85,8 +80,6 @@ function ContextMenuPortal({
   onStatusChange,
   onPriorityChange,
   onDeleteRequest,
-  discardLabel,
-  onDiscardRequest,
   extraItems,
   onClose,
 }: ContextMenuPortalProps) {
@@ -122,19 +115,6 @@ function ContextMenuPortal({
     >
       {extraItems && <>{extraItems(onClose)}<div className="my-1 h-px bg-border/40" role="separator" /></>}
 
-      {/* Move to <status> (Jira-backed spec) — else Delete */}
-      {discardLabel && onDiscardRequest ? (
-        <button
-          role="menuitem"
-          type="button"
-          onClick={() => { onDiscardRequest(); onClose() }}
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-accent-info hover:bg-accent-info/10 transition-colors"
-          data-testid="jira-move-to-menuitem"
-        >
-          <ArrowRight className="w-3.5 h-3.5 shrink-0" />
-          {discardLabel}
-        </button>
-      ) : (
         <button
           role="menuitem"
           type="button"
@@ -144,7 +124,6 @@ function ContextMenuPortal({
           <Trash2 className="w-3.5 h-3.5 shrink-0" />
           {t('contextMenu.deleteTicket')}
         </button>
-      )}
 
       <div className="my-1 h-px bg-border/40" role="separator" />
 
@@ -268,15 +247,9 @@ export function TicketContextMenu({
   className,
   extraItems,
 }: TicketContextMenuProps) {
-  const { t: tj } = useTranslation('jira')
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPos, setMenuPos] = useState<MenuPosition>({ x: 0, y: 0 })
   const [activeSubmenu, setActiveSubmenu] = useState<ActiveSubmenu>(null)
-  const [showDiscard, setShowDiscard] = useState(false)
-
-  // Jira-synced project + Jira-backed spec + configured status → "Move to <status>"
-  const { discardStatus } = useJiraDiscard()
-  const canDiscard = !!discardStatus && ticket.source === 'jira' && !!ticket.jira_key
 
   const closeMenu = useCallback(() => {
     setMenuOpen(false)
@@ -328,22 +301,12 @@ export function TicketContextMenu({
             onStatusChange={(status) => onStatusChange(ticket.id, status)}
             onPriorityChange={(priority) => onPriorityChange(ticket.id, priority)}
             onDeleteRequest={() => onDelete(ticket.id)}
-            discardLabel={canDiscard ? tj('discard.moveButton', { status: discardStatus }) : undefined}
-            onDiscardRequest={canDiscard ? () => setShowDiscard(true) : undefined}
             extraItems={extraItems}
             onClose={closeMenu}
           />,
           document.body
         )}
 
-      {canDiscard && discardStatus && (
-        <DiscardSpecDialog
-          open={showDiscard}
-          onOpenChange={setShowDiscard}
-          ticket={{ id: ticket.id, title: ticket.title, jira_key: ticket.jira_key }}
-          discardStatus={discardStatus}
-        />
-      )}
     </>
   )
 }

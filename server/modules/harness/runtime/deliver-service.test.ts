@@ -620,6 +620,28 @@ describe('delivering a Spec', () => {
     expect(loadSpec(env, id).record.state).toBe('building')
   })
 
+  it.each<[string, Partial<DeliverDeps>, HarnessFailure['needs']]>([
+    ['nobody signs its commit', { commit: async () => ({ committed: false, clean: false, dirty: [], error: 'error: gpg failed to sign the data' }) }, { of: 'git', why: 'signin', said: 'error: gpg failed to sign the data' }],
+    // A commit asks nobody for a network: that is the hook of the repository, and waiting changes nothing.
+    ['a hook of its commit reaches nobody', { commit: async () => ({ committed: false, clean: false, dirty: [], error: 'connect: Connection refused' }) }, undefined],
+    ['its branch reaches nobody', { publish: async () => ({ state: 'local-only', reason: 'fatal: Could not resolve host: github.com' }) }, { of: 'git', why: 'network', said: 'fatal: Could not resolve host: github.com' }],
+    ['its branch is not taken', { publish: async () => ({ state: 'local-only', reason: '! [rejected] (non-fast-forward)' }) }, undefined],
+    ['its pull request cannot be opened yet', { publish: async () => ({ state: 'pushed', reason: 'HTTP 503' }) }, { of: 'git', why: 'provider', said: 'HTTP 503' }],
+  ])('says what it needs, if that comes back, when %s', async (_what, over, needs) => {
+    const id = building()
+    expect(await deliver(PERSON, env, id, deps(over)).catch(error => (error as HarnessFailure).needs)).toEqual(needs)
+    expect(loadSpec(env, id).record.state).toBe('building')
+  })
+
+  it('gives back to its agent what its own repository does not let through, the first time and after', async () => {
+    const id = building(), no = async () => ({ state: 'local-only' as const, isRefused: true as const, reason: '3 tests failed' })
+    const refused = { delivered: false, step: 'delivery', reason: expect.stringContaining('3 tests failed') }
+    expect(await deliver(PERSON, env, id, deps({ publish: no }))).toMatchObject(refused)
+    expect(await deliver(PERSON, env, id, deps())).toMatchObject({ delivered: true })
+    content = 'h2'
+    expect(await deliver(PERSON, env, id, deps({ push: no }))).toMatchObject(refused)
+  })
+
   it('lets a rail stop with its reason, and the person take a delivery back', async () => {
     const id = building()
     expect(stop(PERSON, env, id, { rule: 'personOnly', reason: 'The payment API key is missing.' }).record).toMatchObject({ state: 'stopped', stop: { rule: 'personOnly' } })

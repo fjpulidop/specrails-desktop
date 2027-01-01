@@ -41,11 +41,6 @@
     "more": "その他",
     "moreSelected": "ステータス：{{status}}。別のステータスを選択"
   },
-  "jiraStatusFilter": {
-    "ariaLabel": "Jira ステータスで絞り込み",
-    "all": "すべての Jira ステータス",
-    "other": "その他"
-  },
   "sortControl": {
     "modeAriaLabel": "並べ替えモード",
     "tooltip": "並べ替え：{{mode}}",
@@ -55,8 +50,7 @@
     "modes": {
       "default": "デフォルト",
       "ticketId": "Spec #",
-      "priority": "優先度",
-      "jiraKey": "Jira 課題 #"
+      "priority": "優先度"
     }
   },
   "viewTier": {
@@ -69,22 +63,13 @@
     "all": "すべてのラベル",
     "empty": "このプロジェクトにラベルはありません。"
   },
-  "epicFilter": {
-    "all": "すべてのエピック",
-    "ariaLabel": "エピックで絞り込み"
-  },
-  "sprintFilter": {
-    "current": "現在",
-    "all": "すべてのスプリント",
-    "ariaLabel": "スプリントで絞り込み"
-  },
   "toolbar": {
     "newSpec": "新しい Spec",
     "newSpecTooltip": "新しい Spec（⌘↵）"
   },
   "search": {
     "placeholder": "Spec を検索",
-    "ariaLabel": "タイトル・番号・ラベル・Jira キーで Spec を検索",
+    "ariaLabel": "タイトル・番号・ラベルで Spec を検索",
     "clear": "検索をクリア"
   },
   "filters": {
@@ -93,10 +78,7 @@
     "triggerActive_other": "フィルター（{{count}} 件適用中）",
     "title": "フィルター",
     "sections": {
-      "labels": "ラベル",
-      "epic": "エピック",
-      "sprint": "スプリント",
-      "jiraStatus": "Jira ステータス"
+      "labels": "ラベル"
     },
     "clearSection": "クリア",
     "clearAll": "すべてクリア",
@@ -107,10 +89,7 @@
     "more": "+{{count}}",
     "chip": {
       "search": "検索：「{{query}}」",
-      "label": "ラベル：{{label}}",
-      "epic": "エピック：{{name}}",
-      "sprint": "スプリント：{{name}}",
-      "jiraStatus": "Jira: {{status}}"
+      "label": "ラベル：{{label}}"
     }
   },
   "display": {
@@ -135,10 +114,6 @@
     "clearTitle": "選択を解除（Esc）",
     "statusLocal_one": "ステータス · {{count}}件",
     "statusLocal_other": "ステータス · {{count}}件",
-    "statusJira_one": "Jira ステータス · {{count}}件",
-    "statusJira_other": "Jira ステータス · {{count}}件",
-    "loadingStatuses": "Jira のステータスを読み込み中…",
-    "statusesFailed": "Jira のステータスを読み込めませんでした",
     "noStatuses": "利用できるステータスがありません",
     "labelAdd": "ラベルを追加",
     "labelRemove": "ラベルを外す",
@@ -194,9 +169,6 @@
     "titleMany": "{{count}} 件の Spec を移動",
     "description": "ステータスを選びます。カードをドラッグするのと同じ操作です。",
     "statusHeading": "ステータス",
-    "jiraLoading": "Jira のステータスを読み込み中…",
-    "jiraFailed": "Jira のステータスを読み込めませんでした。",
-    "jiraStatus": "{{status}}(Jira)",
     "hintNavigate": "移動",
     "hintChoose": "選択",
     "hintClose": "閉じる",

@@ -1,6 +1,6 @@
 // ─── Protocol fence promotion (small-model tolerance) ─────────────────────────
-// The operator protocol asks for fenced blocks tagged EXACTLY `options` and
-// `workspace-plan`. Small / local models routinely emit the right JSON under a
+// The operator protocol asks for fenced blocks tagged EXACTLY `options`,
+// `workspace-plan` and `schedule-plan`. Small / local models routinely emit the right JSON under a
 // generic ```json (or bare ```) fence instead, which the strict parsers ignore:
 // no chips, no card. This pass re-tags a CLOSED generic fence whose body
 // unambiguously has one protocol shape. Anything ambiguous is left untouched;
@@ -9,7 +9,7 @@
 
 const GENERIC_FENCE_RE = /```(?:json|jsonc|JSON)?[^\S\n]*\n([\s\S]*?)\n[^\S\n]*```/g
 
-type Shape = 'options' | 'workspace-plan'
+type Shape = 'options' | 'workspace-plan' | 'schedule-plan'
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v)
@@ -24,6 +24,8 @@ export function detectProtocolShape(value: unknown): Shape | null {
   if (!isRecord(value)) return null
   // A workspace plan: a project to create or extend plus the repositories it needs.
   if (isRecord(value.project) && Array.isArray(value.repositories) && !('ticketIds' in value)) return 'workspace-plan'
+  // What is left for an hour: what goes, and when it starts.
+  if (Array.isArray(value.specs) && typeof value.at === 'string') return 'schedule-plan'
   return null
 }
 

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { openExternalUrl } from '../../lib/tauri-shell'
-import { openPluginWindow } from '../../features/plugins/lib/plugin-windows'
 import { stayOnThisPage } from '../other-pages'
 import { notInTheDemo } from '../world/not-in-the-demo'
 
@@ -33,8 +32,8 @@ describe('a link to another page', () => {
     expect(say).not.toHaveBeenCalled()
   })
 
-  it('tells the screen that wants a window of the app why there is none', async () => {
-    await expect(openPluginWindow()).rejects.toThrow(notInTheDemo())
+  it('tells the screen that wants a window of the app why there is none', () => {
+    expect(() => window.open('/?missionWindow=1')).toThrow(notInTheDemo())
     expect(say).not.toHaveBeenCalled()
   })
 })

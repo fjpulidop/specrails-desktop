@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-overview-test-token' }))
+import { at, world } from '../../../modules/schedule/__fixtures__/world'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import type { InboxItem } from '../../../modules/inbox'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
@@ -139,6 +140,48 @@ describe('specrails_overview(app)', () => {
     expect(envelope.data.next).toEqual([expect.objectContaining({ call: { tool: 'specrails_wait', args: { action: 'until', refs: ['spec:shop-api/4'], for: 'settled' } } })])
   })
 
+  it('counts as being built what is at rest, says for what, and says what an engine asks by its name', async () => {
+    const wait = { since: ago(HOUR), next: ago(-HOUR), said: 'API Error: 529 Overloaded' }
+    route(/^\/projects\/p1\/spec-rails$/, { rails: [
+      { id: 4, title: 'Add login', standing: 'paused-provider', wait, criteria: { proven: 1, total: 3 } }, { id: 5, title: 'Import', standing: 'paused-signin', wait: { since: wait.since, said: 'authentication_error' }, criteria: { proven: 0, total: 1 } },
+    ], capacity: 2 })
+    const signIn: InboxItem = { ...stoppedItem(), id: 'p1:engine:claude', kind: 'engine', title: 'claude', detail: 'authentication_error', version: 'engine:signin:x', action: 'retry-engine', subjectId: 'claude', specId: 5, engine: { of: 'claude', why: 'signin', command: 'claude auth login' } }
+    delete signIn.stop
+    route(/^\/inbox$/, { items: [signIn], projects: [], generatedAt: '' })
+    const { envelope } = await overview({ action: 'app', lang: 'en' })
+    expect(envelope.data.counts).toMatchObject({ needsYou: 1, building: 2 })
+    expect(envelope.data.building).toEqual([
+      { ref: 'spec:shop-api/4', title: 'Add login', standing: 'paused-provider', status: 'blocked', hold: { kind: 'provider', since: wait.since, resumeAt: wait.next, reason: "Waiting for the provider's service to work again." }, proven: '1/3' },
+      { ref: 'spec:shop-api/5', title: 'Import', standing: 'paused-signin', status: 'needs_you', hold: { kind: 'signin', since: wait.since, reason: 'Waiting for you to sign in.' }, proven: '0/1' },
+    ])
+    expect(envelope.data.needsYou).toEqual([expect.objectContaining({ kind: 'engine', title: 'Claude Code', why: expect.stringContaining('claude auth login') })])
+    expect(envelope.data.next[0]).toMatchObject({ label: expect.stringContaining('Sign-in needed · Claude Code'), call: { tool: 'specrails_inbox', args: { action: 'act', ref: 'inbox:p1:engine:claude', offerId: 'engine.retry' } } })
+    expect(envelope.summary).toContain('Sign-in needed · Claude Code')
+    // What was said is in the detail, as what others said.
+    expect(JSON.stringify(envelope)).not.toMatch(/Overloaded|authentication_error/)
+    const detail = (await overview({ action: 'app', view: 'detail' })).envelope
+    expect(detail.data.building[0].said).toBe(wait.said)
+    expect(detail.untrusted.some((pattern: string) => matchesPointer(pattern, '/data/building/0/said'))).toBe(true)
+  })
+
+  it('says what starts by itself next, how last night went, and what of it waits for the person, with what to do about it', async () => {
+    const w = world({ now: at('18:00') })
+    w.projects.add('p1')
+    for (const id of [41, 47, 52]) w.has(id, { projectId: 'p1', title: `Title ${id}`, minutes: 120 })
+    await w.schedule.act({ do: 'add', items: [41, 47, 52].map(spec => ({ projectId: 'p1', what: { spec } })), by: 'app', startsAt: at('23:30'), endsAt: at('1:00'), timeZone: 'Europe/Madrid', spendUsd: null })
+    route(/^\/schedule$/, () => ({ body: w.schedule.view() }))
+    const before = (await overview({ action: 'app' })).envelope
+    expect(before.data.schedule).toMatchObject({ next: { when: 'Tonight, 11:30 PM', counts: { ready: 3 } } })
+    await w.until(at('7:10'))
+    const waiting = w.schedule.forPerson(), [first] = waiting.waiting, { projectId, title, specId, at: since, ...schedule } = first!
+    route(/^\/inbox$/, { items: [{ id: `p1:left:${schedule.groupId}`, projectId, projectName: 'Shop API', kind: 'left', title, detail: null, at: since, version: 'v', action: 'open-schedule', subjectId: schedule.groupId, conversationId: null, specId, schedule }], projects: [], generatedAt: '' })
+    const after = (await overview({ action: 'app' })).envelope
+    expect(after.data.schedule.lastNight).toMatchObject({ lists: [`schedule:${schedule.groupId}`], counts: { missed: 1 } })
+    expect(after.summary).toContain('Last night')
+    const listed = (await call(client, 'specrails_inbox', { action: 'list' })).envelope, [item] = listed.data.items
+    expect(item).toMatchObject({ kind: 'left', status: 'needs_you', subject: `schedule:${schedule.groupId}`, choices: [{ id: 'tonight_all' }, { id: 'now' }] })
+  })
+
   it('leaves out what the person snoozed or marked done server-side', async () => {
     seed()
     expect((await call(client, 'specrails_inbox', { action: 'done', ref: 'inbox:p1:stopped:7' })).envelope.ok).toBe(true)
@@ -196,6 +239,19 @@ describe('specrails_overview(project)', () => {
     })
     expect(envelope.untrusted).toEqual(expect.arrayContaining(['/data/rails/*/title', '/data/chains/*/name', '/data/chains/*/heldReason']))
     expect(envelope.summary).toBe('Shop API: 4 Specs (saved 3, being built 1); 3 on rails, 1 at work, 1 stopped; 1 chains.')
+  })
+
+  it('says what its rails are at rest for, and that a chain waits for what the Spec it is on waits for', async () => {
+    const wait = { since: ago(HOUR), next: ago(-HOUR), said: 'ENOTFOUND' }, hold = { kind: 'network', since: wait.since, resumeAt: wait.next, reason: 'Waiting for the connection to come back.' }
+    route(/^\/projects\/p1\/spec-rails$/, { rails: [{ id: 4, title: 'Add login', standing: 'paused-network', wait, criteria: { proven: 1, total: 3 } }], capacity: 2 })
+    route(/^\/projects\/p1\/spec-chains$/, { chains: [{ id: 'K1', name: 'Checkout', standing: 'working', done: 1, total: 2, current: 4, members: [{ id: 3, title: 'Cart', state: 'delivered' }, { id: 4, title: 'Add login', state: 'building', standing: 'paused-network', wait }] }] })
+    for (const action of ['project', 'context']) {
+      const { data } = (await overview({ action, project: 'shop', lang: 'en' })).envelope
+      expect(data.rails, action).toEqual([expect.objectContaining({ standing: 'paused-network', status: 'blocked', hold })])
+      expect(data.chains, action).toEqual([expect.objectContaining({ ref: 'chain:shop-api/K1', standing: 'working', status: 'blocked', hold })])
+    }
+    // It is being built all the same: it goes on by itself.
+    expect((await overview({ action: 'project', project: 'shop', lang: 'en' })).envelope.summary).toContain('1 on rails, 1 at work;')
   })
 
   it('words the spec columns of the summary in the call\'s language', async () => {

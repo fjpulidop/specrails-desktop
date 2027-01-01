@@ -857,3 +857,30 @@ describe('the notices are only notices', () => {
     expect(logged.some(line => line.includes('no such table'))).toBe(true)
   })
 })
+
+describe('the night of something scheduled', () => {
+  const clock = (): number => Date.now() + mac.clock
+  const alone = (number: number): void => onMac.edit(number, ({ record }) => { record.mode = 'alone' })
+  it('says nothing of what is built alone until it is over, and then all at once, however long it was', async () => {
+    await turnOn(); alone(15); alone(16); await now()
+    mac.quiet = clock() + 8 * HOUR
+    stop(mac, onMac, 15); await now(); later(HOUR); stop(mac, onMac, 16); await soon()
+    expect([said(mac), waits(mac)]).toEqual([[], 2])
+    later(7 * HOUR); await soon()
+    expect(said(mac).sort()).toEqual(['A Spec has stopped | atlas · Fifteen', 'A Spec has stopped | atlas · Sixteen'])
+  })
+  it('still tells what somebody waits for: an answer of a mission, a live Spec', async () => {
+    await turnOn(); await openMission()
+    mac.quiet = clock() + 8 * HOUR
+    stop(mac, onMac, 15); await turn(card('c1')); later(61_000); await now()
+    expect(said(mac)).toHaveLength(2)
+  })
+  it('does not tell in the morning what was put right in the night', async () => {
+    await turnOn(); alone(15); await now()
+    mac.quiet = clock() + 8 * HOUR
+    stop(mac, onMac, 15); await soon()
+    onMac.edit(15, ({ record }) => { record.state = 'building'; delete record.stop }); await now()
+    later(9 * HOUR); await soon()
+    expect([said(mac), waits(mac)]).toEqual([[], 0])
+  })
+})

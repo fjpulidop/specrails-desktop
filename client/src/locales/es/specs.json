@@ -41,11 +41,6 @@
     "more": "Más",
     "moreSelected": "Estado: {{status}}. Elegir otro estado"
   },
-  "jiraStatusFilter": {
-    "ariaLabel": "Filtrar por estado de Jira",
-    "all": "Todos los estados de Jira",
-    "other": "Otros"
-  },
   "sortControl": {
     "modeAriaLabel": "Modo de ordenación",
     "tooltip": "Ordenar: {{mode}}",
@@ -55,8 +50,7 @@
     "modes": {
       "default": "Por defecto",
       "ticketId": "Spec #",
-      "priority": "Prioridad",
-      "jiraKey": "Ticket de Jira #"
+      "priority": "Prioridad"
     }
   },
   "viewTier": {
@@ -69,22 +63,13 @@
     "all": "Todas las etiquetas",
     "empty": "No hay etiquetas en este proyecto."
   },
-  "epicFilter": {
-    "all": "Todas las épicas",
-    "ariaLabel": "Filtrar por épica"
-  },
-  "sprintFilter": {
-    "current": "Actual",
-    "all": "Todos los sprints",
-    "ariaLabel": "Filtrar por sprint"
-  },
   "toolbar": {
     "newSpec": "Nueva Spec",
     "newSpecTooltip": "Nueva Spec (⌘↵)"
   },
   "search": {
     "placeholder": "Buscar Specs",
-    "ariaLabel": "Buscar Specs por título, número, etiqueta o clave de Jira",
+    "ariaLabel": "Buscar Specs por título, número o etiqueta",
     "clear": "Borrar búsqueda"
   },
   "filters": {
@@ -93,10 +78,7 @@
     "triggerActive_other": "Filtros, {{count}} activos",
     "title": "Filtros",
     "sections": {
-      "labels": "Etiquetas",
-      "epic": "Épica",
-      "sprint": "Sprint",
-      "jiraStatus": "Estado en Jira"
+      "labels": "Etiquetas"
     },
     "clearSection": "Quitar",
     "clearAll": "Quitar todo",
@@ -107,10 +89,7 @@
     "more": "+{{count}}",
     "chip": {
       "search": "Búsqueda: «{{query}}»",
-      "label": "Etiqueta: {{label}}",
-      "epic": "Épica: {{name}}",
-      "sprint": "Sprint: {{name}}",
-      "jiraStatus": "Jira: {{status}}"
+      "label": "Etiqueta: {{label}}"
     }
   },
   "display": {
@@ -135,10 +114,6 @@
     "clearTitle": "Quitar la selección (Esc)",
     "statusLocal_one": "Estado · {{count}} Spec",
     "statusLocal_other": "Estado · {{count}} Specs",
-    "statusJira_one": "Estado de Jira · {{count}} Spec",
-    "statusJira_other": "Estado de Jira · {{count}} Specs",
-    "loadingStatuses": "Cargando los estados de Jira…",
-    "statusesFailed": "No se pudieron cargar los estados de Jira",
     "noStatuses": "No hay estados disponibles",
     "labelAdd": "Añadir etiqueta",
     "labelRemove": "Quitar etiqueta",
@@ -194,9 +169,6 @@
     "titleMany": "Mover {{count}} Specs",
     "description": "Elige un estado. Equivale a arrastrar la tarjeta hasta allí.",
     "statusHeading": "Estado",
-    "jiraLoading": "Cargando estados de Jira…",
-    "jiraFailed": "No se pudieron cargar los estados de Jira.",
-    "jiraStatus": "{{status}} (Jira)",
     "hintNavigate": "moverse",
     "hintChoose": "elegir",
     "hintClose": "cerrar",

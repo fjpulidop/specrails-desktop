@@ -543,6 +543,7 @@ export const claudeAdapter = {
   envAllowlist: ['ANTHROPIC_*', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_*', 'DISABLE_AUTOUPDATER'],
   apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.ANTHROPIC_BASE_URL?.trim() || 'https://api.anthropic.com',
   minCliVersion: null,
+  signInCommand: 'claude auth login',
   projectDirName: '.claude',
   instructionsFilename: 'CLAUDE.md',
   mcpRegistration: 'project-json',

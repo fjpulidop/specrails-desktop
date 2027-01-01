@@ -15,6 +15,7 @@ import { parseSubagentRuntimeSetting } from './modules/project-settings'
 import type { ProjectRegistry } from './project-registry'
 import { getPowerController } from './modules/power'
 import { getKeepAwakeMode, isKeepAwakeMode, setKeepAwakeMode } from './modules/power/settings'
+import { railCapacity } from './rail-places'
 import { AGENT_PUBLIC_GITHUB_REPOS_KEY, GLOBAL_ALLOW_SUBAGENTS_KEY, defaultAgentCloneRoot, getAgentCloneRoot, getAgentPublicGithubRepos, getMissionAgentInstructions, normalizeAgentCloneRoot, normalizeMissionAgentInstructions, setAgentCloneRoot, setMissionAgentInstructions, getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, setGlobalSubagentRuntime, getSessionRenewal, setSessionRenewal, setDesktopSetting, getUpdateChannel, setUpdateChannel, getCoreAutoUpdate, setCoreAutoUpdate } from './desktop-db'
 import { DESKTOP_CAP_KEYS, readDesktopCaps } from './modules/execution/adapters/budget-storage'
 import { readSpendOverview } from './modules/execution/runtime/budget-overview'
@@ -129,7 +130,10 @@ export function displayPath(file: string, home: string = os.homedir()): string {
   return file === home ? '~' : file.startsWith(home + '/') || file.startsWith(home + '\\') ? `~${file.slice(home.length)}` : file
 }
 
-/** `/settings`: port, sub-agent policy, update channel, keeping the machine awake, agent instructions. */
+/** Specs that a person may have built alone at once: each is an agent at work, with its checks, on this computer. */
+const MOST_RAILS = 4
+
+/** `/settings`: port, sub-agent policy, update channel, keeping the machine awake, how many rails work at once, agent instructions. */
 function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry): void {
   // GET /api/settings — get app-level settings
   router.get('/settings', (_req, res) => {
@@ -138,6 +142,7 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     res.json({
       port: parseInt(port, 10), allowSubagents,
       keepAwake: getKeepAwakeMode(registry.desktopDb),
+      railCapacity: railCapacity(registry.desktopDb),
       missionAgentInstructions: getMissionAgentInstructions(registry.desktopDb),
       agentPublicGithubRepos: getAgentPublicGithubRepos(registry.desktopDb),
       agentCloneRoot: getAgentCloneRoot(registry.desktopDb),
@@ -181,9 +186,13 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
       res.status(400).json({ error: (error as Error).message })
       return
     }
-    const { keepAwake } = (req.body ?? {}) as { keepAwake?: unknown }
+    const { keepAwake, railCapacity: places } = (req.body ?? {}) as { keepAwake?: unknown; railCapacity?: unknown }
     if (keepAwake !== undefined && !isKeepAwakeMode(keepAwake)) {
       res.status(400).json({ error: 'keepAwake must be one of: runs, always, off' })
+      return
+    }
+    if (places !== undefined && !(Number.isInteger(places) && Number(places) >= 1 && Number(places) <= MOST_RAILS)) {
+      res.status(400).json({ error: `railCapacity must be an integer between 1 and ${MOST_RAILS}` })
       return
     }
     // `sessionRenewal`: only the keys changed over the defaults (null resets them).
@@ -229,6 +238,8 @@ function registerGeneralSettingsRoutes(router: Router, registry: ProjectRegistry
     if (coreAutoUpdate !== undefined) setCoreAutoUpdate(registry.desktopDb, coreAutoUpdate)
     // Applied at once: the assertion is taken or released without waiting for the next activity read.
     if (keepAwake !== undefined) { setKeepAwakeMode(registry.desktopDb, keepAwake); getPowerController()?.refresh() }
+    // Read by the next look of the rails. Fewer than the ones that work now stop none of them: nothing begins until there is a place.
+    if (places !== undefined) setDesktopSetting(registry.desktopDb, 'harness_rail_capacity', String(places))
     // Read by the next mission turn (prompt, turn note, clone checks): no session restart needed.
     if (missionAgentInstructions !== undefined) setMissionAgentInstructions(registry.desktopDb, missionAgentInstructions)
     if (agentPublicGithubRepos !== undefined) setDesktopSetting(registry.desktopDb, AGENT_PUBLIC_GITHUB_REPOS_KEY, agentPublicGithubRepos ? 'true' : 'false')

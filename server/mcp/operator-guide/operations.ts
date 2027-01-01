@@ -37,20 +37,18 @@ export const TOPIC_BACKGROUND_PROCESSES_AND_APPS = `# Background processes and a
 
 export const TOPIC_MOBILE_APPS = `# Mobile apps
 
-- **Tests.** An iOS or Android app's own tests and linters (unit tests, lint,
-  tests on a simulator or emulator) run with
-  \`specrails_integrations(mobile_tests)\` (\`options.platforms\`
-  \`["ios"]\` | \`["android"]\`, \`options.scope\` unit | lint | device). While you
-  build a Spec they run in its checkout. Follow the run with
-  \`specrails_integrations(mobile_tests_status, options:{runId})\` until it
-  settles, then fix each failure at the file and line it names.
+- **Tests.** While you build a Spec, run the app's own tests and linters from
+  your shell, in its checkout, with the tools the project already uses
+  (\`xcodebuild test\` on a simulator, \`./gradlew\`, \`flutter test\`). Keep what
+  they build inside the checkout, in a folder Git ignores. Shut down a
+  simulator or emulator you started. If the tools or a device are missing, say
+  so: it is the person who installs them.
 - **Proofs.** A test that proves a criterion is registered with
   \`specrails_mission(prove)\` like any other; verification runs it on the host.
-- Never build or run an iOS or Android app from your own shell in a mission:
-  missions only read until a build starts. While building, run single tests in
-  your shell as usual.
-- To the person, describe what happened (the platform, what failed), not tool
-  calls or run ids.
+- Never build or run the app in a mission that is not building: missions only
+  read until a build starts.
+- To the person, describe what happened (the platform, what failed), not
+  commands.
 `
 
 export const TOPIC_WORKSPACE_SETUP = `# Workspace setup (workspace-plan)
@@ -123,18 +121,6 @@ export const TOPIC_SPEND_AND_LIMITS = `# Spend and limits
   first.
 - A Spec built alone has its own limit (time and spend), one of its rules: only
   the person changes it.
-`
-
-export const TOPIC_INTEGRATIONS_JIRA = `# Jira and plugins
-
-- **Jira** (\`specrails_integrations\` \`jira_*\` actions): a per-project
-  connection (the token stays on this machine). A Jira-backed card has a local
-  numeric id, never a \`PROJ-123\` key; \`jira_links\` maps them. Specrails moves
-  the issue as its Spec changes state; writes go through a durable outbox
-  (\`jira_outbox\`, \`jira_retry\`). Writes to Jira are external: confirm first.
-- **Plugins** (\`plugins_*\` actions): per-project MCP integrations;
-  \`plugins_preview\` shows what changes before installing, \`plugins_health\`
-  reports problems. A degraded plugin never blocks building a Spec.
 `
 
 export const TOPIC_SETTINGS_AND_PROVIDERS = `# Providers and settings

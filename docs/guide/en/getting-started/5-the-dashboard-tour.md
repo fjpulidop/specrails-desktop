@@ -28,7 +28,7 @@ The right sidebar has the project's pages: **Board**, **Analytics**, **Code** an
 
 ## What both modes share
 
-- **Left sidebar**: the mode switch, **Plugins**, and your projects with their missions. Each sidebar is either shown or hidden. Use the buttons at the ends of the title bar; drag a sidebar's edge to resize it.
+- **Left sidebar**: the mode switch and your projects with their missions. Each sidebar is either shown or hidden. Use the buttons at the ends of the title bar; drag a sidebar's edge to resize it.
 - **Title bar**: **All-projects analytics**, **Companion**, **Docs**, **Settings** and the [inbox](7-the-inbox.md). With a Graphite theme, a sun or moon switches light and dark.
 - **Profiles**, at the left of the title bar, chooses which projects you see: the ones that are only on this computer, or the ones of a [cloud profile](../cloud/1-profiles.md).
 - **Back** and **Forward** buttons in the title bar return to places you visited. Right-click one for a list.

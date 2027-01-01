@@ -16,7 +16,7 @@
     "title": "Límites de gasto",
     "description": "Fija un límite de gasto diario para este proyecto. Los rails esperan mientras esté agotado.",
     "dailyLabel": "Límite diario",
-    "dailyHelper": "El gasto se cuenta sobre las últimas 24 horas. Los rails esperan mientras el límite esté agotado.",
+    "dailyHelper": "El gasto se cuenta cada día desde la medianoche. Los rails esperan mientras el límite esté agotado.",
     "invalidNumber": "Introduce un número positivo o déjalo en blanco para desactivar",
     "dailyCurrent": "Ahora mismo: {{amount}} al día",
     "dailyNone": "Sin límite diario"
@@ -67,7 +67,9 @@
     },
     "dailyBudgetCurrent": "Ahora mismo: {{amount}} al día",
     "dailyBudgetNone": "Sin límite diario",
-    "infoVersion": "Versión"
+    "infoVersion": "Versión",
+    "railsLabel": "Rails a la vez",
+    "railsHelper": "Cuántas Specs trabajan solas al mismo tiempo. Las demás esperan plaza."
   },
   "webhooks": {
     "heading": "Webhooks salientes",
@@ -554,7 +556,7 @@
       },
       "failed": {
         "label": "Fallos",
-        "hint": "Una Spec construida sola se ha parado"
+        "hint": "Una Spec construida sola se ha parado o no puede seguir sin ti"
       },
       "budget": {
         "label": "Límites de gasto",
@@ -563,6 +565,10 @@
       "done": {
         "label": "Specs entregadas",
         "hint": "Se entregó una Spec (solo cuando no estás en la app)"
+      },
+      "schedule": {
+        "label": "Specs programadas",
+        "hint": "Media hora antes, solo si falta algo, y un resumen por la mañana"
       }
     },
     "sound": "Reproducir un sonido",

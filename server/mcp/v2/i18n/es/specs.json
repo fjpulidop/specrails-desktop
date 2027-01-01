@@ -115,7 +115,6 @@
   "version.way.amendments": "Solo vuelven los criterios, cada uno como un cambio tuyo. El trabajo hecho y sus pruebas se quedan como están.",
   "version.way.new": "Con esta versión se hace un Intent nuevo, y esta Spec se queda como está.",
   "version.stays": "Lo que no vuelve: {{fields}}.",
-  "version.jira": "También cambia su ticket de Jira: {{fields}}.",
   "refused.version.unknown-version": "Lo que decía entonces no se conserva en este ordenador.",
   "refused.version.nothing-to-bring-back": "La Spec ya dice eso.",
   "refused.version.no-criteria-then": "Esa versión no tenía criterios, y de una Spec guardada solo pueden volver los criterios. Haz un Intent nuevo con ella.",
@@ -215,5 +214,6 @@
   "merge.here.uncommitted": "Tienes cambios sin commit en archivos que también cambia: {{files}}. Antes, guárdalos en un commit o apártalos.",
   "merge.here.busy": "En ese repositorio hay un merge o un rebase a medias. Termínalo antes.",
   "merge.here.gone": "Una de las dos ramas ya no existe. Si el trabajo ya está dentro, cierra la Spec desde su menú.",
-  "merge.here.unknown": "Git no ha podido decir si entra sin conflictos."
+  "merge.here.unknown": "Git no ha podido decir si entra sin conflictos.",
+  "summary.retrying": "Reintentando…"
 }

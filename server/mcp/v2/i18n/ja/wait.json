@@ -15,5 +15,6 @@
   "reason.chain_stopped": "Spec の一つが停止し、後続は待機中です。",
   "reason.intent_asks": "あなたにしか出せない答えを待っています。",
   "reason.intent_ready": "準備ができ、あなたの承認を待っています。",
-  "reason.intent_failed": "読み取れませんでした。このまま承認するか、もう一度読ませてください。"
+  "reason.intent_failed": "読み取れませんでした。このまま承認するか、もう一度読ませてください。",
+  "reason.schedule": "このリストにあなたの対応が必要なものがあります。"
 }

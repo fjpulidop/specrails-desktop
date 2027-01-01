@@ -132,7 +132,7 @@ describe('DataChannelPeer', () => {
     const ch = new FakeChannel()
     const bridge = new MobileWsBridge()
     const register = async () => ({ ok: true as const, deviceId: 'dev-1', token: 'tok-1', hubName: 'Mac', hubInstanceId: 'inst-1' })
-    // A big JIRA-style ticket list — well over the per-message size cap.
+    // A big ticket list — well over the per-message size cap.
     const tickets = Array.from({ length: 5000 }, (_, i) => ({ id: i, title: `Ticket ${i}`, status: i % 2 ? 'todo' : 'done' }))
     new DataChannelPeer(ch, {
       bridge,

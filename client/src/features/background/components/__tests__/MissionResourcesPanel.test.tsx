@@ -33,18 +33,6 @@ afterEach(cleanup)
 const renderPanel = (props: Partial<Parameters<typeof MissionResourcesPanel>[0]> = {}) =>
   render(<MissionResourcesPanel projectId="p1" chatId="c1" snapshot={snapshot()} samples={[sample(1, 17.5, 301e6, 6)]} {...props} />)
 
-describe('a leaking process of the mission', () => {
-  it('shows its leak in the mission\'s Resources, and is never shut down there (read-only)', () => {
-    const leaking = { id: 'bg:dev', kind: 'background-process' as const, label: 'npm run dev', pid: 50, running: true, cpuPercent: 1, memoryBytes: 900 * 1024 * 1024, processCount: 150,
-      runaway: { pid: 213, name: 'Spotlight', bytes: 1, swappedBytes: 28 * 1024 ** 3 } }
-    renderPanel({ snapshot: snapshot({ entries: [leaking] }) })
-    expect(screen.getByTestId('resources-runaway')).toHaveTextContent('Spotlight')
-    expect(screen.queryByTestId('resources-runaway-shutdown')).toBeNull()
-    expect(screen.queryByTestId('device-shutdown')).toBeNull()
-    expect(screen.queryByTestId('device-actions')).toBeNull()
-  })
-})
-
 describe('MissionResourcesPanel', () => {
   it('[spec:mission-resources/mission-chat-exposes-read-only-resource-inspection] formats bytes', () => { expect(formatBytes(512)).toBe('512 B'); expect(formatBytes(1536)).toBe('1.5 KB') })
 

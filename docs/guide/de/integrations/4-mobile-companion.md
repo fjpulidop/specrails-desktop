@@ -55,11 +55,11 @@ Die Regeln unter **Der Rechner** und **Was nur ein Mensch hat** werden auf dem T
 
 ### Board, Rails und Ketten
 
-Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analysen**. Auf dem **Board** zeigt jede Karte den Zustand ihrer Spec. **Rails** listet die Specs, die der Agent allein baut, mit Zeit und Ausgaben gemessen an ihrem Limit. Darüber erscheinen die Ketten: Starte eine und lege dabei fest, wer ihre Specs baut und welches Limit für alle gilt, halte sie mit **Anhalten** an, starte sie mit **Erneut starten** neu und merge sie mit **Mergen**, sobald sie fertig ist. Ordnen, Umbenennen und Auflösen einer Kette geschieht in Desktop.
+Die Leiste unten in einer Mission wechselt zwischen Chat, **Board** und **Analysen**. Auf dem **Board** zeigt jede Karte den Zustand ihrer Spec. **Rails** listet die Specs, die der Agent allein baut, mit Zeit und Ausgaben gemessen an ihrem Limit, und zeigt, worauf die pausierten warten. Darüber erscheinen die Ketten: Starte eine und lege dabei fest, wer ihre Specs baut und welches Limit für alle gilt, halte sie mit **Anhalten** an, starte sie mit **Erneut starten** neu und merge sie mit **Mergen**, sobald sie fertig ist. Ordnen, Umbenennen und Auflösen einer Kette geschieht in Desktop.
 
 ### Braucht dich
 
-**Braucht dich** gruppiert nach Projekt alles, was auf dich wartet, wie die [Liste „Offen“](../getting-started/7-the-inbox.md) in Desktop. Du kannst eine Zeile zurückstellen oder als erledigt markieren; Desktop sieht dasselbe.
+**Braucht dich** gruppiert nach Projekt alles, was auf dich wartet, wie die [Liste „Offen“](../getting-started/7-the-inbox.md) in Desktop. Du kannst eine Zeile zurückstellen oder als erledigt markieren; Desktop sieht dasselbe. Warten die Specs auf deinen Rails auf eine Anmeldung, sagt die Zeile, bei welchem Dienst und auf welchem Computer. Du erledigst das dort, und sie machen von selbst weiter.
 
 ### Projektoptionen
 

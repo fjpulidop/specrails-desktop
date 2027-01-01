@@ -65,6 +65,7 @@ function ofSpec(number: number, document: SpecDocument, { here, isChained }: Not
   const record = document.record as unknown as SpecRecord | undefined
   // In the trash it keeps all that it had, and nobody waits for it.
   if (!record || document.trashedAt) return []
+  const { asks } = (document.rail ?? {}) as { asks?: { why: string; of: string; since: string } }
   const { stop } = record, end = endOf(document), delivery = readProgress(document.progress)[here]?.asks?.delivery
   const stopped = record.state === 'stopped' && stop ? stop.rule === 'personOnly' ? 'waits_you' : FAILS.includes(stop.rule) ? 'stopped' : null : null
   // Only of checks that were failing is it said that they did not pass: they may still run, or have passed and nobody wrote it down.
@@ -72,6 +73,7 @@ function ofSpec(number: number, document: SpecDocument, { here, isChained }: Not
   return [
     ...(stopped ? [{ fact: `stopped:${stop!.rule}:${stop!.at}`, kind: stopped, at: timeOf(stop!.at) } as const] : []),
     ...pendingAmendments(record).map(({ id }) => ({ fact: `amendment:${id}`, kind: 'waits_change', at: null }) as const),
+    ...(record.mode === 'alone' && (record.state === 'building' || record.state === 'delivered') && asks ? [{ fact: `asks:${asks.why}:${asks.of}:${asks.since}`, kind: 'waits_you', at: timeOf(asks.since) } as const] : []),
     ...(delivery ? [{ fact: `delivery:${delivery.waits}:${delivery.seen}`, kind: 'waits_delivery', at: null } as const] : []),
     ...(badly ? [{ fact: `${badly}:${end!.run === '?' ? '?' : `${end!.code}:${end!.run}`}`, kind: badly, at: timeOf(end!.at) } as const] : []),
     // Its chain says that it is ready, unless it has already said itself that it reached its limit.
@@ -107,6 +109,11 @@ export function factsIn(name: string, content: Json, reading: NoticeReading): Fa
   if (kind !== 'mission') return []
   const mission = content as unknown as MissionDocument
   return [...(mission.asks ?? []).map(({ card, seen }) => ({ fact: `card:${card}:${seen}`, kind: 'waits_card', at: null }) as const), ...answerIn(key, mission, reading)]
+}
+/** It is of what works with nobody there: a chain, or a Spec that is built alone. A mission has somebody writing in it. */
+export function isAlone(name: string, content: Json): boolean {
+  const { kind } = parseDocumentName(name) ?? {}
+  return kind === 'chain' || (kind === 'spec' && (content as unknown as SpecDocument | null)?.record?.mode === 'alone')
 }
 /** The log no longer says when that run began: it is news only if nothing of the same word was known. */
 export const isNew = (fact: string, known: ReadonlySet<string>): boolean => !known.has(fact) && !(fact.endsWith(':?') && [...known].some(other => other.startsWith(fact.slice(0, -1))))

@@ -115,7 +115,6 @@
   "version.way.amendments": "Only the criteria go back, each one as a change of yours. The work done and its proofs stay as they are.",
   "version.way.new": "This version becomes a new Intent, and this Spec stays as it is.",
   "version.stays": "What does not go back: {{fields}}.",
-  "version.jira": "Its Jira issue changes too: {{fields}}.",
   "refused.version.unknown-version": "What it said then is not kept on this computer.",
   "refused.version.nothing-to-bring-back": "The Spec already says that.",
   "refused.version.no-criteria-then": "That version had no criteria, and only the criteria of a saved Spec can go back. Make a new Intent with it.",
@@ -215,5 +214,6 @@
   "merge.here.uncommitted": "You have uncommitted changes in files it changes too: {{files}}. Commit them or put them aside first.",
   "merge.here.busy": "A merge or a rebase is halfway in that repository. Finish it first.",
   "merge.here.gone": "One of the two branches is not there any more. If the work is already in, close the Spec from its menu.",
-  "merge.here.unknown": "Git could not say whether it goes in without conflicts."
+  "merge.here.unknown": "Git could not say whether it goes in without conflicts.",
+  "summary.retrying": "Retrying…"
 }

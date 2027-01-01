@@ -253,8 +253,16 @@ Core ([the projector](runtime/mission-session-projector.ts)) and for those that 
   its end: also of one that the next message cut, and of one that nobody followed.
 - **How it ended**, when it did not end by itself, is a row `{"kind":"turn-end", …}` with a code (`stopped` by the person;
   `budget` or `specrails_failure`, a rule of a rail; `other_computer` or `other_mission`, which went on with it; `closed`,
-  `stop_unconfirmed`, or [why it failed](#why-a-turn-failed)). When the app starts, a turn that was cut keeps all that it
-  had said, read from the journal, and says so; a read of its mission waits for that, four seconds at most.
+  `stop_unconfirmed`, or [why it failed](#why-a-turn-failed)). What an engine says of its own failure as if the agent said it is no message. When the app starts, a turn that
+  was cut keeps all that it
+  had said, read from the journal, and says so; a read of its mission waits for that, four seconds at
+  most.
+- **Why it failed**, when it is something that passes ([turn-failure.ts](../../turn-failure.ts): the session, the connection,
+  the provider, a limit or the engine itself), is in its row of `agent_invocations`, with what was said (`failed_why`,
+  `failed_with`). A turn that Specrails asked for and that never began has its row too. In a Spec built alone such a turn leaves
+  nothing in the conversation and tells nobody (`waits` in `agent_error`): its rail reads those rows, tries again, and has one
+  row of its own for what it waits for (`rail-wait`, [harness](../harness/README.md)). A session that nobody has answered in yet
+  is left for a new one, so that no try reads the whole Spec one more time (`IntentTurn.isNew`).
 - **The windows** hear `agent_stream` (which message, from where in it, what), `agent_tool` and `agent_tool_result` (with the
   group as it is by then) and `agent_message` (a row, new or written again), in the order of the
   [API reference](../../../docs/internals/api-reference.md). A phone hears the same in fewer and smaller frames, without inputs or
@@ -347,8 +355,9 @@ not send the agent to try again and again.
   min, holds queued messages, then continues with a short note and delivers
   them in order; it retries the interrupted turn once. After those 30 min only the
   person continues it, whatever answers, also when they went by with the app closed or
-  the computer asleep. The wait persists in
-  `desktop_settings` (`mission_network_wait:<id>`), renders as a
+  the computer asleep. A Spec built alone does not wait here (`isAlone`): its rail does, for as
+  long as it takes, and what was waiting already goes on there (`goOnAfterNetwork`). The wait
+  persists in `desktop_settings` (`mission_network_wait:<id>`), renders as a
   `mission-network-wait` card plus quiet rows, is controlled with
   `POST /conversations/:id/network-wait` or MCP `specrails_missions(network_wait)`,
   and a wait that needs the person is an [inbox](../inbox/README.md) item.

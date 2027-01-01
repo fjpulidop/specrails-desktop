@@ -86,7 +86,7 @@ export interface CloudProfilesDeps {
   /** The ones of other computers, once they were seen here. */
   seenPictures: PictureCache
   /** What leaves for the phones of the person while their app is closed. `server`: the cloud of this computer. `isMuted`: a project they want to hear nothing of. */
-  notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean }
+  notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean; quietUntil?(): number | null }
   /** What is left of the plans that the agents run on here. */
   plans?: PlanPorts
   /** Somebody is looking: changes are looked for more often. */
@@ -1142,6 +1142,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     ownership,
     /** A project of this computer that is in the cloud, while somebody is signed in. */
     isShared,
+    /** It is in the cloud, and nobody is signed in to say what of it is of this computer. */
+    isSignedOut: (projectId: string): boolean => !isIn() && store.projectOf(projectId) !== undefined,
     /** What the cloud has of one, of one kind, for whoever only shows it. */
     documentsOf(projectId: string, kind: DocumentKind): Array<{ local: LocalName; content: Json }> {
       const project = isShared(projectId) ? store.projectOf(projectId) : undefined

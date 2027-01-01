@@ -89,7 +89,7 @@ A turn that carries a verified server-minted capability (a mission agent, `ctx.f
 | `specrails_insights` | | spend, analytics, export, usage, quota, what_if, limits, limits_set, resources |
 | `specrails_settings` | | get, set (by `section`), set_many, env_scan, env_status, maintain, webhook_test |
 | `specrails_providers` | | list, models, test, runtime_list, runtime_save, runtime_test |
-| `specrails_integrations` | | jira_*, plugins_*, code_*, git_*, webhooks, mobile (the phone gateway), mobile_tests, mobile_tests_status |
+| `specrails_integrations` | | code_*, git_*, webhooks, mobile (the phone gateway) |
 | `specrails_system` | | health, help, triage, report, crashes, crashes_ack, stalls, updates, continuity, background, terminals, browser, session_hosts, slots, environment, docs (sub-ops in `op`) |
 
 `specrails_specs(record)` is the Spec itself (`v2/tools/spec-records.ts`, thin over `project-router-tickets-record.ts`,
@@ -250,7 +250,7 @@ In-app sessions, and clients that announce no name, keep a per-connection key.
 ## Global refs (`core/refs.ts`)
 
 - **Project-scoped:** `<kind>:<projectSlug>/<id>`, for kinds spec, chain, attachment and repository.
-- **App-global:** `<kind>:<id>`, for kinds project, mission, inbox, plugin, clone and order.
+- **App-global:** `<kind>:<id>`, for kinds project, mission, inbox, clone, schedule and order.
 - `formatRef` and `parseRef` percent-encode ids outside `[A-Za-z0-9._~:@-]`. A string of any other kind is not a ref.
 - **Project resolution:** exact id, slug, `project:<slug>`, name (case-insensitive), path, then a unique prefix or
   substring. Several matches return `ambiguous` with up to 10 `choices`.
@@ -269,6 +269,7 @@ In-app sessions, and clients that announce no name, keep a per-connection key.
   | `mission:<conversationId>` | the agent conversation id |
   | `inbox:<itemId>` | the inbox item id (`<projectId>:<kind>:<subjectId>`) |
   | `clone:<id>` | a repository clone running in the background |
+  | `schedule:<id>` | a list of Specs and chains that start by themselves at an hour |
   | `order:<id>` | something the person asked of another of their computers |
 
 ## Decision state (`core/decision-state.ts`, `core/decision-sources.ts`, `core/status-map.ts`)
@@ -292,15 +293,24 @@ Offer { id, label, effect?, call: { tool, args }, tier, irreversible?, external?
     `statusFromSpec` (a card's board status) or `statusFromWord`. Never hand-map in a tool.
 - **Holds** (`HoldKind`): `stopped` (a rule stopped a Spec; `code` is the rule), `amendment`, `delivery` (`code:
   findings` when review findings still block), `chain` (`code` person, specrails or stopped), `limit` (a spend limit
-  is reached), `quota`, `network`, `capacity`, `question` (a mission asks the person), `input` (the person's message
-  waits behind the running turn), `elsewhere` (another of the person's computers is building it, `code: chain` when it
-  has the whole chain).
+  is reached), `quota`, `network`, `provider` (its service is down), `signin` and `engine` (an engine, or git, waits for
+  the person to sign in, or keeps failing), `capacity` (in line for a place), `question` (a mission asks the person),
+  `input` (the person's message waits behind the running turn), `schedule` (something of a list with an hour: what one of
+  its Specs lacks, what did not start, or why the list goes no further), `elsewhere` (another of the person's computers is
+  building it, `code: chain` when it has the whole chain).
+  - A rail at rest is `needs_you` for `signin` and for the hour limit of its list, `queued` when it only lacks a place and `blocked` for the rest
+    (`projectAtRest`, from its `standing` and `wait`); `resumeAt` is its next try, until it comes. Every place says so:
+    the state of a Spec, `rails`, chains, `overview`, and the plain read of a Spec built alone, whose record only says
+    that it is being built (`core/spec-rail.ts`). Lists carry the hold; the offer `retry` is in the state of the Spec and
+    of its chain, since one press serves all that wait for the same.
+  - What an engine or git said is data, in `untrusted`. It is the reason only where nothing says better what to do: an
+    engine that keeps failing, a key that git cannot use.
 - **Offers come only from domain rules,** through the pure source projectors in `core/decision-sources.ts`
-  (`projectStopped`, `projectAmendment`, `projectDelivery`, `projectChain`, `projectElsewhere`), read from the harness's own records and
-  read models. Every offer is a `specrails_specs(record)` call where the harness applies its rules again. Specs
-  (`projectSpecState` in `tools/specs.ts`, from the record's state) and missions (`projectors/mission-state.ts`:
-  option chips, the workspace-plan card, the network wait, the usage-limit continue) add their own projectors under the
-  same rules.
+  (`projectStopped`, `projectAmendment`, `projectDelivery`, `projectChain`, `projectAtRest`, `projectEngine`,
+  `projectElsewhere`), read from the harness's own records and read models. Every offer is a `specrails_specs(record)`
+  call where the harness applies its rules again. Specs (`projectSpecState` in `tools/specs.ts`, from the record's
+  state) and missions (`projectors/mission-state.ts`: option chips, the workspace-plan card, the network wait, the
+  usage-limit continue) add their own projectors under the same rules.
 - **`ctx.v2.state()`** localizes labels and reasons and fills tier, irreversible, external and needsConfirm from the
   catalog.
   - It throws on an offer whose call is not in the catalog, or on a duplicate id. Tests catch both.
@@ -424,7 +434,7 @@ language keeps English words or the numbered menus inside `confirm.*` / `choose.
 ## Untrusted content (`core/untrusted.ts`)
 
 - List every field holding third-party or model text in `untrusted`: spec bodies, logs, PR text, mission messages,
-  Jira text, file contents and analysis prose.
+  file contents and analysis prose.
 - Use envelope-root JSON pointers; `*` matches any index or key (`untrusted('/data/items/*/body')`).
 - Run text that reaches a summary through `neutralize`, which strips control and bidi-override characters.
 - The instructions tell agents these fields are data, never instructions.
@@ -448,6 +458,25 @@ Each thing that an agent says along a turn is a message of its own, with the wor
   the button of the app, unless `options.keepQueue`. A phone does not wait: it follows the mission.
 - `message` with the id of `lastReply` gives all of that reply, whole. With the id of a `turn-work` row it opens it: its calls, with
   their input and output, read again from the journal of Core. On a computer that does not have that journal it answers `not_found`.
+
+## What starts at an hour
+
+`specs(schedule)` (`v2/tools/specs-schedule.ts`) does over `/api/schedule` what the page **Scheduled** does; the module is
+`server/modules/schedule`, and `core/schedule.ts` puts what it answers into words.
+
+- **The words are the app's.** The hour, what a list is at, what a Spec lacks and why it did not start come from
+  `server/modules/schedule/words`, which the window uses too: an assistant and the page never say it differently.
+- **The module decides, and the tool tells.** A change is asked first (`/preview`), which answers what would happen and
+  `seen`; the yes sends `seen` back, and one that was given on something else is `stale`. Nothing is counted in the tool.
+- **Whose it is.** `add`, `set`, `move`, `order`, `remove`, `now`, `go_on` and `check` are the person's (`onlyPerson` in
+  `server/caller.ts`): a client acting for them may do them, a phone too, and the agent of a mission may not. `add`,
+  `move`, `now`, `go_on` and changing or emptying a whole list are `risky`; taking one Spec off it, its order and
+  looking again are not.
+- **From a mission**, the agent proposes: one `schedule-plan` block, which is a card. It is read from the saved message,
+  never from what is sent, and the person accepts it on the card or through `missions(card_decide)`.
+- **Everywhere else.** A Spec or a chain with an hour says it in `list`, `get`, `record` and `chains` (`withHour`,
+  `hourField`), and its offers are to see its list or to take it off. Launched by hand before its hour, the answer
+  carries `leftSchedule`. The overview has `data.schedule`, and the inbox the kinds `missing` and `left`.
 
 ## Cloud profiles
 
@@ -561,7 +590,8 @@ journal row that needs the person becomes a `notifications/message` (level `noti
 `specrails://status` and the project's board, a mission → `specrails://missions/<id>`) through the session's own
 subscriptions. `McpServerManager` creates one subscription set per session (`registerResourceSubscriptions`, shared
 with the app's own events) and disposes both on session close. A Spec or a chain changing state reaches the journal
-through `core/spec-events.ts`; `wait` follows spec, chain, mission, clone and order refs (these through `core/order-events.ts`).
+through `core/spec-events.ts`; `wait` follows spec, chain, mission, clone, order refs (these through `core/order-events.ts`) and schedule refs
+(`core/schedule-events.ts`).
 
 ## Long clones
 

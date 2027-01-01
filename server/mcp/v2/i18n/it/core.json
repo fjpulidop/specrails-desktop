@@ -33,9 +33,9 @@
   "hold.provider_limit": "È stato raggiunto il limite di utilizzo del provider.",
   "hold.provider_limit_until": "È stato raggiunto il limite di utilizzo del provider; accetta di nuovo richieste: {{at}}.",
   "hold.question": "La missione ti chiede qualcosa.",
-  "hold.quota": "In attesa della quota del provider.",
-  "hold.capacity": "In attesa di capacità libera su questa macchina.",
-  "hold.network": "In attesa della rete del provider.",
+  "hold.quota": "In attesa che il limite di utilizzo del provider venga ripristinato.",
+  "hold.capacity": "In attesa di un posto: altri rail stanno lavorando.",
+  "hold.network": "In attesa che torni la connessione.",
   "hold.chain": "La catena attende.",
   "offer.chain.launch": "Avvia la catena",
   "offer.chain.merge": "Unisci il piano",
@@ -105,7 +105,7 @@
   "hold.chain.held": "Specrails ha trattenuto la catena: {{reason}}",
   "hold.chain.stopped": "La Spec #{{spec}} della catena si è fermata; quelle dopo attendono.",
   "hold.chain.person": "Hai trattenuto la catena; nessun’altra Spec parte.",
-  "hold.limit": "È stato raggiunto un limite di spesa; le Spec costruite da sole e le catene attendono.",
+  "hold.limit": "In attesa che un limite di spesa venga ripristinato o aumentato.",
   "hold.input": "Il tuo messaggio attende il turno in corso.",
   "offer.spec.open": "Apri la Spec",
   "offer.spec.build_alone": "Costruiscila da sola",
@@ -181,5 +181,10 @@
   "start.built-elsewhere": "È in costruzione su {{computer}}. Aprila per continuare qui.",
   "start.delivered-elsewhere": "È stata consegnata da {{computer}}. Uniscila o modificala lì, oppure aprila per continuare qui.",
   "start.mission-elsewhere": "La missione ora è su {{computer}}. Aprila per continuare qui.",
-  "start.earlier-work-elsewhere": "Il lavoro della Spec #{{number}} non è ancora su questo computer. Unisci la sua pull request e riprova."
+  "start.earlier-work-elsewhere": "Il lavoro della Spec #{{number}} non è ancora su questo computer. Unisci la sua pull request e riprova.",
+  "hold.provider": "In attesa che il servizio del provider torni a funzionare.",
+  "hold.signin": "In attesa che tu acceda.",
+  "hold.engine": "L’agente non parte o continua a fallire.",
+  "offer.retry": "Riprova",
+  "choice.retry": "Riprova subito invece di aspettare."
 }

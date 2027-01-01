@@ -14,7 +14,6 @@
     "retry": "Try again"
   },
   "kinds": {
-    "jira": "Jira sync failed",
     "capReached": "Work paused",
     "stopped": "Spec stopped",
     "amendment": "Change to a criterion asked",
@@ -29,19 +28,22 @@
     "chainStopped": "Chain waiting on a stopped Spec",
     "chainHeld": "Chain held",
     "finished": "Plan finished",
-    "abandoned": "Nobody is building it any more"
+    "abandoned": "Nobody is building it any more",
+    "engineSignin": "Sign-in needed",
+    "engineFails": "The agent keeps failing",
+    "engineGit": "Git needs you"
   },
   "actions": {
     "open": "Open",
-    "retry": "Retry",
     "raiseCap": "Raise limit",
     "openMission": "Open mission",
     "openIntent": "Open Intent",
     "openPlan": "Open plan",
     "openSpec": "Open Spec",
-    "openChain": "Open chain"
+    "openChain": "Open chain",
+    "retry": "Retry"
   },
-  "working": "Working…",
+  "trying": "Retrying…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "{{computer}} was building it and is no longer one of your computers. You can continue it here.",
   "lapsed": {
@@ -68,8 +70,6 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "retried": "Retrying the Jira update",
-    "retryFailed": "Couldn't retry the Jira update",
     "done": "Marked done",
     "snoozed": "Snoozed until {{when}}",
     "undo": "Undo",
@@ -108,5 +108,15 @@
   },
   "missionCard": {
     "networkWait": "Connection lost · waiting for you"
-  }
+  },
+  "engine": {
+    "signIn": "Run {{command}} in a terminal on this computer, then press “Retry”. Every Spec that waits for it goes on.",
+    "signInTo": "Sign in to {{engine}} on this computer, then press “Retry”. Every Spec that waits for it goes on.",
+    "lastTry": "Last try: {{time}}"
+  },
+  "waitsForThis_one": "{{count}} Spec waits for this",
+  "waitsForThis_other": "{{count}} Specs wait for this",
+  "scheduleHeld": "It was left halfway and waits for you",
+  "behind_one": "{{count}} behind it in its chain waits",
+  "behind_other": "{{count}} behind it in its chain wait"
 }

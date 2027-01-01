@@ -9,7 +9,6 @@
 import fs from 'fs'
 import path from 'path'
 import type { DbInstance } from '../../../db'
-import { issueCreationStarted, renumberLocalId } from '../../../jira/jira-db'
 import { deleteSpecChain, listSpecChains, readSpecChain, readSpecRecord, reserveSpecChain, specRecordDir, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { mutateStore, readStore, type Ticket } from '../../specs/runtime/ticket-store'
 import { readTrash, trashPathFor, withTrash } from '../../specs/runtime/ticket-trash'
@@ -45,7 +44,7 @@ export function createProjectRename({ project, projectHome, ticketStorePath, db,
       return untouched && !readSpecWorkspace(projectHome, spec)
     }
     if (id === null) { const chain = readSpecChain(projectHome, name.slice(6)); return (chain?.state === 'draft' || chain?.state === 'done') && chain.specs.every(idle) }
-    return !!cardOf(id) && idle(id) && !issueCreationStarted(db, id)
+    return !!cardOf(id) && idle(id)
   }
   const taken = (name: LocalName): boolean => { const id = numberOf(name); return id === null ? !!readSpecChain(projectHome, name.slice(6)) : !!cardOf(id) || fs.existsSync(specRecordDir(projectHome, id)) }
 
@@ -70,7 +69,6 @@ export function createProjectRename({ project, projectHome, ticketStorePath, db,
     }
     if (fs.existsSync(attachmentsOf(from)) && !fs.existsSync(attachmentsOf(to))) fs.renameSync(attachmentsOf(from), attachmentsOf(to))
     db.transaction(() => {
-      renumberLocalId(db, from, to)
       db.prepare('UPDATE ai_invocations SET ticket_id = ? WHERE ticket_id = ? AND project_id = ?').run(to, from, project().id)
       db.prepare('UPDATE file_provenance SET ticket_id = ? WHERE ticket_id = ?').run(to, from)
       moveSpecHistory(db, from, to)

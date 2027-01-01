@@ -561,7 +561,8 @@
       "only_there": "Das geht über Specrails hinaus und wird deshalb nur auf dem Computer beantwortet, der es hat.",
       "built_alone": "Dort wird eine Spec gebaut, ohne dass jemand dabei ist. Stoppe stattdessen die Spec.",
       "limit": "Dort ist ein Ausgabenlimit aufgebraucht.",
-      "other": "Dort wurde es abgelehnt."
+      "other": "Dort wurde es abgelehnt.",
+      "no_access": "Der Computer hat keinen Zugriff auf das Repository des Projekts: Melde dich dort bei Git an."
     },
     "byOrder": "Gesendet von {{computer}}",
     "there": {

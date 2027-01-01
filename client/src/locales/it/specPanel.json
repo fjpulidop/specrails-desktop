@@ -11,7 +11,7 @@
     "discarded": "Scartata"
   },
   "standing": {
-    "queued": "In attesa di iniziare",
+    "queued": "In attesa di un posto",
     "starting": "In avvio",
     "working": "Al lavoro da sola",
     "delivering": "In consegna",
@@ -21,13 +21,19 @@
     "paused-limit": "In pausa: limite di spesa",
     "watching-ci": "Monitoraggio dei controlli",
     "delivered": "Consegnata",
-    "stopped": "Fermata"
+    "stopped": "Fermata",
+    "paused-provider": "In pausa: servizio non disponibile",
+    "paused-signin": "In pausa: accesso non effettuato",
+    "paused-engine": "In pausa: l’agente non funziona",
+    "nextTry": "Prossimo tentativo: {{time}}",
+    "paused-hour": "Ti aspetta"
   },
   "mode": {
     "live": "Con te",
     "alone": "Su un rail",
     "goLive": "Lavora con lui dal vivo",
     "goAlone": "Lascialo proseguire da solo…",
+    "goesBack": "Se nessuno scrive per mezz’ora, l’agente prosegue da solo.",
     "explain": {
       "live": "L’agente ti chiede prima di emendare un criterio, di correggere qualcosa fuori dalla Spec o di consegnare.",
       "alone": "L’agente decide, annota ogni decisione e consegna da solo. Scrivi nella conversazione per intervenire."
@@ -517,7 +523,8 @@
       "notStarted": "Il suo agente non partiva nemmeno: il programma del tuo provider di IA non funziona su questo computer. Controlla che sia installato e che si apra, poi rilancia la Spec.",
       "silent": "Il suo agente finiva ogni volta senza dire né fare nulla. Il suo lavoro è dov’era: rilancia la Spec o riprendila dal vivo.",
       "failed": "Il suo agente falliva ogni volta prima di fare qualcosa. Ecco che cosa diceva: «{{reason}}»"
-    }
+    },
+    "said": "L’ultimo turno non è riuscito: {{said}}"
   },
   "stopBuild": {
     "action": "Smetti di costruirla…",
@@ -546,7 +553,17 @@
     "waiting-network": "In attesa che torni la connessione.",
     "waiting-limit": "In attesa che un limite di spesa venga ripristinato o aumentato.",
     "waiting-ci": "In attesa dei controlli della pull request.",
-    "waiting-queue": "In attesa di un posto: altri rail stanno lavorando."
+    "waiting-queue": "In attesa di un posto: altri rail stanno lavorando.",
+    "waiting-provider": "In attesa che il servizio del provider torni a funzionare.",
+    "waiting-signin": "In attesa che tu acceda.",
+    "waiting-engine": "L’agente non parte o continua a fallire.",
+    "resumed": "L’attesa è finita: l’agente è tornato al lavoro.",
+    "rejoined": "Nessuno ha scritto per mezz’ora: ha rimesso la Spec sul suo rail.",
+    "slept": "Questo computer è rimasto in stop dalle {{from}} alle {{to}}.",
+    "closed": "Specrails è rimasto chiuso dalle {{from}} alle {{to}}.",
+    "waiting-delivery": "Il lavoro è finito, ma non è stato possibile consegnarlo: {{said}}",
+    "waiting-hour": "L’ora limite è passata: ti aspetta.",
+    "planKept": "La sua lista lascia libera una parte del piano: riprende quando si rinnova."
   },
   "tasks": {
     "heading": "Tocca a te",
@@ -967,7 +984,8 @@
     "via": {
       "mcp": "tramite MCP",
       "companion": "dal tuo telefono",
-      "order": "richiesto da un altro computer"
+      "order": "richiesto da un altro computer",
+      "schedule": "all’ora programmata"
     },
     "look": "Vedi questa versione",
     "title": "Versione: {{when}}",
@@ -982,7 +1000,6 @@
       "new": "Questa versione diventa un nuovo Intent, e questa Spec resta com’è."
     },
     "stays": "Ciò che non torna: {{fields}}.",
-    "jira": "Cambia anche il suo ticket Jira: {{fields}}.",
     "bringBack": "Ripristina questa versione",
     "makeNew": "Crea un nuovo Intent",
     "newInstead": "Creane invece un nuovo Intent",

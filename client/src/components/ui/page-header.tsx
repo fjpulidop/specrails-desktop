@@ -17,7 +17,7 @@ interface PageHeaderProps {
 
 /**
  * Shared page header: icon, title as the headline role, optional description and
- * an actions slot. Keeps Jobs, Analytics, Loops and Plugins visually identical (none of them
+ * an actions slot. Keeps Jobs, Analytics, and Loops visually identical (none of them
  * carries an icon; the sidebar already owns that role).
  */
 export function PageHeader({ title, description, icon, titleExtra, actions, titleHidden, className }: PageHeaderProps) {

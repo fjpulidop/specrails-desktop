@@ -10,7 +10,6 @@ import { notifyError } from '../../../lib/notify-error'
 import { useTickets } from '../../specs/hooks/useTickets'
 import type { CardMove } from '../../specs/lib/ticket-status-moves'
 import { SpecsBoard } from '../../specs/components/SpecsBoard'
-import { JiraDiscardProvider } from '../../integrations/context/JiraDiscardContext'
 import { SpecRailsList } from '../../rails/components/SpecRailsList'
 import { ConceptHint } from '../../../components/ConceptHint'
 import { DashboardSplitter } from '../components/DashboardSplitter'
@@ -25,14 +24,12 @@ import { useBoardSpecColumns } from '../hooks/useBoardSpecColumns'
 import { useBoardDnd } from '../hooks/useBoardDnd'
 import { useBoardPalette } from '../hooks/useBoardPalette'
 import { useDesktop } from '../../../hooks/useDesktop'
-import { useJiraConnection } from '../../integrations/hooks/useJiraConnection'
 import { useActiveTheme } from '../../settings/context/ThemeContext'
 import { Starfield } from '../../settings/components/theme-effects/Starfield'
 
 export default function DashboardPage() {
   const { t } = useTranslation('dashboard')
   const { t: tSpec } = useTranslation('specPanel')
-  const jira = useJiraConnection()
   const { activeProjectId, projects } = useDesktop()
   const isGalaxy = useActiveTheme().id === 'galaxy'
   const { tickets, isLoading, error: ticketsError, updateTicket, updateTicketStatus, updateTicketPriority, deleteTicket, refetch, bulkDelete, bulkUpdateStatus, bulkUpdatePriority, bulkUpdateLabels } = useTickets()
@@ -44,7 +41,7 @@ export default function DashboardPage() {
 
   // ── Derived columns and drag order ──────────────────────────────────────────
   const { ticketMap, allTicketLabels, specTickets, doneSpecTickets } = useBoardSpecColumns({
-    tickets, isLoading, specOrderIds, sortMode, sortDir, handleSortChange,
+    tickets, specOrderIds, sortMode, sortDir,
   })
   // One card moved by hand (its menu, a drag, ⌘K "Move spec…"): what does not go through is said.
   const moveCard = useCallback((id: number, move: CardMove): void => {
@@ -52,19 +49,18 @@ export default function DashboardPage() {
     void updateTicketStatus(id, move, { refused: () => { refused = true } }).then((ok) => { if (!ok && !refused) notifyError(t('specs:bulk.failedAll', { count: 1 })) })
   }, [updateTicketStatus, t])
   const dnd = useBoardDnd({ projectId: activeProjectId, ticketMap, specTickets, doneSpecTickets, updateSpecOrder, moveCard, resetSortAfterManualReorder })
-  useBoardPalette({ projectId: activeProjectId, tickets, jiraConnected: jira.connected, moveCard })
+  useBoardPalette({ projectId: activeProjectId, tickets, moveCard })
 
   const dashboardContainerRef = useRef<HTMLDivElement | null>(null)
 
   // Board multi-select: status, priority, labels and delete for several specs at once.
   const bulkStore = useMemo(() => ({ bulkDelete, bulkUpdateStatus, bulkUpdatePriority, bulkUpdateLabels }), [bulkDelete, bulkUpdateStatus, bulkUpdatePriority, bulkUpdateLabels])
-  const bulkActions = useSpecBulkActions({ jiraConnected: jira.connected, allLabels: allTicketLabels, store: bulkStore })
+  const bulkActions = useSpecBulkActions({ allLabels: allTicketLabels, store: bulkStore })
 
   const { leftWidth, enabled: splitterEnabled, beginDrag, resetToDefault, nudge: nudgeSplit } = useDashboardSplit(activeProjectId, dashboardContainerRef)
   const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1200
 
   return (
-    <JiraDiscardProvider>
     <DndContext sensors={dnd.sensors} collisionDetection={dnd.collisionDetection} onDragStart={dnd.handleDragStart} onDragEnd={dnd.handleDragEnd}>
       <div ref={dashboardContainerRef} className="relative z-0 flex h-full overflow-hidden">
         {isGalaxy && <Starfield />}
@@ -151,6 +147,5 @@ export default function DashboardPage() {
         />
       )}
     </DndContext>
-    </JiraDiscardProvider>
   )
 }

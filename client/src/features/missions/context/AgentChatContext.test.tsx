@@ -106,6 +106,7 @@ vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }),
 }))
 
+import { toast } from 'sonner'
 import * as agentApi from '../lib/agent-api'
 import { AgentChatProvider, useAgentChat } from './AgentChatContext'
 import { MissionTranscript } from '../components/MissionTranscript'
@@ -122,10 +123,10 @@ const saying = (text: string): agentApi.AgentLive => ({
   turn: { id: 'turn-1', origin: 'user', startedAt: '2026-12-01T10:00:00.000Z', piece: { kind: 'said', id: 'said-now', startedAt: '2026-12-01T10:00:01.000Z' } },
 })
 
-/** A system row the server writes and updates in place (a run of the app's tests). */
-const testsRow = (conversationId: string, state: 'running' | 'passed' | 'failed', id = 'tests-row') => ({
+/** A system row the server writes and updates in place (what a call to Specrails did). */
+const callRow = (conversationId: string, state: 'running' | 'passed' | 'failed', id = 'call-row') => ({
   id, conversation_id: conversationId, role: 'system' as const,
-  content: JSON.stringify({ kind: 'mobile-tests', projectId: 'p1', conversationId, runId: 'tests-1', state, platforms: [], scopes: [], suites: [], detail: null }),
+  content: JSON.stringify({ kind: 'mcp-action', projectId: 'p1', conversationId, state }),
   created_at: '',
 })
 
@@ -573,10 +574,10 @@ describe('AgentChatContext reconnect reconciliation', () => {
     const listCalls = vi.mocked(agentApi.listAgentConversations).mock.calls.length
     vi.mocked(agentApi.getAgentConversation).mockResolvedValue({
       conversation: api.conv1,
-      messages: [testsRow('c1', 'passed')],
+      messages: [callRow('c1', 'passed')],
     })
     await act(async () => { wsHandler?.({ type: 'desktop.project_recovered', projectId: 'p1' }) })
-    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:passed'))
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mcp-action:passed'))
     expect(agentApi.listAgentConversations).toHaveBeenCalledTimes(listCalls + 1)
     expect(screen.getByTestId('active-id')).toHaveTextContent('c1')
     expect(screen.getByTestId('streaming')).toHaveTextContent('true')
@@ -675,6 +676,37 @@ describe('AgentChatContext unread conversations', () => {
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
 
     expect(screen.getByTestId('unread-ids').textContent).toBe('')
+  })
+
+  it('calls nobody for what a rail waits for: not when a try of it fails, nor when a line says that it waits', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
+    const failed = { type: 'agent_error', conversationId: 'c2', error: 'Unable to connect', stored: true }
+
+    await act(async () => {
+      wsHandler!({ type: 'agent_system_row', conversationId: 'c2', messageId: 'wait-1', timestamp: '2026-12-01T10:00:00.000Z', kind: 'rail-wait', v: 1, code: 'waiting-network', since: '2026-12-01T10:00:00.000Z' })
+      wsHandler!({ ...failed, waits: 'network' })
+    })
+    expect(screen.getByTestId('unread-ids').textContent).toBe('')
+    expect(toast.error).not.toHaveBeenCalled()
+
+    await act(async () => { wsHandler!(failed) })
+    expect(screen.getByTestId('unread-ids').textContent).toBe('c2')
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1))
+  })
+
+  it('adds nothing to the open conversation of a rail for a try that fails: its line says what it waits for', async () => {
+    render(<AgentChatProvider><Harness /></AgentChatProvider>)
+    await act(async () => { fireEvent.click(screen.getByText('open')) })
+    await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
+    const before = screen.getByTestId('message-text').textContent, failed = { type: 'agent_error', conversationId: 'c1', error: 'Failed to authenticate' }
+
+    await act(async () => { wsHandler!({ ...failed, waits: 'signin' }) })
+    expect(screen.getByTestId('message-text').textContent).toBe(before)
+    // One that nobody tries again is said there, when it left no row of its own.
+    await act(async () => { wsHandler!(failed) })
+    expect(screen.getByTestId('message-text')).toHaveTextContent('Failed to authenticate')
   })
 
   it('clears unread only after selecting the conversation loads successfully', async () => {
@@ -809,27 +841,27 @@ describe('AgentChatContext native window ownership', () => {
 
 describe('self-healing mission rows (missed broadcasts)', () => {
   it('a missed row update heals on reconnect', async () => {
-    let persisted = testsRow('c1', 'running')
+    let persisted = callRow('c1', 'running')
     vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => ({ conversation: api.conv1, messages: [persisted] }))
     wsConnectionStatus = 'disconnected'
     const view = render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:running'))
-    persisted = testsRow('c1', 'passed') // settled server-side while the socket was down: no broadcast reached us
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mcp-action:running'))
+    persisted = callRow('c1', 'passed') // settled server-side while the socket was down: no broadcast reached us
     wsConnectionStatus = 'connected'
     view.rerender(<AgentChatProvider><Harness /></AgentChatProvider>)
-    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:passed'))
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mcp-action:passed'))
   })
 
   it('a missed row update heals when the window becomes visible again', async () => {
-    let persisted = testsRow('c1', 'running')
+    let persisted = callRow('c1', 'running')
     vi.mocked(agentApi.getAgentConversation).mockImplementation(async () => ({ conversation: api.conv1, messages: [persisted] }))
     render(<AgentChatProvider><Harness /></AgentChatProvider>)
     await act(async () => { fireEvent.click(screen.getByText('open')) })
-    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:running'))
-    persisted = testsRow('c1', 'passed')
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mcp-action:running'))
+    persisted = callRow('c1', 'passed')
     await act(async () => { document.dispatchEvent(new Event('visibilitychange')) })
-    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:passed'))
+    await waitFor(() => expect(screen.getByTestId('system-rows')).toHaveTextContent('mcp-action:passed'))
   })
 
   it('a row broadcast for the open mission shows at once, without a read', async () => {
@@ -838,9 +870,9 @@ describe('self-healing mission rows (missed broadcasts)', () => {
     await waitFor(() => expect(screen.getByTestId('active-id').textContent).toBe('c1'))
     const reads = vi.mocked(agentApi.getAgentConversation).mock.calls.length
     await act(async () => {
-      wsHandler?.({ type: 'agent_system_row', conversationId: 'c1', messageId: 'tests-row', timestamp: '2026-12-19T10:00:00.000Z', ...JSON.parse(testsRow('c1', 'running').content) })
+      wsHandler?.({ type: 'agent_system_row', conversationId: 'c1', messageId: 'call-row', timestamp: '2026-12-19T10:00:00.000Z', ...JSON.parse(callRow('c1', 'running').content) })
     })
-    expect(screen.getByTestId('system-rows')).toHaveTextContent('mobile-tests:running')
+    expect(screen.getByTestId('system-rows')).toHaveTextContent('mcp-action:running')
     expect(vi.mocked(agentApi.getAgentConversation).mock.calls.length).toBe(reads)
   })
 })

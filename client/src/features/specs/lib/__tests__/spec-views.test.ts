@@ -17,9 +17,6 @@ import {
 const base: SpecViewState = {
   status: 'todo',
   labels: ['b', 'a'],
-  epic: null,
-  sprint: 'S42',
-  jiraStatus: null,
   sortMode: 'priority',
   sortDir: 'asc',
   viewTier: 'row',
@@ -84,7 +81,7 @@ describe('spec-views', () => {
   })
 
   it('round-trips a view state through the link token (any script, URL-safe)', () => {
-    const state: SpecViewState = { ...base, labels: ['a', 'día', '日本語'], epic: 'Épica ✓' }
+    const state: SpecViewState = { ...base, labels: ['a', 'día', '日本語'] }
     const token = encodeViewState(state)
     expect(token).toMatch(/^[A-Za-z0-9_-]+$/)
     expect(decodeViewState(token)).toEqual({ ...state, labels: ['a', 'día', '日本語'].sort() })

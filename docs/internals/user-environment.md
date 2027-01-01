@@ -48,7 +48,7 @@ relative `@imports`; imports outside the project are refused headless.
 | Skills, commands, sub-agents (user) | Was lost. **Fixed**: linked per entry at the lowest priority (a project entry of the same name wins) | Off on purpose | Honored (skills, prompts, agents) |
 | Skills, commands, sub-agents (project) | Honored when building (the checkout) | Honored | Honored |
 | Specrails' own MCP server in the user config | Excluded on purpose (sessions use their capability-bound one) | Same | Same |
-| Config home relocation (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) | Honored (followed when carrying; forwarded in minimal environments) | Honored | Honored (never relocated for sessions; the per-project home of old plugin installs is only an install record) |
+| Config home relocation (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`) | Honored (followed when carrying; forwarded in minimal environments) | Honored | Honored (never relocated for sessions) |
 
 ## What carrying does
 

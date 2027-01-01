@@ -37,8 +37,6 @@ function ticket(id: number, overrides: Partial<LocalTicket> = {}): LocalTicket {
 
 function handlers(overrides: Partial<SpecBulkHandlers> = {}): SpecBulkHandlers {
   return {
-    jiraConnected: false,
-    loadJiraStatuses: vi.fn(async () => ['To Do', 'Code Review']),
     allLabels: ['bug', 'ui'],
     onStatus: vi.fn(async () => {}),
     onLabel: vi.fn(async () => {}),
@@ -249,29 +247,7 @@ describe('SpecsBoard bulk bar (CD4)', () => {
     select(1, 3)
     openMenu('specs-bulk-move')
     fireEvent.click(screen.getByTestId('specs-bulk-move-local-done'))
-    expect(bulk.onStatus).toHaveBeenCalledWith([1, 3], { kind: 'local', status: 'done' })
-  })
-
-  it('splits a mixed selection: local statuses for local specs, Jira workflow statuses for Jira-backed ones', async () => {
-    const jiraBulk = handlers({ jiraConnected: true })
-    renderBoard({ bulk: jiraBulk, tickets: [ticket(1), ticket(2, { source: 'jira', jira_key: 'PROJ-2' }), ticket(3, { source: 'jira', jira_key: 'PROJ-3' })] })
-    select(1, 2, 3)
-    openMenu('specs-bulk-move')
-    expect(await screen.findByTestId('specs-bulk-move-jira-Code Review')).toBeInTheDocument()
-    expect(jiraBulk.loadJiraStatuses).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByTestId('specs-bulk-move-jira-Code Review'))
-    expect(jiraBulk.onStatus).toHaveBeenCalledWith([2, 3], { kind: 'jira', status: 'Code Review' })
-    openMenu('specs-bulk-move')
-    fireEvent.click(screen.getByTestId('specs-bulk-move-local-cancelled'))
-    expect(jiraBulk.onStatus).toHaveBeenLastCalledWith([1], { kind: 'local', status: 'cancelled' })
-  })
-
-  it('reports a Jira status load failure inside the menu', async () => {
-    const failing = handlers({ jiraConnected: true, loadJiraStatuses: vi.fn(async () => { throw new Error('nope') }) })
-    renderBoard({ bulk: failing, tickets: [ticket(2, { source: 'jira', jira_key: 'PROJ-2' })] })
-    select(2)
-    openMenu('specs-bulk-move')
-    expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load the Jira statuses')
+    expect(bulk.onStatus).toHaveBeenCalledWith([1, 3], 'done')
   })
 
   it('Label adds a label missing somewhere and removes one the specs carry', () => {
@@ -364,10 +340,10 @@ describe('SpecsBoard bulk bar (CD4)', () => {
     expect(bulk.onPriority).toHaveBeenCalledWith([1, 2], 'low')
     act(() => surface.remove())
     expect(bulk.onDelete).toHaveBeenCalledWith([1, 2])
-    const options = await surface.statusOptions()
+    const options = surface.statusOptions()
     expect(options.map((o) => [o.id, o.label])).toEqual([['local:done', 'Closed'], ['local:cancelled', 'Discarded']])
     act(() => surface.moveStatus('local:done'))
-    expect(bulk.onStatus).toHaveBeenCalledWith([1, 2], { kind: 'local', status: 'done' })
+    expect(bulk.onStatus).toHaveBeenCalledWith([1, 2], 'done')
     expect(surface.labelOptions()).toEqual(['bug', 'ui'])
   })
 })
@@ -404,7 +380,7 @@ describe('SpecsBoard saved views (CD4)', () => {
     const onSortChange = vi.fn()
     const onViewTierChange = vi.fn()
     localStorage.setItem('specrails-desktop:spec-views:proj-A', JSON.stringify([
-      { id: 'v1', name: 'Done by priority', status: 'done', labels: [], epic: null, sprint: null, jiraStatus: null, sortMode: 'priority', sortDir: 'asc', viewTier: 'postit' },
+      { id: 'v1', name: 'Done by priority', status: 'done', labels: [], sortMode: 'priority', sortDir: 'asc', viewTier: 'postit' },
     ]))
     renderBoard({ doneTickets: DONE, onSortChange, onViewTierChange })
     expect(screen.queryByTestId('specs-board-done-bucket')).toBeNull()
@@ -501,11 +477,11 @@ describe('SpecsBoard saved views (CD4)', () => {
     expect(url.searchParams.get('view')).not.toBe(id)
     expect(url.searchParams.get('p')).toBe('proj-A')
     const stored = storedViews()[0]
-    expect(url.searchParams.get('view')).toBe(encodeViewState({ ...stored, epic: null, sprint: null, jiraStatus: null, sortDir: 'desc' } as SpecViewState))
+    expect(url.searchParams.get('view')).toBe(encodeViewState({ ...stored, sortDir: 'desc' } as SpecViewState))
   })
 
   it('?view=<state> from another machine applies the view without it being saved here', () => {
-    const token = encodeViewState({ status: 'done', labels: [], epic: null, sprint: null, jiraStatus: null, sortMode: 'default', sortDir: 'desc', viewTier: 'row' })
+    const token = encodeViewState({ status: 'done', labels: [], sortMode: 'default', sortDir: 'desc', viewTier: 'row' })
     renderBoard({ doneTickets: DONE, route: `/?view=${token}&p=proj-A` })
     expect(screen.getByTestId('specs-board-done-bucket')).toBeInTheDocument()
     expect(screen.getByTestId('loc').textContent).not.toContain('view=')
@@ -515,7 +491,7 @@ describe('SpecsBoard saved views (CD4)', () => {
 
   it('?view=<id> applies the view and drops the param in place', () => {
     localStorage.setItem('specrails-desktop:spec-views:proj-A', JSON.stringify([
-      { id: 'v9', name: 'Linked', status: 'done', labels: [], epic: null, sprint: null, jiraStatus: null, sortMode: 'default', sortDir: 'desc', viewTier: 'row' },
+      { id: 'v9', name: 'Linked', status: 'done', labels: [], sortMode: 'default', sortDir: 'desc', viewTier: 'row' },
     ]))
     renderBoard({ doneTickets: DONE, route: '/?view=v9&p=proj-A' })
     expect(screen.getByTestId('specs-board-done-bucket')).toBeInTheDocument()
@@ -532,7 +508,7 @@ describe('SpecsBoard saved views (CD4)', () => {
 
   it('a link for another project waits for that project', () => {
     localStorage.setItem('specrails-desktop:spec-views:proj-B', JSON.stringify([
-      { id: 'vb', name: 'In B', status: 'done', labels: [], epic: null, sprint: null, jiraStatus: null, sortMode: 'default', sortDir: 'desc', viewTier: 'row' },
+      { id: 'vb', name: 'In B', status: 'done', labels: [], sortMode: 'default', sortDir: 'desc', viewTier: 'row' },
     ]))
     renderBoard({ doneTickets: DONE, route: '/?view=vb&p=proj-B' })
     expect(screen.getByTestId('loc').textContent).toContain('view=vb')
@@ -540,7 +516,7 @@ describe('SpecsBoard saved views (CD4)', () => {
   })
 
   it('a link whose project is not on this machine still applies a view that carries its state', () => {
-    const token = encodeViewState({ status: 'done', labels: [], epic: null, sprint: null, jiraStatus: null, sortMode: 'default', sortDir: 'desc', viewTier: 'row' })
+    const token = encodeViewState({ status: 'done', labels: [], sortMode: 'default', sortDir: 'desc', viewTier: 'row' })
     renderBoard({ doneTickets: DONE, route: `/?view=${token}&p=proj-elsewhere` })
     expect(screen.getByTestId('specs-board-done-bucket')).toBeInTheDocument()
     expect(screen.getByTestId('loc').textContent).not.toContain('view=')
@@ -550,7 +526,7 @@ describe('SpecsBoard saved views (CD4)', () => {
     h.projects = [{ id: 'proj-A', name: 'Alpha' }, { id: 'proj-B', name: 'Beta' }]
     h.setActive.mockClear(); toasts.fn.info.mockClear()
     try {
-      const token = encodeViewState({ status: 'done', labels: [], epic: null, sprint: null, jiraStatus: null, sortMode: 'default', sortDir: 'desc', viewTier: 'row' })
+      const token = encodeViewState({ status: 'done', labels: [], sortMode: 'default', sortDir: 'desc', viewTier: 'row' })
       renderBoard({ doneTickets: DONE, route: `/?view=${token}&p=proj-B` })
       expect(screen.queryByTestId('specs-board-done-bucket')).toBeNull()
       expect(screen.getByTestId('loc').textContent).toContain('view=')
@@ -566,7 +542,7 @@ describe('SpecsBoard saved views (CD4)', () => {
 
   it('the palette can open the save dialog and switch views', async () => {
     localStorage.setItem('specrails-desktop:spec-views:proj-A', JSON.stringify([
-      { id: 'v1', name: 'Done only', status: 'done', labels: [], epic: null, sprint: null, jiraStatus: null, sortMode: 'default', sortDir: 'desc', viewTier: 'row' },
+      { id: 'v1', name: 'Done only', status: 'done', labels: [], sortMode: 'default', sortDir: 'desc', viewTier: 'row' },
     ]))
     renderBoard({ doneTickets: DONE })
     const surface = getPaletteSurface('selection')!

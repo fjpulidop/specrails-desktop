@@ -203,7 +203,7 @@
       },
       "diagnose": {
         "title": "Diagnostiquer",
-        "subtitle": "Regarde Git, la configuration, Jira et les échecs"
+        "subtitle": "Regarde Git, la configuration et les échecs"
       },
       "compare": {
         "title": "Comparer",
@@ -244,18 +244,6 @@
       "filesTouched": {
         "title": "Afficher les fichiers touchés",
         "subtitle": "Montre quels fichiers le travail choisi a touchés"
-      },
-      "connectJira": {
-        "title": "Connecter Jira",
-        "subtitle": "Relie le projet à un tableau Jira"
-      },
-      "syncJira": {
-        "title": "Synchroniser Jira",
-        "subtitle": "Met les Specs à jour avec Jira"
-      },
-      "installPlugin": {
-        "title": "Installer un plugin",
-        "subtitle": "Montre ce qu’il change, puis l’installe"
       },
       "setLimit": {
         "title": "Fixer une limite",
@@ -648,7 +636,8 @@
     "exited": "{{provider}} s’est fermé avant d’avoir fini",
     "signedOut": "{{provider}} vous demande de vous connecter à votre compte",
     "serviceDown": "Le service de {{provider}} a échoué. Réessayez dans un moment.",
-    "refused": "{{provider}} a refusé de répondre à cela"
+    "refused": "{{provider}} a refusé de répondre à cela",
+    "planKept": "Arrêté pour laisser libre une partie de votre forfait"
   },
   "runStrip": {
     "decision": {
@@ -766,10 +755,7 @@
     "kind": {
       "agent-session": "Agent",
       "background-process": "Processus en arrière-plan",
-      "mission-activity": "Activité de la mission",
-      "mobile-device": "Appareil mobile",
-      "mobile-build": "Compilation mobile",
-      "tapflow-service": "Tapflow"
+      "mission-activity": "Activité de la mission"
     },
     "finishedAt": "Terminée à {{time}}",
     "lastActive": "Dernière activité pendant l'exécution",
@@ -930,40 +916,6 @@
     "open": "Ouvrir dans un terminal",
     "output": "Sortie de {{command}}"
   },
-  "appTests": {
-    "title": "Tests de l'app",
-    "running": "Exécution des tests de l'app…",
-    "passed_one": "Tests de l'app : {{count}} test réussi",
-    "passed_other": "Tests de l'app : les {{count}} passent",
-    "failed_one": "Tests de l'app : {{count}} sur {{total}} échoue",
-    "failed_other": "Tests de l'app : {{count}} sur {{total}} échouent",
-    "error": "Les tests de l'app n'ont pas pu s'exécuter",
-    "state": {
-      "running": "En cours",
-      "passed": "Réussis",
-      "failed": "En échec",
-      "error": "Non exécutés"
-    },
-    "counts": "{{passed}} sur {{total}}",
-    "failedCount_one": "{{count}} en échec",
-    "failedCount_other": "{{count}} en échec",
-    "noTests": "aucun test",
-    "didNotRun": "non exécuté",
-    "moreFailures_one": "{{count}} autre échec dans la sortie",
-    "moreFailures_other": "{{count}} autres échecs dans la sortie",
-    "clean": "aucun problème",
-    "errorsCount_one": "{{count}} erreur",
-    "errorsCount_other": "{{count}} erreurs",
-    "warningsCount_one": "{{count}} avertissement",
-    "warningsCount_other": "{{count}} avertissements",
-    "severity": {
-      "error": "erreur",
-      "warning": "avertissement"
-    },
-    "lintPassed": "Vérifications de l'app : aucune erreur de lint",
-    "lintFailed_one": "Vérifications de l'app : {{count}} erreur de lint",
-    "lintFailed_other": "Vérifications de l'app : {{count}} erreurs de lint"
-  },
   "workspacePlan": {
     "heading": "Espace de travail pour ce travail",
     "checking": "Vérification de ce qui existe déjà sur cet ordinateur…",
@@ -1116,7 +1068,8 @@
         "expired": "Le fournisseur est resté injoignable pendant toute l'attente. Réessayez depuis la carte quand le réseau revient.",
         "cancelled": "L'attente a été annulée ; les messages retenus ont été envoyés."
       }
-    }
+    },
+    "waitOver": "L’attente est terminée"
   },
   "networkWait": {
     "title": "Connexion à {{provider}} perdue",

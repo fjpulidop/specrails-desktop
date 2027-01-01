@@ -16,8 +16,8 @@ export function modalScrimStyle(): CSSProperties { return { top: 0 } }
 
 /**
  * Center a dialog in the usable area, with proportional, bounded margins.
- * `maxDvh` caps the panel height (85 for the auto-height sizes, 92 for the
- * `fullscreen` size); `margin` is the total vertical breathing room in px.
+ * `maxDvh` caps the panel height (85 for the auto-height sizes, 88 for the
+ * `workspace` size); `margin` is the total vertical breathing room in px.
  */
 export function modalDialogStyle(maxDvh = 85, margin = 32): CSSProperties {
   const top = modalTitleBarInset()

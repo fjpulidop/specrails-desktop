@@ -19,7 +19,6 @@ import * as path from 'path'
 import { resolveHome } from '../../../artifact-registry'
 import { newId } from '../../../ids'
 import { getProjectSettings } from '../../../db'
-import { getLinkByLocalId } from '../../../jira/jira-db'
 import { getAdapter } from '../../../providers'
 import { withRepoLock } from '../../../repo-lock'
 import { getProjectRepositories } from '../../../project-repositories'
@@ -126,26 +125,17 @@ export interface OverlaySources {
 
 /**
  * Ticket data for the conventional branch name (pr-naming): title/labels from
- * the ticket-spec reader, the Jira key resolved with the authoritative
- * `jira_links` row prevailing over the ticket's own `jira_key` field (JIRA
- * ALWAYS PREVAILS). Fully failure-tolerant — a missing store/link degrades to
+ * the ticket-spec reader. Fully failure-tolerant — a missing store degrades to
  * the bare local ticket id.
  */
 function ticketNamingInput(ctx: ProjectContext, ticketId: number): TicketNamingInput {
-  let spec: { title?: string; labels?: string[]; jira_key?: string | null } | undefined
+  let spec: { title?: string; labels?: string[] } | undefined
   try {
     spec = ctx.getTicketSpec(ticketId) as typeof spec
   } catch {
     /* tolerated */
   }
-  let jiraKey: string | null = spec?.jira_key ?? null
-  try {
-    const link = getLinkByLocalId(ctx.db, ticketId)
-    if (link && !link.tombstoned && link.jiraKey) jiraKey = link.jiraKey
-  } catch {
-    /* tolerated */
-  }
-  return { ticketId, title: spec?.title ?? null, labels: spec?.labels ?? null, jiraKey }
+  return { ticketId, title: spec?.title ?? null, labels: spec?.labels ?? null }
 }
 
 async function readHeadSha(git: GitRunner, cwd: string): Promise<string | null> {

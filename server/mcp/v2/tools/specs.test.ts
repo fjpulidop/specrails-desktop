@@ -420,12 +420,12 @@ describe('spec domain projections', () => {
     expect(offers({ state: 'intent', missing: ['outcome'] })).toEqual(['check', 'auto_check', 'open'])
     expect(offers({ state: 'intent', missing: [], autoCheck: { state: 'running' } })).toEqual(['stop_auto_check', 'open'])
     expect(projectSpecState(row, ticket(), spec({ state: 'intent', missing: ['outcome'] })).recommended).toBe('check')
-    expect(offers({ state: 'saved' })).toEqual(['build.alone', 'discard', 'open'])
+    expect(offers({ state: 'saved' })).toEqual(['build.alone', 'schedule.tonight', 'discard', 'open'])
     // While its building is being started, there is nothing to start again.
     expect(offers({ state: 'saved', starting: 'live' })).toEqual(['open'])
     expect(projectSpecState(row, ticket(), spec({ state: 'saved', starting: 'live' })).status).toBe('running')
     expect(offers({ state: 'building' })).toEqual(['state', 'open'])
-    expect(offers({ state: 'stopped', stop: { rule: 'budget', reason: 'Out of time.', at: '2026-12-19T10:00:00Z' } })).toEqual(['build.alone', 'build.live', 'limit.raise', 'discard', 'open'])
+    expect(offers({ state: 'stopped', stop: { rule: 'budget', reason: 'Out of time.', at: '2026-12-19T10:00:00Z' } })).toEqual(['build.alone', 'schedule.tonight', 'build.live', 'limit.raise', 'discard', 'open'])
     expect(offers({ state: 'delivered' })).toEqual(['close', 'open'])
     // What only the person can give comes first, and says which of them it needs to know.
     expect(offers({ state: 'delivered', toFillIn: 1 })).toEqual(['filled_in', 'close', 'open'])
@@ -443,6 +443,18 @@ describe('spec domain projections', () => {
       const input = projectSpecState(row, ticket(), spec({ state, missing: [], toFillIn: 1, stop: { rule: 'budget', reason: 'r', at: 'a' } }))
       for (const offer of input.offers) expect(v2Catalog().policyFor(offer.call.tool, String(offer.call.args.action), offer.call.args), `${state}:${offer.id}`).not.toBeNull()
     }
+  })
+
+  it('says why the rail of one that is built alone is at rest, and offers to try again now', () => {
+    const at = (standing: string, wait?: object, state = 'building') => projectSpecState(row, ticket(), spec({ state, standing, wait })), wait = { since: '2026-12-22T01:00:00Z', next: new Date(Date.now() + 900_000).toISOString() }
+    expect(at('paused-quota', wait)).toMatchObject({ status: 'blocked', hold: { kind: 'quota', resumeAt: wait.next }, offers: [{ id: 'retry' }, { id: 'state' }, { id: 'open' }], recommended: 'state' })
+    expect(at('paused-signin', { since: wait.since })).toMatchObject({ status: 'needs_you', hold: { kind: 'signin' }, recommended: 'retry' })
+    // A limit resets or is raised, and a place gets free: trying again changes nothing.
+    expect([at('paused-limit'), at('queued')].map(({ offers }) => offers.map(({ id }) => id))).toEqual([['state', 'open'], ['state', 'open']])
+    expect([at('queued'), at('working')].map(({ status, hold }) => [status, hold?.kind])).toEqual([['queued', 'capacity'], ['running', undefined]])
+    // Delivered it is, whatever its checks do, and it can wait too for whoever puts them right.
+    expect([at('watching-ci', undefined, 'delivered').status, at('paused-signin', { since: wait.since }, 'delivered').status]).toEqual(['delivered', 'needs_you'])
+    expect(at('paused-signin', { since: wait.since }, 'delivered').offers.map(({ id }) => id)).toEqual(['retry', 'close', 'open'])
   })
 
   it('offers the yes of the person to an Intent as its card stands, and what only they can answer before it', () => {

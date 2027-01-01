@@ -357,8 +357,8 @@ describe('docs-router', () => {
       expect((await get('/docs/integrations/phone')).body.content).toBe(PHONE.join('\n'))
     })
 
-    /** Pages that speak of other clouds: the one of Jira and the credentials of any. */
-    const OTHER_CLOUDS = ['integrations/jira-integration', 'settings/project-environment']
+    /** Pages that speak of other clouds: the credentials of any. */
+    const OTHER_CLOUDS = ['settings/project-environment']
     it.each([['en', /cloud/i], ['es', /nube/i], ['fr', /cloud/i], ['de', /cloud/i], ['pt', /nuvem/i], ['it', /cloud/i], ['zh', /云/], ['ja', /クラウド/]])('the shipped guide (%s) only speaks of it with the feature on', async (lang, cloud) => {
       fs.rmSync(guideRoot, { recursive: true })
       const pages = async (): Promise<string[]> => (await categoriesOf(lang)).flatMap(({ slug, docs }) => docs.map((doc) => `${slug}/${doc.slug}`))

@@ -24,10 +24,11 @@ export const REF_KINDS = {
   repository: 'project',
   mission: 'global',
   inbox: 'global',
-  plugin: 'global',
   clone: 'global',
   /** Something asked of another computer of the person. */
   order: 'global',
+  /** A list of what starts by itself at an hour. */
+  schedule: 'global',
 } as const
 
 export type RefKind = keyof typeof REF_KINDS

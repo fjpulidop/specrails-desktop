@@ -41,8 +41,4 @@ The server SHALL broadcast app-level progress `project.assemble_progress` (`{ pr
 
 ### Requirement: Wizard-resident hints re-home
 
-The Jira CTA and the MCP / agent-chat hints previously rendered in the wizard's Done step SHALL be reachable without the wizard: the Jira connect flow remains available in project Settings, and the one-line hints render on WelcomeScreen and/or first-visit surfaces. No hint SHALL block or interrupt the add flow.
-
-#### Scenario: Jira still discoverable
-- **WHEN** a user who just added a project wants to connect Jira
-- **THEN** the Jira connect wizard is reachable from project Settings and a WelcomeScreen hint points there
+The MCP / agent-chat hints previously rendered in the wizard's Done step SHALL be reachable without the wizard: the one-line hints render on WelcomeScreen and/or first-visit surfaces. No hint SHALL block or interrupt the add flow.

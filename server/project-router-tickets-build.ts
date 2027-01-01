@@ -8,6 +8,8 @@
 import fs from 'fs'
 import path from 'path'
 import type { Request, Response } from 'express'
+import { GIT, NOT_NOW } from './delivery-failure'
+import { syncWorktreeEnvFiles } from './worktree-env-files'
 import { SpecRecordError, type SpecMode, type SpecRecord } from './modules/specs/domain/spec-record'
 import { aboutToStart } from './modules/harness/runtime/about-to-start'
 import { shownIntent, specsOfMission, summaryOf } from './modules/harness/runtime/intent-shown'
@@ -19,9 +21,9 @@ import { deliveryAnswered, tellHowItEnds } from './modules/harness/runtime/unhea
 import { deliveryEnded, type DeliveryAnswer } from './modules/harness/domain/delivery-answer'
 import { coreVerification } from './modules/harness/runtime/core-verification'
 import { specStateEffects } from './spec-state-effects'
-import { HarnessFailure } from './modules/harness/runtime/harness-failure'
+import { HarnessFailure, type Needs } from './modules/harness/runtime/harness-failure'
 import { intentUnread } from './modules/harness/runtime/intent-service'
-import { DEFAULT_WAIT_MS, endHeard, endOfJob, runningJob, specJobs, startOrJoin } from './modules/harness/runtime/running-jobs'
+import { DEFAULT_WAIT_MS, endHeard, endOfJob, isDelivering, specJobs, runningJob, startOrJoin } from './modules/harness/runtime/running-jobs'
 import { stopByHand } from './modules/harness/runtime/stop-build'
 import { hadInFront, yesOn } from './modules/harness/runtime/kept-agreements'
 import { isUndoable } from './modules/harness/runtime/undo-service'
@@ -29,20 +31,19 @@ import { measureBaselineInBackground, repositoriesToBuildIn, startBuild, type Bu
 import { bringDeliveredBranch } from './modules/harness/runtime/delivered-branch'
 import { sharedDelivery, storeDeliverySummary, takeBackInChain } from './modules/harness/runtime/chain-build'
 import { adoptChainOf, chainEngineOf, chainOf, chainStartRefusal, chainView } from './modules/harness/runtime/chain-service'
-import { deliver, stop, takeBackDelivery, type DeliverDeps } from './modules/harness/runtime/deliver-service'
+import { deliver, stop, takeBackDelivery, type DeliverDeps, type DeliverOptions } from './modules/harness/runtime/deliver-service'
 import { reviewAhead, reviewSpec, type ReviewDeps, type ReviewerChoice } from './modules/harness/runtime/review-service'
-import { getHarnessConversationFacts, getHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { getHarnessConversationFacts, getHarnessSessionHost, getHarnessGaps } from './modules/harness/runtime/harness-hosts'
 import { checkoutsInUse, readStoredVerification, workExclusions } from './modules/harness/runtime/spec-workspace'
 import { archivedRails } from './modules/harness/runtime/rail-archive'
-import { onRail, railRows, railStanding, railStandingThere, specUsage } from './modules/harness/runtime/rail-view'
-import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import { onRail, railRows, railStanding, railStandingThere, railWait, specUsage, waitsFor } from './modules/harness/runtime/rail-view'
 import { unreachable } from './modules/harness/runtime/rail-ports'
 import type { DbInstance } from './db'
 import { railCapacity } from './rail-places'
 import { putAwayWhenDone } from './continued-mission'
 import { aboutAmending, missionsOf, onlyIfTheyStop, theirWords, whyNotTheirYes } from './person-words'
 import { specModelCallRecorder } from './spec-model-calls'
-import { noteHarnessOutcome, railLog, resetRailState } from './modules/harness/runtime/rail-supervisor'
+import { noteDelivery, noteHarnessOutcome, railLog, readRailState, resetRailState, tryAgain } from './modules/harness/runtime/rail-supervisor'
 import { loadSpec } from './modules/specs/runtime/spec-records'
 import { commitWorktreeAndVerify, defaultGitRunner, removeWorktree, worktreePath } from './worktree-manager'
 import { readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
@@ -65,7 +66,7 @@ import { answersFrom, personSaid, personWroteSince, toldBefore } from './modules
 import { readWithoutCommits } from './project-git'
 import { getProjectRepositories, type RepositoryProject } from './project-repositories'
 import { getProjectSettings } from './db'
-import { resolveIntegrationBranch } from './integration-branch'
+import { hasOrigin, resolveIntegrationBranch } from './integration-branch'
 import { branchMergePorts, openPort } from './spec-branch-merge'
 import { isProviderUsable } from './provider-selection'
 import { withRepoLock } from './repo-lock'
@@ -215,6 +216,13 @@ export function buildStartDeps(context: Parameters<typeof prepareIsolatedWorktre
         return brought
       })
     },
+    copyEnvFiles: async workspace => {
+      const repositories = getProjectRepositories(context.project), enabled = getProjectSettings(context.db).worktreeEnvFiles
+      for (const checkout of workspace.repositories) {
+        const repository = repositories.find(candidate => candidate.id === checkout.id)
+        if (repository) await syncWorktreeEnvFiles({ git: defaultGitRunner, repoDir: repository.path, worktreePath: checkout.path, enabled })
+      }
+    },
     leave: async ({ conversationId, flowId, coreSessionId }) => getAgentChatManager()?.leaveBuild(conversationId, { projectId: context.project.id, flowId, coreSessionId: coreSessionId(context.project.id) }),
   }
 }
@@ -311,6 +319,8 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
     refuse: record => {
       const refusal = record.state === 'saved' ? chainStartRefusal(env, id) : null
       if (refusal) throw new SpecRecordError('in-chain', refusal)
+      // What was left for an hour starts nothing that somebody has already started: from here on it is theirs.
+      if (author.via === 'schedule' && record.state !== 'saved' && record.state !== 'stopped') throw new SpecRecordError('invalid-state', `The Spec is ${record.state}.`)
     },
   })
   // A launch, or a relaunch after a stop: the supervisor starts over with this Spec.
@@ -335,6 +345,67 @@ export async function startSpecBuild({ context, env, desktopDb, author, announce
   }
   return started
 }
+/** The key under which a delivery of a Spec runs: a second one that is asked for joins it. */
+export const deliveryKey = (projectId: string, id: number): string => `${specJobs(projectId, id)}deliver`
+
+function reviewDeps({ context: { project }, env, desktopDb }: BuildStarter, id: number): ReviewDeps {
+  const { conversationId } = loadSpec(env, id).record, host = getHarnessSessionHost()
+  const reviewer = readReviewer(env.projectHome, conversationId ? getAgentConversation(desktopDb, conversationId) : undefined, (project as { provider?: string }).provider)
+  const said = 'Agent sessions are not available, so the work cannot be reviewed.'
+  if (!host) throw new HarnessFailure(said, undefined, { of: reviewer.driver, why: 'engine', said })
+  return { host, scope: project.slug, reviewer }
+}
+function deliverDeps(starter: BuildStarter, id: number): DeliverDeps {
+  const { context, env, desktopDb } = starter, agent = builderActs(context.agentAudit, desktopDb, loadSpec(env, id).record.conversationId)
+  return {
+    review: reviewDeps(starter, id),
+    commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, workExclusions(checkout)),
+    head: async checkout => { const head = await defaultGitRunner.run(['rev-parse', 'HEAD'], checkout.path); return head.code === 0 ? head.stdout.trim() : null },
+    hasRemote: checkout => hasOrigin(defaultGitRunner, checkout.path),
+    publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
+    push: checkout => pushBranch(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main' }),
+    pullRequest: async (checkout, prUrl) => await isPullRequestOf([checkout.path], prUrl) ? readPrLifecycle(defaultExec, checkout.path, prUrl) : 'foreign',
+    describe: async (checkout, prUrl, body) => { if (await isPullRequestOf([checkout.path], prUrl)) await defaultExec.run('gh', ['pr', 'edit', prUrl, '--body', body], checkout.path) },
+    // A Spec of a chain goes to the chain's pull request, and leaves its part written for the next one.
+    shared: record => sharedDelivery(env, record),
+    keepSummary: summary => storeDeliverySummary(env, id, summary),
+    // Their yes, passed on by the agent, is something they have written since they were asked, and it says yes.
+    theirYes: (words, askedAt) => {
+      const { conversationId } = loadSpec(env, id).record
+      if (!conversationId) return {}
+      const said = personSaid(desktopDb, conversationId, answersFrom(askedAt), words)
+      const no = said ? whyNotTheirYes(desktopDb, said, words, 'deliver') : 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.'
+      return no ? { no } : { told: toldBefore(desktopDb, conversationId, said!) }
+    },
+    wroteSince: at => { const { conversationId } = loadSpec(env, id).record; return !!conversationId && personWroteSince(desktopDb, conversationId, Date.parse(at)) },
+    ...(agent ? { agent } : {}),
+  }
+}
+/** What was not there when a delivery needed it: the same can go out later. A refusal that begins with `cloud-` says nothing against the Spec, only that whose turn it is cannot be asked now. */
+const neededBy = (error: unknown): Needs | undefined => error instanceof HarnessFailure ? error.needs : error instanceof SpecRecordError && error.code.startsWith('cloud-') ? { of: GIT, why: 'network', said: error.message } : undefined
+/** The gate, as a work that goes on whoever waits for it: how it ends is noted for the supervisor, and told to whoever shows the Spec. */
+const delivery = (starter: BuildStarter, id: number, options: Omit<DeliverOptions, 'onProgress' | 'signal'> = {}) => async (job: { progress: (line: string) => void; signal: AbortSignal }): Promise<DeliveryAnswer> => {
+  const { context: { project, broadcast }, env, author, announce } = starter
+  const note = (ended: Parameters<typeof noteDelivery>[2]): void => { try { noteDelivery(env, id, ended) } catch { /* the note is a convenience, never a reason to fail */ } }
+  try {
+    const ended = await deliver(author, env, id, deliverDeps(starter, id), { ...options, onProgress: job.progress, signal: job.signal })
+    note(ended.delivered ? 'delivered' : 'refused')
+    if (ended.delivered) {
+      const { conversationId, savedAt, mode, later } = ended.change.record
+      announce(ended.change)
+      return deliveryAnswer(ended, conversationId ? endMissionPlan(conversationId, savedAt) : [], mode === 'alone' ? [] : later)
+    }
+    // What the gate found (a review round, proofs that passed) is already written: show it.
+    try { const { record } = loadSpec(env, id), message: SpecRecordUpdatedMessage = { type: 'spec_record_updated', projectId: project.id, ticketId: id, summary: summaryOf(env, record), timestamp: new Date().toISOString() }; broadcast(message) } catch { /* the answer below is what matters */ }
+    return deliveryAnswer(ended)
+  } catch (error) {
+    if (!(error instanceof SpecNotFoundError)) note(neededBy(error) ?? (error instanceof SpecRecordError ? 'refused' : 'failed'))
+    throw error
+  }
+}
+/** Asks again for a delivery that could not go out, without a turn of its agent: Specrails, once what it waited for may be there. */
+export function repeatDelivery(starter: BuildStarter, id: number): void { void startOrJoin(deliveryKey(starter.context.project.id, id), delivery(starter, id), 0).catch(() => undefined) }
+
 /** What the key of the turn that starts a live build begins with. */
 export const liveStartKey = (projectId: string, id: number): string => `spec-live-start:${projectId}:${id}:`
 
@@ -375,7 +446,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     return mission?.provider === 'codex' ? Math.min(asked, Math.max(0, codexToolLimitMs() - ANSWER_MARGIN_MS)) : asked
   }
   const jobKey = (req: Request, id: number, kind: string): string => `${specJobs(ctx(req).project.id, id)}${kind}`
-  const delivering = (req: Request, id: number): boolean => runningJob(jobKey(req, id, 'deliver')) !== undefined
+  const delivering = (req: Request, id: number): boolean => isDelivering(ctx(req).project.id, id)
   /** Where they can see it, while it waits for their word: beside the question of delivering it goes the way to look at it. */
   const toSee = async (req: Request, env: BuildEnv, record: SpecRecord): Promise<{ seeAt?: AppUrls }> => {
     const mission = record.conversationId
@@ -383,45 +454,17 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const seeAt = await whereToSee(listBackgroundProcesses({ projectId: ctx(req).project.id, chatId: mission }), lastSaidByAgent(registry.desktopDb, mission, 5))
     return seeAt ? { seeAt } : {}
   }
-  const reviewDeps = (req: Request, id: number): ReviewDeps => {
-    const host = getHarnessSessionHost()
-    if (!host) throw new HarnessFailure('Agent sessions are not available, so the work cannot be reviewed.')
-    const { project } = ctx(req), env = envOf(req)
-    const conversationId = loadSpec(env, id).record.conversationId
-    return { host, scope: project.slug, reviewer: readReviewer(env.projectHome, conversationId ? getAgentConversation(registry.desktopDb, conversationId) : undefined, (project as { provider?: string }).provider) }
-  }
-  const builderOf = (req: Request, id: number): Pick<DeliverDeps, 'agent'> => { const agent = builderActs(ctx(req).agentAudit, registry.desktopDb, loadSpec(envOf(req), id).record.conversationId); return agent ? { agent } : {} }
-  const deliverDeps = (req: Request, id: number): DeliverDeps => ({
-    review: reviewDeps(req, id),
-    commit: (checkout, message) => commitWorktreeAndVerify(defaultGitRunner, checkout.path, message, workExclusions(checkout)),
-    head: async checkout => { const head = await defaultGitRunner.run(['rev-parse', 'HEAD'], checkout.path); return head.code === 0 ? head.stdout.trim() : null },
-    hasRemote: async checkout => { const remotes = await defaultGitRunner.run(['remote'], checkout.path); return remotes.code !== 0 || remotes.stdout.trim().length > 0 },
-    publish: (checkout, title, body) => publishDraftPr(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main', title, body }),
-    push: async checkout => { const pushed = await pushBranch(defaultExec, { repoDir: checkout.path, branch: checkout.branch, baseBranch: checkout.baseBranch ?? 'main' }); return pushed.state === 'pushed' ? { state: 'pushed' } : { state: 'local-only', reason: pushed.reason } },
-    pullRequest: async (checkout, prUrl) => await isPullRequestOf([checkout.path], prUrl) ? readPrLifecycle(defaultExec, checkout.path, prUrl) : 'foreign',
-    describe: async (checkout, prUrl, body) => { if (await isPullRequestOf([checkout.path], prUrl)) await defaultExec.run('gh', ['pr', 'edit', prUrl, '--body', body], checkout.path) },
-    // A Spec of a chain goes to the chain's pull request, and leaves its part written for the next one.
-    shared: record => sharedDelivery(envOf(req), record),
-    keepSummary: summary => storeDeliverySummary(envOf(req), id, summary),
-    // Their yes, passed on by the agent, is something they have written since they were asked, and it says yes.
-    theirYes: (words, askedAt) => {
-      const { conversationId } = loadSpec(envOf(req), id).record
-      if (!conversationId) return {}
-      const said = personSaid(registry.desktopDb, conversationId, answersFrom(askedAt), words)
-      const no = said ? whyNotTheirYes(registry.desktopDb, said, words, 'deliver') : 'That is not something they wrote since they were asked: ask them and wait for their answer, or let them press Deliver.'
-      return no ? { no } : { told: toldBefore(registry.desktopDb, conversationId, said!) }
-    },
-    wroteSince: at => { const { conversationId } = loadSpec(envOf(req), id).record; return !!conversationId && personWroteSince(registry.desktopDb, conversationId, Date.parse(at)) },
-    ...builderOf(req, id),
-  })
+  const starterOf = (req: Request, env = envOf(req)): BuildStarter => ({ context: ctx(req), env, desktopDb: registry.desktopDb, author: changeAuthor(req), announce: change => announce(req, change) })
+  /** With nobody there the delivery goes out by itself later; with the person present it is theirs to say. */
+  const notNow = (env: BuildEnv, id: number): string => NOT_NOW[(loadSpec(env, id).record.mode ?? 'live') === 'live' ? 'live' : 'alone']
   /** The mission whose agent asks for a delivery with the person present: the one that is told how it ended when its call is not there any more. */
   const askingMission = (req: Request, id: number): string | null => { const caller = callerOf(req); return caller.kind === 'agent' && (loadSpec(envOf(req), id).record.mode ?? 'live') === 'live' ? caller.mission : null }
   const tellAgent = (req: Request, id: number, mission: string, ended: Promise<DeliveryAnswer>): void => {
     const { id: projectId } = ctx(req).project, env = envOf(req), manager = getAgentChatManager()
     const isGoingOn = (): boolean => { try { return ['building', 'delivered'].includes(loadSpec(env, id).record.state) } catch { return false } }
     // Whoever stopped the build has nothing to tell its agent.
-    const said = ended.then(deliveryEnded, error => `The delivery you asked for ended without a result: ${error instanceof Error ? error.message : String(error)} Call deliver again once; if it ends the same way, tell the person.`).then(text => isGoingOn() ? text : undefined)
-    tellHowItEnds(jobKey(req, id, 'deliver'), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { endHeard(jobKey(req, id, 'deliver')); tellMission(mission, text, `spec-delivery:${projectId}:${id}:${Date.now()}`) } })
+    const said = ended.then(deliveryEnded, error => `The delivery you asked for ended without a result: ${error instanceof Error ? error.message : String(error)} ${neededBy(error) ? NOT_NOW.live : 'Call deliver again once; if it ends the same way, tell the person.'}`).then(text => isGoingOn() ? text : undefined)
+    tellHowItEnds(deliveryKey(ctx(req).project.id, id), said, { busy: () => manager?.isBusy(mission) ?? false, say: text => { endHeard(deliveryKey(ctx(req).project.id, id)); tellMission(mission, text, `spec-delivery:${projectId}:${id}:${Date.now()}`) } })
   }
 
   // GET /:projectId/conversations/:conversationId/spec: the Spec a conversation is defining, has saved or is building, and where its checkouts are; null when it has none, as most do.
@@ -462,7 +505,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     if (spent) { res.status(409).json(spent); return }
     try {
       const env = envOf(req), asked = typeof body.conversationId === 'string' && body.conversationId ? body.conversationId : undefined
-      const mode = body.mode, start = (): ReturnType<typeof startSpecBuild> => startSpecBuild({ context: ctx(req), env, desktopDb: registry.desktopDb, author: changeAuthor(req), announce: change => announce(req, change) }, id, { mode, ...(asked ? { conversationId: asked } : {}), engine: body.engine })
+      const mode = body.mode, start = (): ReturnType<typeof startSpecBuild> => startSpecBuild(starterOf(req, env), id, { mode, ...(asked ? { conversationId: asked } : {}), engine: body.engine })
       const tell = (): void => { try { broadcastRecord(req, id, summaryOf(env, loadSpec(env, id).record)) } catch { /* its card is not there any more: the answer says so */ } }
       // Everywhere it is shown says that it is starting, for as long as its checkouts take.
       const started = await (loadSpec(env, id).record.state === 'saved' ? aboutToStart(env, { spec: id }, mode, () => { tell(); return start() }).finally(tell) : start())
@@ -479,9 +522,14 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       const shown = shownIntent(env, read.record), state = shown === read.record ? read : { ...read, record: shown, summary: summaryOf(env, shown) }
       const summary = withDelivery(env, ctx(req).project.id, state.record, state.summary)
       const told = env.ownership?.told?.(id), usage = specUsage(state.record, getHarnessConversationFacts(), told), last = read.notKnown ? undefined : readStoredVerification(env.projectHome, id).last
-      res.json({ ...state, summary, supervisor: railLog(env, id), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
-        ...(onRail(state.record) ? { standing: told?.there !== undefined ? railStandingThere(state.record, readRailState(env, id), told) : railStanding(state.record, readRailState(env, id), usage, delivering(req, id), !!limitSpent(req)) } : {}),
-        delivering: told?.there !== undefined ? !!told.there?.delivering : delivering(req, id),
+      const rail = readRailState(env, id), isThere = told?.there !== undefined
+      const standing = !onRail(state.record) ? undefined : isThere ? railStandingThere(state.record, rail, told!) : railStanding(state.record, rail, usage, delivering(req, id), !!limitSpent(req))
+      const wait = !isThere && standing?.startsWith('paused-') ? railWait(rail, usage) : undefined
+      res.json({ ...state, summary, supervisor: railLog(env, id, getHarnessGaps()), ...(usage ? { usage } : {}), ...(last ? { lastVerification: { ...verificationForAgent(last), at: last.completedAt, candidateHash: last.candidateHash } } : {}),
+        ...(standing ? { standing } : {}), ...(wait ? { wait } : {}),
+        // The person wrote to a rail: when nobody says anything for a while, it goes on by itself.
+        ...(state.record.mode === 'live' && state.record.state === 'building' && rail?.leftAt ? { goesBack: true } : {}),
+        delivering: isThere ? !!told!.there?.delivering : delivering(req, id),
         ...(told?.there === undefined ? { ...await toSee(req, env, state.record), ...await withoutCommits(ctx(req).project, state.record) } : {}),
         // An Intent: whether saving it will first put something in front of the fresh reader.
         ...(state.record.state === 'intent' ? { unread: intentUnread(state.record) } : {}), ...repositoriesToShow(ctx(req).project),
@@ -589,7 +637,7 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const body = (req.body ?? {}) as { proofs?: unknown; decisions?: unknown }, proofs = Array.isArray(body.proofs) ? proofInputs(body) : []
     if (!proofs) { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
     try {
-      const env = envOf(req), dependencies = reviewDeps(req, id)
+      const env = envOf(req), dependencies = reviewDeps(starterOf(req, env), id)
       if (delivering(req, id)) throw new SpecRecordError('invalid-state', 'It is being delivered already, and reviewed with it.')
       if (Array.isArray(body.decisions) && body.decisions.length) announce(req, decide(env, id, decisionInputs(body)))
       const left = leftInputs(body)
@@ -611,31 +659,18 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     const proofs = Array.isArray(body.proofs) ? proofInputs(body) : []
     if (!proofs) { res.status(400).json({ error: 'kind must be test, evidence or note' }); return }
     try {
-      const env = envOf(req), dependencies = deliverDeps(req, id), author = changeAuthor(req), key = jobKey(req, id, 'deliver'), mission = askingMission(req, id)
+      const env = envOf(req), key = deliveryKey(ctx(req).project.id, id), mission = askingMission(req, id)
       deliveryAnswered(key)
       // Written before anything else: a call that joins the delivery that is running brings its own.
       if (Array.isArray(body.decisions) && body.decisions.length) announce(req, decide(env, id, decisionInputs(body)))
       const left = leftInputs(body)
       if (left.length) announce(req, leaveRemarks(env, id, left))
       // Whoever shows the Spec is told how it ended, also when nobody is waiting for the answer any more.
-      const answer = await startOrJoin(key, async job => {
-        try {
-          const reading = runningJob(jobKey(req, id, 'review'))?.promise
-          const delivery = await deliver(author, env, id, dependencies, {
-            onProgress: job.progress, signal: job.signal, ...(reading ? { reading } : {}), ...(proofs.length ? { proofs } : {}), ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(Array.isArray(body.acceptFindings) ? { acceptFindings: body.acceptFindings.map(String) } : {}),
-            ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true, words: text(body.words) } : {}),
-          })
-          outcome(req, id, false)
-          if (delivery.delivered) {
-            const { conversationId, savedAt, mode, later } = delivery.change.record
-            announce(req, delivery.change)
-            return deliveryAnswer(delivery, conversationId ? endMissionPlan(conversationId, savedAt) : [], mode === 'alone' ? [] : later)
-          }
-          // What the gate found (a review round, proofs that passed) is already written: show it.
-          try { const current = loadSpec(env, id); broadcastRecord(req, current.record.id, summaryOf(env, current.record)) } catch { /* the answer below is what matters */ }
-          return deliveryAnswer(delivery)
-        } catch (error) { if (!(error instanceof SpecRecordError) && !(error instanceof SpecNotFoundError)) outcome(req, id, true); throw error }
-      }, waitOf(req, waitMs), Object.keys(asked).length ? JSON.stringify(asked) : '')
+      const reading = runningJob(jobKey(req, id, 'review'))?.promise
+      const answer = await startOrJoin(key, delivery(starterOf(req, env), id, {
+        ...(reading ? { reading } : {}), ...(proofs.length ? { proofs } : {}), ...(body.acceptOpenFindings === true ? { acceptOpenFindings: true } : {}), ...(Array.isArray(body.acceptFindings) ? { acceptFindings: body.acceptFindings.map(String) } : {}),
+        ...(body.byPerson === true ? { byPerson: true } : {}), ...(body.personSaidYes === true ? { personSaidYes: true, words: text(body.words) } : {}),
+      }), waitOf(req, waitMs), Object.keys(asked).length ? JSON.stringify(asked) : '')
       if (answer.running) {
         if (mission) tellAgent(req, id, mission, endOfJob(key) as Promise<DeliveryAnswer>)
         res.status(202).json({ running: true, elapsedMs: answer.elapsedMs, lastLine: answer.lastLine })
@@ -645,7 +680,11 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
       if (mission && (res.destroyed || getAgentChatManager()?.isBusy(mission) === false)) tellAgent(req, id, mission, Promise.resolve(answer.value))
       else deliveryAnswered(key)
       res.json(answer.value)
-    } catch (error) { fail(res, error, 'deliver') }
+    } catch (error) {
+      // What it needs is not there now: it is no failure of Specrails, and its agent is not told to stop. The person reads what is not there by its own code.
+      if (neededBy(error) && callerOf(req).kind === 'agent') { res.status(409).json({ error: 'not-now', detail: (error as Error).message, details: [notNow(envOf(req), id)] }); return }
+      fail(res, error, 'deliver')
+    }
   })
 
   // POST /:projectId/tickets/:id/build/stop { reason, rule?, words? }: with the person there, only when they ask for it. A rail ends without a delivery because it needs what only a person has:
@@ -683,12 +722,24 @@ export function registerTicketBuildRoutes(deps: ProjectRoutesDeps): void {
     } catch (error) { fail(res, error, 'stop') }
   })
 
+  // POST /:projectId/tickets/:id/build/retry: the person says that what it waits for is there. Everything that waits for the same is tried at once.
+  router.post('/:projectId/tickets/:id/build/retry', onlyPerson, (req: Request, res: Response) => {
+    const id = requireParsedTicketIdParam(req, res)
+    if (id === null) return
+    try {
+      const env = envOf(req), of = waitsFor(env, loadSpec(env, id).record, getHarnessConversationFacts())
+      if (!of) throw new SpecRecordError('invalid-state', 'It waits for nothing that can be tried again.')
+      tryAgain(of)
+      res.json({ retrying: of })
+    } catch (error) { fail(res, error, 'retry') }
+  })
+
   // POST /:projectId/tickets/:id/build/review: the person asks for a new full review.
   router.post('/:projectId/tickets/:id/build/review', async (req: Request, res: Response) => {
     const id = requireParsedTicketIdParam(req, res)
     if (id === null) return
     try {
-      const env = envOf(req), dependencies = reviewDeps(req, id)
+      const env = envOf(req), dependencies = reviewDeps(starterOf(req, env), id)
       const answer = await startOrJoin(jobKey(req, id, 'review'), job => reviewSpec(env, id, dependencies, { full: true, signal: job.signal }), waitOf(req, (req.body as { waitMs?: unknown } | undefined)?.waitMs), '')
       if (answer.running) { res.status(202).json({ running: true, elapsedMs: answer.elapsedMs }); return }
       announce(req, answer.value.change)

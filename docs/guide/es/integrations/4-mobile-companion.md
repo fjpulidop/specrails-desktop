@@ -55,11 +55,11 @@ Las reglas de **La máquina** y **Lo que solo tiene una persona** se muestran en
 
 ### Tablero, rails y cadenas
 
-La barra inferior de una misión cambia entre el chat, **Tablero** y **Analíticas**. En **Tablero**, cada tarjeta muestra el estado de su Spec. **Rails** lista las Specs que el agente construye solo, con el tiempo y el gasto frente a su límite. Las cadenas aparecen encima: lanza una con quién construye sus Specs y un límite para todas ellas, **Pausar**, **Lanzar de nuevo** y, cuando haya terminado, **Fusionar**. Ordenar, renombrar y deshacer una cadena se hace en Desktop.
+La barra inferior de una misión cambia entre el chat, **Tablero** y **Analíticas**. En **Tablero**, cada tarjeta muestra el estado de su Spec. **Rails** lista las Specs que el agente construye solo, con el tiempo y el gasto frente a su límite, y qué esperan las que están en pausa. Las cadenas aparecen encima: lanza una con quién construye sus Specs y un límite para todas ellas, **Pausar**, **Lanzar de nuevo** y, cuando haya terminado, **Fusionar**. Ordenar, renombrar y deshacer una cadena se hace en Desktop.
 
 ### Requiere tu atención
 
-**Requiere tu atención** agrupa por proyecto todo lo que te espera, como hace [Pendientes](../getting-started/7-the-inbox.md) en Desktop. Puedes posponer una fila o marcarla como hecha; Desktop ve lo mismo.
+**Requiere tu atención** agrupa por proyecto todo lo que te espera, como hace [Pendientes](../getting-started/7-the-inbox.md) en Desktop. Puedes posponer una fila o marcarla como hecha; Desktop ve lo mismo. Cuando las Specs de tus rails esperan a que inicies sesión, la fila dice en qué servicio y en qué ordenador. Lo haces allí, y ellas siguen por su cuenta.
 
 ### Opciones del proyecto
 

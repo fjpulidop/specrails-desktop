@@ -5,8 +5,8 @@
 import fs from 'fs'
 import type { DbInstance } from './db'
 import { getProjectSettings } from './db'
-import { fetchOrigin, resolveIntegrationBranch } from './integration-branch'
 import { createInternalApi } from './internal-api'
+import { repositoryLack } from './launch-check'
 import { getProjectRepositories } from './project-repositories'
 import { acceptShownCommands, builderEngine } from './project-router-tickets-build'
 import type { ProjectRegistry } from './project-registry'
@@ -63,7 +63,7 @@ export function createOrderHost({ registry, db, port, version, envOf, mcpCall, g
   return {
     version: () => version,
     call: async (from, method, route, body) => createInternalApi({ port, caller: { kind: 'order', device: from } }).call(method, route, body),
-    phone: (device, projectId, tool, args) => answerPhoneFromAfar({ db, call: mcpCall }, device, projectId, tool, args),
+    phone: (device, projectId, tool, args, shared) => answerPhoneFromAfar({ db, call: mcpCall }, device, projectId, tool, args, shared),
     slug: projectId => need(projectId).context.project.slug,
     answerPeer: createAnswerPeer(),
     followMissions(followers, tell) {
@@ -84,11 +84,9 @@ export function createOrderHost({ registry, db, port, version, envOf, mcpCall, g
       const away = repositories.filter(({ path }) => !fs.existsSync(path))
       if (!repositories.length || away.length) return { code: 'repository', detail: away.map(({ name }) => name).join(', ') }
       // One after another, and all of them before anything begins: what is built here has to start from what the other computers have.
-      for (const { path, name, isPrimary, integrationBranch } of repositories) {
-        const fetched = await fetchOrigin(git, path)
-        if (!fetched.ok) return { code: 'fetch', detail: name }
-        const { branch } = await resolveIntegrationBranch(git, { repoDir: path, projectSetting: integrationBranch ?? (isPrimary ? getProjectSettings(context.db).integrationBranch : undefined) })
-        if ((await git.run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], path)).code !== 0) return { code: 'base_branch', detail: `${name}: ${branch}` }
+      for (const repository of repositories) {
+        const lack = await repositoryLack(git, repository, getProjectSettings(context.db).integrationBranch)
+        if (lack) return { code: lack.code, detail: lack.branch ? `${lack.repository}: ${lack.branch}` : lack.repository ?? '' }
       }
       return null
     },

@@ -33,6 +33,8 @@ export interface IntentTurn {
   /** A solution across several repositories: every worktree the agent may work
    * in (the cwd's first), all on the same branch. Absent ⇒ only `cwd`. */
   worktrees?: Array<{ name: string; path: string }>
+  /** Nobody has answered in its session yet: it has nothing that a new one would lose. */
+  isNew?: true
   /** A build turn of a Spec built alone on a rail: the agent runs without the person (no destructive action). */
   alone?: boolean
 }
@@ -58,6 +60,8 @@ export interface IntentTurnContext {
   /** Where and how the turns of a conversation that builds a Spec run, or null:
    * the turn then runs exactly like a normal read-only mission turn. */
   forConversation(conversationId: string): IntentTurn | null
+  /** Its Spec is built with nobody there: whoever supervises it decides when it goes on. */
+  isAlone?(conversationId: string): boolean
   /** A turn that carried `briefing` completed: it is not sent again. Optional; never throws into a turn. */
   briefingDelivered?(conversationId: string, flowId: string, told?: readonly string[]): Promise<void>
   /** The build's Core session cannot serve this turn (closed, or another provider):

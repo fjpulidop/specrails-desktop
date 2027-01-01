@@ -35,13 +35,18 @@ describe('readInboxSnapshot', () => {
       { ...item({ id: 'p1:start:8', kind: 'start', subjectId: '8', specId: 8 }), start: { mode: 'live', reason: 'It has no commits.', code: 'repository_has_no_commits' } },
       { ...item({ id: 'p1:abandoned:ch2', kind: 'abandoned', action: 'open-chain', subjectId: 'ch2', specId: 6 }), computer: 'Tower' },
       { ...item({ id: 'p1:intent:8', kind: 'intent', subjectId: '8', specId: 8 }), intent: { asks: 0, lapsed: { then: 'live', at: '1', why: 'refused', reason: 'The disk is full.', code: 'unreadable' } } },
+      { ...item({ id: 'p1:engine:claude', kind: 'engine', action: 'retry-engine', title: 'claude', subjectId: '9', specId: 9 }), engine: { of: 'claude', why: 'signin', command: 'claude auth login' } },
+      { ...item({ id: 'p1:engine:git', kind: 'engine', action: 'retry-engine', title: 'git', subjectId: '9', specId: 9 }), engine: { of: 'git', why: 'signin' } },
+      // An engine that says neither what it needs nor who waits for it: nothing to try.
+      { ...item({ id: 'p1:bad-why', kind: 'engine', action: 'retry-engine', specId: 9 }), engine: { of: 'claude', why: 'quota' } },
+      { ...item({ id: 'p1:bad-engine', kind: 'engine', action: 'retry-engine', subjectId: 'x', specId: undefined }), engine: { of: 'claude', why: 'engine' } },
       // A Spec item without a Spec, a chain without its chain, a card without its mission: nothing to open.
       item({ id: 'p1:bad-spec', subjectId: 'x', specId: undefined }),
       item({ id: 'p1:bad-chain', kind: 'chain', action: 'open-chain' }),
       { ...item({ id: 'p1:bad-card', kind: 'mission', action: 'open-mission', conversationId: null }), card: { id: 'k', kind: 'network-wait' } },
     ]
     const read = readInboxSnapshot({ items: wire }).items
-    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'intent', 'intent', 'chain', 'limit', 'mission', 'abandoned', 'start', 'abandoned', 'intent'])
+    expect(read.map((i) => i.kind)).toEqual(['stopped', 'amendment', 'intent', 'intent', 'chain', 'limit', 'mission', 'abandoned', 'start', 'abandoned', 'intent', 'engine', 'engine'])
     expect(read[0].stop).toEqual({ rule: 'budget', reason: 'Spent the Spec limit' })
     const signedOut = { rule: 'noProgress', reason: 'It has no session.', code: 'signin' }
     expect(readInboxSnapshot({ items: [{ ...wire[0], stop: signedOut }] }).items[0].stop).toEqual(signedOut)
@@ -52,7 +57,7 @@ describe('readInboxSnapshot', () => {
     expect(readInboxSnapshot({ items: [{ ...wire[4], chain: { ...read[4].chain, heldStart } }] }).items[0].chain?.heldStart).toEqual(heldStart)
     expect(read[5].limit).toMatchObject({ scope: 'project', period: 'day', limitUsd: 10, spentUsd: 12 })
     expect(read[6].card).toEqual({ id: 'k:network-wait:0', kind: 'network-wait', provider: 'claude' })
-    expect(read.slice(7)).toMatchObject([{ computer: 'Tower', specId: 5 }, { specId: 8, start: { reason: 'It has no commits.', code: 'repository_has_no_commits' } }, { computer: 'Tower', specId: 6, action: 'open-chain' }, { intent: { asks: 0, lapsed: { why: 'refused', reason: 'The disk is full.', code: 'unreadable' } } }])
+    expect(read.slice(7)).toMatchObject([{ computer: 'Tower', specId: 5 }, { specId: 8, start: { reason: 'It has no commits.', code: 'repository_has_no_commits' } }, { computer: 'Tower', specId: 6, action: 'open-chain' }, { intent: { asks: 0, lapsed: { why: 'refused', reason: 'The disk is full.', code: 'unreadable' } } }, { specId: 9, engine: { of: 'claude', why: 'signin', command: 'claude auth login' } }, { engine: { of: 'git', why: 'signin' } }])
   })
 })
 
@@ -62,7 +67,8 @@ describe('what an item says it does', () => {
     expect(primaryLabelKey(item({ kind: 'chain', action: 'open-chain' }))).toBe('actions.openChain')
     expect([primaryLabelKey(item({ kind: 'start' })), primaryLabelKey(item({ kind: 'start', action: 'open-chain' }))]).toEqual(['actions.openSpec', 'actions.openPlan'])
     expect(primaryLabelKey(item({ kind: 'limit', action: 'raise-limit' }))).toBe('actions.raiseCap')
-    expect(primaryLabelKey(item({ kind: 'jira', action: 'retry-jira' }))).toBe('actions.retry')
+    const engine = item({ kind: 'engine', action: 'retry-engine', engine: { of: 'claude', why: 'signin' } })
+    expect([primaryLabelKey(engine), attentionCategoryOf(engine), inboxItemRunState(engine), inboxTarget(engine, 'agent')]).toEqual(['actions.retry', 'failed', 'blocked', null])
     expect(primaryLabelKey(item({ kind: 'mission', action: 'open-mission' }))).toBe('actions.openMission')
     expect(attentionCategoryOf(item())).toBe('review')
     expect(attentionCategoryOf(item({ kind: 'amendment' }))).toBe('question')

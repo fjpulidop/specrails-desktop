@@ -13,7 +13,9 @@ const openExternalUrl = vi.fn(async () => true)
 vi.mock('../../../../../lib/tauri-shell', async (original) => ({ ...await original<typeof import('../../../../../lib/tauri-shell')>(), openExternalUrl: (...args: unknown[]) => openExternalUrl(...args as []) }))
 
 import { OPEN_MISSION_EVENT } from '../../../../../lib/mission-events'
+import { shortTime } from '../../../../../lib/relative-time'
 import { specChainsStore } from '../../../lib/spec-chains-store'
+import { specRetries } from '../../../lib/spec-retries'
 import { specStandingStore } from '../../../lib/spec-standing-store'
 import type { SpecRecord, SpecStanding } from '../../../lib/spec-record'
 import { bestRunPrimary, RunPrimaryScope, type RunPrimaryAction } from '../../../../missions/components/run-primary'
@@ -23,7 +25,7 @@ import { fakeServer, specRecord, standingOf, type Call } from './spec-panel-fixt
 let opened: string[]
 const hearOpen = ((event: CustomEvent<{ conversationId: string }>) => { opened.push(event.detail.conversationId) }) as EventListener
 beforeEach(() => {
-  specStandingStore.reset(); specChainsStore.reset()
+  specStandingStore.reset(); specChainsStore.reset(); specRetries.reset()
   notifyError.mockReset(); createAgentConversation.mockReset(); toastSuccess.mockReset()
   opened = []
   window.addEventListener(OPEN_MISSION_EVENT, hearOpen)
@@ -478,6 +480,25 @@ describe('a Spec that is being built, in the panel', () => {
     await waitFor(() => expect(calls).toHaveLength(1))
     expect(calls[0]!.body).toEqual({ mode: 'live', conversationId: 'conv-1' })
   })
+
+  it('says of a rail they wrote to that it goes on alone by itself, and lets them keep it or give it back now', async () => {
+    const { calls } = await panel(building({}, { goesBack: true }), (call, state) => {
+      if (!call.path.endsWith('/build/start')) return undefined
+      state.current = building()
+      return undefined
+    }, 'conv-1')
+    const footer = screen.getByTestId('spec-panel-mode-switch')
+    expect(footer).toHaveTextContent('If nobody writes for half an hour, the agent goes on alone.')
+    fireEvent.click(screen.getByTestId('spec-go-alone'))
+    expect(await screen.findByTestId('spec-launch-dialog')).toBeInTheDocument()
+    fireEvent.keyDown(screen.getByTestId('spec-launch-dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByTestId('spec-launch-dialog')).not.toBeInTheDocument())
+    fireEvent.click(screen.getByTestId('spec-go-live'))
+    await waitFor(() => expect(calls.map(({ body }) => body)).toEqual([{ mode: 'live', conversationId: 'conv-1' }]))
+    // It is theirs now, and only then.
+    await waitFor(() => expect(footer).toHaveTextContent('The agent asks you before it amends a criterion'))
+    expect(screen.queryByTestId('spec-go-live')).not.toBeInTheDocument()
+  })
 })
 
 describe('a saved Spec of a chain, in the panel', () => {
@@ -503,6 +524,32 @@ describe('a saved Spec of a chain, in the panel', () => {
     await panel(standingOf(specRecord({ state: 'saved' })), withChains([chain('running', [member(6, 'building'), member(7, 'saved')])]))
     expect(await screen.findByTestId('spec-panel-chain-order')).toHaveTextContent('The chain “Shop website” starts it when its turn comes.')
     expect(screen.queryByTestId('spec-build-alone')).not.toBeInTheDocument()
+  })
+})
+
+describe('the night of a Spec built alone, in the panel', () => {
+  it('says what it waited for, what git said, and the hours in which nothing could work', async () => {
+    const at = '2026-12-25T07:00:00.000Z'
+    await panel(standingOf(specRecord({ state: 'building', mode: 'alone' }), { standing: 'paused-signin', supervisor: { log: [
+      { at, code: 'slept', detail: '2026-12-25T01:00:00.000Z/2026-12-25T06:00:00.000Z' }, { at, code: 'waiting-provider', detail: 'Overloaded' }, { at, code: 'resumed' }, { at, code: 'waiting-delivery', detail: 'could not read Username' },
+    ] } }))
+    expect(screen.getByText('Paused: sign-in needed')).toBeInTheDocument()
+    const log = screen.getByTestId('spec-supervisor')
+    expect(log).toHaveTextContent(/This computer slept from Dec 2\d, \d\d:00 to Dec 2\d, \d\d:00\./)
+    for (const line of ["Waiting for the provider’s service to work again.", 'The wait is over: the agent is working again.', 'Its work is finished, but it could not be delivered: could not read Username']) expect(log).toHaveTextContent(line)
+    // What was said goes under the wait, once.
+    expect(screen.getAllByTestId('spec-supervisor-said').map((said) => said.textContent)).toEqual(['Overloaded'])
+  })
+
+  it('says when it is tried again and what was said, and has it tried now', async () => {
+    const wait = { since: new Date(Date.now() - 60_000).toISOString(), next: new Date(Date.now() + 240_000).toISOString(), said: 'Overloaded' }
+    const { calls } = await panel(standingOf(specRecord({ state: 'building', mode: 'alone' }), { standing: 'paused-provider', wait }))
+    expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent(`Next try at ${shortTime(wait.next)}`)
+    expect(screen.getByTestId('spec-panel-wait-said')).toHaveTextContent('Overloaded')
+    fireEvent.click(screen.getByTestId('spec-rail-retry'))
+    await waitFor(() => expect(calls).toEqual([{ method: 'POST', path: '/tickets/7/build/retry', body: {} }]))
+    expect(screen.getByTestId('spec-rail-wait')).toHaveTextContent('Retrying…')
+    expect(screen.getByTestId('spec-panel-wait-said')).toHaveTextContent('Overloaded')
   })
 })
 
@@ -758,7 +805,7 @@ describe('a Spec that stopped or was delivered, in the panel', () => {
 
       it('says which files are in conflict, asks its agent to resolve them, and has the command to do it by hand', async () => {
         const writeText = vi.fn(async () => undefined)
-        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+        vi.stubGlobal('navigator', { ...navigator, languages: navigator.languages, clipboard: { writeText } })
         const row = await rowOf({ state: 'waiting', reason: 'conflict', resolver: 7, branches: [branch('conflict', { files: ['a.ts', 'b.ts', 'c.ts', 'd.ts', 'e.ts'] })] })
         expect(within(row).getByTestId('spec-merge-detail')).toHaveTextContent('It conflicts with main in a.ts, b.ts, c.ts +2.')
         expect(within(row).getByTestId('spec-merge-action')).toHaveTextContent('Resolve conflicts')

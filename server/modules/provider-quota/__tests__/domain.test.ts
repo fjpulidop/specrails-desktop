@@ -114,6 +114,13 @@ describe('resolveResetText', () => {
     expect(resolveResetText('Foo 19th, 2026 2:43 AM', T0)).toBeNull()
   })
 
+  it('reads a day without its year as the nearest one', () => {
+    // Claude: "You've hit your weekly limit · resets Nov 22 at 9am (Asia/Tokyo)".
+    expect(resolveResetText('Nov 22 at 9am (Asia/Tokyo)', T0)).toBe('2026-11-22T00:00:00.000Z')
+    expect(resolveResetText('Jan 2 at 10am (UTC)', Date.parse('2026-12-30T10:00:00.000Z'))).toBe('2027-01-02T10:00:00.000Z')
+    expect(resolveResetText('Nov 10 at 9am (UTC)', T0)).toBeNull()
+  })
+
   it('reads a reset that passed moments ago as that reset, late, never as tomorrow', () => {
     // Codex refused again at 3:33 Madrid with "try again at 3:32 AM".
     const justAfter = Date.parse('2026-11-19T02:33:30.000Z')

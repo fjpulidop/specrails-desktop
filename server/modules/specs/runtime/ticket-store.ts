@@ -47,8 +47,7 @@ export interface Ticket {
      * schema bump. Set from the ticket modal for bug tickets. */
     regressionOf?: string
     /** Intent mode (schema 1.5): the placeholder spec of an Intent session. Shown as
-     * the "In Intent" label while `active` or `paused`; Jira never receives a
-     * ticket in those states. Desktop-only; Core ignores it. */
+     * the "In Intent" label while `active` or `paused`. Desktop-only; Core ignores it. */
     flow?: IntentTicketMetadata
   }
   comments?: Array<{
@@ -68,32 +67,10 @@ export interface Ticket {
   created_by: string
   // 'hub' is a persisted on-disk value (tickets.json) shared with specrails-core —
   // legacy wire value kept for compat, do not rename.
-  // 'jira' marks a spec materialized from a Jira issue (see server/jira/). The
-  // jira_key / jira_url fields below are additive — specrails-core ignores them.
+  // 'jira' marks a card an earlier version brought from an issue tracker.
   // 'flow' marks the placeholder spec an Intent session creates (schema 1.5).
   // 'rules' marks a spec created from an automatable project rule (task 4.4).
   source: 'manual' | 'product-backlog' | 'propose-spec' | 'get-backlog-specs' | 'hub' | 'explore-draft' | 'specs-smash' | 'free-prompt' | 'mcp' | 'jira' | 'project-builder' | 'flow' | 'rules'
-  /** Display key of the linked Jira issue (e.g. "PROJ-123"), null for local specs. */
-  jira_key?: string | null
-  /** Browser URL of the linked Jira issue, null for local specs. */
-  jira_url?: string | null
-  /** Key of the Jira parent epic (e.g. "PROJ-5"), when the issue has one. */
-  jira_epic_key?: string | null
-  /** Summary/name of the Jira parent epic, when the issue has one. */
-  jira_epic_name?: string | null
-  /** Id of the issue's (active) Jira sprint, when it has one. */
-  jira_sprint_id?: string | null
-  /** Name of the issue's (active) Jira sprint, when it has one. */
-  jira_sprint_name?: string | null
-  /** State of that sprint: 'active' (the current sprint) | 'future' | 'closed'. */
-  jira_sprint_state?: string | null
-  /**
-   * RAW Jira workflow status name exactly as the board shows it (e.g. "Code
-   * Review", "QA"), refreshed on every inbound poll. Additive — powers the
-   * board's Jira-status filter dimension; specrails-core ignores it. Distinct
-   * from `status`, which is the MAPPED Specrails logical state.
-   */
-  jira_status?: string | null
   /**
    * App-managed review flag. Set when a job had already marked this spec `done`
    * (the agent reached its Ship phase) but the job then failed / was canceled /
@@ -123,7 +100,7 @@ export interface Ticket {
    * Intent (intent-mode): the problem, outcome, success signals, affects,
    * constraints and open questions the spec serves — never the solution.
    * Optional and additive at schema 1.5 (Core ignores unknown ticket fields);
-   * local like non-goals (never written to Jira). Every launch door prepends
+   * local like non-goals. Every launch door prepends
    * it to the description an agent receives; a delivery writes it as the
    * change's `intent.md`. See server/modules/specs/domain/intent.ts.
    */
@@ -150,8 +127,7 @@ interface IntentTicketMetadata {
   originalCommentId?: number
 }
 
-/** True while a spec belongs to a live Intent: no Jira write may create or
- * update an issue for it until the Intent -> Spec rail settles. */
+/** True while a spec belongs to a live Intent. */
 export function isFlowHeldTicket(ticket: Pick<Ticket, 'metadata'> | null | undefined): boolean {
   const state = ticket?.metadata?.flow?.state
   return state === 'active' || state === 'paused'

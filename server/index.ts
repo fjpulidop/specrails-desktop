@@ -15,7 +15,8 @@ import { tieDefining } from './defining-host'
 import { defaultGitRunner } from './worktree-manager'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { goOnWithWhatTheySaid } from './person-acts-host'
-import { buildEnvOf, buildStartDeps, buildingTitle, pullRequestsOf } from './project-router-tickets-build'
+import { buildEnvOf, buildStartDeps, buildingTitle, pullRequestsOf, repeatDelivery } from './project-router-tickets-build'
+import { SPECRAILS } from './modules/specs/domain/spec-history'
 import { decidedIn, type SpecChange } from './modules/specs/runtime/spec-records'
 import { summaryOf } from './modules/harness/runtime/intent-shown'
 import { resolveProjectTicketsPath } from './workspace-resolution'
@@ -23,10 +24,17 @@ import { quotaResumeAt } from './modules/provider-quota/runtime/quota-reports'
 import { readPrCiStatus, readPrLifecycle } from './modules/delivery/runtime/pr-ci/pr-ci-status'
 import { defaultExec } from './modules/delivery/runtime/pr-publisher'
 import { closePreparedCheckouts } from './modules/delivery/runtime/worktree-preparation-pool'
-import { setHarnessConversationFacts, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
+import { setHarnessConversationFacts, setHarnessGaps, setHarnessSessionHost } from './modules/harness/runtime/harness-hosts'
 import { withDelivery } from './modules/harness/runtime/delivery-waiting'
 import { buildOfConversation } from './modules/specs/runtime/spec-records'
 import { personJoined } from './modules/harness/runtime/start-build'
+import { readRailState } from './modules/harness/runtime/rail-supervisor'
+import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
+import { createAwakeLog } from './modules/power/awake'
+import { askedByPerson } from './asked-by-person'
+import { engineTurnsOf, lastSaidIn, turnsOf, workedIn } from './engine-turns'
+import { railWaitRow } from './modules/harness/runtime/rail-view'
+import { railsAtWork, railsKeepingAwake } from './modules/harness/runtime/rails-at-work'
 import { installAppWorktreeProcessReaper } from './worktree-process-reaper'
 import { configureCoreChildRegistry, reapOrphanedCoreChildren } from './util/core-child-process'
 import { createDesktopUsageService } from './modules/subscription-usage/runtime/composition'
@@ -53,13 +61,14 @@ import { API_VERSION, apiVersionHeader } from './api-version'
 import { refreshDetection, getDetectedIdsSync } from './provider-detection'
 import { installProcessFaultHandlers } from './process-fault-handlers'
 import { isProviderUsable, setDetectedProvidersSupplier } from './provider-selection'
-import { getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, getSessionRenewal, setProjectProvidersMirror } from './desktop-db'
+import { getDesktopSetting, getGlobalAllowSubagents, getGlobalSubagentRuntime, getSessionRenewal, setDesktopSetting, setProjectProvidersMirror } from './desktop-db'
 import { resolveSessionRenewal } from './shared/session-renewal-settings'
 import { SessionRenewalCoordinator } from './modules/missions/runtime/session-renewal'
 import { getProjectSettings } from './modules/project-settings/adapters/sqlite'
 import { projectEnvFileSecretValues } from './worktree-env-files'
 import { resolveSubagentPolicy } from './modules/agent-sessions'
 import { runLegacyMigrationSweep } from './legacy-migration'
+import { clearRetiredPlugins } from './retired-plugins'
 import { createProjectRouter } from './project-router'
 import { deleteMissionResourceHistory } from './project-router-mission-resources'
 import { createDocsRouter } from './docs-router'
@@ -67,13 +76,11 @@ import {
   requireAuth,
   requireLoopback,
   hostValidationMiddleware,
-  isAllowedHost,
-  isLoopbackAddress,
   safeEqual,
   loadOrGenerateToken,
   tokenFromUpgradeRequest,
 } from './auth'
-import { shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
+import { endWithSockets, shouldDeliverToSubscriber, parseSubscribeFrame } from './ws-routing'
 import { getTerminalManager } from './modules/terminals/runtime/terminal-manager'
 import { cleanupStaleShimDirs } from './terminal-shell-integration'
 import { isBrowserCaptureEnabled, isCloudProfilesEnabled } from './feature-flags'
@@ -105,6 +112,8 @@ import { putAwayPlanner } from './continued-mission'
 import { createAgentConversation, getAgentConversation, getAgentMessage, setAgentMessageIntent, updateAgentConversation } from './modules/agents/runtime/agent-store'
 import { createInternalApi } from './internal-api'
 import { refuseWrongCaller } from './caller'
+import { setUpSchedule } from './schedule-setup'
+import { createSchedulePlanRouter } from './modules/schedule/adapters/plan-http'
 import { promoteAgentProtocolFences } from './modules/missions/runtime/agent-fence-promotion'
 import { agentRepositoryAccess } from './modules/repository-access/adapters/runtime'
 import { createWorkspaceSetup, extractWorkspacePlanBlocks, workspaceReadyNote } from './modules/workspace-setup'
@@ -125,9 +134,6 @@ import { setAgentChatManager } from './modules/missions/runtime/agent-chat-regis
 import type { BrowserWsClient } from './modules/browser/runtime/browser-capture-manager'
 import type { BrowserInputEvent } from './modules/browser/runtime/browser-capture-types'
 import { isNavigableUrl } from './modules/browser/runtime/browser-playwright'
-import { HEADROOM_RELAY_PATH, HeadroomManager } from './headroom-manager'
-import { createGlobalPluginsRouter } from './global-plugins-router'
-import { createTapflowRuntime, tapflowDeviceWindows, type TapflowPlugin } from './modules/tapflow'
 import { startCostBackfill } from './modules/accounting/runtime/cost-backfill'
 import { fillSearchIndex } from './modules/agents/runtime/search-index'
 import { setUsageBillingLookup } from './modules/accounting/runtime/mission-usage'
@@ -292,21 +298,6 @@ app.use(onlyAppOrigins(pagesOfTheApp))
 app.use('/api', apiVersionHeader)
 app.use('/api/host', createHostControlRouter({ token: hostControlToken, onShutdown: shutdown }))
 
-// Provider traffic uses the desktop listener as a stable relay. Mount before
-// every body parser so large/streaming request bodies and Codex event streams
-// pass through byte-for-byte; the relay verifies the connected Headroom backend
-// owner before forwarding any credential-bearing headers or body bytes.
-app.use(HEADROOM_RELAY_PATH, requireLoopback, (req, res) => {
-  if (!_headroomManager) {
-    res.status(503).json({ error: 'Headroom relay is not ready' })
-    return
-  }
-  void _headroomManager.handleRelayRequest(req, res).catch(() => {
-    if (!res.headersSent) res.status(502).json({ error: 'Headroom relay failed' })
-    else res.destroy()
-  })
-})
-
 // ─── Body size limit (MED-02) ─────────────────────────────────────────────────
 
 // ─── MCP streamable-HTTP transport (design D1) ───────────────────────────────
@@ -434,8 +425,6 @@ let _mobileGateway: MobileGateway | null = null
 let _mcpManager: McpServerManager | null = null
 let _agentChatManager: AgentChatManager | null = null
 let _sessionHosts: SessionHostRegistry | null = null
-let _headroomManager: HeadroomManager | null = null
-let _tapflowPlugin: TapflowPlugin | null = null
 /** Null with the feature switched off: every project is only on this computer. */
 let _cloudProfiles: CloudProfiles | null = null
 
@@ -443,14 +432,6 @@ server.on('upgrade', (request, socket, head) => {
   if (!isAppOrigin(pagesOfTheApp, request.headers.origin)) return rejectUpgrade(socket, 403, 'Forbidden')
   const urlStr = request.url ?? '/'
   const pathOnly = urlStr.split('?')[0]
-  if (pathOnly === HEADROOM_RELAY_PATH || pathOnly.startsWith(`${HEADROOM_RELAY_PATH}/`)) {
-    if (!isLoopbackAddress(request.socket.remoteAddress) || !isAllowedHost(request.headers.host)) {
-      return rejectUpgrade(socket, 403, 'Forbidden')
-    }
-    if (!_headroomManager) return rejectUpgrade(socket, 503, 'Service Unavailable')
-    void _headroomManager.handleRelayUpgrade(request, socket, head).catch(() => socket.destroy())
-    return
-  }
   if (!hasToken(request)) return rejectUpgrade(socket, 401, 'Unauthorized')
 
   // Terminal PTY WebSocket endpoint: /ws/terminal/:id?projectId=...
@@ -613,10 +594,6 @@ app.get('/api/token', requireLoopback, (_req, res) => {
   res.json({ token: loadOrGenerateToken() })
 })
 
-// Tapflow device windows open here with a single-use ticket the authenticated API issued (a native
-// window's navigation carries no bearer): sign in to Tapflow, set its cookie, redirect to the device.
-app.get('/tapflow-window/:ticket', requireLoopback, (req, res) => { void tapflowDeviceWindows().handler(req, res) })
-
 // Signing in to cloud profiles ends here: the browser carries no bearer, only the answer to an attempt this server started.
 app.get('/api/cloud/callback', requireLoopback, (req, res) => { void cloudCallback(() => _cloudProfiles, () => (_registry && getDesktopSetting(_registry.desktopDb, 'ui_language')) ?? 'en')(req, res) })
 
@@ -735,6 +712,9 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // The Specs of a sample project that an older Desktop created could not be built (server/modules/onboarding).
   void registry.whenWarm().then(() => completeSampleProject({ registry, broadcast })).catch(logRejection('sample project'))
 
+  // What the plugins of an older Desktop left on this computer, once.
+  void registry.whenWarm().then(() => clearRetiredPlugins({ db: registry.desktopDb, home: resolveSpecrailsHome(), projects: registry.listProjects() })).catch(logRejection('retired plugins'))
+
   // ─── App-level provider detection (global-core-zero-friction) ───────────────
   // Providers are a machine property: one detection snapshot feeds
   // provider-selection (per-invocation validation) and desktop-db's project-row
@@ -805,23 +785,6 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   }
 
   // ─── App-global agent chat (drives the app via its own MCP) ────────────────
-  const headroomManager = new HeadroomManager(registry.desktopDb, broadcast, () =>
-    registry.installedProvidersUnion().filter((provider): provider is 'codex' | 'claude' =>
-      provider === 'codex' || provider === 'claude',
-    ),
-    { relayOrigin: `http://127.0.0.1:${port}` },
-  )
-  _headroomManager = headroomManager
-  // Tapflow (iOS Simulator / Android emulator): not installed and inactive by default; a service that was
-  // active when the app stopped starts again.
-  const tapflowPlugin = createTapflowRuntime({ db: registry.desktopDb, broadcast: (message) => broadcast(message as unknown as WsMessage) })
-  _tapflowPlugin = tapflowPlugin
-  tapflowPlugin.restoreOnBoot().catch((err) => console.error('[tapflow] boot start failed:', err))
-  app.use('/api/global-plugins', createGlobalPluginsRouter(headroomManager, tapflowPlugin))
-  headroomManager.startActiveProxyOnBoot().catch((err) => {
-    console.error('[headroom] boot start failed:', err)
-  })
-
   const agentChatManager = new AgentChatManager(broadcast, registry.desktopDb, port, registry)
   // provider-quota: continues the person scheduled at a usage-limit reset survive restarts.
   agentChatManager.restoreLimitContinues()
@@ -1014,7 +977,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   // An Intent is read around the turns of its mission, and its agent hears of it in them.
   const announceStanding = (projectId: string, record: SpecRecord): void => {
     const env = harnessEnv(projectId)
-    if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), timestamp: new Date().toISOString() } as unknown as WsMessage)
+    if (env) broadcast({ type: 'spec_record_updated', projectId, ticketId: record.id, summary: summaryOf(env, record), asks: readRailState(env, record.id)?.asks, timestamp: new Date().toISOString() } as unknown as WsMessage)
   }
   // That the delivery of a build waits for the person is no change of its Spec: who follows it is told when a turn of
   // its agent begins, and when one is over and only their word is missing. After the turn has let go of its mission.
@@ -1056,22 +1019,33 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     if (change.cardChanged) broadcast({ type: 'ticket_updated', ticket: change.ticket, projectId, timestamp } as unknown as WsMessage)
     broadcast({ type: 'spec_record_updated', projectId, ticketId: change.record.id, summary: summaryOf(env, change.record), timestamp } as unknown as WsMessage)
   }
+  const workedOf = workedIn(registry.desktopDb)
+  const awake = createAwakeLog({ load: () => getDesktopSetting(registry.desktopDb, 'awake_log_v1') ?? undefined, save: (value) => setDesktopSetting(registry.desktopDb, 'awake_log_v1', value) })
+  setHarnessGaps(awake.gaps)
+  let scheduled: ReturnType<typeof setUpSchedule> | null = null
   const railPorts = createRailPorts({
     projects: () => registry.listContexts().flatMap((context) => { const env = harnessEnv(context.project.id); return env ? [{ projectId: context.project.id, path: context.project.path, env }] : [] }),
     mission: (conversationId) => getAgentConversation(registry.desktopDb, conversationId) ?? null,
     totals: (conversationId, since) => {
       const row = railTotals.get(conversationId, since) as { turns: number; worked: number; spent: number | null }
-      return { turns: row.turns, workedMs: row.worked, spentUsd: row.spent }
+      return { turns: row.turns, workedMs: workedOf(conversationId, since, awake.lost), spentUsd: row.spent }
     },
     lastFailure: (conversationId, since) => lastTurnFailure(registry.desktopDb, conversationId, since),
     busy: (conversationId) => agentChatManager.isBusy(conversationId),
+    answered: (conversationId) => { const { streamingText, tool, turn, background } = agentChatManager.conversationLive(conversationId); return !!(streamingText || tool || turn?.piece || background?.turn.piece) },
     // The one that runs now: what another one worked before the person cut it is in the totals already.
     turnStartedAt: (conversationId) => { const { startedAt, turn, background } = agentChatManager.conversationLive(conversationId); return turn?.startedAt ?? startedAt ?? background?.startedAt },
     planStep: currentPlanStep,
     networkWaiting: (conversationId) => agentChatManager.networkWait(conversationId) !== null,
+    engineTurns: engineTurnsOf(registry.desktopDb),
+    turnsOf: turnsOf(registry.desktopDb),
+    lost: awake.lost,
+    lastSaidAt: lastSaidIn(registry.desktopDb),
+    askedByPerson: askedByPerson(registry.desktopDb),
     quotaResumeAt,
-    startTurn: (conversationId, text, key) => { void agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }).catch(logRejection('rail supervisor turn')) },
+    startTurn: async (conversationId, text, key) => agentChatManager.goOnAfterNetwork(conversationId) ? 'started' : agentChatManager.startAutomaticTurn(conversationId, text, { turnKey: key, label: 'Specrails' }),
     abort: (conversationId, by) => { agentChatManager.abort(conversationId, { by }) },
+    deliverAgain: (projectId, id) => { const context = registry.getContext(projectId), env = harnessEnv(projectId); if (context && env) repeatDelivery({ context, env, desktopDb: registry.desktopDb, author: SPECRAILS, announce: (change) => announceSpecChange(projectId, change) }, id) },
     isOurs: async (projectId, prUrl) => { const context = registry.getContext(projectId); return !!context && pullRequestsOf(context.project)(prUrl) },
     readCi: async (cwd, prUrl) => { const status = await readPrCiStatus(defaultExec, cwd, prUrl); return { state: status.state, failing: status.failing, headSha: status.headSha } },
     capacity: () => railCapacity(registry.desktopDb),
@@ -1086,6 +1060,15 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     },
     moved: announceStanding,
     delivering: isDelivering,
+    // Of what was launched by a list: its hour limit, what all of them may spend, and what it leaves free of a plan.
+    holds: (projectId, id) => scheduled?.holds(projectId, id) ?? null,
+  })
+  // What a Spec built alone waits for is one row of its mission, written again with whatever changes the Spec: a stop, or the person who takes it up, ends the wait too.
+  getMobileEventBus().onMessage((message) => {
+    const { type, projectId, ticketId } = message as { type: string; projectId?: string; ticketId?: number }
+    const env = type === 'spec_record_updated' && projectId && ticketId ? harnessEnv(projectId) : null, record = env && readSpecRecord(env.projectHome, ticketId!)
+    const wait = env && record && railWaitRow(record, readRailState(env, record.id))
+    if (wait) agentChatManager.upsertSystemRow(record.conversationId!, wait.row, wait.key)
   })
   // What a Spec has worked and spent is read the same way by whoever shows it.
   setHarnessConversationFacts(railPorts.conversation)
@@ -1121,19 +1104,26 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       const env = harnessEnv(projectId)
       if (env) broadcast({ type: 'spec_chain_updated', projectId, chainId: chain.id, chain: chainNews(env, chain), timestamp: new Date().toISOString() })
     },
+    mayStart: (projectId, chain) => scheduled?.mayStart(projectId, chain) ?? true,
     now: () => new Date(),
   }
   // Cloud profiles: who may build each Spec is known before the supervisor's first pass.
   let whoHasEach: Promise<unknown> = registry.whenWarm()
   if (isCloudProfilesEnabled()) {
-    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, plans: { meters: () => _usageService?.snapshot() ?? null, limits: () => quotaStore.views(), read: () => { _usageService?.refresh(undefined, true) } }, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
+    const cloudProfiles = _cloudProfiles = setUpCloudProfiles({ registry, port, broadcast, quietUntil: () => { const quiet = scheduled?.schedule.quiet(), now = Date.now(); return quiet && Date.parse(quiet.from) <= now && now < Date.parse(quiet.to) ? Date.parse(quiet.to) : null }, plans: { meters: () => _usageService?.snapshot() ?? null, limits: () => quotaStore.views(), read: () => { _usageService?.refresh(undefined, true) } }, mcpCall: () => (deviceId, tool, args) => mcpManager.callForDevice(deviceId, tool, args), watched: () => clients.size > 0, envOf: harnessEnv, handover: railPorts, missions: { lost: (id) => agentChatManager.missionLost(id), taken: (id) => agentChatManager.missionTaken(id), late: (id, messages) => agentChatManager.missionCaughtUp(id, messages) }, rails: railPorts, announce: announceSpecChange, working: conversationId => { const { startedAt, background } = agentChatManager.conversationLive(conversationId); return startedAt ?? background?.startedAt ?? null } })
     bindProjectOwnership(cloudProfiles.ownership)
     registry.onProjectRemoved(({ id }) => cloudProfiles.projectGone(id))
     const inStep = registry.whenWarm().then(() => cloudProfiles.start()).catch(logRejection('cloud profiles start'))
     whoHasEach = inStep
     agentChatManager.holdRestoredWaits(cloudProfiles.isShared, inStep)
   } else bindMissionHomes('all-here')
-  startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts)
+  // What is left for an hour: it begins with nobody there, and its page, its card and the assistants read and change it here.
+  const schedule = scheduled = setUpSchedule({
+    registry, port, broadcast, envOf: harnessEnv, rails: railPorts, awake, quotaResumeAt, isSignedOut: (projectId) => _cloudProfiles?.isSignedOut(projectId) ?? false,
+    usage: { snapshot: () => _usageService?.snapshot() ?? null, refresh: (provider) => { _usageService?.refresh(provider, true) } },
+  })
+  app.use('/api/schedule', schedule.router)
+  startRailSupervisor(railPorts, undefined, undefined, undefined, chainPorts, awake.isSettled, schedule)
   // Automatic session renewal at plan-step boundaries: an Intent session past its context
   // threshold continues in a fresh session (same worktree and branch) from a handoff. Plain
   // missions stay off. App value `sessionRenewal`, a project's override over it.
@@ -1186,6 +1176,18 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
       return { queueId: turnKey, queued }
     },
   }))
+  // What its agent proposes to leave for an hour: the person accepts it on its card.
+  app.use('/api/agent/conversations/:id/messages/:messageId/schedule-plan', missionElsewhereGate(registry.desktopDb))
+  app.use('/api/agent', createSchedulePlanRouter({
+    schedule: schedule.schedule, now: Date.now,
+    message: (conversationId, messageId) => {
+      const message = getAgentMessage(registry.desktopDb, messageId)
+      return message && message.conversation_id === conversationId ? { role: message.role, content: promoteAgentProtocolFences(message.content), intents: message.intents } : null
+    },
+    projectOf: (name, conversationId) => name === null ? getAgentConversation(registry.desktopDb, conversationId)?.pinned_project_id ?? null
+      : registry.listProjects().find(({ id, slug }) => slug === name || id === name)?.id ?? null,
+    recordAccepted: (messageId, proposalIndex, config) => { setAgentMessageIntent(registry.desktopDb, messageId, { kind: 'schedule-plan', proposalIndex, status: 'accepted', at: new Date().toISOString(), config }) },
+  }))
   app.use('/api/agent', createAgentChatRouter({
     manager: agentChatManager, desktopDb: registry.desktopDb,
     // Somebody writes in a conversation whose Spec is on a rail: they are present now, and the supervisor stops pushing.
@@ -1233,8 +1235,10 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   const activeWork = () => {
     const live = agentChatManager.activeTurns()
     const turning = new Set(live.turns.map((turn) => turn.conversationId))
-    const background = live.sessions.filter((session) => session.liveSubagents > 0 && !turning.has(session.conversationId)).length
-    return { missions: turning.size + background }
+    for (const session of live.sessions) if (session.liveSubagents > 0) turning.add(session.conversationId)
+    // A rail goes on by itself also while it waits or is in line: a restart would come under it.
+    const rails = new Set(railsAtWork(railPorts.projects))
+    return { missions: [...turning].filter((id) => !rails.has(id)).length, runs: rails.size, scheduled: schedule.schedule.aboutToBegin() }
   }
   registerContinuityRoutes(continuityRouter, {
     continuity,
@@ -1248,6 +1252,8 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
     desktopDb: registry.desktopDb,
     // Turns in flight (Desktop's or the agent's own), Core still working in the background.
     missionTurns: () => agentChatManager.keepAwakeMissions().working,
+    schedule: () => schedule.schedule.keepsAwake(),
+    waitingRails: () => railsKeepingAwake(railPorts, (projectId, conversationId, waiting) => waiting === 'quota' ? quotaResumeAt(getAgentConversation(registry.desktopDb, conversationId)?.provider ?? '') : waiting === 'limit' ? registry.getContext(projectId)?.dailyBudgetRejection?.()?.resetsAt ?? null : null),
   })
   _power = power
   registerPowerRoutes(continuityRouter, { power: power.controller })
@@ -1260,7 +1266,7 @@ configureSharedRuntimePackageCache(path.join(resolveSpecrailsHome(), '.specrails
   app.use('/api', createDesktopRouter(registry, broadcast, usageService, {
     missionConnectors,
     quotaStore,
-    coreAutoUpdate: { busy: () => activeWork().missions > 0 },
+    coreAutoUpdate: { busy: () => { const { missions, runs, scheduled: soon } = activeWork(); return missions + runs + soon > 0 } },
     cloudProfiles: () => _cloudProfiles,
   }))
 
@@ -1380,14 +1386,10 @@ async function shutdown(exitCode = 0): Promise<void> {
   // BEFORE the teardown interrupts them.
   _continuity?.recordShutdown()
   eventLoopProbe.stop()
-  // Headroom lifecycle commands use their own direct process spawner. Close
-  // that admission now, but leave the proxy alive until provider owners drain.
-  _headroomManager?.beginShutdown()
   removePidFile()
   releaseDataHomeLock()
   // Stop every provider owner independently. A failure in Mobile/MCP must not
-  // skip Agent Chat, and Headroom must remain available until all routed AI
-  // children have received their termination signal.
+  // skip Agent Chat.
   await Promise.allSettled([
     Promise.resolve().then(() => _usageService?.dispose()),
     Promise.resolve().then(() => _power?.dispose()),
@@ -1397,7 +1399,6 @@ async function shutdown(exitCode = 0): Promise<void> {
     Promise.resolve().then(() => bindExecutionSlots(null)),
     Promise.resolve().then(() => _registry?.shutdown()),
     Promise.resolve().then(() => getTerminalManager().shutdown()),
-    Promise.resolve().then(() => _tapflowPlugin?.shutdown()),
     Promise.resolve().then(() => _mobileGateway?.stop()),
     Promise.resolve().then(() => _mcpManager?.stop()),
     Promise.resolve().then(() => _agentChatManager?.shutdown()),
@@ -1417,16 +1418,11 @@ async function shutdown(exitCode = 0): Promise<void> {
     remainingBackground.map(({ pid, processId, error }) => ({ pid, processId, error })))
   try { closeBackgroundProcessPersistence() }
   catch (error) { console.error('[shutdown] background process history could not be flushed:', error) }
-  try {
-    await _headroomManager?.shutdown()
-  } catch { /* ignore */ }
-  try { wss.close() } catch { /* ignore */ }
-  try { terminalWss.close() } catch { /* ignore */ }
-  try { browserWss.close() } catch { /* ignore */ }
-  // Force-close lingering keep-alive / WebSocket sockets so server.close()'s
+  // Force-close lingering WebSocket / keep-alive sockets so server.close()'s
   // callback actually fires. The persistent /ws client connection and terminal
   // sockets would otherwise hold the server open, stalling the port release that
   // a relaunching desktop instance is waiting on. (Node 18.2+.)
+  try { endWithSockets([wss, terminalWss, browserWss]) } catch { /* ignore */ }
   try {
     ;(server as unknown as { closeAllConnections?: () => void }).closeAllConnections?.()
   } catch { /* ignore */ }

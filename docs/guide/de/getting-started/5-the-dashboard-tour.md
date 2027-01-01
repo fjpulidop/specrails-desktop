@@ -28,7 +28,7 @@ Die rechte Seitenleiste hat die Seiten des Projekts: **Board**, **Analysen**, **
 
 ## Was beide Modi gemeinsam haben
 
-- **Linke Seitenleiste**: der Moduswechsel, **Plugins** und deine Projekte mit ihren Missionen. Jede Seitenleiste ist entweder sichtbar oder ausgeblendet. Nutze die Schaltflächen an den Enden der Titelleiste; ziehe an der Kante einer Seitenleiste, um ihre Breite zu ändern.
+- **Linke Seitenleiste**: der Moduswechsel und deine Projekte mit ihren Missionen. Jede Seitenleiste ist entweder sichtbar oder ausgeblendet. Nutze die Schaltflächen an den Enden der Titelleiste; ziehe an der Kante einer Seitenleiste, um ihre Breite zu ändern.
 - **Titelleiste**: **Analysen aller Projekte**, **Companion**, **Doku**, **Einstellungen** und die [Liste „Offen“](7-the-inbox.md). Bei einem Graphite-Design wechselt eine Sonne oder ein Mond zwischen hell und dunkel.
 - **Profile**, links in der Titelleiste, bestimmt, welche Projekte du siehst: die, die nur auf diesem Computer sind, oder die eines [Cloud-Profils](../cloud/1-profiles.md).
 - Die Schaltflächen **Zurück** und **Vor** in der Titelleiste führen zu Orten, die du besucht hast. Klicke mit der rechten Maustaste auf eine, um eine Liste zu sehen.

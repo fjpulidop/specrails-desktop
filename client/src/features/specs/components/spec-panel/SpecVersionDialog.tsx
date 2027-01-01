@@ -81,7 +81,6 @@ export function SpecVersionDialog({ projectId, specId, line, caption, readOnly, 
               <div className="space-y-1 text-body text-muted-foreground" data-testid="spec-version-way" data-way={preview.way}>
                 <p>{t(`history.way.${preview.way}`)}</p>
                 {preview.stays.length > 0 && <p>{t('history.stays', { fields: fieldsWords(t, preview.stays) })}</p>}
-                {preview.jira.length > 0 && <p>{t('history.jira', { fields: fieldsWords(t, preview.jira) })}</p>}
               </div>
             ))}
         </DialogBody>

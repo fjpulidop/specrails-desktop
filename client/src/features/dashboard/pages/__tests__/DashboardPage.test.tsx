@@ -153,13 +153,12 @@ describe('DashboardPage', () => {
     }
   })
 
-  it('includes Jira-sourced specs on the spec board', () => {
-    // Regression: Jira-backed specs are materialized with source:'jira'. They
-    // must pass the board's source allow-list like any other spec.
+  it('includes cards that an earlier version brought from elsewhere on the spec board', () => {
+    // They say source:'jira' and pass the board's source allow-list like any other Spec.
     const original = mockTickets
     mockTickets = [
       ...original,
-      { ...original[0], id: 100, title: 'SKILLS-17', source: 'jira', jira_key: 'SKILLS-17' },
+      { ...original[0], id: 100, title: 'SKILLS-17', source: 'jira' },
     ]
     try {
       render(<DashboardPage />)
@@ -285,7 +284,7 @@ describe('DashboardPage', () => {
   describe('board bulk actions (CD4)', () => {
     it('hands the board its bulk handlers, none of which launches: a Spec is launched from its own panel', () => {
       render(<DashboardPage />)
-      expect(screen.getByTestId('bulk-handlers').textContent).toBe('allLabels,jiraConnected,loadJiraStatuses,onDelete,onLabel,onPriority,onStatus')
+      expect(screen.getByTestId('bulk-handlers').textContent).toBe('allLabels,onDelete,onLabel,onPriority,onStatus')
     })
   })
 })

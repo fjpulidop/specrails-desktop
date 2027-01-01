@@ -5,8 +5,10 @@
 export interface SpecProgress extends SpecDone {
   /** Its agent is working since. What it takes until now is not in `workedMs`. */
   workingSince?: string
-  /** Why its agent waits. */
+  /** Why its agent waits, in one of the two words that every version of the app reads. */
   held?: 'quota' | 'network'
+  /** The same said better, when it is another thing: its service is down, it asks to sign in, its engine does not open, or the hour limit of its list has come. */
+  why?: 'provider' | 'signin' | 'engine' | 'hour'
   /** It is being delivered: verified, reviewed, or put in its pull request. */
   delivering?: true
   /** A spending limit of that computer is used up. */
@@ -76,10 +78,10 @@ export function readProgress(value: unknown): Record<string, SpecProgress> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   return Object.fromEntries(Object.entries(value).flatMap(([computer, part]: [string, Partial<SpecProgress> | null]) => {
     if (!part || typeof part !== 'object' || !isNumber(part.workedMs)) return []
-    const { workedMs, spentUsd, turns, workingSince, held, delivering, limitSpent, step } = part, asks = readAsks(part.asks)
+    const { workedMs, spentUsd, turns, workingSince, held, why, delivering, limitSpent, step } = part, asks = readAsks(part.asks)
     return [[computer, {
       workedMs, spentUsd: isNumber(spentUsd) ? spentUsd : null, turns: isNumber(turns) ? turns : 0,
-      ...(typeof workingSince === 'string' && Number.isFinite(Date.parse(workingSince)) ? { workingSince } : {}), ...(held === 'quota' || held === 'network' ? { held } : {}),
+      ...(typeof workingSince === 'string' && Number.isFinite(Date.parse(workingSince)) ? { workingSince } : {}), ...(held === 'quota' || held === 'network' ? { held } : {}), ...(why === 'provider' || why === 'signin' || why === 'engine' || why === 'hour' ? { why } : {}),
       ...(delivering === true ? { delivering } : {}), ...(limitSpent === true ? { limitSpent } : {}),
       ...(step && isNumber(step.number) && isNumber(step.of) && typeof step.text === 'string' ? { step: { number: step.number, of: step.of, text: step.text } } : {}),
       ...(asks ? { asks } : {}),

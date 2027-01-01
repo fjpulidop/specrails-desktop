@@ -20,10 +20,9 @@ import { SpecActiveFilters, type ActiveFilterChip } from './SpecActiveFilters'
 import { SpecsDisplayControls } from './SpecsDisplayControls'
 import { SpecsViewsMenu, type SpecsViewsMenuHandle } from './SpecsViewsMenu'
 import { SpecsBulkBar } from './SpecsBulkBar'
+import { ScheduleSelected } from '../../schedule/components/ScheduleSelected'
 import { SpecMovePicker } from './SpecMovePicker'
 import type { CardSelection } from './SpecSelectCheckbox'
-import { epicNameFor } from './SpecEpicFilterOptions'
-import { sprintNameFor } from './SpecSprintFilterOptions'
 import {
   BoardToolbar,
   BoardToolbarRow,
@@ -65,7 +64,7 @@ import {
   type SpecView,
   type SpecViewState,
 } from '../lib/spec-views'
-import { CARD_MOVE_LABEL, cardMoves, isJiraBackedTicket, sharedCardMoves, type CardMove } from '../lib/ticket-status-moves'
+import { CARD_MOVE_LABEL, cardMoves, sharedCardMoves, type CardMove } from '../lib/ticket-status-moves'
 import { BULK_PRIORITIES, type SpecBulkHandlers } from '../lib/bulk-actions'
 import { PROJECT_PARAM } from '../../../lib/places'
 import type { SpecSortMode, SpecSortDir } from '../types/spec-sort'
@@ -162,9 +161,7 @@ export function SpecsBoard({
   // Filters persist per-project (and across app restarts) — restored from
   // localStorage on mount and on every project switch (see the effect below).
   const [activeLabels, setActiveLabels] = useState<Set<string>>(() => loadSpecFilters(activeProjectId).labels)
-  const [activeEpic, setActiveEpic] = useState<string | null>(() => loadSpecFilters(activeProjectId).epic)
-  const [activeSprint, setActiveSprint] = useState<string | null>(() => loadSpecFilters(activeProjectId).sprint)
-  // Status dimensions are URL-synced (`?status=…&jiraStatus=…`) so a refresh /
+  // The status is URL-synced (`?status=…`) so a refresh /
   // shared link restores the exact view. On mount the URL wins over the
   // per-project persisted selection; on project switch the persisted one wins
   // (any lingering params belonged to the previous project).
@@ -172,9 +169,6 @@ export function SpecsBoard({
     const fromUrl = searchParams.get('status')
     return isSpecStatusFilterValue(fromUrl) ? fromUrl : loadSpecStatusFilter(activeProjectId)
   })
-  const [activeJiraStatus, setActiveJiraStatus] = useState<string | null>(
-    () => searchParams.get('jiraStatus') ?? loadSpecFilters(activeProjectId).jiraStatus,
-  )
   // Ephemeral search (never persisted; cleared on project switch).
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
@@ -185,7 +179,7 @@ export function SpecsBoard({
     saveSpecStatusFilter(activeProjectId, v)
   }, [activeProjectId])
 
-  // Mirror the two status dimensions into the URL. Default values are DELETED
+  // Mirror the status into the URL. Default values are DELETED
   // (a pristine `/` stays pristine); foreign params (e.g. `?compare=…`) are
   // preserved via the functional form.
   // A just-applied `?view=` link is dropped by the same write (two functional writes in one
@@ -198,12 +192,10 @@ export function SpecsBoard({
       const next = new URLSearchParams(prev)
       if (statusFilter === 'active') next.delete('status')
       else next.set('status', statusFilter)
-      if (activeJiraStatus === null) next.delete('jiraStatus')
-      else next.set('jiraStatus', activeJiraStatus)
       if (dropView) next.delete(VIEW_PARAM)
       return next.toString() === prev.toString() ? prev : next
     }, { replace: true })
-  }, [statusFilter, activeJiraStatus, setSearchParams])
+  }, [statusFilter, setSearchParams])
   // Lookup maps so each card renders its epic badge or child pill without
   // re-scanning the full ticket list per render.
   const epicChildCounts = useMemo(() => {
@@ -231,54 +223,33 @@ export function SpecsBoard({
   // On project switch, restore THIS project's saved filters (not a reset) so
   // the bug where switching projects wiped the filter bar is gone — and the
   // same restore runs on mount, so a close/reopen lands on the same filters.
-  // The status dimensions are skipped on FIRST run only: their useState
-  // initializers already applied URL-else-persisted, and a deep link
+  // The status is skipped on FIRST run only: its useState
+  // initializer already applied URL-else-persisted, and a deep link
   // (`?status=done`) must not be clobbered by the persisted value.
   const didRestoreStatusRef = useRef(false)
   useEffect(() => {
     const f = loadSpecFilters(activeProjectId)
     setSearch('')
     setActiveLabels(f.labels)
-    setActiveEpic(f.epic)
-    setActiveSprint(f.sprint)
     if (didRestoreStatusRef.current) {
       setStatusFilter(loadSpecStatusFilter(activeProjectId))
-      setActiveJiraStatus(f.jiraStatus)
     }
     didRestoreStatusRef.current = true
   }, [activeProjectId])
 
   const handleLabelsChange = useCallback((next: Set<string>) => {
     setActiveLabels(next)
-    saveSpecFilters(activeProjectId, { labels: next, epic: activeEpic, sprint: activeSprint, jiraStatus: activeJiraStatus })
-  }, [activeProjectId, activeEpic, activeSprint, activeJiraStatus])
-
-  const handleEpicChange = useCallback((next: string | null) => {
-    setActiveEpic(next)
-    saveSpecFilters(activeProjectId, { labels: activeLabels, epic: next, sprint: activeSprint, jiraStatus: activeJiraStatus })
-  }, [activeProjectId, activeLabels, activeSprint, activeJiraStatus])
-
-  const handleSprintChange = useCallback((next: string | null) => {
-    setActiveSprint(next)
-    saveSpecFilters(activeProjectId, { labels: activeLabels, epic: activeEpic, sprint: next, jiraStatus: activeJiraStatus })
-  }, [activeProjectId, activeLabels, activeEpic, activeJiraStatus])
-
-  const handleJiraStatusChange = useCallback((next: string | null) => {
-    setActiveJiraStatus(next)
-    saveSpecFilters(activeProjectId, { labels: activeLabels, epic: activeEpic, sprint: activeSprint, jiraStatus: next })
-  }, [activeProjectId, activeLabels, activeEpic, activeSprint])
+    saveSpecFilters(activeProjectId, { labels: next })
+  }, [activeProjectId])
 
   // Filtered-empty escape hatch: drop every narrowing dimension at once and
   // persist the pristine view (status back to its `active` default).
   const handleClearFilters = useCallback(() => {
     const none = new Set<string>()
     setActiveLabels(none)
-    setActiveEpic(null)
-    setActiveSprint(null)
-    setActiveJiraStatus(null)
     setStatusFilter('active')
     setSearch('')
-    saveSpecFilters(activeProjectId, { labels: none, epic: null, sprint: null, jiraStatus: null })
+    saveSpecFilters(activeProjectId, { labels: none })
     saveSpecStatusFilter(activeProjectId, 'active')
   }, [activeProjectId])
 
@@ -287,24 +258,19 @@ export function SpecsBoard({
   const handleClearToolbarFilters = useCallback(() => {
     const none = new Set<string>()
     setActiveLabels(none)
-    setActiveEpic(null)
-    setActiveSprint(null)
-    setActiveJiraStatus(null)
     setSearch('')
-    saveSpecFilters(activeProjectId, { labels: none, epic: null, sprint: null, jiraStatus: null })
+    saveSpecFilters(activeProjectId, { labels: none })
   }, [activeProjectId])
 
   const matchesFilters = useCallback(
     (t: LocalTicket): boolean => {
-      if (activeEpic !== null && t.jira_epic_key !== activeEpic) return false
-      if (activeSprint !== null && t.jira_sprint_id !== activeSprint) return false
       if (activeLabels.size > 0 && !(t.labels ?? []).some((l) => activeLabels.has(l))) return false
       return specMatchesQuery(t, q)
     },
-    [activeLabels, activeEpic, activeSprint, q],
+    [activeLabels, q],
   )
 
-  const noFilters = activeLabels.size === 0 && activeEpic === null && activeSprint === null && q === ''
+  const noFilters = activeLabels.size === 0 && q === ''
   const filteredTickets = useMemo(() => {
     if (noFilters) return tickets
     return tickets.filter(matchesFilters)
@@ -315,33 +281,9 @@ export function SpecsBoard({
     return doneTickets.filter(matchesFilters)
   }, [doneTickets, noFilters, matchesFilters])
 
-  // Epics / sprints are only present on Jira-backed specs → these filters are
-  // implicitly Jira-only (hidden when no spec carries that data).
-  const hasEpics = useMemo(
-    () => tickets.some((t) => t.jira_epic_key) || doneTickets.some((t) => t.jira_epic_key),
-    [tickets, doneTickets],
-  )
-  const hasSprints = useMemo(
-    () => tickets.some((t) => t.jira_sprint_id) || doneTickets.some((t) => t.jira_sprint_id),
-    [tickets, doneTickets],
-  )
-  // The "Jira Ticket #" sort is offered only when at least one spec carries a
-  // Jira key (i.e. the project is Jira-connected and has synced issues).
-  const hasJiraKeys = useMemo(
-    () => tickets.some((t) => t.jira_key) || doneTickets.some((t) => t.jira_key),
-    [tickets, doneTickets],
-  )
-  // The Jira-status dimension appears only when the inbound sync has
-  // materialized at least one RAW workflow status name (implicitly Jira-only,
-  // same as the epic/sprint filters).
-  const hasJiraStatuses = useMemo(
-    () => tickets.some((t) => t.jira_status) || doneTickets.some((t) => t.jira_status),
-    [tickets, doneTickets],
-  )
-
-  // Live per-status counts for the selector — computed AFTER the label/epic/
-  // sprint filters (they narrow what the board can show at all) but BEFORE the
-  // status dimensions themselves (a chip must keep announcing what selecting
+  // Live per-status counts for the selector — computed AFTER the label
+  // filter (it narrows what the board can show at all) but BEFORE the
+  // status itself (a chip must keep announcing what selecting
   // it would reveal). Recomputes on every ticket prop change, so WS
   // `ticket_updated` events keep the counts live.
   const specSummaries = useSpecSummaries(getActiveProjectId())
@@ -354,25 +296,20 @@ export function SpecsBoard({
     return c
   }, [filteredTickets, filteredDoneTickets, specSummaries])
 
-  const matchesJiraStatus = useCallback(
-    (t: LocalTicket): boolean => activeJiraStatus === null || t.jira_status === activeJiraStatus,
-    [activeJiraStatus],
-  )
-
-  // The active (non-done) bucket after BOTH status dimensions. Order comes
+  // The active (non-done) bucket after the status. Order comes
   // from the parent (drag order / sort) — filtering preserves it.
   const visibleActiveTickets = useMemo(
     // A card stands where its Spec does (one from before Specs had criteria reads as an Intent).
-    () => filteredTickets.filter((t) => statusMatchesFilter(cardBoardStatus(t.status, specSummaries.get(t.id)), statusFilter) && matchesJiraStatus(t)),
-    [filteredTickets, statusFilter, matchesJiraStatus, specSummaries],
+    () => filteredTickets.filter((t) => statusMatchesFilter(cardBoardStatus(t.status, specSummaries.get(t.id)), statusFilter)),
+    [filteredTickets, statusFilter, specSummaries],
   )
 
   // Done specs follow the SAME general sort as the active board (the Done
   // bucket has no controls of its own — see the toolbar above).
-  const visibleDoneTickets = useMemo(() => {
-    const base = filteredDoneTickets.filter(matchesJiraStatus)
-    return sortMode === 'default' ? base : applySpecSort(base, sortMode, sortDir)
-  }, [filteredDoneTickets, matchesJiraStatus, sortMode, sortDir])
+  const visibleDoneTickets = useMemo(
+    () => (sortMode === 'default' ? filteredDoneTickets : applySpecSort(filteredDoneTickets, sortMode, sortDir)),
+    [filteredDoneTickets, sortMode, sortDir],
+  )
 
   // ⌘K "New spec" does what the button does.
   useRegisterPaletteSurface('specs', {
@@ -412,7 +349,7 @@ export function SpecsBoard({
     return () => window.removeEventListener('keydown', handleSlash)
   }, [])
 
-  const filterCount = countActiveSpecFilters({ labels: activeLabels, epic: activeEpic, sprint: activeSprint, jiraStatus: activeJiraStatus })
+  const filterCount = countActiveSpecFilters({ labels: activeLabels })
   // Width tiers for the command row (measured on the row, not the viewport).
   const [row1Ref, row1W, wordsFit] = useRowWithWords<HTMLDivElement>([i18n.language, sortMode, sortDir, filterCount].join())
   const compactControls = !wordsFit || (row1W !== null && row1W < 560)
@@ -433,9 +370,9 @@ export function SpecsBoard({
   // other value filters within the active bucket.
   const showTodoBucket = statusFilter !== 'done'
   const showDoneBucket = statusFilter === 'all' || statusFilter === 'done'
-  // Whether either status dimension is narrowing the view (drives the empty
+  // Whether the status is narrowing the view (drives the empty
   // states + header count pill).
-  const statusNarrowed = statusFilter !== 'active' || activeJiraStatus !== null
+  const statusNarrowed = statusFilter !== 'active'
   const boardEmpty = tickets.length + doneTickets.length === 0
   const hasLastGoodData = tickets.length + doneTickets.length > 0
   const totalSpecs = tickets.length + doneTickets.length
@@ -467,6 +404,7 @@ export function SpecsBoard({
 
   // ── Keyboard moves (BB4): `m` on a focused card is the keyboard equivalent of drag and drop ──
   const [movePickerIds, setMovePickerIds] = useState<number[]>([])
+  const [givingHour, setGivingHour] = useState<number[] | null>(null)
   const lastFocusedCardRef = useRef<number | null>(null)
   /** The focused card, or the whole selection when the card belongs to it. */
   const moveTargetsFor = useCallback((cardId: number): number[] => {
@@ -541,9 +479,6 @@ export function SpecsBoard({
   const currentViewState: SpecViewState = {
     status: statusFilter,
     labels: [...activeLabels],
-    epic: activeEpic,
-    sprint: activeSprint,
-    jiraStatus: activeJiraStatus,
     sortMode,
     sortDir,
     viewTier,
@@ -551,12 +486,9 @@ export function SpecsBoard({
   const applyView = useCallback((view: SpecViewState) => {
     const labels = new Set(view.labels)
     setActiveLabels(labels)
-    setActiveEpic(view.epic)
-    setActiveSprint(view.sprint)
-    setActiveJiraStatus(view.jiraStatus)
     setStatusFilter(view.status)
     setSearch('')
-    saveSpecFilters(activeProjectId, { labels, epic: view.epic, sprint: view.sprint, jiraStatus: view.jiraStatus })
+    saveSpecFilters(activeProjectId, { labels })
     saveSpecStatusFilter(activeProjectId, view.status)
     onSortChange(view.sortMode, view.sortDir)
     onViewTierChange?.(view.viewTier)
@@ -652,26 +584,13 @@ export function SpecsBoard({
     count: () => (bulk ? selection.ids.size : 0),
     selectAllInColumn: () => { if (bulk) selectWholeColumn() },
     clear: clearSelection,
-    statusOptions: async () => {
+    statusOptions: () => {
       if (!bulk) return []
       const picked = selectedIds().map((id) => visibleById.get(id)).filter((tk): tk is LocalTicket => !!tk)
-      const options: PaletteStatusOption[] = []
-      for (const move of sharedCardMoves(picked.filter((tk) => !isJiraBackedTicket(tk, bulk.jiraConnected)), specSummaries)) options.push({ id: `local:${move}`, label: t(CARD_MOVE_LABEL[move]), current: false })
-      if (picked.some((tk) => isJiraBackedTicket(tk, bulk.jiraConnected))) {
-        for (const name of await bulk.loadJiraStatuses()) options.push({ id: `jira:${name}`, label: `${name} (Jira)`, current: false })
-      }
-      return options
+      return sharedCardMoves(picked, specSummaries).map((move): PaletteStatusOption => ({ id: `local:${move}`, label: t(CARD_MOVE_LABEL[move]), current: false }))
     },
     moveStatus: (optionId) => {
-      if (!bulk) return
-      const picked = selectedIds().map((id) => visibleById.get(id)).filter((tk): tk is LocalTicket => !!tk)
-      if (optionId.startsWith('jira:')) {
-        const ids = picked.filter((tk) => isJiraBackedTicket(tk, bulk.jiraConnected)).map((tk) => tk.id)
-        void bulk.onStatus(ids, { kind: 'jira', status: optionId.slice(5) })
-      } else if (optionId.startsWith('local:')) {
-        const ids = picked.filter((tk) => !isJiraBackedTicket(tk, bulk.jiraConnected)).map((tk) => tk.id)
-        void bulk.onStatus(ids, { kind: 'local', status: optionId.slice(6) as CardMove })
-      }
+      if (optionId.startsWith('local:')) void bulk?.onStatus(selectedIds().filter((id) => visibleById.has(id)), optionId.slice(6) as CardMove)
     },
     priorityOptions: () => BULK_PRIORITIES.map((p) => ({ id: p, label: t(`priority.${p}`) })),
     setPriority: (priority) => { void bulk?.onPriority(selectedIds(), priority as TicketPriority) },
@@ -700,15 +619,6 @@ export function SpecsBoard({
       },
     })
   }
-  if (activeEpic !== null) {
-    activeChips.push({ key: 'epic', label: t('filters.chip.epic', { name: epicNameFor(filterSourceTickets, activeEpic) }), onRemove: () => handleEpicChange(null) })
-  }
-  if (activeSprint !== null) {
-    activeChips.push({ key: 'sprint', label: t('filters.chip.sprint', { name: sprintNameFor(filterSourceTickets, activeSprint) }), onRemove: () => handleSprintChange(null) })
-  }
-  if (activeJiraStatus !== null) {
-    activeChips.push({ key: 'jira-status', label: t('filters.chip.jiraStatus', { status: activeJiraStatus }), onRemove: () => handleJiraStatusChange(null) })
-  }
 
   return (
     <section
@@ -735,18 +645,8 @@ export function SpecsBoard({
           <SpecFiltersPopover
             ref={filtersPopoverRef}
             tickets={filterSourceTickets}
-            jiraStatusTickets={[...filteredTickets, ...filteredDoneTickets]}
             labels={activeLabels}
             onLabelsChange={handleLabelsChange}
-            epic={activeEpic}
-            onEpicChange={handleEpicChange}
-            sprint={activeSprint}
-            onSprintChange={handleSprintChange}
-            jiraStatus={activeJiraStatus}
-            onJiraStatusChange={handleJiraStatusChange}
-            showEpic={hasEpics}
-            showSprint={hasSprints}
-            showJiraStatus={hasJiraStatuses}
             onClearAll={handleClearToolbarFilters}
             compact={compactControls}
           />
@@ -767,7 +667,6 @@ export function SpecsBoard({
             sortMode={sortMode}
             sortDir={sortDir}
             onSortChange={onSortChange}
-            showJiraSort={hasJiraKeys}
             viewTier={viewTier}
             onViewTierChange={onViewTierChange}
           />
@@ -964,9 +863,7 @@ export function SpecsBoard({
                     ? t('board.dropToMarkDone')
                     : activeLabels.size > 0 && doneTickets.length > 0
                       ? t('board.emptyNoDoneLabelMatch')
-                      : activeJiraStatus !== null && filteredDoneTickets.length > 0
-                        ? t('board.emptyNoStatusMatch')
-                        : t('board.emptyNoCompleted')}
+                      : t('board.emptyNoCompleted')}
                 </p>
               </div>
             ) : viewTier === 'postit' ? (
@@ -1035,8 +932,9 @@ export function SpecsBoard({
         <SpecMovePicker tickets={movePickerTickets} handlers={bulk} onClose={() => setMovePickerIds([])} />
       )}
 
+      <ScheduleSelected specs={givingHour} onClose={() => { setGivingHour(null); clearSelection() }} />
       {bulk && selectedTickets.length > 0 && (
-        <SpecsBulkBar selected={selectedTickets} handlers={bulk} onClear={clearSelection} />
+        <SpecsBulkBar selected={selectedTickets} handlers={bulk} onClear={clearSelection} onSchedule={() => setGivingHour(selectedTickets.map(({ id }) => id))} />
       )}
 
     </section>

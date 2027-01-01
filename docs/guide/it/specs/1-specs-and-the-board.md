@@ -14,7 +14,7 @@ Ogni scheda mostra lo stato della sua Spec:
 | --- | --- |
 | **Intent** | Aspetta il tuo sì |
 | **Salvata** | Pronta da costruire |
-| **In costruzione** | Un agente la costruisce, con te o **Su un rail** |
+| **In costruzione** | Un agente la costruisce con te. Quella che costruisce da solo mostra lo stato del suo [rail](../building/1-live-or-alone.md#rails-list), per esempio **Al lavoro da sola** |
 | **Fermata** | Costruita da sola, si è fermata; la scheda dice quale regola l’ha fermata |
 | **Consegnata** | La sua pull request è aperta |
 | **Chiusa** | Il suo lavoro è integrato: la pull request è stata unita, oppure l’hai chiusa tu |
@@ -30,7 +30,7 @@ Fai clic su una scheda per leggere la Spec come documento: il problema, il risul
 
 ## Organizzare il board
 
-Cerca per titolo, numero, etichetta o chiave Jira, restringi l’elenco con **Filtri** (etichette, epic, sprint, stato Jira) e salva la disposizione con **Viste**.
+Cerca per titolo, numero o etichetta, restringi l’elenco con **Filtri** e salva la disposizione con **Viste**.
 
 Per agire su più Spec insieme, selezionale con `x`, Ctrl/Cmd-clic o Maiusc-clic. Una barra ti permette di etichettarle, dar loro una priorità o eliminarle.
 

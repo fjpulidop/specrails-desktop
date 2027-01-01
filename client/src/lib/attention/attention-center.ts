@@ -26,6 +26,8 @@ export interface AttentionEvent {
   body: string
   /** Fire an OS notification even with the window focused (a stalled run). */
   persistent?: boolean
+  /** It comes of something that works with nobody there: in the quiet hours it is not told. */
+  alone?: boolean
   /** Is the item's own place visible to the person, given where the focus is? Default: no. */
   isOnScreen?: (focus: WindowFocus) => boolean
   /** Where a click (browser) or the return toast leads. */
@@ -57,6 +59,8 @@ export interface AttentionCenterDeps {
    */
   deliver?: (show: () => void) => void
   now?: () => number
+  /** Until when what works alone makes no sound, while it does not. */
+  quietUntil?: () => number | null
   /**
    * Coalescing of OS notifications: those sent within `burstMs` of the first
    * one are held, and more than `burstLimit` of them become one summary
@@ -129,6 +133,8 @@ export function createAttentionCenter(deps: AttentionCenterDeps): AttentionCente
       // Claim before awaiting: two copies of one event arriving together announce once.
       keys.set(event.key, at)
       if (event.subjectKey) subjects.set(event.subjectKey, at)
+      // Claimed and not remembered: neither coming back to the app nor the morning says it again. The summary of the night does.
+      if (event.alone && (deps.quietUntil?.() ?? 0) > at) return 'skip'
       const [prefs, focus] = await Promise.all([deps.prefs(), deps.focus()])
       const decision = decideAttention({
         category: event.category,

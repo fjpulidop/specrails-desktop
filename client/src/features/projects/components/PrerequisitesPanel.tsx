@@ -182,7 +182,7 @@ export function PrerequisitesPanel({ status, isLoading, error, onRefresh, onMore
           // (the "at least one" rule lives elsewhere) and npm/npx flip to
           // required:false under the bundled-offline setup — neither should
           // carry an "(optional)" tag.
-          const isOptionalTool = item.key === 'gh' || item.key === 'uv'
+          const isOptionalTool = item.key === 'gh'
           const missingOptional = !ok && !isCorrupted && isOptionalTool
           return (
             <li

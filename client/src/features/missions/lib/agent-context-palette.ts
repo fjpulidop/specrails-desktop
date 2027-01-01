@@ -393,9 +393,6 @@ const ACTIONS: PaletteAction[] = [
   { id: 'action:open', words: 'open', group: 'navigate', command: '/open', keywords: ['navigate'] },
   { id: 'action:show-diff', words: 'showDiff', group: 'review', command: '/show diff', keywords: ['files changes'] },
   { id: 'action:files-touched', words: 'filesTouched', group: 'review', command: '/show files touched', keywords: ['provenance'] },
-  { id: 'action:connect-jira', words: 'connectJira', group: 'integrate', command: '/connect Jira', keywords: ['integration'] },
-  { id: 'action:sync-jira', words: 'syncJira', group: 'integrate', command: '/sync Jira', keywords: ['integration'] },
-  { id: 'action:install-plugin', words: 'installPlugin', group: 'integrate', command: '/install plugin', keywords: ['mcp integration'] },
   { id: 'action:set-budget', words: 'setLimit', group: 'configure', command: '/set limit', keywords: ['cost budget'] },
 ]
 
@@ -406,7 +403,7 @@ function actionScore(action: PaletteAction, chips: AgentContextChip[]): number {
     if (['action:create-spec', 'action:search', 'action:status', 'action:diagnose', 'action:show-spend'].includes(action.id)) score += 40
   }
   if (kinds.has('project')) {
-    if (['action:status', 'action:search', 'action:show-spend', 'action:sync-jira', 'action:install-plugin'].includes(action.id)) score += 50
+    if (['action:status', 'action:search', 'action:show-spend'].includes(action.id)) score += 50
   }
   if (kinds.has('spec') || kinds.has('trace')) {
     if (['action:update-spec', 'action:open', 'action:compare', 'action:show-diff', 'action:files-touched', 'action:show-spend'].includes(action.id)) score += 70

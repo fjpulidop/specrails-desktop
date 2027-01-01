@@ -17,9 +17,6 @@ export const MAX_VIEW_NAME = 60
 export interface SpecViewState {
   status: SpecStatusFilterValue
   labels: string[]
-  epic: string | null
-  sprint: string | null
-  jiraStatus: string | null
   sortMode: SpecSortMode
   sortDir: SpecSortDir
   /** Density: compact rows or post-it cards. */
@@ -33,11 +30,7 @@ export interface SpecView extends SpecViewState {
 
 const KEY = (projectId: string) => `specrails-desktop:spec-views:${projectId}`
 
-const SORT_MODES: readonly SpecSortMode[] = ['default', 'ticket-id', 'priority', 'jira-key']
-
-function strOrNull(v: unknown): string | null {
-  return typeof v === 'string' && v.length > 0 ? v : null
-}
+const SORT_MODES: readonly SpecSortMode[] = ['default', 'ticket-id', 'priority']
 
 function parseView(raw: unknown): SpecView | null {
   if (!raw || typeof raw !== 'object') return null
@@ -48,9 +41,6 @@ function parseView(raw: unknown): SpecView | null {
     name: o.name.slice(0, MAX_VIEW_NAME),
     status: isSpecStatusFilterValue(o.status) ? o.status : 'active',
     labels: Array.isArray(o.labels) ? o.labels.filter((l): l is string => typeof l === 'string') : [],
-    epic: strOrNull(o.epic),
-    sprint: strOrNull(o.sprint),
-    jiraStatus: strOrNull(o.jiraStatus),
     sortMode: SORT_MODES.includes(o.sortMode as SpecSortMode) ? (o.sortMode as SpecSortMode) : 'default',
     sortDir: o.sortDir === 'asc' ? 'asc' : 'desc',
     viewTier: isSpecsViewTier(o.viewTier) ? o.viewTier : 'postit',
@@ -120,9 +110,6 @@ function cloneState(s: SpecViewState): SpecViewState {
   return {
     status: s.status,
     labels: [...s.labels].sort(),
-    epic: s.epic,
-    sprint: s.sprint,
-    jiraStatus: s.jiraStatus,
     sortMode: s.sortMode,
     sortDir: s.sortDir,
     viewTier: s.viewTier,
@@ -134,9 +121,6 @@ export function viewMatchesState(view: SpecViewState, current: SpecViewState): b
   const a = cloneState(view)
   const b = cloneState(current)
   return a.status === b.status
-    && a.epic === b.epic
-    && a.sprint === b.sprint
-    && a.jiraStatus === b.jiraStatus
     && a.sortMode === b.sortMode
     && (a.sortMode === 'default' || a.sortDir === b.sortDir)
     && a.viewTier === b.viewTier
@@ -144,7 +128,7 @@ export function viewMatchesState(view: SpecViewState, current: SpecViewState): b
     && a.labels.every((l, i) => l === b.labels[i])
 }
 
-/** base64url of UTF-8 text (labels, epics and sprints may be any script). */
+/** base64url of UTF-8 text (labels may be any script). */
 function toBase64Url(text: string): string {
   let binary = ''
   for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte)

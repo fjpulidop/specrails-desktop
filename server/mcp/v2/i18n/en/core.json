@@ -33,9 +33,9 @@
   "hold.provider_limit": "The provider's usage limit was reached.",
   "hold.provider_limit_until": "The provider's usage limit was reached; it accepts requests again: {{at}}.",
   "hold.question": "The mission asks you something.",
-  "hold.quota": "Waiting for provider quota.",
-  "hold.capacity": "Waiting for free capacity on this machine.",
-  "hold.network": "Waiting for the provider's network.",
+  "hold.quota": "Waiting for the provider's usage limit to reset.",
+  "hold.capacity": "Waiting for a place: other rails are working.",
+  "hold.network": "Waiting for the connection to come back.",
   "hold.chain": "The chain waits.",
   "offer.chain.launch": "Launch the chain",
   "offer.chain.merge": "Merge the plan",
@@ -105,7 +105,7 @@
   "hold.chain.held": "Specrails held the chain: {{reason}}",
   "hold.chain.stopped": "Spec #{{spec}} of the chain stopped; the ones behind it wait.",
   "hold.chain.person": "You held the chain; no further Spec starts.",
-  "hold.limit": "A spend limit is reached; Specs built alone and chains wait.",
+  "hold.limit": "Waiting for a spending limit to reset or be raised.",
   "hold.input": "Your message waits for the running turn.",
   "offer.spec.open": "Open the Spec",
   "offer.spec.build_alone": "Build it alone",
@@ -181,5 +181,10 @@
   "start.built-elsewhere": "It is being built on {{computer}}. Open it to continue here.",
   "start.delivered-elsewhere": "It was delivered from {{computer}}. Merge it or change it there, or open it to continue here.",
   "start.mission-elsewhere": "The mission is on {{computer}} now. Open it to continue here.",
-  "start.earlier-work-elsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again."
+  "start.earlier-work-elsewhere": "The work of Spec #{{number}} is not on this computer yet. Merge its pull request and try again.",
+  "hold.provider": "Waiting for the provider's service to work again.",
+  "hold.signin": "Waiting for you to sign in.",
+  "hold.engine": "The agent does not start or keeps failing.",
+  "offer.retry": "Retry",
+  "choice.retry": "Tries again now instead of waiting."
 }

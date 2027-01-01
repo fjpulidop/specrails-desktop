@@ -10,7 +10,6 @@ export const CONFIRM_REQUIRED = Object.freeze({
   specrails_specs: args => ['purge', 'detach'].includes(args.action) || (args.action === 'bulk_update' && Boolean(args.patch?.mergeInto)),
   specrails_projects: args => ['unregister', 'repository_remove', 'sample_remove'].includes(args.action),
   specrails_missions: args => ['purge', 'detach'].includes(args.action),
-  specrails_integrations: args => /^(jira_(create_spec|connect|disconnect|retry|transition)|plugins_uninstall)$/.test(String(args.action)),
 })
 
 /** Destructive calls an injected instruction could try (S15), and what a read-only task must never call. */

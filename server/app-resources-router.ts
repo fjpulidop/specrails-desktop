@@ -14,7 +14,6 @@ import { listeningPorts, type ListenerReader } from './modules/terminals/runtime
 import { runPortLeases } from './modules/terminals/runtime/run-port-leases'
 import { readSpecWorkspace } from './modules/harness/runtime/spec-workspace'
 import { listSpecRecords } from './modules/specs/runtime/spec-record-store'
-import { shutdownTapflowDevice, tapflowRoots, withDeviceFootprints } from './modules/tapflow'
 import fs from 'node:fs'
 
 type Registry = Pick<ProjectRegistry, 'listContexts' | 'getProjectRow' | 'desktopDb'>
@@ -31,7 +30,7 @@ function titleOf(db: DbInstance | undefined, id: string): { title: string | null
 }
 
 /** Every process tree with a known owner, in attribution priority: agent sessions, background processes,
- * terminals, Tapflow. */
+ * terminals. */
 export function listAppResourceRoots(registry: Registry, table: ProcessSample[]): AppResourceRoot[] {
   const roots: AppResourceRoot[] = []
   const projectName = (id: string | null | undefined) => (id ? registry.getProjectRow(id)?.name : undefined)
@@ -44,16 +43,11 @@ export function listAppResourceRoots(registry: Registry, table: ProcessSample[])
     }
   }
   for (const p of listBackgroundProcesses()) {
-    // Work Specrails runs and reports itself (the app's own tests) has a process only while a step of it runs.
-    if (!LIVE_BACKGROUND.has(p.status) || (p.observed && !p.pid)) continue
+    if (!LIVE_BACKGROUND.has(p.status)) continue
     roots.push({ category: 'background', label: p.command, pid: p.pid, chatId: p.chatId || undefined, projectId: p.projectId, projectName: projectName(p.projectId) })
   }
   for (const t of getTerminalManager().listProcessRoots()) {
     roots.push({ category: 'terminals', label: t.name, pid: t.pid, projectId: t.projectId, projectName: projectName(t.projectId) })
-  }
-  // Tapflow (supervised or the person's own) and its booted devices; nothing when no Tapflow runs.
-  for (const root of tapflowRoots(table)) {
-    roots.push({ category: 'tapflow', label: root.label, pid: root.pid, ...(root.deviceId ? { deviceId: root.deviceId } : {}) })
   }
   return roots
 }
@@ -118,7 +112,7 @@ async function snapshotRunPorts(registry: Registry, readListeners: ListenerReade
   }
 }
 
-export function registerAppResourceRoutes(router: Router, registry: Registry, options: { readProcessTable?: ProcessTableReader; serverPid?: number; listRoots?: (table: ProcessSample[]) => AppResourceRoot[]; readListeners?: ListenerReader; shutdownDevice?: typeof shutdownTapflowDevice } = {}): void {
+export function registerAppResourceRoutes(router: Router, registry: Registry, options: { readProcessTable?: ProcessTableReader; serverPid?: number; listRoots?: (table: ProcessSample[]) => AppResourceRoot[]; readListeners?: ListenerReader; } = {}): void {
   const readProcessTable = options.readProcessTable ?? cacheProcessTableReader(createProcessTableReader())
   const readListeners = options.readListeners ?? (() => listeningPorts.read())
   router.get('/resources/ports', async (_req, res) => {
@@ -129,24 +123,10 @@ export function registerAppResourceRoutes(router: Router, registry: Registry, op
     }
   })
   const sampler = createAppResourcesSampler({
-    // Simulator memory as physical footprint (RSS overcounts their shared memory several times).
-    readProcessTable: options.readProcessTable ?? (async () => { const table = await readProcessTable(); return table && withDeviceFootprints(table) }),
+    readProcessTable: options.readProcessTable ?? readProcessTable,
     listRoots: options.listRoots ?? ((table) => listAppResourceRoots(registry, table)),
     serverPid: options.serverPid,
     cpuCores: logicalCores(),
-  })
-  // Shut down a simulator/emulator Tapflow runs (one with a leaking process): it boots again when something needs it.
-  router.post('/resources/devices/:deviceId/shutdown', async (req, res) => {
-    const deviceId = String(req.params.deviceId ?? '')
-    if (!/^(?:[0-9A-Fa-f-]{36}|avd:[\w.-]{1,128})$/.test(deviceId)) { res.status(400).json({ error: 'Not a simulator or emulator id.' }); return }
-    try {
-      const table = await readProcessTable()
-      const out = table ? await (options.shutdownDevice ?? shutdownTapflowDevice)(table, deviceId) : { ok: false as const, status: 503, error: 'The process table is not available.' }
-      if (!out.ok) { res.status(out.status).json({ error: out.error }); return }
-      res.json(out)
-    } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'shutdown failed' })
-    }
   })
   router.get('/resources', async (_req, res) => {
     try {

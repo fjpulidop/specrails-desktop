@@ -176,20 +176,6 @@ export const pt: SceneTexts = {
     anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: lance a cadeia, veja a Spec que parou ou integre o pull request, aqui ou no computador.',
     talks: ['Porque é que o carrinho se esvazia sozinho', 'Ideias para a página de encomendas', 'O que mudou na última versão'],
   },
-  plugins: {
-    project: 'Loja online',
-    statuses: ['Por fazer', 'Em curso', 'Em revisão', 'Concluído'],
-    fields: { reporter: 'Relator', type: 'Tipo', story: 'Erro' },
-    epic: 'Pagamento',
-    issues: [
-      { title: 'Códigos postais com um espaço são recusados', description: 'Os clientes que escrevem um espaço antes ou depois do código postal não conseguem terminar a encomenda.' },
-      { title: 'O e-mail de confirmação mostra um total errado', description: 'Quando uma encomenda tem desconto, o e-mail continua a indicar o preço sem ele.' },
-      { title: 'Mostrar a data de entrega na lista de encomendas', description: 'O suporte abre cada encomenda só para ler a data.' },
-    ],
-    step: { name: 'Limpar o código postal antes de o verificar', says: 'A verificação olha para o texto tal como foi escrito. Deve olhar para o próprio código postal.' },
-    review: 'A verificação e o que é guardado usam o mesmo valor limpo. Nenhuma constatação bloqueia.',
-    anything: 'Isto é uma demonstração, por isso as minhas respostas já estão escritas. O resto é real: experimente o quadro, os plugins e a ligação ao Jira.',
-  },
   cloud: {
     office: 'Computador do escritório', laptop: 'Portátil da Ana', phone: 'Telemóvel da Ana', profile: 'Loja',
     price: 'O de hoje.',

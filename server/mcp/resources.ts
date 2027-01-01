@@ -122,7 +122,7 @@ export function registerResources(server: McpServer, ctx: McpToolContext, read: 
 const STATUS_TYPES = new Set([
   'spec_record_updated', 'spec_chain_updated',
   'agent_done', 'agent_error', 'agent_conversation_created', 'mission.updated',
-  'spending.invalidated', 'jira.outbox_changed', 'inbox.changed', 'desktop.cloud',
+  'spending.invalidated', 'inbox.changed', 'desktop.cloud', 'desktop.schedule',
 ])
 const BOARD_TYPES = new Set(['ticket_created', 'ticket_updated', 'ticket_deleted', 'spec_record_updated', 'spec_chain_updated'])
 /** High-volume stream frames never notify on their own. */

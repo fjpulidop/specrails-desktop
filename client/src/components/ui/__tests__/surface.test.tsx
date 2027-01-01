@@ -3,7 +3,7 @@ import { Suspense, useState } from 'react'
 import { render, screen, cleanup, act, waitFor, fireEvent } from '@testing-library/react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, SurfaceWindowFrame } from '../dialog'
 import { ConfirmDialog } from '../confirm-dialog'
-import { Surface, useNativeWindowHandoff } from '../surface'
+import { Surface } from '../surface'
 import {
   NATIVE_SURFACES_PREF_KEY,
   loadSurfaceGeometry,
@@ -201,7 +201,7 @@ describe('SurfaceWindowFrame: no outside', () => {
     const { unmount } = render(
       <SurfaceWindowFrame>
         <Dialog open onOpenChange={(open) => { if (!open) framedClose() }}>
-          <DialogContent size="fullscreen"><DialogHeader><DialogTitle>Board</DialogTitle><DialogDescription>d</DialogDescription></DialogHeader><button type="button">Open</button></DialogContent>
+          <DialogContent size="workspace"><DialogHeader><DialogTitle>Board</DialogTitle><DialogDescription>d</DialogDescription></DialogHeader><button type="button">Open</button></DialogContent>
         </Dialog>
       </SurfaceWindowFrame>,
     )
@@ -358,39 +358,5 @@ describe('native surface transport', () => {
     expect(command).toBe('surface_window_open')
     expect(args.geometry).toEqual({ width: 1000, height: 700 })
     localStorage.removeItem('specrails.surface.app-settings.geometry')
-  })
-})
-
-function Handoff({ openWindow, onOpened }: { openWindow: () => Promise<void>; onOpened: () => void }) {
-  const [open, setOpen] = useState(true)
-  const inWindow = useNativeWindowHandoff({ open, openWindow, onOpened: () => { onOpened(); setOpen(false) } })
-  return <span data-testid="handoff">{open && !inWindow ? 'modal' : inWindow ? 'window' : 'closed'}</span>
-}
-
-describe('useNativeWindowHandoff (Loops, Plugins)', () => {
-  it('keeps the modal in the browser and never opens a window', () => {
-    const openWindow = vi.fn(async () => {})
-    render(<Handoff openWindow={openWindow} onOpened={vi.fn()} />)
-    expect(screen.getByTestId('handoff').textContent).toBe('modal')
-    expect(openWindow).not.toHaveBeenCalled()
-  })
-
-  it('hands off to the native window in Tauri and clears the open state', async () => {
-    setTauri(true)
-    const openWindow = vi.fn(async () => {})
-    const onOpened = vi.fn()
-    render(<Handoff openWindow={openWindow} onOpened={onOpened} />)
-    await waitFor(() => expect(onOpened).toHaveBeenCalled())
-    expect(openWindow).toHaveBeenCalled()
-    expect(screen.getByTestId('handoff').textContent).toBe('window')
-  })
-
-  it('falls back to the modal when the window cannot open', async () => {
-    setTauri(true)
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const onOpened = vi.fn()
-    render(<Handoff openWindow={vi.fn(async () => { throw new Error('refused') })} onOpened={onOpened} />)
-    await waitFor(() => expect(screen.getByTestId('handoff').textContent).toBe('modal'))
-    expect(onOpened).not.toHaveBeenCalled()
   })
 })

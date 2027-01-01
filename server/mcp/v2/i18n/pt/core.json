@@ -33,9 +33,9 @@
   "hold.provider_limit": "Foi atingido o limite de utilização do fornecedor.",
   "hold.provider_limit_until": "Foi atingido o limite de utilização do fornecedor; volta a aceitar pedidos: {{at}}.",
   "hold.question": "A missão faz-lhe uma pergunta.",
-  "hold.quota": "À espera de quota do fornecedor.",
-  "hold.capacity": "À espera de capacidade livre nesta máquina.",
-  "hold.network": "À espera da rede do fornecedor.",
+  "hold.quota": "A aguardar que o limite de utilização do fornecedor seja reposto.",
+  "hold.capacity": "A aguardar vaga: outros rails estão a trabalhar.",
+  "hold.network": "A aguardar que a ligação volte.",
   "hold.chain": "A cadeia aguarda.",
   "offer.chain.launch": "Lançar a cadeia",
   "offer.chain.merge": "Integrar o plano",
@@ -105,7 +105,7 @@
   "hold.chain.held": "O Specrails reteve a cadeia: {{reason}}",
   "hold.chain.stopped": "A Spec #{{spec}} da cadeia parou; as seguintes aguardam.",
   "hold.chain.person": "Você reteve a cadeia; nenhuma outra Spec começa.",
-  "hold.limit": "Um limite de gasto foi atingido; Specs construídas sozinhas e cadeias aguardam.",
+  "hold.limit": "A aguardar que um limite de gasto seja reposto ou aumentado.",
   "hold.input": "A sua mensagem aguarda o turno em curso.",
   "offer.spec.open": "Abrir a Spec",
   "offer.spec.build_alone": "Construí-la sozinha",
@@ -181,5 +181,10 @@
   "start.built-elsewhere": "Está a ser construída em {{computer}}. Abra-a para continuar aqui.",
   "start.delivered-elsewhere": "Foi entregue a partir de {{computer}}. Integre-a ou altere-a lá, ou abra-a para continuar aqui.",
   "start.mission-elsewhere": "A missão está agora em {{computer}}. Abra-a para continuar aqui.",
-  "start.earlier-work-elsewhere": "O trabalho da Spec #{{number}} ainda não está neste computador. Integre o seu pull request e tente outra vez."
+  "start.earlier-work-elsewhere": "O trabalho da Spec #{{number}} ainda não está neste computador. Integre o seu pull request e tente outra vez.",
+  "hold.provider": "A aguardar que o serviço do fornecedor volte a funcionar.",
+  "hold.signin": "A aguardar que inicie sessão.",
+  "hold.engine": "O agente não arranca ou falha repetidamente.",
+  "offer.retry": "Tentar novamente",
+  "choice.retry": "Tenta de novo agora em vez de esperar."
 }

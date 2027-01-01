@@ -335,13 +335,13 @@ const SECTIONS: Record<Exclude<SectionId, DelegatedSection>, SectionDef> = {
   },
   app: {
     scope: 'app',
-    keys: { keepAwake: oneOf('runs', 'always', 'off'), allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), coreAutoUpdate: bool, missionAgentInstructions: text(8000), agentPublicGithubRepos: bool, agentCloneRoot: text(1024) },
+    keys: { keepAwake: oneOf('runs', 'always', 'off'), railCapacity: intIn(1, 4), allowSubagents: bool, subagentRuntime: objOrNull, updateChannel: oneOf('latest', 'stable'), coreAutoUpdate: bool, missionAgentInstructions: text(8000), agentPublicGithubRepos: bool, agentCloneRoot: text(1024) },
     async read({ ctx }) {
       const [settings, power] = await Promise.all([get(ctx, '/settings'), get(ctx, '/power').catch(() => null)])
-      const values = pick(settings, ['keepAwake', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'coreAutoUpdate', 'missionAgentInstructions', 'agentPublicGithubRepos', 'agentCloneRoot'])
+      const values = pick(settings, ['keepAwake', 'railCapacity', 'allowSubagents', 'subagentRuntime', 'updateChannel', 'coreAutoUpdate', 'missionAgentInstructions', 'agentPublicGithubRepos', 'agentCloneRoot'])
       return {
         values,
-        source: bySame(values, { keepAwake: 'runs', allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', coreAutoUpdate: true, missionAgentInstructions: '', agentPublicGithubRepos: false, agentCloneRoot: settings.agentCloneRootDefault ?? null }, 'app'),
+        source: bySame(values, { keepAwake: 'runs', railCapacity: 2, allowSubagents: true, subagentRuntime: null, updateChannel: 'latest', coreAutoUpdate: true, missionAgentInstructions: '', agentPublicGithubRepos: false, agentCloneRoot: settings.agentCloneRootDefault ?? null }, 'app'),
         info: {
           version: settings.version ?? null,
           port: settings.runningPort ?? settings.port ?? null,

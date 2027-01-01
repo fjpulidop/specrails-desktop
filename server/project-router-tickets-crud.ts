@@ -24,8 +24,6 @@ import { callerOf, changeAuthor } from './caller'
 import { onlyIfTheyAsk } from './person-words'
 import { readSpecRecord } from './modules/specs/runtime/spec-record-store'
 
-/** The client's Undo window (8 s) plus margin: outbound Jira writes of undoable edits wait this long. */
-const UNDO_WINDOW_HOLD_MS = 10_000
 /** What a card shows of its Spec, for one that has a record. */
 const OF_ITS_SPEC = ['title', 'description', 'acceptanceCriteria', 'short_summary', 'nonGoals', 'intent', 'repositoryIds']
 
@@ -212,7 +210,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
           ticket.description = formatDescriptionWithCriteria(ticket.description ?? '', acceptanceCriteria as string[])
         }
         if (status !== undefined && !specFollows) ticket.status = status
-        // Non-goals (3.2): local-only (never a Jira write-back); [] / null clear.
+        // Non-goals (3.2): [] / null clear.
         if (patchNonGoals?.ok) {
           if (patchNonGoals.nonGoals.length) ticket.nonGoals = patchNonGoals.nonGoals
           else delete ticket.nonGoals
@@ -247,7 +245,7 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       if (!updated) {
         res.status(404).json({ error: 'Ticket not found' }); return
       }
-      const { broadcast, ticketWatcher, jiraSyncManager } = ctx(req)
+      const { broadcast, ticketWatcher } = ctx(req)
       if (specFollows) {
         const moved = moveItsSpec(ctx(req), specEnv, changeAuthor(req), Number(ticketId), status)
         updated = moved.ticket
@@ -256,24 +254,6 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
       ticketWatcher.notifyDesktopWrite(store.revision)
       const msg: TicketUpdatedMessage = { type: 'ticket_updated', ticket: updated as unknown as LocalTicket, projectId: ctx(req).project.id, timestamp: new Date().toISOString() }
       broadcast(msg)
-      // Write the edited fields back to Jira for Jira-backed specs (no-op
-      // otherwise). Uses the FINAL stored values (e.g. acceptance-criteria
-      // folding) for the fields that were actually changed. Never breaks the
-      // local save — a Jira hiccup only fails the enqueue, which is caught.
-      try {
-        const u = updated as Ticket
-        const changes: { title?: string; description?: string; priority?: string | null; labels?: string[] } = {}
-        if (title !== undefined) changes.title = u.title
-        if (description !== undefined || acceptanceCriteria !== undefined) changes.description = u.description
-        if (priority !== undefined) changes.priority = u.priority ?? null
-        if (labels !== undefined) changes.labels = u.labels
-        // A label-only edit is undoable for a few seconds in the UI: hold its Jira
-        // write past that window so an undone change never reaches Jira.
-        const labelsOnly = Object.keys(changes).length === 1 && changes.labels !== undefined
-        if (Object.keys(changes).length > 0) jiraSyncManager?.onSpecEdited(Number(ticketId), changes, labelsOnly ? { holdMs: UNDO_WINDOW_HOLD_MS } : {})
-      } catch (e) {
-        console.error('[project-router] jira write-back enqueue failed:', e)
-      }
       res.json({ ticket: updated, revision: store.revision })
     } catch (err) {
       console.error('[project-router] ticket update error:', err)
@@ -284,9 +264,8 @@ export function registerTicketCrudRoutes(deps: ProjectRoutesDeps): void {
   // DELETE /:projectId/tickets/:id — Delete ticket
   // DELETE /:projectId/tickets/:id — soft delete: the spec moves to "Recently
   // deleted" (restorable for 30 days). Attachments, its Explore draft
-  // conversation and the Jira link stay untouched until the entry is purged or
-  // deleted permanently, so Undo is lossless and Jira never sees a transient
-  // delete (a spec delete has never written to Jira).
+  // conversation stay untouched until the entry is purged or deleted
+  // permanently, so Undo is lossless.
   router.delete('/:projectId/tickets/:id', (req: Request, res: Response) => {
     const ticketId = requireTicketIdParam(req, res)
     if (ticketId === null || refusedElsewhere(ctx(req).project.id, ticketId, res)) return

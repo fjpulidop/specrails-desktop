@@ -10,6 +10,7 @@ import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { PriorityBadge } from './PriorityBadge'
 import { SpecElsewhereMark } from './SpecElsewhereMark'
 import { SpecStateBadge } from './SpecStateBadge'
+import { ScheduledMark } from '../../schedule/components/ScheduledMark'
 import { ChainChip } from './spec-chain/ChainChip'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
 import { gestureOfClick } from '../lib/board-selection'
@@ -129,7 +130,7 @@ export function SpecCard({
 
   const isDraft = ticket.status === 'draft'
   const isOnReview = ticket.status === 'on_review'
-  const baseClass = 'relative flex items-center gap-2 px-3 py-(--density-card-y) rounded-lg border transition-colors group touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-info/60'
+  const baseClass = 'relative flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-card-y) rounded-lg border transition-colors group touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-info/60'
   // No grab cursor when the card cannot actually be dragged.
   const cursorClass = jiggleMode || isOnReview || elsewhere ? '' : 'cursor-grab active:cursor-grabbing'
   const variantClass = isDraft
@@ -179,7 +180,8 @@ export function SpecCard({
         />
       )}
       <span className="text-caption font-mono text-foreground shrink-0">#{ticket.id}</span>
-      <span className="flex-1 text-sm truncate text-foreground">{ticket.title}</span>
+      {/* What says how it stands goes under the title before the title is cut to nothing. */}
+      <span className="flex-1 basis-24 text-sm truncate text-foreground">{ticket.title}</span>
       {ticket.is_epic ? (
         <Badge
           variant="outline"
@@ -222,18 +224,10 @@ export function SpecCard({
           {t('badges.raw')}
         <span className="sr-only"> ({t('badges.rawTitle')})</span></Badge>
       ) : null}
-      {ticket.jira_key ? (
-        <Badge
-          variant="outline"
-          className="text-caption shrink-0 font-mono border-accent-info/50 text-accent-info"
-          title={ticket.jira_key}
-          data-testid={`jira-badge-${ticket.id}`}
-        >
-          {ticket.jira_key}
-        </Badge>
-      ) : null}
       {/* Where its Spec stands: Intent, saved, being built, stopped (and by which rule), delivered, closed, discarded. */}
       <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
+      {/* The hour at which it starts by itself: beside its state, which stays what it was. */}
+      <ScheduledMark specId={ticket.id} />
       {/* Its place in a chain, when it is in one: the chain's name and "2/3". */}
       <ChainChip specId={ticket.id} compact className="hidden shrink-0 @[22rem]/card:inline-flex" />
       <SpecElsewhereMark specId={ticket.id} narrow="hidden @[30rem]/card:inline" className="shrink-0" />

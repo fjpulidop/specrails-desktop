@@ -18,8 +18,6 @@ interface SpecsDisplayControlsProps {
   sortMode: SpecSortMode
   sortDir: SpecSortDir
   onSortChange: (mode: SpecSortMode, dir: SpecSortDir) => void
-  /** Offer the Jira-ticket-number sort (Jira-connected projects). */
-  showJiraSort: boolean
   viewTier?: SpecsViewTier
   onViewTierChange?: (tier: SpecsViewTier) => void
   /** Narrow toolbar: fold the group into one "Sort and view options" menu. */
@@ -30,7 +28,6 @@ const MODE_LABEL_KEYS: Record<SpecSortMode, string> = {
   'default': 'sortControl.modes.default',
   'ticket-id': 'sortControl.modes.ticketId',
   'priority': 'sortControl.modes.priority',
-  'jira-key': 'sortControl.modes.jiraKey',
 }
 
 const TIER_LABEL_KEYS: Record<SpecsViewTier, string> = {
@@ -63,7 +60,7 @@ function ChoiceItem({ selected, onSelect, testId, children }: { selected: boolea
  * single "Sort and view options" menu when the toolbar is narrow.
  */
 export function SpecsDisplayControls({
-  sortMode, sortDir, onSortChange, showJiraSort, viewTier = 'postit', onViewTierChange, compact,
+  sortMode, sortDir, onSortChange, viewTier = 'postit', onViewTierChange, compact,
 }: SpecsDisplayControlsProps) {
   const { t } = useTranslation('specs')
 
@@ -75,7 +72,7 @@ export function SpecsDisplayControls({
         data-testid="specs-display-group"
         className="inline-flex items-center gap-0.5 h-8 shrink-0 rounded-md border border-border/60 bg-muted/20 p-0.5"
       >
-        <SpecSortControl mode={sortMode} dir={sortDir} onChange={onSortChange} showJiraSort={showJiraSort} />
+        <SpecSortControl mode={sortMode} dir={sortDir} onChange={onSortChange} />
         {onViewTierChange && (
           <>
             <span aria-hidden className="w-px h-4 bg-border/60 mx-0.5" />
@@ -87,7 +84,6 @@ export function SpecsDisplayControls({
   }
 
   const modes: SpecSortMode[] = ['default', 'ticket-id', 'priority']
-  if (showJiraSort || sortMode === 'jira-key') modes.push('jira-key')
 
   return (
     <DropdownMenu>

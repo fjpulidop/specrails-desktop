@@ -225,16 +225,12 @@ unavailable for Kimi while it lacks a safe tool boundary.
 - **WHEN** a client requests Kimi role generation, smoke-test, or AI refine
 - **THEN** Desktop rejects the request before spawning Kimi while preserving manual role editing
 
-### Requirement: MCP, Serena, and integrations
-Desktop SHALL configure SpecRails-managed MCP and Serena integrations for Kimi through additive `.kimi-code/mcp.json` updates, and integration UI SHALL use provider capabilities instead of a Claude-only gate.
+### Requirement: MCP and integrations
+Desktop SHALL configure the SpecRails-managed MCP for Kimi through additive `.kimi-code/mcp.json` updates, and integration UI SHALL use provider capabilities instead of a Claude-only gate.
 
 #### Scenario: Add Desktop MCP to Kimi
 - **WHEN** the Desktop MCP integration is enabled for Kimi
 - **THEN** its server entry is merged without deleting or exposing existing Kimi MCP configuration
-
-#### Scenario: Serena on Kimi
-- **WHEN** Serena is installed for a Kimi project
-- **THEN** Desktop verifies the Kimi MCP entry and reports provider-specific health
 
 #### Scenario: Mixed-provider integration state
 - **WHEN** Claude and Kimi install the same managed integration in one project

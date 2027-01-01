@@ -62,7 +62,7 @@ export interface ProjectEntry {
   stateDir: string
   /** Absolute path to the relocated local-tickets.json. Injected as SPECRAILS_TICKETS_PATH. */
   ticketsPath: string
-  /** Absolute path to backlog-config.json (Jira read-only switch). Injected as SPECRAILS_BACKLOG_CONFIG_PATH. */
+  /** Absolute path to backlog-config.json. Injected as SPECRAILS_BACKLOG_CONFIG_PATH. */
   backlogConfigPath: string
   /** Relocated `.specrails/profiles/`. Injected as SPECRAILS_PROFILES_DIR. */
   profilesDir: string

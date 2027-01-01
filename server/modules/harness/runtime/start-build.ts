@@ -15,6 +15,7 @@ import { writeSpecWorkspace, type SpecWorkspace } from './spec-workspace'
 import { workspaceToGoOn } from './taken-back'
 import { isUntouched } from '../../specs/domain/intent-card'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
+import { readRailState, writeRailState } from './rail-supervisor'
 
 type Checkout = SpecWorkspace['repositories'][number]
 interface PreparedCheckout { worktreePath: string; branch: string; baseSha: string | null; initialSha: string | null; integrationBranch?: string; /** Paths the preparation itself wrote into the checkout. */ excludes?: string[]; /** What was made for it, and goes with it when the start does not go through. Nothing: it was there before. */ made?: 'checkout' | 'checkout-and-branch' }
@@ -35,6 +36,8 @@ export interface BuildStartDeps {
    * commit its work starts from. Nothing when neither the remote nor this computer has what was delivered.
    */
   bringDelivered?: (input: { repositoryId: string; primary: boolean; branch: string; commits: string[]; checkout?: Checkout }) => Promise<{ baseSha: string } | undefined>
+  /** Brings the files with keys that the project copies into the checkouts it kept, as they are now where the person works. */
+  copyEnvFiles?: (workspace: SpecWorkspace) => Promise<void>
   /** Another conversation builds the Spec now: closes the session it was built in, with what still ran there. */
   leave?: (session: LeftBuildSession) => Promise<void>
 }
@@ -99,9 +102,9 @@ const isMissing = ({ released, repositories }: SpecWorkspace, { isThere }: Pick<
  * read only what the Spec changed. One that another computer built meanwhile goes on from what
  * that one delivered. Answers the workspace as it is now, written back.
  */
-export async function mountAgain(env: BuildEnv, id: number, workspace: SpecWorkspace, deps: Pick<BuildStartDeps, 'repositories' | 'remount' | 'release' | 'bringDelivered' | 'isThere'>): Promise<SpecWorkspace> {
+export async function mountAgain(env: BuildEnv, id: number, workspace: SpecWorkspace, deps: Pick<BuildStartDeps, 'repositories' | 'remount' | 'release' | 'bringDelivered' | 'isThere' | 'copyEnvFiles'>): Promise<SpecWorkspace> {
   const missing = isMissing(workspace, deps), isOff = (checkout: Checkout): boolean => !!workspace.released || (missing && !deps.isThere!(checkout.path))
-  if (!workspace.released && !workspace.left && !missing) return workspace
+  if (!workspace.released && !workspace.left && !missing) { await deps.copyEnvFiles?.(workspace); return workspace }
   if ((workspace.released || missing) && !deps.remount) throw new SpecRecordError('invalid-state', 'The checkout of this Spec was taken off the disk, and it cannot be mounted again here.')
   const { record } = loadSpec(env, id)
   const primaryOf = new Map(deps.repositories().map(repository => [repository.id, repository.isPrimary]))
@@ -241,7 +244,12 @@ export async function measureBaselineInBackground(projectId: string, env: BuildE
  * present, and the supervisor stops pushing. Starting it alone again hands it back.
  */
 export function personJoined(env: SpecRecordsEnv, conversationId: string): SpecChange | undefined {
-  const record = buildOfConversation(env, conversationId)
+  const record = buildOfConversation(env, conversationId), left = record && readRailState(env, record.id)
+  // Already with the person: they have just written again.
+  if (record?.mode === 'live' && left?.leftAt) writeRailState(env, record.id, { ...left, leftAt: new Date().toISOString() })
   if (!record || env.ownership?.elsewhere({ spec: record.id }) || record.mode !== 'alone' || (record.state !== 'building' && record.state !== 'delivered')) return undefined
-  return changeSpec(PERSON, env, record.id, (current, at) => startBuilding(current, 'live', at))
+  const joined = changeSpec(PERSON, env, record.id, (current, at) => startBuilding(current, 'live', at)), state = readRailState(env, record.id)
+  // What it asked for all of them, another one asks now.
+  if (state) writeRailState(env, record.id, { ...state, asks: undefined, ...(record.state === 'building' ? { leftAt: new Date().toISOString() } : {}) })
+  return joined
 }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Command } from 'cmdk'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
+  CalendarClock,
   Search,
   FolderOpen,
   Gauge,
@@ -153,31 +154,19 @@ function OpensOptionsMark() {
 }
 
 /** The second palette page: the options of an action's argument. */
-function ArgPageList({ frame, search, loaded, onSelect, itemClass, loadingLabel, failedLabel }: {
+function ArgPageList({ frame, search, onSelect, itemClass }: {
   frame: PageFrame
   search: string
-  loaded: { options: ArgOption[] | null; failed: boolean } | null
   onSelect: (option: ArgOption) => void
   itemClass: string
-  loadingLabel: string
-  failedLabel: string
 }) {
   const { page } = frame
-  const options = page.load ? loaded?.options ?? null : page.options ?? []
-  if (options === null) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-2 py-8 text-body text-muted-foreground" role="status" data-testid="palette-page-loading">
-        <RailTrack running className="w-24" />
-        {loadingLabel}
-      </div>
-    )
-  }
-  const visible = filterArgOptions(options, search)
+  const visible = filterArgOptions(page.options, search)
   return (
     <Command.Group heading={page.title} data-testid="palette-page">
       {visible.length === 0 && (
         <div className="py-8 text-center text-body text-muted-foreground" data-testid="palette-page-empty">
-          {loaded?.failed ? failedLabel : page.emptyLabel}
+          {page.emptyLabel}
         </div>
       )}
       {visible.slice(0, MAX_ARG_ROWS * 4).map((option) => (
@@ -235,7 +224,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
   // Argument pages (cmdk pages): a stack so multi-step actions (pick a spec,
   // then a status) return one step per Backspace/Back.
   const [pages, setPages] = useState<PageFrame[]>([])
-  const [loadedOptions, setLoadedOptions] = useState<{ frame: PageFrame; options: ArgOption[] | null; failed: boolean } | null>(null)
   const [recentIds, setRecentIds] = useState<string[]>(() => readRecentActionIds())
   const inputRef = useRef<HTMLInputElement>(null)
   const searchSeq = useRef(0)
@@ -258,7 +246,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       setSearch('')
       setScope(null)
       setPages([])
-      setLoadedOptions(null)
       return
     }
     setRecentIds(readRecentActionIds())
@@ -445,6 +432,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       : []),
     { key: 'projectAnalytics', label: t('palette.nav.projectAnalytics'), keywords: ['metrics'], icon: <BarChart3 className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleNavigate('/analytics') },
     { key: 'desktopSettings', label: t('palette.nav.desktopSettings'), keywords: ['configuration'], icon: <Settings className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => (onOpenSettings ? handleDesktopAction(onOpenSettings) : handleNavigate('/settings')) },
+    { key: 'schedule', label: t('schedule:title'), keywords: ['schedule', 'scheduled', 'rails', 'tonight', 'night'], icon: <CalendarClock className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleNavigate('/schedule') },
     { key: 'docs', label: t('palette.nav.docs'), keywords: ['documentation'], icon: <FileText className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => (onOpenDocs ? handleDesktopAction(onOpenDocs) : handleNavigate('/docs')) },
     // Help ▸ Replay tour: the platform tour lives behind Help now, not on the Welcome screen.
     { key: 'replayTour', label: t('palette.nav.replayTour'), keywords: ['onboarding', 'tutorial', 'help', 'tour', 'welcome'], icon: <GraduationCap className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleDesktopAction(replayTour) },
@@ -547,17 +535,6 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
 
   // A page change keeps typing (and Backspace-to-go-back) working after a mouse pick.
   useEffect(() => { if (open) inputRef.current?.focus() }, [open, pages.length])
-
-  // Options that load when the page opens (Jira workflow statuses).
-  useEffect(() => {
-    if (!topPage?.page.load) { setLoadedOptions(null); return }
-    let alive = true
-    setLoadedOptions({ frame: topPage, options: null, failed: false })
-    topPage.page.load()
-      .then((options) => { if (alive) setLoadedOptions({ frame: topPage, options, failed: false }) })
-      .catch(() => { if (alive) setLoadedOptions({ frame: topPage, options: [], failed: true }) })
-    return () => { alive = false }
-  }, [topPage])
 
   const actionRow = (action: PaletteAction, label: string, keyPrefix: string) => {
     const Icon = action.icon
@@ -918,11 +895,8 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
           <ArgPageList
             frame={topPage}
             search={search}
-            loaded={loadedOptions && loadedOptions.frame === topPage ? loadedOptions : null}
             onSelect={(option) => selectOption(topPage, option)}
             itemClass={navItemClass}
-            loadingLabel={t('palette.actions.pages.loading')}
-            failedLabel={t('palette.actions.pages.loadFailed')}
           />
         ) : (
           scope ? (

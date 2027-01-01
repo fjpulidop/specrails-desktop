@@ -15,5 +15,6 @@
   "reason.chain_stopped": "Uma das suas Specs parou; as que vêm depois esperam.",
   "reason.intent_asks": "Aguarda uma resposta que só você pode dar.",
   "reason.intent_ready": "Está pronto e aguarda o seu sim.",
-  "reason.intent_failed": "Não foi possível lê-lo: aceite-o como está ou mande lê-lo de novo."
+  "reason.intent_failed": "Não foi possível lê-lo: aceite-o como está ou mande lê-lo de novo.",
+  "reason.schedule": "Algo nesta lista precisa de ti."
 }

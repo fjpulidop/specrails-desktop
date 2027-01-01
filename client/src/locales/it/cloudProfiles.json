@@ -561,7 +561,8 @@
       "only_there": "Va oltre Specrails, quindi si risponde solo sul computer che ce l’ha.",
       "built_alone": "Sta costruendo una Spec senza nessuno presente. Ferma invece la Spec.",
       "limit": "Un limite di spesa di quel computer è esaurito.",
-      "other": "Lì è stata rifiutata."
+      "other": "Lì è stata rifiutata.",
+      "no_access": "Quel computer non ha accesso al repository del progetto: accedi a Git da lì."
     },
     "byOrder": "Inviato da {{computer}}",
     "there": {

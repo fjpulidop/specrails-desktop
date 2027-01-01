@@ -25,9 +25,6 @@ export interface BackgroundProcess {
   /** Addresses a running app announced: `local` for this computer, `network`
    *  for a phone on the same Wi-Fi/VPN. Absent once it stops. */
   appUrls?: { local: string[]; network: string[] }
-  /** Observed, not owned (a mobile test through Tapflow): Specrails reports its state and log; it cannot be
-   *  stopped here and has a PID only while a step runs. */
-  observed?: boolean
 }
 
 /** What the project settings header reads of `GET /:projectId/config`. */
@@ -141,24 +138,6 @@ export interface LocalTicket {
   updated_at: string
   created_by: string
   source: 'manual' | 'product-backlog' | 'hub' | 'propose-spec' | 'get-backlog-specs' | 'explore-draft' | 'specs-smash' | 'free-prompt' | 'mcp' | 'jira' | 'project-builder' | 'flow' | 'rules'
-  /** Display key of the linked Jira issue (e.g. "PROJ-123"), present only for Jira-sourced specs. */
-  jira_key?: string | null
-  /** Browser URL of the linked Jira issue. */
-  jira_url?: string | null
-  /** Key of the Jira parent epic (e.g. "PROJ-5"), when the issue has one. */
-  jira_epic_key?: string | null
-  /** Name of the Jira parent epic, when the issue has one. */
-  jira_epic_name?: string | null
-  /** Id of the issue's (active) Jira sprint, when it has one. */
-  jira_sprint_id?: string | null
-  /** Name of the issue's (active) Jira sprint, when it has one. */
-  jira_sprint_name?: string | null
-  /** State of that sprint: 'active' (current) | 'future' | 'closed'. */
-  jira_sprint_state?: string | null
-  /** RAW Jira workflow status name exactly as the board shows it (e.g. "Code
-   *  Review"), refreshed on every inbound poll. Powers the board's Jira-status
-   *  filter dimension. Distinct from `status` (the mapped logical state). */
-  jira_status?: string | null
   /** Desktop-managed: set when a job that had already marked this spec `done` then
    *  failed/was canceled/zombie-killed. The board shows a "review" badge on the
    *  Done card. Cleared on the next clean completion. */

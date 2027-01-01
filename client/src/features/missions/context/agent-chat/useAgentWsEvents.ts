@@ -18,7 +18,7 @@ import type { ToolCallView } from '../../lib/tool-activity'
 import type { AgentChatCore } from './useAgentChatCore'
 
 /** Kinds that are not a message to read: the person's own action, a plan step, quiet lines of what goes on by itself. */
-const QUIET_ROWS = new Set<unknown>(['session-summary', 'session-handoff', 'mission-plan', 'mission-healed', 'mission-auto-continue', 'turn-end'])
+const QUIET_ROWS = new Set<unknown>(['session-summary', 'session-handoff', 'mission-plan', 'mission-healed', 'mission-auto-continue', 'rail-wait', 'turn-end'])
 const sentFrom = ({ byOrder }: WsAgentMsg): Pick<AgentMessage, 'by_order'> => (byOrder ? { by_order: byOrder } : {})
 
 export function useAgentWsEvents(core: AgentChatCore, opts: {
@@ -161,8 +161,10 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         // The messages that wait stay: the turn of the next one is about to begin (`agent_dequeued` follows).
         liveStore.end(convId, { turnId: msg.coreTurnId, at: msg.timestamp })
       } else if (msg.type === 'agent_error') {
-        markUnread(convId)
         liveStore.end(convId, { at: msg.timestamp })
+        // A rail that waits says it in its own place: nobody is called for each try, and nothing is added for it.
+        if (msg.waits) return
+        markUnread(convId)
         if (!fixedConversationId) {
           void readWindowFocus().then((focus) => {
             if (isMissionOnScreen(convId, focus)) return

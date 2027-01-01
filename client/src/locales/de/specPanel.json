@@ -11,7 +11,7 @@
     "discarded": "Verworfen"
   },
   "standing": {
-    "queued": "Wartet auf den Start",
+    "queued": "Wartet auf einen Platz",
     "starting": "Startet",
     "working": "Arbeitet allein",
     "delivering": "Liefert",
@@ -21,13 +21,19 @@
     "paused-limit": "Pausiert: Ausgabenlimit",
     "watching-ci": "Beobachtet die Checks",
     "delivered": "Geliefert",
-    "stopped": "Gestoppt"
+    "stopped": "Gestoppt",
+    "paused-provider": "Pausiert: Dienst gestört",
+    "paused-signin": "Pausiert: Anmeldung nötig",
+    "paused-engine": "Pausiert: Fehler beim Agenten",
+    "nextTry": "Nächster Versuch um {{time}}",
+    "paused-hour": "Wartet auf dich"
   },
   "mode": {
     "live": "Mit dir",
     "alone": "Auf einem Rail",
     "goLive": "Live mit ihm arbeiten",
     "goAlone": "Allein weitermachen lassen…",
+    "goesBack": "Schreibt eine halbe Stunde lang niemand, macht der Agent allein weiter.",
     "explain": {
       "live": "Der Agent fragt dich, bevor er die Kriterien ändert, etwas außerhalb der Spec repariert oder liefert.",
       "alone": "Der Agent entscheidet, hält jede Entscheidung fest und liefert selbstständig. Schreib in die Unterhaltung, um einzugreifen."
@@ -517,7 +523,8 @@
       "notStarted": "Ihr Agent kam gar nicht erst in Gang: Das Programm deines KI-Anbieters läuft auf diesem Computer nicht. Prüf, ob es installiert ist und sich öffnen lässt, und starte die Spec dann erneut.",
       "silent": "Ihr Agent hörte jedes Mal auf, ohne etwas zu sagen oder zu tun. Der bisherige Stand liegt, wo er war: Starte die Spec erneut oder nimm sie live wieder auf.",
       "failed": "Ihr Agent ist jedes Mal gescheitert, bevor er etwas getan hat. Das hat er gemeldet: „{{reason}}“"
-    }
+    },
+    "said": "Der letzte Zug ist fehlgeschlagen: {{said}}"
   },
   "stopBuild": {
     "action": "Nicht weiterbauen…",
@@ -546,7 +553,17 @@
     "waiting-network": "Wartet darauf, dass die Verbindung zurückkommt.",
     "waiting-limit": "Wartet darauf, dass ein Ausgabenlimit zurückgesetzt oder erhöht wird.",
     "waiting-ci": "Wartet auf die Checks des Pull Requests.",
-    "waiting-queue": "Wartet auf einen Platz: Andere Rails arbeiten."
+    "waiting-queue": "Wartet auf einen Platz: Andere Rails arbeiten.",
+    "waiting-provider": "Wartet darauf, dass der Dienst des Anbieters wieder läuft.",
+    "waiting-signin": "Wartet darauf, dass du dich anmeldest.",
+    "waiting-engine": "Der Agent startet nicht oder scheitert immer wieder.",
+    "resumed": "Das Warten ist vorbei: Der Agent arbeitet wieder.",
+    "rejoined": "Eine halbe Stunde lang hat niemand geschrieben: Sie hat die Spec wieder auf ihr Rail gesetzt.",
+    "slept": "Dieser Computer war von {{from}} bis {{to}} im Ruhezustand.",
+    "closed": "Specrails war von {{from}} bis {{to}} geschlossen.",
+    "waiting-delivery": "Die Arbeit ist fertig, konnte aber nicht geliefert werden: {{said}}",
+    "waiting-hour": "Die späteste Startzeit ist vorbei: Sie wartet auf dich.",
+    "planKept": "Ihre Liste lässt einen Teil des Plans frei: Sie macht weiter, wenn er sich erneuert."
   },
   "tasks": {
     "heading": "Wartet auf dich",
@@ -967,7 +984,8 @@
     "via": {
       "mcp": "über MCP",
       "companion": "von deinem Telefon",
-      "order": "von einem anderen Computer beauftragt"
+      "order": "von einem anderen Computer beauftragt",
+      "schedule": "zur geplanten Uhrzeit"
     },
     "look": "Diese Version ansehen",
     "title": "Version vom {{when}}",
@@ -982,7 +1000,6 @@
       "new": "Aus dieser Version wird ein neuer Intent, und diese Spec bleibt, wie sie ist."
     },
     "stays": "Was nicht zurückgeht: {{fields}}.",
-    "jira": "Auch das Jira-Ticket ändert sich: {{fields}}.",
     "bringBack": "Zurückholen",
     "makeNew": "Neuen Intent erstellen",
     "newInstead": "Lieber einen neuen Intent daraus erstellen",

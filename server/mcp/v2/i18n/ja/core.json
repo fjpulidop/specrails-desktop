@@ -33,9 +33,9 @@
   "hold.provider_limit": "プロバイダーの利用上限に達しました。",
   "hold.provider_limit_until": "プロバイダーの利用上限に達しました。{{at}} に再びリクエストを受け付けます。",
   "hold.question": "ミッションが質問しています。",
-  "hold.quota": "プロバイダーのクォータを待っています。",
-  "hold.capacity": "このマシンの空き容量を待っています。",
-  "hold.network": "プロバイダーのネットワークを待っています。",
+  "hold.quota": "プロバイダーの利用上限がリセットされるのを待っています。",
+  "hold.capacity": "空きを待っています：他のレールが作業中です。",
+  "hold.network": "接続が戻るのを待っています。",
   "hold.chain": "チェーンは待機中です。",
   "offer.chain.launch": "チェーンを開始",
   "offer.chain.merge": "プランをマージ",
@@ -105,7 +105,7 @@
   "hold.chain.held": "Specrails がチェーンを保留しました：{{reason}}",
   "hold.chain.stopped": "チェーンの Spec #{{spec}} が停止し、後続が待っています。",
   "hold.chain.person": "あなたがチェーンを保留しました。次の Spec は始まりません。",
-  "hold.limit": "支出上限に達しました。単独で実装する Spec とチェーンは待機します。",
+  "hold.limit": "支出上限のリセットまたは引き上げを待っています。",
   "hold.input": "あなたのメッセージは実行中のターンを待っています。",
   "offer.spec.open": "Spec を開く",
   "offer.spec.build_alone": "単独で実装させる",
@@ -181,5 +181,10 @@
   "start.built-elsewhere": "{{computer}} で実装中です。ここで続けるには開いてください。",
   "start.delivered-elsewhere": "{{computer}} から納品済みです。マージや変更はそのコンピューターで行ってください。ここで続けるには開いてください。",
   "start.mission-elsewhere": "ミッションは現在 {{computer}} にあります。ここで続けるには開いてください。",
-  "start.earlier-work-elsewhere": "Spec #{{number}} の成果はまだこのコンピューターにありません。そのプルリクエストをマージしてから、もう一度お試しください。"
+  "start.earlier-work-elsewhere": "Spec #{{number}} の成果はまだこのコンピューターにありません。そのプルリクエストをマージしてから、もう一度お試しください。",
+  "hold.provider": "プロバイダーのサービスが復旧するのを待っています。",
+  "hold.signin": "サインインを待っています。",
+  "hold.engine": "エージェントが起動しないか、失敗が続いています。",
+  "offer.retry": "再試行",
+  "choice.retry": "待たずに今すぐ再試行します。"
 }

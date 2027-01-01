@@ -8,7 +8,7 @@
 import { whyNotAsked } from '../../../server/modules/cloud-profiles/domain/asking'
 import { PICTURE_BYTES } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { isQuick } from '../../../server/modules/cloud-profiles/domain/live-link'
-import { LONGEST_ANSWER, isCallRead, isCarried, isMove, itemOfCall, readCallAnswer, type CallAnswer } from '../../../server/modules/cloud-profiles/domain/phone-calls'
+import { LONGEST_ANSWER, byItsId, isCallRead, isCarried, isMove, isOfSchedule, itemOfCall, readCallAnswer, renamedAll, type CallAnswer } from '../../../server/modules/cloud-profiles/domain/phone-calls'
 import type { Reply } from './answers'
 import type { Desk } from './desk/desk'
 import type { DeskProject } from './desk/projects'
@@ -72,8 +72,8 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
     const named = args.project ?? asObject(args.filter).project, slug = typeof args.ref === 'string' ? /^(?:spec|chain):([^/]+)\//.exec(args.ref)?.[1] : undefined, all = desk.projects.all()
     for (const name of [named, slug && decodeURIComponent(slug)]) if (typeof name === 'string' && name) return all.find(({ row }) => row.id === name || row.slug === name)
     if (item.startsWith('mission/')) return desk.projects.ofMission(item.slice('mission/'.length))?.project
-    // What is of no project is asked in the name of any of them.
-    return all.find(project => takers(project).length > 0)
+    // What is of no project is asked in the name of any that the computer has.
+    return all.find(project => takers(project).some(({ id }) => typeof args.on !== 'string' || id === args.on))
   }
 
   const revOf = (project: DeskProject, item: string): string => { const held = project.specs.get(Number(item.slice('spec/'.length)))?.held; return `${held?.rev} ${held?.changedAt}` }
@@ -103,7 +103,9 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
       picture = await sendFile(computer.id, { name: String(options.file ?? 'file').slice(0, 200), content })
       said = { ...args, options: others }
     }
-    const { state, reply, isDirect = false } = await orders.call({ to: computer.id, project, item, tool, args: said, slug: project.row.slug, ...(picture ? { picture } : {}) })
+    // What is scheduled is of all the projects: each one goes by its id, and comes back with the name that it has in this page.
+    const names = isOfSchedule(tool, args) ? desk.projects.all().map(({ row: { id, slug } }) => [{ id, slug }, byItsId(id)] as const) : []
+    const { state, reply, isDirect = false } = await orders.call({ to: computer.id, project, item, tool, args: renamedAll(said, names), slug: project.row.slug, ...(picture ? { picture } : {}) })
     if (state === 'expired' || state === 'cancelled' || (state === 'refused' && reply?.code === 'expired')) throw new No(0, 'offline')
     const answer = reply?.answer ? readCallAnswer(await unzipped(bytesOf(reply.answer), LONGEST_ANSWER)) : null
     // It may have been done: the app looks at how it is, and says that it did not hear.
@@ -112,7 +114,7 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
     // What moves a mission is seen over the same line: nobody waits for the copy to have it.
     if (!isCallRead(args) && !(isDirect && isQuick(tool, args))) await fresh(isDirect)
     if (answer.after !== undefined && item.startsWith('spec/')) keepHow(project, item, answer.after)
-    return answer
+    return names.length ? { ...answer, json: renamedAll(answer.json, names.map(([mine, theirs]) => [theirs, mine] as const)) } : answer
   }
 
   return {

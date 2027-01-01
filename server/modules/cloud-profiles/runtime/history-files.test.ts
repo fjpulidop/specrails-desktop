@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 import { gunzipSync, gzipSync } from 'zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { JIRA, PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
+import { PERSON, SPECRAILS, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { acceptCriteria, amend, proposeIntent } from '../../specs/domain/spec-record'
 import { createSpecHistory, type HistoryDocument, type HistoryLine, type HistoryNames, type SpecHistory } from '../../specs/runtime/spec-history'
 import { bindSpecHistory, specHistoryOf } from '../../specs/runtime/spec-history-binding'
@@ -84,8 +84,8 @@ describe('between two computers', () => {
     await together(mac, pc)
     expect([story(mac, 1), story(pc, 1)]).toEqual([['edited person@here', 'created person@here'], ['edited person@Mac', 'created person@Mac']])
     expect(pc.history.view(1)).toMatchObject({ unexplained: false, changes: [{ current: true, changed: ['title'], kept: true }, { current: false }] })
-    edit(pc, 1, { priority: 'high' }, JIRA); await everybody()
-    expect([story(mac, 1), story(pc, 1)]).toEqual([['edited jira@PC', 'edited person@here', 'created person@here'], ['edited jira@here', 'edited person@Mac', 'created person@Mac']])
+    edit(pc, 1, { priority: 'high' }, SPECRAILS); await everybody()
+    expect([story(mac, 1), story(pc, 1)]).toEqual([['edited specrails@PC', 'edited person@here', 'created person@here'], ['edited specrails@here', 'edited person@Mac', 'created person@Mac']])
     expect([said(mac, 1, 0), mac.history.version(1, lines(mac, 1)[0]!.id)!.before]).toMatchObject([{ title: 'Export invoices', priority: 'high' }, { title: 'Export invoices', priority: 'medium' }])
     for (const at of [mac, pc]) expect([at.history.view(1)!.unexplained, at.history.view(1)!.changes[0]!.current, synced(at)]).toEqual([false, true, { state: 'synced', pending: 0 }])
     expect(mac.told).toContain(1)

@@ -55,15 +55,6 @@ While an Intent session is active, mission turns SHALL run in a Core session dis
 - **WHEN** the user sends a message while an Intent session turn is running
 - **THEN** the system SHALL deliver it with `delivery: 'interrupt'` without calling `session.interrupt` first, continue with the correction's turn and record the usage of both turns once
 
-### Requirement: The placeholder spec stays out of Jira
-
-The placeholder spec SHALL have `source: 'flow'`, status `in_progress` and `metadata.flow` with conversation, flow, worktree, start time and state. No Jira issue SHALL be created for it while its Intent session is `active` or `paused`.
-
-#### Scenario: Promoting a spec in an Intent session
-
-- **WHEN** a spec whose Intent session is active is promoted or a create outbox operation runs for it
-- **THEN** no Jira issue SHALL be created and the outbox operation SHALL be retried until the Intent session settles
-
 ### Requirement: The hand-off transfers worktree ownership atomically
 
 Handing off an Intent session SHALL freeze the worktree HEAD, close the Intent session and launch the rail on the same worktree. The rail SHALL adopt the worktree only when its path, branch and HEAD equal the frozen Intent session values; the rail worktree ledger row and the Intent session's `handed_off` state SHALL commit in one transaction.
@@ -86,4 +77,3 @@ At project startup the system SHALL pause active Intent sessions, compensate sta
 
 - **WHEN** the app restarts while an Intent session is active
 - **THEN** the Intent session SHALL be `paused` with its worktree and spec intact
-

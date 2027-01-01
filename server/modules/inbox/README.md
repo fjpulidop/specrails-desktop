@@ -11,7 +11,7 @@ every item is projected from state other capabilities already persist, one proje
 | Item vocabulary (`INBOX_KINDS`, `INBOX_ACTIONS`), ordering, id/version rules, per-project cap | [domain.ts](domain.ts) (pure) |
 | Per-project source port | [ports.ts](ports.ts) |
 | Collect across projects, isolate failures, cap per project (`collectInbox`) | [application.ts](application.ts) |
-| One project's sources: Specs and chains, dead Jira outbox operations, reached spend limits | [adapters/project-source.ts](adapters/project-source.ts) |
+| One project's sources: Specs and chains, reached spend limits | [adapters/project-source.ts](adapters/project-source.ts) |
 | What the Specs and chains ask of the person, read from the harness's records | [adapters/spec-source.ts](adapters/spec-source.ts) |
 | Missions that stopped waiting for their provider's network, read from the app database once per request for every project (`readMissionCards`, `sharedMissionCards`) | [adapters/mission-source.ts](adapters/mission-source.ts) |
 | `GET /api/inbox`; `createInboxSources` (one source per project); `readInboxSourcesInSlices` | [adapters/http.ts](adapters/http.ts), registered by [desktop-router.ts](../../desktop-router.ts) |
@@ -43,10 +43,13 @@ every item is projected from state other capabilities already persist, one proje
   action `raise-limit`, with what waits behind it (`waiting`: Specs on rails and
   chains). It leaves on its own once raised or after the reset; an app-wide limit
   is listed once, under the first project.
-- `jira`: a Jira outbox operation that failed for good (`retry-jira`).
 - `mission`: a mission pinned to the project whose wait for its provider's network
   stopped (`mission_network_wait:<id>` in mode `manual`), action `open-mission`
   with a `network-wait` card. Archived and deleted missions never count.
+- `engine`: Specs on rails wait for something that only the person can put right: an engine that asks to sign in or that does
+  not work, or git when it has to deliver (`engine`: which one, why, and what to type in a terminal when that is enough), action
+  `retry-engine`. One of the Specs asks for all that wait for the same (`asks`, in its `supervisor.json`), so it is one item, whose
+  title is the id of the engine: each surface puts the name that it uses. What passes by itself is no item.
 
 A Spec that was deleted asks nothing: its record stays on disk with all that it asked, so only a Spec whose card is on the
 board is an item, and taking it out of the trash brings its items back. Its chain does not wait on it meanwhile.

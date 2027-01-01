@@ -88,10 +88,17 @@ which kills the whole tree on timeout. Do not add `execSync`/`spawnSync` there.
 ### A Spec on a rail is not moving
 
 - `GET /api/projects/:id/spec-rails` lists rails, the capacity
-  (`harness_rail_capacity`, default 2) and any spending limit reached.
+  (`harness_rail_capacity`, default 2) and any spending limit reached. While one
+  is at rest, `standing` says for what and `wait` since when, when it tries again
+  and what was said.
 - The supervisor writes one line per action in
   `~/.specrails/projects/<slug>/specs/<id>/supervisor.json`. Every stop names
-  the rule that caused it.
+  the rule that caused it. A wait is one line, however often it is tried.
+- What an engine takes is read from how its last turns ended: `failed_why` and
+  `failed_with` of `agent_invocations`, in `~/.specrails/desktop.sqlite`. Nothing
+  has to be cleared: it goes on by itself, or at once with **Retry**.
+- What only the person can put right (a sign-in, an engine that keeps failing) is
+  one item of the inbox, for all the rails that wait for it.
 - A reached spending limit holds every rail of the project (or all projects);
   the inbox shows it. Raise or clear the limit to let them go on.
 
@@ -124,8 +131,7 @@ Set the variable in the server's environment and restart. No data is lost.
 
 - A provider: `SPECRAILS_CODEX_BETA=0` or `SPECRAILS_GEMINI_BETA=0` (only the
   exact string `0`).
-- A feature: `SPECRAILS_JIRA_SECTION=false`, `SPECRAILS_PLUGINS_SECTION=false`,
-  `SPECRAILS_CODE_EXPLORER=false`, and the others in
+- A feature: `SPECRAILS_CODE_EXPLORER=false`, and the others in
   [configuration › Switches](configuration.md#switches).
 
 ### Reset the registry (unregisters every project)
@@ -148,7 +154,7 @@ rm -f ~/.specrails/projects/<slug>/jobs.sqlite*
 specrails-desktop start
 ```
 
-This clears the project's AI call history, settings, Jira state and audit.
+This clears the project's AI call history, settings and audit.
 Spec records (`projects/<slug>/specs/`) and cards (`workspace/`) are kept.
 
 ## Updates

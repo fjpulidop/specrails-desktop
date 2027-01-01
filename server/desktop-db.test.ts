@@ -24,6 +24,7 @@ import {
 } from './desktop-db'
 import type { DbInstance } from './db'
 import { fillSearchIndex } from './modules/agents/runtime/search-index'
+import { engineTurnsOf } from './engine-turns'
 import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA, createCloudStore } from './modules/cloud-profiles/runtime/store'
 import { createNoticeLedger, NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
 import { createOrderLedger, ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
@@ -70,8 +71,8 @@ describe('desktop-db', () => {
 
     it('applies every migration and records them', () => {
       const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all() as { version: number }[]
-      expect(versions).toHaveLength(61)
-      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 61 }, (_, i) => i + 1))
+      expect(versions).toHaveLength(63)
+      expect(versions.map((v) => v.version)).toEqual(Array.from({ length: 63 }, (_, i) => i + 1))
       // 50: each Core session's context after its last turn (automatic session renewal).
       expect((db.prepare('PRAGMA table_info(agent_session_cursors)').all() as { name: string }[]).map((c) => c.name)).toContain('context_json')
       const columns = db.prepare('PRAGMA table_info(agent_messages)').all() as { name: string }[]
@@ -255,7 +256,7 @@ describe('desktop-db', () => {
       // Re-init on same DB (in-memory so we just call again)
       const db2 = makeDb()
       const versions = db2.prepare('SELECT version FROM schema_migrations').all() as { version: number }[]
-      expect(versions).toHaveLength(61)
+      expect(versions).toHaveLength(63)
     })
   })
 
@@ -767,7 +768,7 @@ it('upgrades a version-29 library without converting or fabricating backups for 
     connection.close()
     connection = initDesktopDb(file)
     expect(connection.prepare("SELECT graph,status,graph_legacy,graph_legacy_saved_at FROM loops WHERE id='original'").get()).toEqual({ graph: original, status: 'published', graph_legacy: null, graph_legacy_saved_at: null })
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 61 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 63 })
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
@@ -786,7 +787,7 @@ it('migration 31 adds built-in columns, backfills published snapshots and enforc
       { id: 'draft', builtin_id: null, builtin_default_hash: null, published_graph: null },
       { id: 'pub', builtin_id: null, builtin_default_hash: null, published_graph: graph },
     ])
-    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 61 })
+    expect(connection.prepare('SELECT MAX(version) AS version FROM schema_migrations').get()).toEqual({ version: 63 })
     connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('factory:implement','Implement','published',?,'factory:implement')").run(graph)
     expect(() => connection.prepare("INSERT INTO loops(id,name,status,graph,builtin_id) VALUES('other','Other','published',?,'factory:implement')").run(graph)).toThrow(/UNIQUE/)
     // Replaying the guarded migration on a migrated database is a no-op.
@@ -995,6 +996,28 @@ it('migration 58 adds what the phones were told, which goes with its document, a
   } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
 })
 
+it('from version 61, a turn says why it failed, the ones from before say nothing of it, and replaying it keeps what they say', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'turn-failure-migration-'))
+  const file = path.join(root, 'desktop.sqlite')
+  let connection = initDesktopDb(file)
+  try {
+    connection.exec(`DROP INDEX idx_agent_inv_provider; ALTER TABLE agent_invocations DROP COLUMN failed_why; ALTER TABLE agent_invocations DROP COLUMN failed_with; DELETE FROM schema_migrations WHERE version = 62;
+      INSERT INTO agent_invocations (id, conversation_id, provider, status, started_at, finished_at) VALUES ('before', 'm1', 'claude', 'failed', '2026-12-24T10:00:00.000Z', '2026-12-24T10:00:02.000Z')`)
+    connection.close()
+
+    connection = initDesktopDb(file)
+    recordAgentInvocation(connection, { id: 'after', conversation_id: 'm1', provider: 'claude', status: 'failed', started_at: '2026-12-25T10:00:00.000Z', finished_at: '2026-12-25T10:00:02.000Z', failed: { why: 'signin', said: 'Please run /login' } })
+    const turns = () => engineTurnsOf(connection)('claude').map(({ ok, why, said }) => ({ ok, why, said }))
+    const kept = [{ ok: false, why: 'signin', said: 'Please run /login' }, { ok: false, why: null, said: undefined }]
+    expect(turns()).toEqual(kept)
+    connection.exec('DELETE FROM schema_migrations WHERE version = 62')
+    connection.close()
+    connection = initDesktopDb(file)
+    expect(turns()).toEqual(kept)
+    expect(connection.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'index' AND name = 'idx_agent_inv_provider'").get()).toEqual({ count: 1 })
+  } finally { if (connection.open) connection.close(); fs.rmSync(root, { recursive: true, force: true }) }
+})
+
 it('from version 55, what the cloud was known to have is there, nobody may order anything, and the messages keep what they said', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cloud-from-55-'))
   const file = path.join(root, 'desktop.sqlite')
@@ -1012,7 +1035,7 @@ it('from version 55, what the cloud was known to have is there, nobody may order
     connection.close()
 
     connection = initDesktopDb(file)
-    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }, { version: 58 }, { version: 59 }, { version: 60 }, { version: 61 }])
+    expect(connection.prepare('SELECT version FROM schema_migrations WHERE version > 54 ORDER BY version').all()).toEqual([{ version: 55 }, { version: 56 }, { version: 57 }, { version: 58 }, { version: 59 }, { version: 60 }, { version: 61 }, { version: 62 }, { version: 63 }])
     const store = createCloudStore(connection), ledger = createOrderLedger(connection)
     expect({ profile: store.profile('p1'), claims: store.claims('p1') }).toEqual(kept)
     expect([store.asides('p1'), ledger.senders(), ledger.page(undefined, 10)]).toEqual([[], [], []])

@@ -16,7 +16,7 @@
     "title": "支出上限",
     "description": "このプロジェクトの 1 日の支出上限を設定します。使い切っている間、レールは待機します。",
     "dailyLabel": "日次上限",
-    "dailyHelper": "支出は直近 24 時間で計算します。上限を使い切っている間、レールは待機します。",
+    "dailyHelper": "支出は毎日午前 0 時から計算します。上限を使い切っている間、レールは待機します。",
     "invalidNumber": "正の数値を入力するか、無効にするには空欄のままにしてください",
     "dailyCurrent": "現在 1 日 {{amount}}",
     "dailyNone": "1 日の上限は未設定"
@@ -67,7 +67,9 @@
     },
     "dailyBudgetCurrent": "現在 1 日 {{amount}}",
     "dailyBudgetNone": "1 日の上限は未設定",
-    "infoVersion": "バージョン"
+    "infoVersion": "バージョン",
+    "railsLabel": "同時に動くレール数",
+    "railsHelper": "同時に単独で作業する Spec の数です。ほかの Spec は空きを待ちます。"
   },
   "webhooks": {
     "heading": "アウトバウンド Webhook",
@@ -554,7 +556,7 @@
       },
       "failed": {
         "label": "失敗",
-        "hint": "単独で実装中の Spec が停止しました"
+        "hint": "単独で実装中の Spec が停止した、またはあなたの対応がないと進められない"
       },
       "budget": {
         "label": "支出上限",
@@ -563,6 +565,10 @@
       "done": {
         "label": "納品された Spec",
         "hint": "Spec が納品されました（アプリを離れているときのみ）"
+      },
+      "schedule": {
+        "label": "予約した Spec",
+        "hint": "30 分前（足りないことがある場合だけ）と、朝のまとめ 1 件"
       }
     },
     "sound": "サウンドを鳴らす",

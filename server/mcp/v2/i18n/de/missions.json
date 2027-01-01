@@ -65,6 +65,7 @@
   "end.limit": "Nutzungslimit von {{provider}} erreicht",
   "end.refused": "{{provider}} hat die Antwort darauf abgelehnt",
   "end.no_answer": "Ohne Antwort beendet",
+  "end.plan_kept": "Angehalten, um einen Teil deines Plans frei zu lassen.",
   "end.provider_inactivity": "Der Anbieter hat zu lange nicht reagiert, daher wurde der Zug beendet. Sende deine Nachricht erneut, um fortzufahren.",
   "end.tool_inactivity": "Ein Tool lief zu lange ohne Aktivität des Anbieters, daher wurde der Zug beendet. Sende deine Nachricht erneut oder bitte den Agenten, den Schritt aufzuteilen.",
   "end.policy_unenforceable": "{{provider}} kann Sub-Agenten nicht deaktivieren. Aktiviere „Sub-Agenten erlauben“ in den Projekteinstellungen oder nutze für diese Mission einen anderen Anbieter.",
@@ -157,5 +158,7 @@
   "summary.session_renewal_none": "In {{mission}} gibt es nichts zu erneuern.",
   "summary.files": "{{count}} Datei(en) passen zu „{{query}}“.",
   "word.named": "die Mission „{{title}}“",
-  "word.untitled": "diese Mission"
+  "word.untitled": "diese Mission",
+  "offer.schedule_approve": "Planen",
+  "choice.schedule_approve": "Plant sie für diese Zeit; vor dem Ja siehst du genau, was startet."
 }

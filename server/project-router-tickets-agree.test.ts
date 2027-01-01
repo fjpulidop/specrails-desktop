@@ -79,7 +79,7 @@ beforeEach(() => {
   setDetectedProvidersSupplier(() => ({ claude: true, codex: true }))
   const db = initDb(':memory:')
   audit = createProjectAgentAudit(db, { retentionDays: () => 30, autoStartRetention: false })
-  context = { project: { id: 'proj-1', slug: 'proj', name: 'Shop', path: repo, db_path: ':memory:', provider: 'claude', added_at: '', last_seen_at: '' }, db, agentAudit: audit, ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() }, jiraSyncManager: { onSpecEdited: vi.fn(), onSpecMoved }, broadcast, dailyBudgetRejection: () => spent } as unknown as ProjectContext
+  context = { project: { id: 'proj-1', slug: 'proj', name: 'Shop', path: repo, db_path: ':memory:', provider: 'claude', added_at: '', last_seen_at: '' }, db, agentAudit: audit, ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() }, broadcast, dailyBudgetRejection: () => spent } as unknown as ProjectContext
   const ticketStorePath = (): string => resolveTicketStoragePath(repo)
   unbind = bindSpecHistory(ticketStorePath, createSpecHistory({ db: context.db, projectHome: projectHomeDir('proj'), ticketStorePath }))
   registry = { desktopDb, getContext: () => context, getContextByPath: () => undefined, touchProject: vi.fn(), listContexts: () => [context] } as unknown as ProjectRegistry

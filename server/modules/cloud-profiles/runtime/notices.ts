@@ -16,7 +16,7 @@ import { isAppAuthored } from '../../missions/runtime/person-messages'
 import { documentName, parseDocumentName, type ComputerView, type Json, type MissionDocument, type NoticeEnd, type PhoneNotices, type SpecDocument } from '../domain/contract'
 import { openNotices, openPass } from '../domain/encryption'
 import { isNoticeAddress, noticeAddress, noticePage, readNoticeBox, type NoticeBox } from '../domain/notice-box'
-import { addressOf, beganAt, dueFrom, factsIn, isNew, lastsUntil, standsNow, type NoticeReading } from '../domain/notice-rule'
+import { addressOf, beganAt, dueFrom, factsIn, isAlone, isNew, lastsUntil, standsNow, type NoticeReading } from '../domain/notice-rule'
 import { noticeWords, type NoticeAbout, type NoticeKind } from '../domain/notice-texts'
 import { wrongIn } from '../domain/shapes'
 import type { DeviceKeys, SendPush } from '../ports'
@@ -40,6 +40,8 @@ export interface NoticesDeps {
   ours(): string[]
   /** The person wants to hear nothing of that project of this computer. */
   isMuted(projectId: string): boolean
+  /** The night that something was scheduled for: until when what works with nobody there tells nothing. */
+  quietUntil?(): number | null
   /** Of a project of the cloud. */
   nameOf(cloudProjectId: string): string
   /** A document of one of them, as this computer would write it now, whatever the last round took. Undefined: it is not here any more, or it cannot be read. */
@@ -244,11 +246,13 @@ export function createNotices(deps: NoticesDeps) {
     // Seen for the first time, it is news for the phones that were on when it began, if its project was already open here. What there was before is only noted.
     const isNews = ({ onSince }: NoticePhone): boolean => before !== null || beganAt(content) >= Math.max(onSince!, openSince!.get(place.cloudProjectId) ?? Infinity)
     const hearers = tells ? phones.filter(phone => (!tells.to || tells.to === phone.id) && isNews(phone)) : []
+    // What happens in a silent night is told after it, however long it is.
+    const quiet = deps.quietUntil?.() ?? null, hushed = quiet !== null && isAlone(name, content) ? quiet + HOUR_MS : 0
     ledger.transaction(() => {
       ledger.look(profile, changed)
       for (const { fact } of found) ledger.note(profile, name, fact, now())
       if (!tells || !hearers.length || (tells.kind === 'answers' && told.has(place.key!))) return
-      for (const { id } of hearers) ledger.queue({ phone: id, profile, name, fact: tells.fact, kind: tells.kind, until: lastsUntil(tells, now()), nextAt: dueFrom(tells, now()) })
+      for (const { id } of hearers) ledger.queue({ phone: id, profile, name, fact: tells.fact, kind: tells.kind, until: Math.max(lastsUntil(tells, now()), hushed), nextAt: dueFrom(tells, now()) })
       const mission = place.kind === 'spec' ? (content as unknown as SpecDocument).mission : undefined
       if (mission) told.add(mission)
     })
@@ -287,8 +291,9 @@ export function createNotices(deps: NoticesDeps) {
     if (rest > now()) return later(rest)
     const aside = others.find(({ nextAt }) => dueAt(nextAt) <= now())
     if (aside) { deliverAside(aside); return null }
-    const due = rows.filter(row => dueAt(row.nextAt) <= now() && canBeTold(row))
-    if (!due.length) return later(...[...rows, ...others].map(({ nextAt }) => dueAt(nextAt)).filter(moment => moment > now()))
+    const quiet = deps.quietUntil?.() ?? null, isHushed = ({ profile, name }: Waiting): boolean => quiet !== null && quiet > now() && isAlone(name, contentOf(profile, name))
+    const due = rows.filter(row => dueAt(row.nextAt) <= now() && !isHushed(row) && canBeTold(row))
+    if (!due.length) return later(...(rows.some(isHushed) ? [quiet!] : []), ...[...rows, ...others].map(({ nextAt }) => dueAt(nextAt)).filter(moment => moment > now()))
     if (!way) {
       // Before the first list it is not known what the phone left.
       if (isRead) noteEnd(id, 'no_pass')

@@ -81,8 +81,6 @@
         "projectTitle": "Projekte",
         "projectPlaceholder": "Projekt wählen…",
         "noProjects": "Keine weiteren Projekte.",
-        "loading": "Wird geladen…",
-        "loadFailed": "Die Optionen konnten nicht geladen werden.",
         "statusSelectedTitle": "Auswahl verschieben nach",
         "labelSelectedTitle": "Label zur Auswahl hinzufügen",
         "labelPlaceholder": "Label wählen…",
@@ -441,6 +439,8 @@
       "missions_other": "{{count}} Missionsschritte",
       "runs_one": "{{count}} Spec im Bau",
       "runs_other": "{{count}} Specs im Bau",
+      "scheduled_one": "{{count}} geplante Spec",
+      "scheduled_other": "{{count}} geplante Specs",
       "something": "laufende Arbeit"
     },
     "chip": {
@@ -483,5 +483,9 @@
       "missionReplied": "{{title}} hat geantwortet",
       "untitledMission": "Deine Mission"
     }
+  },
+  "quit": {
+    "desc": "Wenn du jetzt beendest, wird Folgendes gestoppt: {{what}}.",
+    "goOn": "Die Specs machen weiter, sobald du Specrails wieder öffnest."
   }
 }

@@ -203,7 +203,7 @@
       },
       "diagnose": {
         "title": "Diagnosticar",
-        "subtitle": "Mira Git, la configuración, Jira y lo que ha fallado"
+        "subtitle": "Mira Git, la configuración y lo que ha fallado"
       },
       "compare": {
         "title": "Comparar",
@@ -244,18 +244,6 @@
       "filesTouched": {
         "title": "Mostrar los archivos tocados",
         "subtitle": "Mira qué archivos tocó el trabajo que has elegido"
-      },
-      "connectJira": {
-        "title": "Conectar Jira",
-        "subtitle": "Une el proyecto a un tablero de Jira"
-      },
-      "syncJira": {
-        "title": "Sincronizar Jira",
-        "subtitle": "Pon las Specs al día con Jira"
-      },
-      "installPlugin": {
-        "title": "Instalar un plugin",
-        "subtitle": "Mira qué cambia y luego instálalo"
       },
       "setLimit": {
         "title": "Poner un límite",
@@ -648,7 +636,8 @@
     "exited": "{{provider}} se cerró antes de terminar",
     "signedOut": "{{provider}} te pide que inicies sesión",
     "serviceDown": "Falló el servicio de {{provider}}. Vuelve a intentarlo dentro de un rato.",
-    "refused": "{{provider}} se negó a responder a esto"
+    "refused": "{{provider}} se negó a responder a esto",
+    "planKept": "Parado para dejar libre parte de tu plan"
   },
   "runStrip": {
     "decision": {
@@ -766,10 +755,7 @@
     "kind": {
       "agent-session": "Agente",
       "background-process": "Proceso en segundo plano",
-      "mission-activity": "Actividad de la misión",
-      "mobile-device": "Dispositivo móvil",
-      "mobile-build": "Compilación móvil",
-      "tapflow-service": "Tapflow"
+      "mission-activity": "Actividad de la misión"
     },
     "finishedAt": "Terminó a las {{time}}",
     "lastActive": "Última actividad mientras estaba en marcha",
@@ -930,40 +916,6 @@
     "open": "Abrir en terminal",
     "output": "Salida de {{command}}"
   },
-  "appTests": {
-    "title": "Tests de la app",
-    "running": "Ejecutando los tests de la app…",
-    "passed_one": "Tests de la app: pasa {{count}} test",
-    "passed_other": "Tests de la app: pasan los {{count}}",
-    "failed_one": "Tests de la app: falla {{count}} de {{total}}",
-    "failed_other": "Tests de la app: fallan {{count}} de {{total}}",
-    "error": "Los tests de la app no se pudieron ejecutar",
-    "state": {
-      "running": "En curso",
-      "passed": "Pasan",
-      "failed": "Fallan",
-      "error": "Sin ejecutar"
-    },
-    "counts": "{{passed}} de {{total}}",
-    "failedCount_one": "{{count}} falla",
-    "failedCount_other": "{{count}} fallan",
-    "noTests": "sin tests",
-    "didNotRun": "no se ejecutó",
-    "moreFailures_one": "{{count}} fallo más en la salida",
-    "moreFailures_other": "{{count}} fallos más en la salida",
-    "clean": "sin avisos",
-    "errorsCount_one": "{{count}} error",
-    "errorsCount_other": "{{count}} errores",
-    "warningsCount_one": "{{count}} aviso",
-    "warningsCount_other": "{{count}} avisos",
-    "severity": {
-      "error": "error",
-      "warning": "aviso"
-    },
-    "lintPassed": "Comprobaciones de la app: sin errores de lint",
-    "lintFailed_one": "Comprobaciones de la app: {{count}} error de lint",
-    "lintFailed_other": "Comprobaciones de la app: {{count}} errores de lint"
-  },
   "workspacePlan": {
     "heading": "Espacio de trabajo para esta tarea",
     "checking": "Comprobando lo que ya hay en este ordenador…",
@@ -1103,6 +1055,7 @@
       "limit": "Su sesión alcanzó el límite de tiempo en segundo plano; retomó el plan abierto donde se quedó.",
       "stalled": "Su sesión dejó de avanzar; retomó el plan abierto donde se quedó."
     },
+    "waitOver": "Se acabó la espera",
     "show": "Ver por qué",
     "hide": "Ocultar",
     "network": {

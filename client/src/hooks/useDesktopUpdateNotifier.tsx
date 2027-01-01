@@ -149,6 +149,7 @@ function describeWork(t: (key: string, options?: Record<string, unknown>) => str
   const parts = [
     ...(missions > 0 ? [t('update.work.missions', { count: missions })] : []),
     ...(runs > 0 ? [t('update.work.runs', { count: runs })] : []),
+    ...(work?.scheduled ? [t('update.work.scheduled', { count: work.scheduled })] : []),
   ]
   const what = parts.join(' · ') || t('update.work.something')
   return state === 'waiting' ? t('update.desc.waiting', { what }) : t('update.desc.busy', { what })

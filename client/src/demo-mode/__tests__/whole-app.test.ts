@@ -35,7 +35,7 @@ describe('the rest of the app, beside what a scene tells', () => {
     // What runs on the computer.
     '/api/resources', '/api/resources/ports', '/api/execution-slots', '/api/diagnostics/crashes', '/api/diagnostics/stalls', '/api/setup-prerequisites',
     // The settings of a project, its terminals and its code.
-    ...['settings', 'repositories', 'integration-branch', 'env-passthrough/status', 'agent-env/status', 'agent-instructions', 'agent-runtime/config', 'agent-runtime/verification-suggestions', 'spec-rules', 'rules', 'budget', 'budget/caps', 'terminal-settings', 'terminals', 'tickets/trash', 'git', 'plugins', 'code/tree', 'code/activity', 'jira/connection'].map(path => `${project}/${path}`),
+    ...['settings', 'repositories', 'integration-branch', 'env-passthrough/status', 'agent-env/status', 'agent-instructions', 'agent-runtime/config', 'agent-runtime/verification-suggestions', 'spec-rules', 'rules', 'budget', 'budget/caps', 'terminal-settings', 'terminals', 'tickets/trash', 'git', 'code/tree', 'code/activity'].map(path => `${project}/${path}`),
   ])('answers %s', async path => { expect((await fetch(path)).status).toBe(200) })
 
   it('answers what the settings read, in the shape they read it', async () => {

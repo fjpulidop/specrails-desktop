@@ -3,14 +3,15 @@
  * called here, and back with what the phone calls it.
  */
 import { gzipSync } from 'zlib'
-import { isCallRead, isMove, itemOfCall, renamed, type CallAnswer, type ProjectNames } from '../domain/phone-calls'
+import { byItsId, isCallRead, isMove, isOfSchedule, itemOfCall, renamed, renamedAll, type CallAnswer, type ProjectNames } from '../domain/phone-calls'
 import type { OrderView, SentThere } from '../domain/contract'
 import { isQuick } from '../domain/live-link'
 import type { OrderOf, OrderReply } from '../domain/orders'
 
 export interface PhoneCallPorts {
   /** The door. `device`: the phone, by the id that it has in the account. Throws when nobody answers, which says nothing of what was done. */
-  phone(device: string, projectId: string, tool: string, args: Record<string, unknown>): Promise<{ status: number; json: unknown }>
+  /** `shared`: every project that the phone has too, for what is of all of them. */
+  phone(device: string, projectId: string, tool: string, args: Record<string, unknown>, shared?: readonly string[]): Promise<{ status: number; json: unknown }>
   /** What this computer calls the project. */
   slug(projectId: string): string
 }
@@ -36,7 +37,14 @@ export function sentThere({ order, answer }: { order: OrderView; answer?: CallAn
   const said = String(message ?? summary ?? code ?? answer.status).slice(0, 500)
   return typeof confirmToken === 'string' ? { order, asks: { confirm: confirmToken, effect: String(asObject(preview).effect ?? said).slice(0, 2_000) } } : { order, said }
 }
-export async function carryCall(order: OrderOf<'call'>, projectId: string, sender: string, ports: PhoneCallPorts, { picture, inStep, isLive = false }: { /** The file that came with it. */ picture?: Uint8Array; /** Its phone has a direct line: what it has on the screen is read over it. */ isLive?: boolean; /** What it changed reaches the cloud, and what is there comes, before the phone is told, which looks at once. */ inStep: () => Promise<void> }): Promise<OrderReply> {
+export async function carryCall(order: OrderOf<'call'>, projectId: string, sender: string, ports: PhoneCallPorts, { picture, inStep, isLive = false, shared = [] }: { /** The projects that the two have, by the id that the phone gives each one. */ shared?: ReadonlyArray<{ id: string; projectId: string }>; /** The file that came with it. */ picture?: Uint8Array; /** Its phone has a direct line: what it has on the screen is read over it. */ isLive?: boolean; /** What it changed reaches the cloud, and what is there comes, before the phone is told, which looks at once. */ inStep: () => Promise<void> }): Promise<OrderReply> {
+  if (isOfSchedule(order.tool, order.args)) {
+    // By the names that they have here, and back by the ids that the phone has: two of them may be called the same in different computers.
+    const pairs = shared.map(one => [byItsId(one.id), { id: one.projectId, slug: ports.slug(one.projectId) }] as const)
+    const answer = await ports.phone(sender, projectId, order.tool, renamedAll(order.args, pairs), shared.map(one => one.projectId))
+    if (!isCallRead(order.args)) { const arrives = inStep().catch(() => undefined); if (!isLive) await arrives }
+    return { v: 1, state: 'done', answer: answerThatFits(renamedAll(answer, pairs.map(([there, here]) => [here, there] as const))) }
+  }
   const { tool, slug } = order, there: ProjectNames = { id: order.project, slug }, here: ProjectNames = { id: projectId, slug: ports.slug(projectId) }
   const said = renamed(order.args, there, here), args = picture ? { ...said, options: { ...asObject(said.options), base64: Buffer.from(picture).toString('base64') } } : said
   // It may have begun a moment ago on the other one: what is gone on with is what there is now.

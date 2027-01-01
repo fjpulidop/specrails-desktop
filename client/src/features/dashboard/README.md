@@ -15,7 +15,6 @@ load every UI component. Changes to this surface require updating the boundary m
 ## Feature dependencies
 
 - [cloud-profiles](../cloud-profiles/README.md)
-- [integrations](../integrations/README.md)
 - [rails](../rails/README.md)
 - [settings](../settings/README.md)
 - [specs](../specs/README.md)
@@ -42,7 +41,7 @@ split by [DashboardSplitter](components/DashboardSplitter.tsx) (width per projec
 - [useBoardViewPrefs](hooks/useBoardViewPrefs.ts): sort and view tier per project.
 - [useBoardDnd](hooks/useBoardDnd.ts), [BoardDragOverlay](components/BoardDragOverlay.tsx) and
   [lib/dashboard-dnd.ts](lib/dashboard-dnd.ts): drag and drop between the open Specs and the closed ones; what a card's Spec does not allow is said and moves nothing.
-- [useSpecBulkActions](hooks/useSpecBulkActions.tsx): the board's bulk handlers (status, Jira move, label, priority,
+- [useSpecBulkActions](hooks/useSpecBulkActions.tsx): the board's bulk handlers (status, label, priority,
   delete), each through the single-Spec handler with one grouped Undo. Nothing is launched in bulk: a Spec is
   launched from its own panel or as part of a chain.
 - [useSpecDetailPlace](hooks/useSpecDetailPlace.ts) and [BoardSpecDetailModal](components/BoardSpecDetailModal.tsx):

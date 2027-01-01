@@ -35,7 +35,6 @@ When asked to connect to Specrails MCP, read [the agent runbook](agents/mcp.md).
 | [Customising the app](customizing.md) | change the theme and settings |
 | [Terminal panel](terminal.md) | use the built-in terminal |
 | [Detachable mission windows](features/detachable-mission-windows.md) | open a mission in its own window |
-| [Jira integration](jira-integration-plan.md) | keep a Jira issue in step with each Spec |
 | [MCP server](mcp.md) | drive Specrails from an MCP client |
 | [CLI reference](cli.md) | start the app, manage projects or connect an MCP client from the terminal |
 | [CI and releases](ci-cd.md) | understand how Desktop is checked and published |

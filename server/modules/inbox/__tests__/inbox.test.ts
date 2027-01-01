@@ -4,7 +4,6 @@ import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import express from 'express'
 import { initDb, type DbInstance } from '../../../db'
-import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { acceptCriteria, amend, applyReaderPass, applyReview, closeSpec, markDelivered, registerProof, saveSpec, startBuilding, stopBuilding, undoDelivery, type SpecMode } from '../../specs/domain/spec-record'
 import { beginReading, changeIntentPart, closeReading, noteNotStarted, noteReading } from '../../specs/domain/intent-card'
 import { changeSpec, specHash } from '../../specs/runtime/spec-records'
@@ -48,7 +47,8 @@ beforeEach(() => {
 afterEach(() => { fs.rmSync(root, { recursive: true, force: true }) })
 
 const source = (handle: { id: string; name: string; db: DbInstance }, specs = false) =>
-  createProjectInboxSource({ project: { id: handle.id, name: handle.name }, db: handle.db, ...(specs ? { specs: { env, facts: (id, since) => facts(id, since) } } : {}) }, () => NOW)
+  createProjectInboxSource({ project: { id: handle.id, name: handle.name }, db: handle.db, ...(specs ? { caps: () => caps, specs: { env, facts: (id, since) => facts(id, since) } } : {}) }, () => NOW)
+let caps: import('../../execution').CapStatus[] = []
 const specItems = () => source({ id: 'p1', name: 'Alpha', db }, true).collect()
 
 /** A saved Spec with two criteria, built in `mode` by `conversationId` (or only saved). */
@@ -476,17 +476,6 @@ describe('inbox projection: what another computer builds', () => {
   })
 })
 
-describe('inbox projection: jira', () => {
-  it('lists dead outbox ops and carries the retry subject', () => {
-    const id = enqueueOutbox(db, { jiraIssueId: '10001', opType: 'transition', idempotencyKey: 'k1', payload: {} })
-    enqueueOutbox(db, { jiraIssueId: '10002', opType: 'comment', idempotencyKey: 'k2', payload: {} })
-    markOutboxDead(db, id, 'Transition not allowed')
-    const items = source({ id: 'p1', name: 'Alpha', db }).collect()
-    expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ kind: 'jira', action: 'retry-jira', subjectId: String(id), detail: 'Transition not allowed', title: '10001 · transition' })
-  })
-})
-
 describe('collectInbox', () => {
   const item = (projectId: string, id: string, at: string): InboxItem => ({
     id: inboxItemId(projectId, 'stopped', id), projectId, projectName: projectId, kind: 'stopped', title: id, detail: null, at, version: 'v', action: 'open-spec', subjectId: id, conversationId: null,
@@ -514,19 +503,20 @@ describe('collectInbox', () => {
   })
 
   it('keeps two projects separate: each source reads only its own database', () => {
-    const dbB = initDb(':memory:')
-    markOutboxDead(db, enqueueOutbox(db, { jiraIssueId: 'A-1', opType: 'comment', idempotencyKey: 'a', payload: {} }), 'gone')
-    markOutboxDead(dbB, enqueueOutbox(dbB, { jiraIssueId: 'B-1', opType: 'comment', idempotencyKey: 'b', payload: {} }), 'gone')
-    const snap = collectInbox([source({ id: 'a', name: 'A', db }), source({ id: 'b', name: 'B', db: dbB })])
-    expect(snap.items.map((i) => `${i.projectId}:${i.title}`).sort()).toEqual(['a:A-1 · comment', 'b:B-1 · comment'])
+    const dbB = initDb(':memory:'), reads: unknown[] = []
+    const of = (id: string, own: typeof db, spentUsd: number) => createProjectInboxSource({ project: { id, name: id.toUpperCase() }, db: own, caps: () => { reads.push(own); return [{ scope: 'project', period: 'week', budgetUsd: 20, spentUsd, exhausted: true, resetsAt: '2026-10-26T00:00:00.000Z' }] } }, () => NOW)
+    const snap = collectInbox([of('a', db, 21), of('b', dbB, 22)])
+    expect(snap.items.map((i) => `${i.projectId}:${i.limit?.spentUsd}`).sort()).toEqual(['a:21', 'b:22'])
+    expect(reads).toEqual([db, dbB])
   })
 
   it('a failing Spec read costs only the Spec items', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    markOutboxDead(db, enqueueOutbox(db, { jiraIssueId: '1', opType: 'comment', idempotencyKey: 'k', payload: {} }), 'gone')
+    caps = [{ scope: 'project', period: 'week', budgetUsd: 20, spentUsd: 21, exhausted: true, resetsAt: '2026-10-26T00:00:00.000Z' }]
     readyToDeliver(spec('conv-1', 'live'))
     facts = () => { throw new Error('conversation store locked') }
-    expect(specItems().map(i => i.kind)).toEqual(['jira'])
+    expect(specItems().map(i => i.kind)).toEqual(['limit'])
+    caps = []
     warn.mockRestore()
   })
 })
@@ -547,16 +537,14 @@ describe('domain helpers', () => {
 
 describe('GET /inbox', () => {
   it('projects every registered project context', async () => {
-    const id = enqueueOutbox(db, { jiraIssueId: '10001', opType: 'transition', idempotencyKey: 'k1', payload: {} })
-    markOutboxDead(db, id, 'Transition not allowed')
     const router = express.Router()
-    registerInboxRoutes(router, { listContexts: () => [{ project: { id: 'p1', name: 'Alpha' }, db }], withSpendSnapshot: <T>(fn: () => T): T => fn() } as never)
+    registerInboxRoutes(router, { listContexts: () => [{ project: { id: 'p1', name: 'Alpha' }, db, budgetCaps: () => [{ scope: 'project', period: 'week', budgetUsd: 20, spentUsd: 21, exhausted: true, resetsAt: '2026-10-26T00:00:00.000Z' }] }], withSpendSnapshot: <T>(fn: () => T): T => fn() } as never)
     const app = express(); app.use('/api', router)
     const fixture = await listenOnLoopback(app)
     try {
       const body = await (await fetch(`${fixture.baseUrl}/api/inbox`)).json() as { items: InboxItem[]; projects: unknown[] }
       expect(body.items).toHaveLength(1)
-      expect(body.items[0]).toMatchObject({ projectId: 'p1', kind: 'jira', subjectId: String(id) })
+      expect(body.items[0]).toMatchObject({ projectId: 'p1', kind: 'limit', subjectId: 'project:week' })
       expect(body.projects).toEqual([{ projectId: 'p1', projectName: 'Alpha', count: 1 }])
     } finally { await fixture.close() }
   })

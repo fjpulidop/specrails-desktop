@@ -65,6 +65,7 @@
   "end.limit": "Limite d'utilisation de {{provider}} atteinte",
   "end.refused": "{{provider}} a refusé de répondre à cela",
   "end.no_answer": "Terminé sans réponse",
+  "end.plan_kept": "Arrêté pour laisser libre une partie de votre forfait.",
   "end.provider_inactivity": "Le fournisseur est resté trop longtemps sans répondre, le tour s’est donc arrêté. Renvoyez votre message pour continuer.",
   "end.tool_inactivity": "Un outil a tourné trop longtemps sans activité du fournisseur, le tour s’est donc arrêté. Renvoyez votre message pour continuer, ou demandez à l’agent de découper l’étape.",
   "end.policy_unenforceable": "{{provider}} ne peut pas désactiver les sous-agents. Activez « Autoriser les sous-agents » dans les paramètres du projet ou utilisez un autre fournisseur pour cette mission.",
@@ -157,5 +158,7 @@
   "summary.session_renewal_none": "Rien à renouveler dans {{mission}}.",
   "summary.files": "{{count}} fichier(s) correspondent à « {{query}} ».",
   "word.named": "la mission « {{title}} »",
-  "word.untitled": "cette mission"
+  "word.untitled": "cette mission",
+  "offer.schedule_approve": "Programmer",
+  "choice.schedule_approve": "Les laisse pour cette heure ; vous voyez ce qui démarre avant de dire oui."
 }

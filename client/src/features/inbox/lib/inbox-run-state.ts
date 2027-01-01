@@ -22,10 +22,14 @@ const INBOX_KIND_RUN_STATE = {
   abandoned: 'blocked',
   // A reached spend limit paused the work until the limit moves.
   limit: 'paused',
-  // A Jira write that could not go out: waits on the integration.
-  jira: 'blocked',
   // A mission card (network wait) waits on the person's decision.
   mission: 'needs-input',
+  // An engine that the Specs built alone wait for: none of them goes on until somebody puts it right.
+  engine: 'blocked',
+  // Something that has an hour lacks what only the person can put right.
+  missing: 'needs-input',
+  // What did not start by its hour limit, or a list that stopped: it waits for their word.
+  left: 'paused',
 } as const satisfies Record<InboxKind, RunState>
 
 /** A chain Specrails held is paused, not blocked. */

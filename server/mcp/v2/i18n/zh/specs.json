@@ -115,7 +115,6 @@
   "version.way.amendments": "只有标准会恢复，每一条都作为你的更改。已完成的工作及其证明保持不变。",
   "version.way.new": "用这个版本创建一个新的 Intent，当前 Spec 保持不变。",
   "version.stays": "不会恢复的内容：{{fields}}。",
-  "version.jira": "它的 Jira 工单也会更改：{{fields}}。",
   "refused.version.unknown-version": "它当时的内容没有保留在这台电脑上。",
   "refused.version.nothing-to-bring-back": "Spec 的内容已经是这样了。",
   "refused.version.no-criteria-then": "那个版本没有标准，而已保存的 Spec 只能恢复标准。请用它创建新的 Intent。",
@@ -215,5 +214,6 @@
   "merge.here.uncommitted": "它也修改的文件里有你尚未提交的更改：{{files}}。请先提交，或先放到一边。",
   "merge.here.busy": "该仓库有尚未完成的合并或变基。请先完成它。",
   "merge.here.gone": "两个分支中有一个已不存在。如果工作已经并入，请从菜单中关闭这个 Spec。",
-  "merge.here.unknown": "Git 无法判断它能否无冲突地合并。"
+  "merge.here.unknown": "Git 无法判断它能否无冲突地合并。",
+  "summary.retrying": "正在重试…"
 }

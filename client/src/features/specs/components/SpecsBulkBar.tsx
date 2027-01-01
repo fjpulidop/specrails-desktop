@@ -1,6 +1,6 @@
-import { useCallback, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowRight, ArrowUp, AlertCircle, ChevronUp, MoreHorizontal, Tag, Trash2, X } from 'lucide-react'
+import { CalendarClock, ArrowDown, ArrowRight, ArrowUp, AlertCircle, ChevronUp, MoreHorizontal, Tag, Trash2, X } from 'lucide-react'
 import { getActiveProjectId } from '../../../lib/api'
 import { cn } from '../../../lib/utils'
 import {
@@ -12,13 +12,15 @@ import {
 } from '../../../components/ui/dropdown-menu'
 import type { LocalTicket, TicketPriority } from '../../../types'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
-import { CARD_MOVE_LABEL, isJiraBackedTicket, sharedCardMoves } from '../lib/ticket-status-moves'
+import { CARD_MOVE_LABEL, sharedCardMoves } from '../lib/ticket-status-moves'
 import { BULK_PRIORITIES, labelsOf, type SpecBulkHandlers } from '../lib/bulk-actions'
 
 interface SpecsBulkBarProps {
   selected: LocalTicket[]
   handlers: SpecBulkHandlers
   onClear: () => void
+  /** Gives the selected ones an hour. Absent: the board cannot (another computer has the project). */
+  onSchedule?: () => void
 }
 
 const PRIORITY_ICON: Record<TicketPriority, React.ReactNode> = {
@@ -39,15 +41,12 @@ function Heading({ children }: { children: React.ReactNode }) {
  * selected. Every action is a menu or button that hands the selected ids to the
  * host's handlers (see SpecBulkHandlers) — nothing here talks to the server.
  */
-export function SpecsBulkBar({ selected, handlers, onClear }: SpecsBulkBarProps) {
+export function SpecsBulkBar({ selected, handlers, onClear, onSchedule }: SpecsBulkBarProps) {
   const { t } = useTranslation('specs')
   const specs = useSpecSummaries(getActiveProjectId())
   const ids = selected.map((s) => s.id)
   const count = ids.length
-  const jiraIds = selected.filter((s) => isJiraBackedTicket(s, handlers.jiraConnected)).map((s) => s.id)
-  const local = selected.filter((s) => !jiraIds.includes(s.id))
-  const localIds = local.map((s) => s.id)
-  const moves = sharedCardMoves(local, specs)
+  const moves = sharedCardMoves(selected, specs)
   const present = labelsOf(selected)
   const addable = handlers.allLabels.filter((l) => !selected.every((s) => (s.labels ?? []).includes(l)))
 
@@ -76,19 +75,6 @@ export function SpecsBulkBar({ selected, handlers, onClear }: SpecsBulkBarProps)
       <span className="capitalize">{t(`priority.${priority}`)}</span>
     </DropdownMenuItem>
   ))
-
-  // Jira workflow statuses load when the Move to menu opens with Jira-backed specs selected.
-  const [jiraStatuses, setJiraStatuses] = useState<{ state: 'idle' | 'loading' | 'error' | 'ready'; names: string[] }>({ state: 'idle', names: [] })
-  const loadingRef = useRef(false)
-  const loadJira = useCallback(() => {
-    if (loadingRef.current) return
-    loadingRef.current = true
-    setJiraStatuses((s) => ({ ...s, state: 'loading' }))
-    handlers.loadJiraStatuses().then(
-      (names) => setJiraStatuses({ state: 'ready', names }),
-      () => setJiraStatuses({ state: 'error', names: [] }),
-    ).finally(() => { loadingRef.current = false })
-  }, [handlers])
 
   // Arrow keys move between the bar's controls (WAI-ARIA toolbar).
   const barRef = useRef<HTMLDivElement>(null)
@@ -126,45 +112,20 @@ export function SpecsBulkBar({ selected, handlers, onClear }: SpecsBulkBarProps)
       </button>
       <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
 
-      <DropdownMenu onOpenChange={(open) => { if (open && jiraIds.length > 0 && jiraStatuses.state === 'idle') loadJira() }}>
+      {onSchedule && <button type="button" className={barButton} onClick={onSchedule} data-testid="specs-bulk-schedule" aria-label={t('schedule:board.schedule')}><CalendarClock className="h-3.5 w-3.5" aria-hidden /><span className="hidden @[26rem]:inline" aria-hidden>{t('schedule:board.schedule')}</span></button>}
+      <DropdownMenu>
         <DropdownMenuTrigger className={barButton} data-testid="specs-bulk-move">
           {t('bulk.moveTo')}
           <ChevronUp className="h-3 w-3 text-muted-foreground" aria-hidden />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" side="top" aria-label={t('bulk.moveTo')} className="max-h-72 min-w-[13rem] overflow-y-auto">
-          {localIds.length > 0 && (
-            <>
-              <Heading>{t('bulk.statusLocal', { count: localIds.length })}</Heading>
-              {moves.length === 0 && <p className="px-2 py-1.5 text-caption text-muted-foreground">{t('bulk.noStatuses')}</p>}
-              {moves.map((status) => (
-                <DropdownMenuItem
-                  key={status}
-                  data-testid={`specs-bulk-move-local-${status}`}
-                  onSelect={() => { void handlers.onStatus(localIds, { kind: 'local', status }) }}
-                >
-                  {t(CARD_MOVE_LABEL[status])}
-                </DropdownMenuItem>
-              ))}
-            </>
-          )}
-          {localIds.length > 0 && jiraIds.length > 0 && <DropdownMenuSeparator />}
-          {jiraIds.length > 0 && (
-            <>
-              <Heading>{t('bulk.statusJira', { count: jiraIds.length })}</Heading>
-              {jiraStatuses.state === 'loading' && <p className="px-2 py-1.5 text-caption text-muted-foreground" role="status">{t('bulk.loadingStatuses')}</p>}
-              {jiraStatuses.state === 'error' && <p className="px-2 py-1.5 text-caption text-destructive" role="alert">{t('bulk.statusesFailed')}</p>}
-              {jiraStatuses.state === 'ready' && jiraStatuses.names.length === 0 && <p className="px-2 py-1.5 text-caption text-muted-foreground">{t('bulk.noStatuses')}</p>}
-              {jiraStatuses.state === 'ready' && jiraStatuses.names.map((name) => (
-                <DropdownMenuItem
-                  key={name}
-                  data-testid={`specs-bulk-move-jira-${name}`}
-                  onSelect={() => { void handlers.onStatus(jiraIds, { kind: 'jira', status: name }) }}
-                >
-                  {name}
-                </DropdownMenuItem>
-              ))}
-            </>
-          )}
+          <Heading>{t('bulk.statusLocal', { count })}</Heading>
+          {moves.length === 0 && <p className="px-2 py-1.5 text-caption text-muted-foreground">{t('bulk.noStatuses')}</p>}
+          {moves.map((status) => (
+            <DropdownMenuItem key={status} data-testid={`specs-bulk-move-local-${status}`} onSelect={() => { void handlers.onStatus(ids, status) }}>
+              {t(CARD_MOVE_LABEL[status])}
+            </DropdownMenuItem>
+          ))}
         </DropdownMenuContent>
       </DropdownMenu>
 

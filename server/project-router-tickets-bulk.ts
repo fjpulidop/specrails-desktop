@@ -2,7 +2,7 @@
 // client that edits a selection at once). The board's bulk bar loops over the
 // single-item routes; this route applies one operation to a whole selection
 // with the same domain validators, one store write for field edits, per-spec
-// WebSocket events and the same Jira write-back, and answers what changed,
+// WebSocket events, and answers what changed,
 // what was skipped and why, plus what an undo needs.
 //
 //   POST /:projectId/tickets/bulk
@@ -42,8 +42,6 @@ const BULK_MAX_IDS = 200
 const BULK_OPS = ['update', 'trash', 'restore', 'purge', 'merge', 'reorder'] as const
 type BulkOp = (typeof BULK_OPS)[number]
 
-/** Same hold as a single label-only PATCH: the client's Undo window plus margin. */
-const LABEL_UNDO_HOLD_MS = 10_000
 
 interface BulkPatch {
   status?: TicketStatus
@@ -164,7 +162,6 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     const changedTickets: Ticket[] = []
     const skipped: BulkSkip[] = []
     const previous: Record<string, Record<string, unknown>> = {}
-    const jira: Array<{ id: number; changes: { priority?: string | null; labels?: string[] } }> = []
     // As when a card is moved alone: the move means something for its Spec, which then moves the card, or it is refused.
     const specEnv = specEnvOf(req)
     const follows = new Set<number>(), refused = new Map<number, string>()
@@ -193,17 +190,15 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
           || patch.assignee !== undefined && patch.assignee !== ticket.assignee
         if (!changes) { skipped.push({ id, reason: 'unchanged' }); continue }
         previous[String(id)] = previousOf(ticket, patch)
-        const jiraChanges: { priority?: string | null; labels?: string[] } = {}
         if (patch.status !== undefined && !follows.has(id)) ticket.status = patch.status
-        if (patch.priority !== undefined && patch.priority !== ticket.priority) { ticket.priority = patch.priority; jiraChanges.priority = patch.priority ?? null }
-        if (labelsChanged) { ticket.labels = labels; jiraChanges.labels = labels }
+        if (patch.priority !== undefined && patch.priority !== ticket.priority) ticket.priority = patch.priority
+        if (labelsChanged) ticket.labels = labels
         if (patch.assignee !== undefined) ticket.assignee = patch.assignee
         ticket.updated_at = now
         changedTickets.push(ticket)
-        if (Object.keys(jiraChanges).length) jira.push({ id, changes: jiraChanges })
       }
     })
-    const { ticketWatcher, jiraSyncManager } = ctx(req)
+    const { ticketWatcher } = ctx(req)
     let revision = store.revision
     for (const [at, { id }] of changedTickets.entries()) {
       const status = items.find((item) => item.id === id)?.patch.status
@@ -214,15 +209,6 @@ export function registerTicketBulkRoutes(deps: ProjectRoutesDeps): void {
     }
     if (changedTickets.length) ticketWatcher.notifyDesktopWrite(revision)
     for (const ticket of changedTickets) updated(req, ticket)
-    // Jira-backed specs get the same write-back a single edit queues (no-op for local specs).
-    for (const { id, changes } of jira) {
-      try {
-        const labelsOnly = Object.keys(changes).length === 1 && changes.labels !== undefined
-        jiraSyncManager?.onSpecEdited(id, changes, labelsOnly ? { holdMs: LABEL_UNDO_HOLD_MS } : {})
-      } catch (err) {
-        console.error('[tickets-bulk] jira write-back enqueue failed:', err)
-      }
-    }
     return { changed: changedTickets.map((ticket) => ticket.id), skipped, previous, tickets: changedTickets, revision }
   }
 

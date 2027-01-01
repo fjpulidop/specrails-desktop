@@ -40,7 +40,6 @@
     "analytics": "全プロジェクトの分析",
     "companion": "Companion",
     "settings": "設定",
-    "plugins": "プラグイン",
     "landmark": "プロジェクトとミッション",
     "resize": "サイドバーのサイズを変更",
     "sectionTools": "ワークスペース",
@@ -49,9 +48,6 @@
     "showEverythingHint": "まだ使っていなくても、ボード、Spec、レール、Intent を今すぐ表示",
     "showEverythingDone": "すべて表示しました。設定 ▸ 外観 ▸ インターフェース で、使い方に合わせた表示に戻せます。",
     "showEverythingFailed": "すべてを表示できませんでした。もう一度お試しください。"
-  },
-  "globalSurfaceModal": {
-    "pluginsDescription": "Plugins は Mission のウィンドウで開いています。"
   },
   "rightSidebar": {
     "projectTitle": "プロジェクト",
@@ -103,10 +99,8 @@
       "dashboard": "ボード",
       "analytics": "分析",
       "code": "コード",
-      "integrations": "連携",
       "settings": "プロジェクト設定",
-      "docs": "ドキュメント",
-      "plugins": "プラグイン"
+      "docs": "ドキュメント"
     },
     "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
@@ -114,7 +108,6 @@
     "missionTitled": "ミッション · {{title}}",
     "inbox": "対応待ち",
     "overlays": {
-      "plugins": "プラグイン",
       "docs": "ドキュメント",
       "analytics": "全プロジェクトの分析"
     },

@@ -65,6 +65,7 @@
   "end.limit": "{{provider}} 已达用量上限",
   "end.refused": "{{provider}} 拒绝回应这条消息",
   "end.no_answer": "已结束，没有回复",
+  "end.plan_kept": "已停止，为你的套餐保留一部分。",
   "end.provider_inactivity": "提供商长时间没有响应，本轮已结束。请重新发送消息以继续。",
   "end.tool_inactivity": "某个工具运行过久且提供商没有任何活动，本轮已结束。请重新发送消息以继续，或让代理拆分该步骤。",
   "end.policy_unenforceable": "{{provider}} 无法关闭子代理。请在项目设置中启用“允许子代理”，或为此任务改用其他提供商。",
@@ -157,5 +158,7 @@
   "summary.session_renewal_none": "{{mission}} 没有可更新的会话。",
   "summary.files": "找到 {{count}} 个与“{{query}}”匹配的文件。",
   "word.named": "任务“{{title}}”",
-  "word.untitled": "这个任务"
+  "word.untitled": "这个任务",
+  "offer.schedule_approve": "安排",
+  "choice.schedule_approve": "安排到该时间；同意之前可以看到具体会启动什么。"
 }

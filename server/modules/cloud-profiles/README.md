@@ -66,7 +66,6 @@ On by default, and it asks nothing of the network until the person signs in: see
 | `/api/cloud` and the page after signing in | [adapters/http.ts](adapters/http.ts); what is asked of other computers, [adapters/orders-http.ts](adapters/orders-http.ts) |
 | Who may work on a Spec, as the rest of the app asks it | [spec-ownership.ts](../specs/domain/spec-ownership.ts) (port, in `specs`), given by [runtime/binding.ts](runtime/binding.ts) |
 | Composition | [cloud-profiles-setup.ts](../../cloud-profiles-setup.ts), started in [index.ts](../../index.ts) |
-| Jira, which neither changes nor is told about what another computer builds | [jira-sync-manager.ts](../../jira/jira-sync-manager.ts) |
 | Window | [client feature](../../../client/src/features/cloud-profiles/) |
 | Reading the profiles from a phone and asking the computers from it, without one at hand | [companion-cloud](../../../client/src/companion-cloud/README.md), which runs [domain/](domain/) and the MCP tools in Companion's page: what changes here in a document, its shape or its encryption changes there too, and Companion needs a new build |
 | MCP v2 parity | `specrails_projects`, action `profiles` ([cloud.ts](../../mcp/v2/core/cloud.ts)) |
@@ -212,6 +211,10 @@ On by default, and it asks nothing of the network until the person signs in: see
   Whether it has the turn is asked of what is stored (`hasTurn`), never of `ownership`, which reads the files. The others
   read it through `SpecOwnership.told`, and the window through `CloudView.builds`; the windows are told that one Spec
   changed, not the board.
+- **Why a rail waits** goes in the two words that every version reads (`held`), with the better one beside them (`why`:
+  its service, a sign-in, its engine). Of what its supervisor knows (`SpecDocument.rail`) the others get how it stands and
+  what it asks of the person. What this computer goes by to go on with it stays here (`RAIL_STAYS`), and what the others
+  say does not take it away.
 - **Whose work goes on.** A computer that has not been seen for `GONE_AFTER_MS`, that is not in the account any more, or
   that nobody has been asked about yet since the app started counts for what it did, not for what it was doing (one
   `isGone` for Specs, chains and missions). When each one was seen is told by the server's clock and compared with this

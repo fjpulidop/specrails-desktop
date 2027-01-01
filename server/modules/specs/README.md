@@ -158,7 +158,7 @@ registration order (repository-scope middleware first, trash before
 file: `crud` (list/board, read, create, PATCH, soft delete), `trash`, `bulk`,
 `record` (the Spec of a card), `history` (what changed in it),
 `build` (building a Spec, live or alone),
-`attachments`, and `shared` (scope validation, ticket-id guards, Jira promotion).
+`attachments`, and `shared` (scope validation, ticket-id guards).
 
 ## Non-goals
 
@@ -211,11 +211,6 @@ board, and it is no longer the one its mission is about.
   purges expired entries at project start, every 6 hours, and when the trash is
   listed. A permanent removal (purge or "Delete permanently") also removes the
   spec's attachments; a soft delete keeps them so Undo is lossless.
-- Jira: a spec delete never wrote to Jira (Jira-backed specs use "Move to"), so a
-  delete followed by a restore is invisible to it. Label-only edits hold their
-  outbound `update` for the 10 s undo window (`enqueueHeldUpdate` in
-  `server/jira/jira-db.ts`): an edit undone inside the window collapses with it
-  and Jira never sees the transient value.
 - Missions are soft-deleted separately: `agent_conversations.deleted_at`
   (desktop DB migration 37), see [agent chat routes](../missions/runtime/agent-chat-router.ts).
 - HTTP: `GET /tickets/trash`, `POST /tickets/:id/restore`,

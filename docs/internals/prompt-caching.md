@@ -71,7 +71,7 @@ and the offset and size of each part.
 - **System prompt: stable.** It was already byte-identical on every turn
   in both kinds of session.
 - **The MCP server list followed its sources' order.** That is the
-  connector plan, external servers and plugins. The same set in another order
+  connector plan and external servers. The same set in another order
   (a provider config rewritten, an inventory refresh, settings saved again) is
   a different policy, so Core restarts the provider process, the tool
   definitions move, and the next request rewrites the whole prompt.

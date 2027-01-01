@@ -375,5 +375,6 @@
   "order.where.notAccepting": "Il n’accepte pas les demandes de cet ordinateur. Cela s’active là-bas, dans Paramètres > Profils.",
   "order.where.noProject": "Ce projet n’y est pas ouvert.",
   "order.where.begun": "{{computer}} arrête de la construire dès qu’il l’apprend. Ce qu’il n’avait pas livré y reste. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet.",
-  "order.where.begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas livré reste ici, à vous de décider. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet."
+  "order.where.begunHere": "Cet ordinateur arrête de la construire. Ce qu’il n’avait pas livré reste ici, à vous de décider. Celui que vous choisissez repart de ce qui a été livré ou, si rien ne l’a été, de la branche du projet.",
+  "order.why.no_access": "Cet ordinateur n’a pas accès au dépôt du projet : connectez-vous à Git sur cet ordinateur."
 }

@@ -14,7 +14,6 @@
     "retry": "Erneut versuchen"
   },
   "kinds": {
-    "jira": "Jira-Sync fehlgeschlagen",
     "capReached": "Arbeit pausiert",
     "stopped": "Spec gestoppt",
     "amendment": "Änderung eines Kriteriums angefragt",
@@ -29,19 +28,22 @@
     "chainStopped": "Kette wartet auf eine gestoppte Spec",
     "chainHeld": "Kette angehalten",
     "finished": "Plan fertig",
-    "abandoned": "Niemand baut mehr daran"
+    "abandoned": "Niemand baut mehr daran",
+    "engineSignin": "Anmeldung nötig",
+    "engineFails": "Der Agent scheitert immer wieder",
+    "engineGit": "Git braucht dich"
   },
   "actions": {
     "open": "Öffnen",
-    "retry": "Erneut versuchen",
     "raiseCap": "Limit erhöhen",
     "openMission": "Mission öffnen",
     "openIntent": "Intent öffnen",
     "openPlan": "Plan öffnen",
     "openSpec": "Spec öffnen",
-    "openChain": "Kette öffnen"
+    "openChain": "Kette öffnen",
+    "retry": "Erneut versuchen"
   },
-  "working": "Läuft …",
+  "trying": "Neuer Versuch…",
   "rowLabel": "{{action}}: {{title}}",
   "abandoned": "{{computer}} hat daran gebaut und ist keiner deiner Computer mehr. Du kannst hier weitermachen.",
   "lapsed": {
@@ -68,8 +70,6 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "retried": "Jira-Aktualisierung wird erneut versucht",
-    "retryFailed": "Jira-Update konnte nicht wiederholt werden",
     "done": "Als erledigt markiert",
     "snoozed": "Zurückgestellt bis {{when}}",
     "undo": "Rückgängig",
@@ -108,5 +108,15 @@
   },
   "missionCard": {
     "networkWait": "Verbindung verloren · wartet auf dich"
-  }
+  },
+  "engine": {
+    "signIn": "Führe {{command}} in einem Terminal auf diesem Computer aus und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
+    "signInTo": "Melde dich auf diesem Computer bei {{engine}} an und klicke dann auf „Wiederholen“. Danach machen alle wartenden Specs weiter.",
+    "lastTry": "Letzter Versuch: {{time}}"
+  },
+  "waitsForThis_one": "{{count}} Spec wartet darauf",
+  "waitsForThis_other": "{{count}} Specs warten darauf",
+  "scheduleHeld": "Sie blieb auf halbem Weg stehen und wartet auf dich",
+  "behind_one": "{{count}} dahinter in der Kette wartet",
+  "behind_other": "{{count}} dahinter in der Kette warten"
 }

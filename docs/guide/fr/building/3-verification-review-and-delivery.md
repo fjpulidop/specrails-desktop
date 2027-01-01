@@ -49,6 +49,7 @@ La livraison commite uniquement le travail (aucun des fichiers propres à Specra
 
 - L'agent n'invente rien sur le monde réel dans ce que quelqu'un lira. Une adresse, un numéro de téléphone, un prix ou un texte légal que personne n'a donné reste vide ; la pull request le dit en premier, et on le lit aussi à côté du bouton **Fusionner**. Dites à l'agent ce que c'est, ou écrivez-le vous-même et cliquez sur **C’est rempli**.
 - Un dépôt sans remote est livré sur sa branche locale, et la Spec indique laquelle.
+- Dans un dépôt qui n'est pas sur GitHub, la branche est poussée et c'est elle la livraison : il n'y a pas de pull request.
 - Livrer à nouveau après plus de travail ajoute des commits à la même pull request. L'historique n'est jamais réécrit.
 - Quand vous l'avez vu et que vous voulez autre chose, dites-le dans la conversation. Cela entre d'abord dans la Spec, comme un critère avec vos mots, puis c'est construit, vérifié et livré dans la même pull request.
 - Un travail fait après une livraison en direct fait apparaître **Livrer à nouveau** sur la Spec. Chaque livraison ouvre un tour de revue de plus, qui regarde ce qui a été corrigé : un constat réglé se ferme au lieu de partir ouvert.

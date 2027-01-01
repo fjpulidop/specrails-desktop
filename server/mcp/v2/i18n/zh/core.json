@@ -33,9 +33,9 @@
   "hold.provider_limit": "已达到提供商的使用上限。",
   "hold.provider_limit_until": "已达到提供商的使用上限；将于 {{at}} 重新接受请求。",
   "hold.question": "任务在问你一个问题。",
-  "hold.quota": "正在等待提供商配额。",
-  "hold.capacity": "正在等待本机的空闲容量。",
-  "hold.network": "正在等待提供方的网络。",
+  "hold.quota": "正在等待提供商的用量上限重置。",
+  "hold.capacity": "正在等待名额：其他 Rail 正在工作。",
+  "hold.network": "正在等待连接恢复。",
   "hold.chain": "链正在等待。",
   "offer.chain.launch": "启动链",
   "offer.chain.merge": "合并计划",
@@ -105,7 +105,7 @@
   "hold.chain.held": "Specrails 暂停了该链：{{reason}}",
   "hold.chain.stopped": "链中的 Spec #{{spec}} 已停止；后面的 Spec 在等待。",
   "hold.chain.person": "你暂停了该链；不会再启动新的 Spec。",
-  "hold.limit": "已达到支出上限；单独构建的 Spec 和链都在等待。",
+  "hold.limit": "正在等待支出上限重置或提高。",
   "hold.input": "你的消息在等待当前轮次。",
   "offer.spec.open": "打开 Spec",
   "offer.spec.build_alone": "让它单独构建",
@@ -181,5 +181,10 @@
   "start.built-elsewhere": "它正在 {{computer}} 上构建。打开它即可在这里继续。",
   "start.delivered-elsewhere": "它是从 {{computer}} 交付的。请在那里合并或修改，或打开它在这里继续。",
   "start.mission-elsewhere": "任务现在在 {{computer}} 上。打开它即可在这里继续。",
-  "start.earlier-work-elsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。"
+  "start.earlier-work-elsewhere": "Spec #{{number}} 的工作还不在这台电脑上。请合并它的拉取请求，然后再试。",
+  "hold.provider": "正在等待提供商的服务恢复。",
+  "hold.signin": "正在等待你登录。",
+  "hold.engine": "代理无法启动或一直出错。",
+  "offer.retry": "重试",
+  "choice.retry": "现在就重试，不再等待。"
 }

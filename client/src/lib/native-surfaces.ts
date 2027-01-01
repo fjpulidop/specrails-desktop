@@ -99,7 +99,7 @@ export function nativeSurfaceEnabled(id: NativeSurfaceId): boolean {
 }
 
 /** Native windows may open from here: Tauri, not a surface window, not switched off. */
-export function nativeWindowsAllowed(): boolean {
+function nativeWindowsAllowed(): boolean {
   return isTauri() && !isSurfaceWindowRoute() && readPref(NATIVE_SURFACES_PREF_KEY) !== 'off'
 }
 

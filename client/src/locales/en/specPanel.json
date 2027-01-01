@@ -11,7 +11,7 @@
     "discarded": "Discarded"
   },
   "standing": {
-    "queued": "Waiting to start",
+    "queued": "Waiting for a place",
     "starting": "Starting",
     "working": "Working alone",
     "delivering": "Delivering",
@@ -21,13 +21,19 @@
     "paused-limit": "Paused: spending limit",
     "watching-ci": "Watching the checks",
     "delivered": "Delivered",
-    "stopped": "Stopped"
+    "stopped": "Stopped",
+    "paused-provider": "Paused: service down",
+    "paused-signin": "Paused: sign-in needed",
+    "paused-engine": "Paused: the agent is failing",
+    "nextTry": "Next try at {{time}}",
+    "paused-hour": "Waiting for you"
   },
   "mode": {
     "live": "With you",
     "alone": "On a rail",
     "goLive": "Work with it live",
     "goAlone": "Let it go on alone…",
+    "goesBack": "If nobody writes for half an hour, the agent goes on alone.",
     "explain": {
       "live": "The agent asks you before it amends a criterion, fixes something outside the Spec or delivers.",
       "alone": "The agent decides, records each decision and delivers by itself. Write in the conversation to step in."
@@ -517,7 +523,8 @@
       "notStarted": "Its agent did not even start: your AI provider’s program does not run on this computer. Check that it is installed and opens, then launch the Spec again.",
       "silent": "Its agent ended time after time without saying or doing anything. Its work is where it was: launch the Spec again, or take it up live.",
       "failed": "Its agent failed time after time before doing anything. This is what it said: “{{reason}}”"
-    }
+    },
+    "said": "Its last turn failed: {{said}}"
   },
   "stopBuild": {
     "action": "Stop building…",
@@ -546,7 +553,17 @@
     "waiting-network": "Waiting for the connection to come back.",
     "waiting-limit": "Waiting for a spending limit to reset or be raised.",
     "waiting-ci": "Waiting for the checks of the pull request.",
-    "waiting-queue": "Waiting for a place: other rails are working."
+    "waiting-queue": "Waiting for a place: other rails are working.",
+    "waiting-provider": "Waiting for the provider's service to work again.",
+    "waiting-signin": "Waiting for you to sign in.",
+    "waiting-engine": "The agent does not start or keeps failing.",
+    "resumed": "The wait is over: the agent is working again.",
+    "rejoined": "Nobody wrote for half an hour: it put the Spec back on its rail.",
+    "slept": "This computer slept from {{from}} to {{to}}.",
+    "closed": "Specrails was closed from {{from}} to {{to}}.",
+    "waiting-delivery": "Its work is finished, but it could not be delivered: {{said}}",
+    "waiting-hour": "The time limit has passed: it waits for you.",
+    "planKept": "Its list keeps part of the plan free: it goes on when the plan renews."
   },
   "tasks": {
     "heading": "Waiting for you",
@@ -967,7 +984,8 @@
     "via": {
       "mcp": "through MCP",
       "companion": "from your phone",
-      "order": "asked from another computer"
+      "order": "asked from another computer",
+      "schedule": "at its scheduled time"
     },
     "look": "See this version",
     "title": "Version of {{when}}",
@@ -982,7 +1000,6 @@
       "new": "This version becomes a new Intent, and this Spec stays as it is."
     },
     "stays": "What does not go back: {{fields}}.",
-    "jira": "Its Jira issue changes too: {{fields}}.",
     "bringBack": "Bring it back",
     "makeNew": "Make a new Intent",
     "newInstead": "Make a new Intent with it instead",

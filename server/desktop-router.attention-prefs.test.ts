@@ -23,7 +23,7 @@ describe('GET/PATCH /api/attention-prefs', () => {
     expect(res.status).toBe(200)
     expect(res.body).toEqual({
       enabled: true,
-      categories: { question: true, review: true, failed: true, budget: true, done: true },
+      categories: { question: true, review: true, failed: true, budget: true, done: true, schedule: true },
       sound: false,
       dockBadge: true,
       mutedProjects: [],

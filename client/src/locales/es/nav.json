@@ -40,7 +40,6 @@
     "analytics": "Analíticas de todos los proyectos",
     "companion": "Companion",
     "settings": "Ajustes",
-    "plugins": "Plugins",
     "landmark": "Proyectos y misiones",
     "resize": "Redimensionar barra lateral",
     "sectionTools": "Espacio de trabajo",
@@ -49,9 +48,6 @@
     "showEverythingHint": "Mostrar ya el Tablero, las Specs, los rails e Intent, aunque aún no los uses",
     "showEverythingDone": "Se muestra todo. Ajustes ▸ Apariencia ▸ Interfaz recupera la vista adaptable.",
     "showEverythingFailed": "No se pudo mostrar todo. Inténtalo de nuevo."
-  },
-  "globalSurfaceModal": {
-    "pluginsDescription": "Plugins está abierto en una ventana de la misión."
   },
   "rightSidebar": {
     "projectTitle": "Proyecto",
@@ -103,10 +99,8 @@
       "dashboard": "Tablero",
       "analytics": "Analíticas",
       "code": "Código",
-      "integrations": "Integraciones",
       "settings": "Ajustes del proyecto",
-      "docs": "Docs",
-      "plugins": "Plugins"
+      "docs": "Docs"
     },
     "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
@@ -114,7 +108,6 @@
     "missionTitled": "Misión · {{title}}",
     "inbox": "Pendientes",
     "overlays": {
-      "plugins": "Plugins",
       "docs": "Docs",
       "analytics": "Analíticas de todos los proyectos"
     },

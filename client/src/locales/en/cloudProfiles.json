@@ -561,7 +561,8 @@
       "only_there": "That reaches outside Specrails, so it is answered only on the computer that has it.",
       "built_alone": "It is building a Spec with nobody present. Stop the Spec instead.",
       "limit": "A spending limit of that computer is used up.",
-      "other": "It was refused there."
+      "other": "It was refused there.",
+      "no_access": "That computer has no access to the project's repository: sign in to Git there."
     },
     "byOrder": "Sent from {{computer}}",
     "there": {

@@ -2,28 +2,20 @@ import { API_ORIGIN } from '../../../lib/origin'
 import { requestJson } from '../../../lib/api-response'
 import type { ResourceSample } from './mission-resources-api'
 
-export type AppResourceCategoryId = 'missions' | 'background' | 'terminals' | 'tapflow' | 'agent-cli' | 'mcp' | 'git' | 'other' | 'server'
+export type AppResourceCategoryId = 'missions' | 'background' | 'terminals' | 'agent-cli' | 'mcp' | 'git' | 'other' | 'server'
 
 interface AppResourceTotals {
   cpuPercent: number
   /** Memory in RAM. */
   memoryBytes: number
-  /** Memory compressed or swapped out (simulators/emulators only; absent when none). */
-  swappedBytes?: number
   processCount: number
 }
-
-/** A process holding far more memory than it should (a leak), by name: in RAM and out of it. */
-export interface RunawayProcess { pid: number; name: string; bytes: number; swappedBytes: number }
 
 export interface AppResourceItem extends AppResourceTotals {
   label: string
   projectId?: string
   projectName?: string
   chatId?: string
-  /** A simulator/emulator Tapflow runs: its id (Shut down). */
-  deviceId?: string
-  runaway?: RunawayProcess
 }
 
 export interface AppResourceCategory extends AppResourceTotals {
@@ -47,9 +39,4 @@ export async function getAppResources(signal?: AbortSignal): Promise<AppResource
   const body = await requestJson<AppResourcesSnapshot | null>(`${API_ORIGIN}/api/resources`, { signal })
   if (!body || !body.totals || !Array.isArray(body.categories)) throw new Error('Invalid resources snapshot')
   return body as AppResourcesSnapshot
-}
-
-/** Shuts down a simulator/emulator Tapflow runs. */
-export async function shutdownResourceDevice(deviceId: string): Promise<void> {
-  await requestJson(`${API_ORIGIN}/api/resources/devices/${encodeURIComponent(deviceId)}/shutdown`, { method: 'POST' })
 }

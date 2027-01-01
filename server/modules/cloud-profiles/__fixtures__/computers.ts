@@ -199,6 +199,8 @@ export interface TestComputer {
   /** What they answer. Without it: taken. */
   delivers: ((message: PushMessage) => ReturnType<SendPush>) | null
   /** The projects that the person wants to hear nothing of. */
+  /** The night of something scheduled, until this moment. */
+  quiet?: number | null
   muted: string[]
   /** What its windows were told, in order. */
   shown: CloudView[]
@@ -239,7 +241,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     const service: CloudProfiles = createCloudProfiles({ pictures: { find: async (mission, which) => self.pictureOf?.(mission, which) ?? null, reduce: async () => null, keep: async () => 'kept' }, seenPictures: self.seenPictures,
       db, api, session, redirectUri: CALLBACK, profileName: id => identity.read()?.profiles[id]?.name ?? null, watched: () => self.watched, changed: view => { self.shown.push(copy(view)) }, now: () => new Date(Date.now() + self.clock),
       settings: { get: key => settings.get(key), set: (key, value) => { settings.set(key, value) } },
-      notices: { push: async message => { self.pushed.push(message); return await self.delivers?.(message) ?? { status: 201, retryAfter: null } }, server: () => server.url, isMuted: projectId => self.muted.includes(projectId) },
+      notices: { push: async message => { self.pushed.push(message); return await self.delivers?.(message) ?? { status: 201, retryAfter: null } }, server: () => server.url, isMuted: projectId => self.muted.includes(projectId), quietUntil: () => self.quiet ?? null },
       projects: {
         files: (id, repositories, computers) => { const project = projects.get(id); if (!project) throw new Error('not loaded'); pairs.set(id, repositories); const source = self.missions.source(id, computers); project.missions = { ...source, write: (local, content) => { bind(); source.write(local, content) } }; self.who = computers; return project },
         ids: () => [...projects.keys()],
@@ -259,7 +261,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
       orders: {
         version: () => self.host.version,
         async call(from, method, route, body) { self.host.calls.push({ from, route: `${method} ${route}`, body }); const { status, body: said = null } = await self.host.answer?.(route, body) ?? { status: 200 }; return { status, body: said } },
-        phone: async (device, projectId, tool, args) => { self.host.phoned.push({ device, projectId, tool, args }); return { status: 200, json: await self.host.onPhone?.(tool, args) ?? { v: 2, ok: true } } },
+        phone: async (device, projectId, tool, args, shared) => { self.host.phoned.push({ device, projectId, tool, args, ...(shared ? { shared } : {}) }); return { status: 200, json: await self.host.onPhone?.(tool, args) ?? { v: 2, ok: true } } },
         slug: projectId => `${name.toLowerCase()}-${projectId}`,
         async answerPeer(offer, hears) {
           if (offer === 'nonsense') return null

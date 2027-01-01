@@ -1,0 +1,20 @@
+{
+  "title": "Documentação",
+  "dialogDescription": "O guia do utilizador do Specrails incluído nesta versão.",
+  "sidebarEmpty": "Ainda não há docs",
+  "indexEmpty": "A documentação aparecerá aqui. O guia do utilizador é incluído na app em docs/guide/; adicione ficheiros Markdown em ~/.specrails/docs/guide/ para o personalizar.",
+  "categoryEmpty": "Ainda não há documentos nesta categoria.",
+  "documentCount_one": "{{count}} documento",
+  "documentCount_other": "{{count}} documentos",
+  "categoryCount_one": "{{count}} categoria",
+  "categoryCount_other": "{{count}} categorias",
+  "summary": "{{documents}} em {{categories}}.",
+  "loadError": "Não foi possível carregar este documento.",
+  "loading": "A carregar a documentação…",
+  "errorDetails": "Detalhes",
+  "navLabel": "Secções da documentação",
+  "guideCount_one": "{{count}} guia incluído nesta versão",
+  "guideCount_other": "{{count}} guias incluídos nesta versão",
+  "filterPlaceholder": "Filtrar guias",
+  "filterNoResults": "Nenhum guia corresponde a «{{query}}»."
+}

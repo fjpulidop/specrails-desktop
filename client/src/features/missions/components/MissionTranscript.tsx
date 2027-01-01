@@ -30,13 +30,12 @@ import { placeSubagents } from '../lib/mission-sessions'
 import { readMissionRows, saveMissionRows } from '../lib/mission-view-state'
 import { isAnsweredSince } from '../lib/mission-input'
 import { latestLostRowIds, parseNetworkWaitRow } from '../lib/network-wait'
-import { isToRead, lastToRead, transcriptItems, type TranscriptItem } from '../lib/transcript-list'
+import { automaticTurnKey, isToRead, lastToRead, transcriptItems, type TranscriptItem } from '../lib/transcript-list'
 import { turnRowOf } from '../lib/turn-work'
-import { AgentAutomaticTurn, automaticTurnKey, isFromThePerson, isQueuedByThePerson } from './AgentAutomaticTurn'
+import { AgentAutomaticTurn, isFromThePerson, isQueuedByThePerson } from './AgentAutomaticTurn'
 import { AgentMcpActionLine, parseMcpActionRow } from './AgentMcpActionLine'
 import { AgentMessage } from './AgentMessage'
 import { AgentMissionHealthLine, parseMissionHealthRow } from './AgentMissionHealthLine'
-import { AgentMobileTestsCard, parseMobileTestsRow } from './AgentMobileTestsCard'
 import { AgentQueuedMessage } from './AgentQueuedMessage'
 import { AgentSessionHandoffLine, parseSessionHandoffRow } from './AgentSessionHandoffLine'
 import { AgentDeferredChangeNotice, AgentSessionNotices, AgentTurnOriginLabel } from './AgentSessionIndicators'
@@ -257,16 +256,13 @@ export function MissionTranscript({ inline, elsewhere, answersWhileBusy, answere
       return <TurnWorkLine id={row.id} conversationId={row.conversation_id} work={line} isLive={isLive || isOpen} hasAgentsCard={hasAgentsCard} />
     }
     if (line) return <TurnEndLine end={line} />
-    // tapflow: a run of the app's own tests (XCTest, Gradle, Flutter, Jest).
-    const mobileTests = parseMobileTestsRow(row.content)
-    if (mobileTests) return <AgentMobileTestsCard row={mobileTests} />
     // An external MCP client's change (mission-journal): one event line.
     const mcpAction = parseMcpActionRow(row.content)
     if (mcpAction) return <AgentMcpActionLine row={mcpAction} />
     // The provider could not be reached: the card while the mission waits for the network.
     const networkLost = parseNetworkWaitRow(row.content)
     if (networkLost?.status === 'lost') return <MissionNetworkWaitCard row={networkLost} conversationId={row.conversation_id} latest={!elsewhere && latestLostIds.has(row.id)} />
-    // The mission healed or continued on its own: one quiet line, only when it happened.
+    // The mission healed or continued on its own, or its Spec waits alone for what its agent needs: one quiet line, only when it happened.
     const health = parseMissionHealthRow(row.content)
     if (health) return <AgentMissionHealthLine row={health} />
     // A tool call the in-turn agent policy blocked.

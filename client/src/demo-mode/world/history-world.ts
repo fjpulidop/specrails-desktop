@@ -76,7 +76,7 @@ export const historyWorld = {
       if (way !== 'new' && !differingFields(now, after).length) refused = { code: 'nothing-to-bring-back', detail: 'The Spec already says that.' }
     } catch (error) { if (!(error instanceof SpecRecordError)) throw error; refused = { code: error.code, detail: error.message } }
     const changes: DefinitionField[] = way === 'new' ? changedFields(null, after) : differingFields(now, after)
-    return { way, line, version, now, after, differs: differingFields(version, now), changes, stays: differingFields(version, after), expect: demoHash(JSON.stringify([way, record.state, now])), jira: [], ...(refused ? { refused } : {}) }
+    return { way, line, version, now, after, differs: differingFields(version, now), changes, stays: differingFields(version, after), expect: demoHash(JSON.stringify([way, record.state, now])), ...(refused ? { refused } : {}) }
   },
   /** `add`: puts a new Intent on the board, with the number `free`. */
   bringBack(id: number, change: string, expect: string, asNew: boolean, free: number, add: (record: SpecRecord) => void): { way: BringBackWay; id: number } {

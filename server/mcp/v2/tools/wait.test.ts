@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('../../../auth', () => ({ loadOrGenerateToken: () => 'v2-wait-test-token-no-filesystem-access' }))
+import type { Counts } from '../../../modules/schedule'
+import { scheduleJournalDrafts } from '../core/schedule-events'
 import { LoggingMessageNotificationSchema, ResourceUpdatedNotificationSchema } from '@modelcontextprotocol/sdk/types.js'
 import type { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { startEventJournal, stopEventJournal, type JournalEvent } from '../../../modules/events-journal'
@@ -154,6 +156,23 @@ describe('specrails_wait(until)', () => {
       next: { tool: 'specrails_specs', args: { action: 'record', ref: specRef(5, WEB) } },
     })])
     expect(envelope.untrusted).toEqual(['/data/fired/*/title', '/data/fired/*/detail', '/data/fired/*/question'])
+  })
+
+  it('wakes once for the Spec that asks the person to sign in, with what tries it again, and not for what is tried meanwhile', async () => {
+    const { client, publish } = await setup()
+    const atRest = (extra: Record<string, unknown> = {}) => ({ ...spec(12, 'building'), ...extra }), asks = { why: 'signin', of: 'claude', said: '401', since: '2026-12-22T01:00:00Z' }
+    // At rest for something that passes: nobody is needed.
+    publish(atRest())
+    await tick()
+    const pending = wait(client, { action: 'until', refs: [specRef(12)], timeoutMs: 10_000 })
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    publish(atRest({ asks }))
+    const { envelope } = await pending
+    expect(envelope.data.fired).toEqual([expect.objectContaining({ ref: specRef(12), status: 'needs_you', from: 'running', needs: 'blocked', reason: 'Waiting for you to sign in.', next: { tool: 'specrails_specs', args: { action: 'record', ref: specRef(12), options: { op: 'retry' } } } })])
+    // Each try that fails moves its rail again.
+    publish(atRest({ asks: { ...asks, said: 'something else' } }))
+    await tick()
+    expect((await wait(client, { action: 'until', refs: [specRef(12)], since: envelope.data.cursor, timeoutMs: 1_000 })).envelope.data.timedOut).toBe(true)
   })
 
   it('tells how the reading of an Intent ended, and what it waits for now', async () => {
@@ -352,6 +371,8 @@ describe('wake-up wording and offers', () => {
     expect(canonicalOf(row('spec', 'stopped', 'spec.state', 'noProgress'))).toBe('needs_you')
     expect(canonicalOf(row('spec', 'closed', 'spec.state'))).toBe('integrated')
     expect(canonicalOf(row('spec', 'saved', 'spec.state', 'start'))).toBe('needs_you')
+    // One of the rails that wait asks for all of them: of whoever waits for it, it needs the person.
+    for (const hold of ['signin', 'engine']) expect(canonicalOf(row('spec', 'building', 'spec.state', hold)), hold).toBe('needs_you')
     // A card's own status when only the card changed.
     expect(canonicalOf(row('spec', 'in_progress'))).toBe('running')
     expect(canonicalOf(row('spec', 'deleted'))).toBe('discarded')
@@ -361,10 +382,23 @@ describe('wake-up wording and offers', () => {
     expect(canonicalOf(row('mission', 'completed'))).toBe('succeeded')
   })
 
+  it('a list of what is scheduled settles when its night is over, and wakes for what of it needs the person', () => {
+    const counts: Counts = { needsYou: 0, ready: 0, waiting: 0, working: 0, paused: 0, delivered: 0, mergeable: 0, stopped: 0, behind: 0, missed: 0 }
+    const row = (moment: 'ahead' | 'working' | 'over', some: Partial<Counts> = {}, hold: { code: string } | null = null) => {
+      const [draft] = scheduleJournalDrafts({ type: 'desktop.schedule', lists: [{ id: 'g1', moment, counts: { ...counts, ...some }, hold }] })
+      return [canonicalOf({ refKind: draft.refKind, kind: draft.kind, status: draft.status ?? null, hold: draft.hold ?? null, attention: draft.attention ?? null }), draft.settled]
+    }
+    expect([row('ahead', { ready: 2 }), row('ahead', { ready: 1, needsYou: 1 }), row('working', { working: 1 })]).toEqual([['queued', false], ['needs_you', false], ['running', false]])
+    // What passes by itself wakes nobody.
+    expect([row('working', { paused: 1 }, { code: 'quota' })[0], row('working', { paused: 1 }, { code: 'signin' })[0]]).toEqual(['blocked', 'needs_you'])
+    expect([row('over', { delivered: 2 }), row('over', { delivered: 1, missed: 1 })]).toEqual([['succeeded', true], ['needs_you', true]])
+    expect(scheduleJournalDrafts({ type: 'desktop.projects' })).toEqual([])
+  })
+
   it('only ever points at catalog actions', () => {
     const catalog = v2Catalog()
-    const kinds = ['spec', 'chain', 'mission', 'clone'] as const
-    const holds = [null, 'provider_limit', 'specrails', 'person', 'noProgress'] as const
+    const kinds = ['spec', 'chain', 'mission', 'clone', 'schedule'] as const
+    const holds = [null, 'provider_limit', 'specrails', 'person', 'noProgress', 'signin'] as const
     for (const refKind of kinds) for (const hold of holds) for (const kind of ['x', 'spec.state', 'chain.standing']) {
       const next = nextOf({ refKind, hold, attention: 'blocked', kind }, refKind === 'chain' ? `chain:${SHOP}/K1` : `${refKind}:x`)
       expect(catalog.byName.get(next.tool)?.actions[String(next.args.action)], `${next.tool}(${next.args.action})`).toBeDefined()

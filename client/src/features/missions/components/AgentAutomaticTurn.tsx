@@ -3,19 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react'
 import { AgentContextInlineTokens } from './AgentMessage'
 import type { AgentContextReference, AgentMessage } from '../lib/agent-api'
+import { automaticTurnKey } from '../lib/transcript-list'
 import { automaticTurnAbout } from '../../../../../server/modules/missions/runtime/automatic-turns'
 
-/**
- * A `user` row Specrails wrote itself, not the person: its first context ref is
- * `{ kind: 'system-briefing', id: <turn key> }` (server: agent-chat-manager).
- * Returns the turn's key, or null for a message the person typed.
- */
-export function automaticTurnKey(message: { role: string } & Pick<AgentMessage, 'context_refs'>): string | null {
-  if (message.role !== 'user') return null
-  const first = (message.context_refs ?? [])[0] as { kind?: unknown; id?: unknown } | undefined
-  if (!first || first.kind !== 'system-briefing') return null
-  return typeof first.id === 'string' && first.id ? first.id : null
-}
 /** The person wrote it: what Specrails says to the agent is on their side of the conversation too. */
 export const isFromThePerson = (message: { role: string } & Pick<AgentMessage, 'context_refs'>): boolean => message.role === 'user' && !automaticTurnKey(message)
 /** The same of what still waits for its turn. */

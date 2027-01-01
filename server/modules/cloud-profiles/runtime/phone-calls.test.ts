@@ -51,6 +51,12 @@ describe('a call of a phone', () => {
     await does(call())
     expect([pc.cloud.view().recent.filter(({ code }) => code === 'order'), pc.host.calls]).toEqual([[], []])
   })
+  it('is of all the projects that the two have when it is about what is scheduled, each one by its id', async () => {
+    pc.host.onPhone = (_tool, args) => ({ v: 2, ok: true, data: { refs: args.refs, row: { ref: `spec:${encodeURIComponent(`pc-${atlas.pcProject}`)}/15`, project: { id: atlas.pcProject } } } })
+    const args = { action: 'schedule', refs: [`spec:${atlas.cloudId}/15`], options: { op: 'add', at: 'tonight' } }, ref = `spec:${atlas.cloudId}/15`
+    expect(read(await does(call({ item: 'project', args })))).toEqual({ status: 200, json: { v: 2, ok: true, data: { refs: [ref], row: { ref, project: { id: atlas.cloudId } } } } })
+    expect(pc.host.phoned).toMatchObject([{ projectId: atlas.pcProject, shared: [atlas.pcProject], args: { refs: [`spec:${encodeURIComponent(`pc-${atlas.pcProject}`)}/15`] } }])
+  })
   it('says no as the door does', async () => {
     pc.host.onPhone = () => ({ v: 2, ok: false, error: { code: 'conflict' } })
     expect(read(await does(call()))).toEqual({ status: 200, json: { v: 2, ok: false, error: { code: 'conflict' } } })

@@ -81,8 +81,6 @@
         "projectTitle": "Projects",
         "projectPlaceholder": "Pick a project…",
         "noProjects": "No other projects.",
-        "loading": "Loading…",
-        "loadFailed": "Could not load the options.",
         "statusSelectedTitle": "Move the selection to",
         "labelSelectedTitle": "Add a label to the selection",
         "labelPlaceholder": "Pick a label…",
@@ -441,6 +439,8 @@
       "missions_other": "{{count}} mission turns",
       "runs_one": "{{count}} Spec being built",
       "runs_other": "{{count}} Specs being built",
+      "scheduled_one": "{{count}} scheduled Spec",
+      "scheduled_other": "{{count}} scheduled Specs",
       "something": "work in progress"
     },
     "chip": {
@@ -483,5 +483,9 @@
       "missionReplied": "{{title}} replied",
       "untitledMission": "Your mission"
     }
+  },
+  "quit": {
+    "desc": "Quitting now stops {{what}}.",
+    "goOn": "The Specs go on when you open Specrails again."
   }
 }

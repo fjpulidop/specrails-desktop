@@ -522,7 +522,7 @@ describe('the messages of a turn', () => {
       })
 
       it('and never as said by the agent, when Core gives it so too', async () => {
-        await ask('Write the guide', (turn) => [says(turn, OVERLOADED), ...ends(turn, OVERLOADED, 'failed', { error: OVERLOADED, failure: { kind: 'provider_unavailable', network: false } })])
+        await ask('Write the guide', (turn) => [says(turn, OVERLOADED.slice(0, 6)), says(turn, OVERLOADED.slice(6)), ...ends(turn, OVERLOADED, 'failed', { error: OVERLOADED, failure: { kind: 'provider_unavailable', network: false } })])
         expect(rows()).toEqual([['user', 'Write the guide'], ['turn-end', 'failed service_down']])
         expect(told().detail).toBe(OVERLOADED)
         expect(heard('agent_message_withdrawn')).toEqual([expect.objectContaining({ conversationId: mission, turnId: 't1', origin: 'user', messageId: heard('agent_stream')[0]!.messageId })])

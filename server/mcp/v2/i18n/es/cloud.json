@@ -375,5 +375,6 @@
   "order.where.notAccepting": "No acepta órdenes de este ordenador. Se activa allí, en Ajustes > Perfiles.",
   "order.where.noProject": "No tiene abierto este proyecto.",
   "order.where.begun": "{{computer}} deja de construirla en cuanto se entere. Lo que no hubiera entregado se queda en él. El que elijas empieza desde lo que se entregó o, si no se entregó nada, desde la rama del proyecto.",
-  "order.where.begunHere": "Este ordenador deja de construirla. Lo que no hubiera entregado se queda aquí, para que decidas. El que elijas empieza desde lo que se entregó o, si no se entregó nada, desde la rama del proyecto."
+  "order.where.begunHere": "Este ordenador deja de construirla. Lo que no hubiera entregado se queda aquí, para que decidas. El que elijas empieza desde lo que se entregó o, si no se entregó nada, desde la rama del proyecto.",
+  "order.why.no_access": "Ese ordenador no tiene acceso al repositorio del proyecto: inicia sesión en Git allí."
 }

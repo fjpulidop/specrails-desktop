@@ -8,6 +8,7 @@ import type { DisclosureBroadcast } from './modules/disclosure'
 import type { CloudMessage } from './modules/cloud-profiles/domain/contract'
 import type { MissionUsage } from './modules/accounting/runtime/mission-usage'
 import type { Attachment } from './modules/specs/runtime/ticket-store'
+import type { ListChange } from './modules/schedule'
 export type { ProjectRow }
 
 export type AnalyticsPeriod = '7d' | '30d' | '90d' | 'all' | 'custom'
@@ -117,278 +118,6 @@ export interface TicketDeletedMessage {
   timestamp: string
 }
 
-// ─── Plugin system ──────────────────────────────────────────────────────────
-
-export interface PluginRequirement {
-  /** Tool name as the prerequisites detector recognizes it (e.g., "uv"). */
-  name: string
-  /** Optional minimum semver. */
-  minVersion?: string
-}
-
-interface PluginOwnership {
-  /** Keys claimed under `mcpServers` in `<project>/.mcp.json`. */
-  mcpServers?: string[]
-  /** Project-relative paths the plugin is exclusively allowed to write. */
-  agentFragments?: string[]
-  /** Reserved for future per-plugin config keys (not used in v1). */
-  configKeys?: string[]
-}
-
-export interface PluginManifest {
-  /** kebab-case unique id. */
-  name: string
-  version: string
-  description: string
-  /** Bullets shown on the marketplace card. */
-  whatItDoes: string[]
-  /** Optional category tag for grouping in the UI. */
-  category?: string
-  /** Executable prerequisites (e.g., uv >= 0.1). */
-  requirements?: PluginRequirement[]
-  /** Files / keys the plugin is allowed to mutate. Used for conflict detection. */
-  owns: PluginOwnership
-  /** Optional override for the verify-timeout (ms). Default 2000ms. */
-  verifyTimeoutMs?: number
-  /** Optional per-platform notes shown in the install dialog. Keys are
-   *  `<platform>-<arch>` (e.g., `darwin-arm64`, `win32-x64`, `linux-x64`). */
-  platformNotes?: Partial<Record<string, string>>
-  /** Optional Markdown block appended (under marker comments) to the
-   *  project's provider-native instructions path when the plugin is active.
-   *  Targets `CLAUDE.md` for Claude, `AGENTS.md` for Codex, and
-   *  `.kimi-code/AGENTS.md` for Kimi (resolved via the adapter's
-   *  `instructionsFilename`). The block is
-   *  removed on uninstall and on deactivate; any user content outside the
-   *  markers is preserved byte-identical. The field name retains the
-   *  historical `claudeMd` prefix for backwards compatibility; new plugins
-   *  SHOULD treat it as provider-neutral. */
-  claudeMdInstructions?: string
-  /** Per-provider support descriptor. When present, controls how the plugin
-   *  is installed for each provider (declarative MCP entry for the
-   *  `project-json` registration mode, imperative command for `cli-add`).
-   *  Plugins that omit this map are treated as claude-only and surface as
-   *  `not-applicable` on codex projects. */
-  providerSupport?: PluginProviderSupportMap
-}
-
-/** Provider-specific install descriptors, keyed by provider id. */
-type PluginProviderSupportMap = {
-  [providerId: string]: PluginProviderSupportEntry
-}
-
-/** Per-provider install descriptor. At least one of `mcpEntry` or `install`
- *  SHOULD be present so the manager knows how to register the plugin for
- *  that provider. */
-interface PluginProviderSupportEntry {
-  /** Declarative MCP entry. Used by `project-json` providers (claude) for the
-   *  surgical `.mcp.json` merge; codex (`cli-add` mode) maps it to the
-   *  `codex mcp add <name> -- <command> <args...>` invocation. */
-  mcpEntry?: {
-    command: string
-    args: string[]
-    env?: Record<string, string>
-  }
-}
-
-/**
- * Provided to a plugin's lifecycle methods. The plugin is expected to record
- * every file it creates or modifies via `recordInstalledFile` so uninstall can
- * clean up surgically and so install rollback is deterministic.
- */
-export interface PluginLifecycleContext {
-  projectPath: string
-  projectId: string
-  /** Canonical ProjectRegistry slug — the SAME slug every other per-project
-   *  `~/.specrails/projects/<slug>/` path uses (codex-home etc.). Plugins MUST
-   *  prefer this over deriving a slug from the path basename, which collides
-   *  between same-basename projects and points CODEX_HOME at the wrong dir. */
-  slug?: string
-  /** Provider id of the project the install is targeting. Plugins use this
-   *  to decide between the project-json MCP merge path (claude) and the
-   *  `<binary> mcp add` cli-add path (codex). Optional for backwards compat;
-   *  pre-multi-provider plugins treat it as `'claude'`. */
-  providerId?: string
-  /** Append a project-relative path that this install created/modified. */
-  recordInstalledFile(relativePath: string): void
-  /** Append a log line — surfaced to the install dialog over the WS. */
-  log(line: string): void
-}
-
-export interface PluginVerifyResult {
-  ok: boolean
-  reason?: string
-  /** ISO-8601 timestamp when this verify ran. */
-  checkedAt: string
-}
-
-export interface PluginPreviewFileEntry {
-  path: string
-  op: 'create' | 'modify'
-  /** Optional human-readable summary of the change (e.g., "+ mcpServers.serena"). */
-  summary?: string
-}
-
-export interface PluginPreviewResult {
-  pluginName: string
-  files: PluginPreviewFileEntry[]
-  /** Prerequisites status at preview time, mirroring setup-prerequisites shape. */
-  requirements: Array<{
-    name: string
-    installed: boolean
-    executable: boolean
-    version?: string
-    meetsMinimum: boolean
-  }>
-  /** Platform-specific note for the user's host (resolved server-side). */
-  platformNote?: string
-}
-
-/** Plugin module value: manifest + lifecycle implementations. */
-export interface Plugin {
-  manifest: PluginManifest
-  install(ctx: PluginLifecycleContext): Promise<void>
-  uninstall(ctx: PluginLifecycleContext): Promise<void>
-  verify(
-    ctx: Pick<PluginLifecycleContext, 'projectPath' | 'projectId' | 'providerId' | 'slug'>,
-  ): Promise<PluginVerifyResult>
-  /** Optional. Drives the diff preview UI; falls back to a derived preview. */
-  previewInstall?(
-    ctx: Pick<PluginLifecycleContext, 'projectPath' | 'projectId' | 'providerId' | 'slug'>,
-  ): Promise<PluginPreviewFileEntry[]>
-  /** Optional. Returns the canonical mcpServers entry value the plugin would
-   *  write today. Used for drift detection (manifest vs. on-disk). When the
-   *  plugin owns multiple mcpServers, callers may use the same entry for all
-   *  or supply a richer keyed structure in a future revision. */
-  expectedMcpEntry?(): Record<string, unknown>
-}
-
-/** Provider-specific part of a plugin installation. The parent
- * `PluginStateEntry` retains its historical aggregate fields so existing
- * state readers remain compatible, while new readers use this map as the
- * source of truth for multi-provider projects. */
-export interface PluginProviderStateEntry {
-  installedAt: string
-  installedFiles: string[]
-  /** Explicit activation survives when another provider keeps the same plugin
-   * active in a different MCP registry. Missing means "infer from registry"
-   * for state written before this field existed. */
-  active?: boolean
-  health?: 'ok' | 'degraded' | 'unknown'
-  healthReason?: string
-  /** Recovery metadata used when the bundled plugin disappears. */
-  ownedMcpServers?: string[]
-}
-
-export interface PluginStateEntry {
-  version: string
-  installedAt: string
-  installedFiles: string[]
-  /** Last verify result captured by the manager (cache). */
-  health?: 'ok' | 'degraded' | 'unknown'
-  healthReason?: string
-  /** Provider-scoped installations. Absent means legacy schema-v1 state; the
-   * caller-supplied primary provider owns that historical installation. */
-  providers?: Record<string, PluginProviderStateEntry>
-}
-
-export interface PluginState {
-  schemaVersion: 1
-  plugins: Record<string, PluginStateEntry>
-}
-
-type PluginCardStatus =
-  | 'installed'           // installed + activated (app-managed Claude approval)
-  | 'deactivated'         // installed but user toggled off → Claude no longer loads
-  | 'not-installed'
-  | 'orphan'              // state.json entry but no plugin in registry
-  | 'degraded'            // installed but verify failed
-  | 'not-applicable'      // plugin lacks providerSupport for the project's provider
-
-export interface PluginCatalogEntry {
-  name: string
-  version: string
-  description: string
-  whatItDoes: string[]
-  category?: string
-  requirements: PluginRequirement[]
-  owns: PluginOwnership
-  status: PluginCardStatus
-  installedAt?: string
-  health?: 'ok' | 'degraded' | 'unknown'
-  healthReason?: string
-  /** Provider this catalog projection describes. */
-  providerId?: string
-  /** Claude marketplace plugin keys (e.g., `serena@claude-plugins-official`)
-   *  currently enabled that shadow this plugin's MCP server. When non-empty,
-   *  the user has the plugin globally and the app's project-scoped install
-   *  is redundant; UI surfaces a "Disable global" affordance. */
-  marketplaceConflicts?: string[]
-  /** Marketplace keys that are physically installed in Claude's plugin cache
-   *  but NOT enabled. Claude may still resolve the server from the cached
-   *  `.mcp.json`, masking the project-scoped install. UI surfaces a hint to
-   *  uninstall the marketplace plugin via Claude's own command. */
-  marketplaceCachedButDisabled?: string[]
-  /** True when the project's `.mcp.json` entry for this plugin no longer
-   *  matches the bundled manifest (e.g., upstream renamed the binary). UI
-   *  surfaces an "Update" affordance. */
-  updateAvailable?: boolean
-}
-
-// ─── Plugin WS messages ─────────────────────────────────────────────────────
-
-export interface PluginInstalledMessage {
-  type: 'plugin.installed'
-  projectId: string
-  name: string
-  version: string
-  providerId?: string
-  timestamp: string
-}
-
-export interface PluginUninstalledMessage {
-  type: 'plugin.uninstalled'
-  projectId: string
-  name: string
-  providerId?: string
-  timestamp: string
-}
-
-export interface PluginHealthChangedMessage {
-  type: 'plugin.health_changed'
-  projectId: string
-  name: string
-  providerId?: string
-  status: 'ok' | 'degraded' | 'unknown'
-  reason?: string
-  timestamp: string
-}
-
-export interface PluginInstallProgressMessage {
-  type: 'plugin.install_progress'
-  projectId: string
-  name: string
-  providerId?: string
-  line: string
-  timestamp: string
-}
-
-interface PluginPrereqInstallProgressMessage {
-  type: 'plugin.prereq_install_progress'
-  projectId: string
-  prereq: string
-  line: string
-  timestamp: string
-}
-
-interface PluginPrereqInstalledMessage {
-  type: 'plugin.prereq_installed'
-  projectId: string
-  prereq: string
-  ok: boolean
-  reason?: string
-  timestamp: string
-}
-
 type BackgroundProcess = import('./transient-children').BackgroundProcess
 
 interface BackgroundProcessStartedMessage {
@@ -422,20 +151,16 @@ export type WsMessage =
   | CloudMessage
   /** App settings that arrived from another computer of the person (their `desktop_settings` keys); whoever shows them reads them again. */
   | { type: 'desktop.settings_changed'; keys: string[]; timestamp: string }
+  /** Something of what is left for an hour changed: which lists, and how each one is. The window reads all of it again. */
+  | { type: 'desktop.schedule'; lists: readonly ListChange[] }
   | { type: 'project.settings_changed'; projectId: string; keys: string[]; timestamp: string }
   | TicketCreatedMessage | TicketUpdatedMessage | TicketDeletedMessage | SpecRecordUpdatedMessage | SpecHistoryChangedMessage
   | SpecChainUpdatedMessage
-  | PluginInstalledMessage | PluginUninstalledMessage
-  | PluginHealthChangedMessage
-  | PluginInstallProgressMessage
-  | PluginPrereqInstallProgressMessage | PluginPrereqInstalledMessage
   | BackgroundProcessStartedMessage | BackgroundProcessExitedMessage | BackgroundProcessUpdatedMessage
   | SpendingInvalidatedMessage
   | FileSummaryUpdatedMessage | FileSummaryFailedMessage | FileSummarySkippedMessage
   | FileStoryUpdatedMessage | MobileDevicePairedMessage
   | MobileDeviceRevokedMessage | MobileDeviceUpdatedMessage | MobileGatewayStateMessage | MobilePairCodeMessage
-  | JiraSyncedMessage | JiraSyncErrorMessage | JiraAuthExpiredMessage
-  | JiraOutboxChangedMessage | JiraDegradedMessage
   | AgentStreamMessage | AgentMessageMessage | AgentMessageWithdrawnMessage | AgentDoneMessage | AgentErrorMessage | AgentToolMessage | AgentToolResultMessage
   | AgentSessionRenewalMessage
   | AgentTitleMessage | AgentFavoriteMessage | AgentLiveMessage | AgentMessageUpdatedMessage | AgentContextUsageMessage | AgentUsageMessage | AgentLimitContinueMessage | AgentNetworkWaitMessage | AgentPlanReminderMessage
@@ -642,6 +367,8 @@ interface AgentErrorMessage {
   stored?: true
   /** The conversation has a card that tells it: a usage limit, or a wait for the network. */
   card?: true
+  /** Nobody asked for this turn, and it runs again by itself: what its rail waits for. It needs nobody. */
+  waits?: string
   timestamp: string
 }
 
@@ -788,44 +515,6 @@ interface AgentSystemRowMessage {
   dedupeKey: string
   timestamp: string
   [field: string]: unknown
-}
-
-/** Inbound poll completed: N issues materialized into the local cache. */
-interface JiraSyncedMessage {
-  type: 'jira.synced'
-  projectId: string
-  upserted: number
-  at: number
-}
-
-/** A poll or drain hit a non-fatal error (surfaced as a toast). */
-interface JiraSyncErrorMessage {
-  type: 'jira.sync_error'
-  projectId: string
-  reason: string
-}
-
-/** The project's token returned 401 — outbox paused, re-auth required. */
-interface JiraAuthExpiredMessage {
-  type: 'jira.auth_expired'
-  projectId: string
-  pending: number
-}
-
-/** Outbox state changed (drain/enqueue/dead-letter) — dashboards refetch. */
-interface JiraOutboxChangedMessage {
-  type: 'jira.outbox_changed'
-  projectId: string
-  pending: number
-  dead: number
-}
-
-/** An outbound op was dead-lettered (workflow gap / required field / 403). */
-interface JiraDegradedMessage {
-  type: 'jira.degraded'
-  projectId: string
-  jiraKey: string | null
-  reason: string
 }
 
 export interface FileSummaryUpdatedMessage {

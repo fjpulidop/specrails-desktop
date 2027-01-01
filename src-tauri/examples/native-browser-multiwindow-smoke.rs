@@ -4,12 +4,6 @@
 #[path = "../src/browser.rs"] mod browser;
 #[path = "../src/invoke_guard.rs"] mod invoke_guard;
 #[allow(dead_code)]
-#[path = "../src/plugin_windows.rs"]
-mod plugin_windows;
-#[allow(dead_code)]
-#[path = "../src/device_windows.rs"]
-mod device_windows;
-#[allow(dead_code)]
 #[path = "../src/surface_windows.rs"]
 mod surface_windows;
 #[allow(dead_code)]

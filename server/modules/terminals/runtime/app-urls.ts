@@ -95,7 +95,7 @@ const isAnswering = (url: string): Promise<boolean> => new Promise((resolve) => 
  */
 export async function whereToSee(processes: readonly BackgroundProcess[], said: readonly string[], resolve = withAppUrls, answers = isAnswering): Promise<AppUrls | undefined> {
   // What Specrails runs and reports itself, its checks, is not somewhere to look at.
-  const running = processes.filter((process) => !process.observed).sort((a, b) => a.startedAt - b.startedAt).map((process) => resolve(process).appUrls)
+  const running = [...processes].sort((a, b) => a.startedAt - b.startedAt).map((process) => resolve(process).appUrls)
   const announced = appUrlsFromLines(running.flatMap((urls) => urls ? [...urls.local].reverse().concat([...urls.network].reverse()) : []), [])
   if (announced.local.length || announced.network.length) return announced
   const written = said.map((text) => appUrlsFromLines(text.split('\n'), [])).find((urls) => urls.local.length || urls.network.length)

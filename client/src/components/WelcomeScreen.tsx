@@ -1,10 +1,10 @@
 import { useTranslation, Trans } from 'react-i18next'
-import { FolderOpen, Plug, MessageSquare, Cpu, GitBranch } from 'lucide-react'
+import { FolderOpen, Plug, MessageSquare, Cpu } from 'lucide-react'
 import { RailMark } from './brand/RailMark'
 import { Button } from './ui/button'
 import { SampleProjectEntry } from '../features/onboarding/components/SampleProjectEntry'
 import { UserEnvironmentSummary } from '../features/user-environment/components/UserEnvironmentSummary'
-import { FEATURE_JIRA, FEATURE_MCP, FEATURE_AGENT_CHAT, FEATURE_LOCAL_ENGINES } from '../lib/feature-flags'
+import { FEATURE_MCP, FEATURE_AGENT_CHAT, FEATURE_LOCAL_ENGINES } from '../lib/feature-flags'
 
 interface WelcomeScreenProps {
   onAddProject: () => void
@@ -14,7 +14,6 @@ export function WelcomeScreen({ onAddProject }: WelcomeScreenProps) {
   const { t } = useTranslation('setup')
   const hints = (
     [
-      FEATURE_JIRA && { key: 'welcome.jiraHint', Icon: GitBranch },
       FEATURE_MCP && { key: 'welcome.mcpHint', Icon: Plug },
       FEATURE_AGENT_CHAT && { key: 'welcome.agentChatHint', Icon: MessageSquare },
       FEATURE_LOCAL_ENGINES && { key: 'welcome.localEnginesHint', Icon: Cpu },

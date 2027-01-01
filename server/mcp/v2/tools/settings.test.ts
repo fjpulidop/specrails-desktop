@@ -160,6 +160,18 @@ describe('specrails_settings keep awake', () => {
   })
 })
 
+describe('specrails_settings rails at once', () => {
+  it('reads how many rails work at once, says whether anybody changed it, and writes from one to four', async () => {
+    Object.assign(state.app, { railCapacity: 2 })
+    const read = (await call(client, T, { action: 'get', section: 'app' })).envelope.data
+    expect([read.values.railCapacity, read.source.railCapacity]).toEqual([2, 'default'])
+    expect(read.writable).toContain('railCapacity')
+    expect((await call(client, T, { action: 'set', section: 'app', values: { railCapacity: 3 } })).envelope.ok).toBe(true)
+    expect(writes()).toContainEqual({ method: 'PUT', path: '/settings', body: { railCapacity: 3 } })
+    for (const wrong of [0, 5, 1.5, '2']) expect((await call(client, T, { action: 'set', section: 'app', values: { railCapacity: wrong } })).envelope.error.code).toBe('invalid_input')
+  })
+})
+
 describe('specrails_settings interface (progressive disclosure parity)', () => {
   it('reads the level with what shows and why, and sets it, the first-use flags and the hints without a confirmation', async () => {
     // The real use cases behind the fake route: what MCP reads is what the window applies.

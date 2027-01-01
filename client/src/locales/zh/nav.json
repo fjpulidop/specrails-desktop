@@ -40,7 +40,6 @@
     "analytics": "所有项目分析",
     "companion": "Companion",
     "settings": "设置",
-    "plugins": "插件",
     "landmark": "项目与任务",
     "resize": "调整侧边栏大小",
     "sectionTools": "工作区",
@@ -49,9 +48,6 @@
     "showEverythingHint": "现在就显示看板、Spec、Rail 和 Intent，即使还没用过",
     "showEverythingDone": "已显示全部。设置 ▸ 外观 ▸ 界面 可以恢复自适应视图。",
     "showEverythingFailed": "无法显示全部，请重试。"
-  },
-  "globalSurfaceModal": {
-    "pluginsDescription": "Plugins 已在 Mission 窗口中打开。"
   },
   "rightSidebar": {
     "projectTitle": "项目",
@@ -103,10 +99,8 @@
       "dashboard": "看板",
       "analytics": "分析",
       "code": "代码",
-      "integrations": "集成",
       "settings": "项目设置",
-      "docs": "文档",
-      "plugins": "插件"
+      "docs": "文档"
     },
     "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
@@ -114,7 +108,6 @@
     "missionTitled": "任务 · {{title}}",
     "inbox": "待处理",
     "overlays": {
-      "plugins": "插件",
       "docs": "文档",
       "analytics": "所有项目分析"
     },

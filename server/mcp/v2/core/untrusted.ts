@@ -1,6 +1,6 @@
 /**
  * Untrusted content marking. Spec bodies, logs, PR text, mission messages,
- * Jira text, file contents and model output reach the agent as data, never as
+ * Issue text, file contents and model output reach the agent as data, never as
  * instructions. A v2 result lists where that text sits in `untrusted`: JSON
  * pointers into the envelope where `*` matches any array index or object key
  * (`/data/items/*\/body`). The server instructions tell agents to treat those

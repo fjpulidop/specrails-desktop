@@ -198,7 +198,7 @@ export function createOrders(deps: OrdersDeps) {
     if (order.kind === 'call') {
       try {
         const picture = order.picture ? await deps.takePicture(sender, order.picture) : undefined
-        return await carryCall(order, projectId, sender.id, host, { ...(picture ? { picture } : {}), isLive: links.of(sender.id), inStep: () => deps.inStep(order.profile, order.project) })
+        return await carryCall(order, projectId, sender.id, host, { ...(picture ? { picture } : {}), isLive: links.of(sender.id), inStep: () => deps.inStep(order.profile, order.project), shared: store.projects().flatMap(({ id, projectId: local }) => local ? [{ id, projectId: local }] : []) })
       } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
     }
     if (order.kind === 'spec.start' || order.kind === 'chain.launch') {

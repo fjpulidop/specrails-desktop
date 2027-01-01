@@ -18,8 +18,6 @@ export interface TicketSpec {
   priority: string | null
   labels: string[]
   repositoryIds?: string[]
-  jira_key: string | null
-  jira_url: string | null
 }
 
 interface ProjectTicketAccess {
@@ -43,8 +41,6 @@ export function createProjectTicketAccess(project: Pick<ProjectRow, 'slug' | 'pa
         priority: t.priority ?? null,
         labels: t.labels,
         ...(t.repositoryIds ? { repositoryIds: t.repositoryIds } : {}),
-        jira_key: t.jira_key ?? null,
-        jira_url: t.jira_url ?? null,
       }
     } catch {
       return undefined

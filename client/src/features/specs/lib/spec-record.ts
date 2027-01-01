@@ -176,9 +176,9 @@ export type CheckClass = 'passed' | 'new' | 'preexisting' | 'flaky' | 'environme
 export interface VerificationCheck { criterion?: string; kind: 'check' | 'proposed' | 'proof'; command: string; repository: string; class: CheckClass; detail?: string; output?: string }
 interface LastVerification { status: string; deliverable: boolean; at: string; candidateHash: string; checks: VerificationCheck[]; missing?: string; installed?: string[] }
 
-export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
-type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue'
-/** `detail`: for `waiting-limit`, the limit's own text ("Today's spend of $20.00 has reached…"). */
+export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-provider' | 'paused-signin' | 'paused-engine' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-provider' | 'waiting-signin' | 'waiting-engine' | 'waiting-delivery' | 'waiting-limit' | 'waiting-ci' | 'waiting-queue' | 'resumed' | 'rejoined' | 'slept' | 'closed'
+/** `detail`: for `waiting-limit`, the limit's own text ("Today's spend of $20.00 has reached…"); for the other waits, what was said; for `slept` and `closed`, `<from>/<to>`. */
 export interface RailLogLine {
   at: string
   code: RailLogCode
@@ -186,6 +186,8 @@ export interface RailLogLine {
   /** What the checks of its pull request said as the rail ended, unless they passed. `none`: there were none to wait for. */
   checks?: 'none' | 'pending' | 'passing' | 'failing' | 'conflict'
 }
+/** Since when it waits for something that passes, when it is tried again (nothing while the person has to sign in), and what was said. */
+export interface SpecWait { since: string; next?: string; said?: string }
 /** The step of its plan the agent of a Spec is on. */
 export interface PlanStep { number: number; of: number; text: string }
 /** What the agent of a Spec has worked and spent, up to the moment it was read, on the computer that has it: what its limits count. */
@@ -198,7 +200,7 @@ interface SpecWork {
   /** With what the person's other computers did in it. Absent: only one has worked on it. */
   total?: { workedMs: number; spentUsd: number | null; turns: number }
 }
-interface SpecUsage extends SpecWork { turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' }
+interface SpecUsage extends SpecWork { turns: number; turnLive: boolean; held: 'no' | 'quota' | 'network' | 'provider' | 'signin' | 'engine' }
 
 /** A repository with no commit at all. `hasFiles`: a first one made from here leaves out what is in its folder. */
 export interface BareRepository { id: string; name: string; hasFiles: boolean }
@@ -220,6 +222,9 @@ export interface SpecStanding {
   standing?: RailStanding
   /** What it is by now, as the news of its change said: all the rest is from before, until it is read again. */
   now?: SpecState
+  wait?: SpecWait
+  /** With the person, and it goes back to its rail when nobody has written for a while. */
+  goesBack?: true
   delivering: boolean
   /** An Intent: something in it has not been read by Auto Check (all of it, or what changed since). */
   unread?: boolean
@@ -242,6 +247,7 @@ export interface RailRow extends SpecWork {
   id: number
   title: string
   standing: RailStanding
+  wait?: SpecWait
   conversationId?: string
   stop?: SpecStop
   limit: { minutes: number | null; spendUsd: number | null }
@@ -345,7 +351,7 @@ export function railRunState(standing: RailStanding): RunState {
   switch (standing) {
     case 'stopped': return 'blocked'
     case 'working': case 'delivering': case 'watching-ci': return 'working'
-    case 'paused-quota': case 'paused-network': case 'paused-limit': return 'paused'
+    case 'paused-quota': case 'paused-network': case 'paused-provider': case 'paused-signin': case 'paused-engine': case 'paused-limit': return 'paused'
     case 'queued': return 'queued'
     case 'delivered': return 'review'
   }
@@ -438,6 +444,12 @@ export function chainRunState(standing: ChainStanding): RunState {
 /** Every Spec of it was closed or discarded: it is among the archived rails. One delivered and not merged is still active. */
 export const chainOver = (chain: Pick<SpecChain, 'members'>): boolean => chain.members.length > 0 && chain.members.every(({ state }) => state === 'closed' || state === 'discarded')
 /** Something on the chain waits for the person: it is the turn of one they have not agreed to, a Spec stopped, or Specrails held it and says why. */
+/** What the Spec that a chain is at waits for: nothing of the chain goes on meanwhile. */
+export function chainPause({ standing, members, current }: Pick<SpecChain, 'standing' | 'members' | 'current'>): RailStanding | undefined {
+  const rail = standing === 'working' || standing === 'checks' ? members.find(({ id }) => id === current)?.standing : undefined
+  return rail && railRunState(rail) === 'paused' ? rail : undefined
+}
+/** Something on the chain waits for the person: a Spec stopped, or Specrails held it and says why. */
 export function chainNeedsPerson(chain: Pick<SpecChain, 'standing' | 'heldReason'>): boolean {
   return chain.standing === 'asks' || chain.standing === 'stopped' || (chain.standing === 'held' && !!chain.heldReason)
 }

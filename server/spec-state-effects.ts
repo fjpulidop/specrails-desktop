@@ -1,6 +1,5 @@
 /**
- * What follows a Spec outside its own record when it changes state: the Jira issue it is
- * linked to, the webhooks that asked to be told, the person's other computers, and, once it is over, the
+ * What follows a Spec outside its own record when it changes state: the webhooks that asked to be told, the person's other computers, and, once it is over, the
  * processes its build left running (an app it started to check its work, a watcher). Bound to one project's context and
  * handed to everything that changes a Spec (`SpecRecordsEnv.onStateMoved`), so a Spec that
  * is launched, delivered, closed or discarded from the screen, by its agent, by the
@@ -8,7 +7,6 @@
  */
 import type { DbInstance } from './db'
 import type { WebhookEvent } from './desktop-db'
-import type { JiraSyncManager } from './jira/jira-sync-manager'
 import type { SpecState } from './modules/specs/domain/spec-record'
 import type { SpecStateMove } from './modules/specs/runtime/spec-records'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
@@ -50,12 +48,9 @@ export function webhookData(move: SpecStateMove): Record<string, unknown> {
 export function specStateEffects(context: {
   project: { id: string }
   desktopDb?: DbInstance
-  jiraSyncManager: Pick<JiraSyncManager, 'onSpecMoved'>
 }, webhooks: Pick<WebhookManager, 'deliver'> | null = context.desktopDb ? new WebhookManager(context.desktopDb) : null,
 stopProcesses: (flowId: string, projectId: string) => Promise<unknown> = stopBackgroundProcessesForFlow): (move: SpecStateMove) => void {
   return (move) => {
-    // The move's own instant names it: the same move told twice enqueues nothing twice.
-    context.jiraSyncManager.onSpecMoved(move.id, move.to, `spec:${move.id}:${move.at}`, { prUrl: move.record.delivery?.prUrl ?? null, from: move.from })
     const event = webhookEventOf(move)
     if (event && webhooks) webhooks.deliver(context.project.id, event, webhookData(move))
     ownershipOf(context.project.id).publish()

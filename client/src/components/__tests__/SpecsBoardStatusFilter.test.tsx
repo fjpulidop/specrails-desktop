@@ -40,7 +40,6 @@ function makeTicket(
   id: number,
   title: string,
   status: LocalTicket['status'] = 'todo',
-  jiraStatus?: string,
 ): LocalTicket {
   return {
     id,
@@ -55,8 +54,7 @@ function makeTicket(
     created_at: '2024-01-01T00:00:00Z',
     updated_at: '2024-01-01T00:00:00Z',
     created_by: 'tester',
-    source: jiraStatus ? 'jira' : 'manual',
-    ...(jiraStatus ? { jira_status: jiraStatus, jira_key: `PROJ-${id}` } : {}),
+    source: 'manual',
   }
 }
 
@@ -288,109 +286,6 @@ describe('SpecsBoard premium status selector', () => {
     expect(screen.getByTestId('loc-search').textContent).toContain('status=on_review')
     fireEvent.click(screen.getByTestId('specs-status-chip-active'))
     expect(screen.getByTestId('loc-search').textContent ?? '').not.toContain('status=')
-  })
-})
-
-// ── Jira dimension — the board's REAL workflow statuses ──────────────────────
-
-describe('SpecsBoard Jira status dimension', () => {
-  const onTicketClick = vi.fn()
-
-  it('hides the Jira status section when no spec carries a raw Jira status', () => {
-    render(
-      <SpecsBoard tickets={[makeTicket(1, 'Local one')]} doneTickets={[]} isLoading={false} onTicketClick={onTicketClick} />,
-    )
-    openFilters()
-    expect(screen.queryByTestId('spec-filters-section-jira-status')).toBeNull()
-  })
-
-  it('groups raw statuses under their logical state with live counts', () => {
-    const tickets = [
-      makeTicket(1, 'One', 'todo', 'To Do'),
-      makeTicket(2, 'Two', 'in_progress', 'In Progress'),
-      makeTicket(3, 'Three', 'in_progress', 'Code Review'),
-      makeTicket(4, 'Four', 'in_progress', 'Code Review'),
-    ]
-    const doneTickets = [makeTicket(10, 'Shipped', 'done', 'Done')]
-    render(<SpecsBoard tickets={tickets} doneTickets={doneTickets} isLoading={false} onTicketClick={onTicketClick} />)
-    openFilters()
-    const panel = screen.getByTestId('spec-jira-status-filter-panel')
-    // Logical groups render in lifecycle order with the raw names inside.
-    expect(within(panel).getByTestId('spec-jira-status-group-todo')).toBeInTheDocument()
-    expect(within(panel).getByTestId('spec-jira-status-group-in_progress')).toBeInTheDocument()
-    expect(within(panel).getByTestId('spec-jira-status-group-done')).toBeInTheDocument()
-    // Raw names + counts.
-    expect(within(panel).getByTestId('spec-jira-status-option-Code Review')).toHaveTextContent('2')
-    expect(within(panel).getByTestId('spec-jira-status-option-In Progress')).toHaveTextContent('1')
-    expect(within(panel).getByTestId('spec-jira-status-option-Done')).toHaveTextContent('1')
-    // "All Jira statuses" announces the full raw-status population.
-    expect(within(panel).getByTestId('spec-jira-status-filter-all')).toHaveTextContent('5')
-  })
-
-  it('selecting a raw Jira status filters the board to it', () => {
-    const tickets = [
-      makeTicket(1, 'One', 'in_progress', 'In Progress'),
-      makeTicket(2, 'Two', 'in_progress', 'Code Review'),
-    ]
-    render(<SpecsBoard tickets={tickets} doneTickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
-    openFilters()
-    fireEvent.click(screen.getByTestId('spec-jira-status-option-Code Review'))
-    expect(screen.getByText('Two')).toBeInTheDocument()
-    expect(screen.queryByText('One')).toBeNull()
-    // The active value is surfaced in the chips row and the Filters badge.
-    expect(screen.getByTestId('specs-filter-chip-jira-status')).toHaveTextContent('Jira: Code Review')
-    expect(screen.getByTestId('specs-filters-count')).toHaveTextContent('1')
-  })
-
-  it('clears the raw status via "All Jira statuses"', () => {
-    const tickets = [
-      makeTicket(1, 'One', 'in_progress', 'In Progress'),
-      makeTicket(2, 'Two', 'in_progress', 'Code Review'),
-    ]
-    render(<SpecsBoard tickets={tickets} doneTickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
-    openFilters()
-    fireEvent.click(screen.getByTestId('spec-jira-status-option-Code Review'))
-    expect(screen.queryByText('One')).toBeNull()
-    openFilters()
-    fireEvent.click(screen.getByTestId('spec-jira-status-filter-all'))
-    expect(screen.getByText('One')).toBeInTheDocument()
-    expect(screen.getByText('Two')).toBeInTheDocument()
-  })
-
-  it('composes with the local status dimension (AND)', () => {
-    const tickets = [
-      makeTicket(1, 'Working', 'in_progress', 'Code Review'),
-      makeTicket(2, 'Reviewing', 'on_review', 'Code Review'),
-    ]
-    render(<SpecsBoard tickets={tickets} doneTickets={[]} isLoading={false} onTicketClick={onTicketClick} />)
-    openFilters()
-    fireEvent.click(screen.getByTestId('spec-jira-status-option-Code Review'))
-    // Raw filter alone: both visible under Active.
-    expect(screen.getByText('Working')).toBeInTheDocument()
-    expect(screen.getByText('Reviewing')).toBeInTheDocument()
-    // AND the on_review chip: only the on_review one remains.
-    fireEvent.click(screen.getByTestId('specs-status-chip-on_review'))
-    expect(screen.getByText('Reviewing')).toBeInTheDocument()
-    expect(screen.queryByText('Working')).toBeNull()
-  })
-
-  it('preselects the raw status from the URL (?jiraStatus=… deep link) and writes changes back', () => {
-    const tickets = [
-      makeTicket(1, 'One', 'in_progress', 'In Progress'),
-      makeTicket(2, 'Two', 'in_progress', 'Code Review'),
-    ]
-    render(
-      <>
-        <SpecsBoard tickets={tickets} doneTickets={[]} isLoading={false} onTicketClick={onTicketClick} />
-        <LocationProbe />
-      </>,
-      { route: '/?jiraStatus=Code%20Review' },
-    )
-    expect(screen.getByText('Two')).toBeInTheDocument()
-    expect(screen.queryByText('One')).toBeNull()
-    openFilters()
-    fireEvent.click(screen.getByTestId('spec-jira-status-filter-all'))
-    expect(screen.getByTestId('loc-search').textContent ?? '').not.toContain('jiraStatus=')
   })
 })
 

@@ -48,7 +48,7 @@ function seedLegacyRepo(): void {
   fs.writeFileSync(path.join(repoDir, 'openspec', 'specs', 'x.md'), 'spec')
   fs.writeFileSync(path.join(repoDir, 'CLAUDE.md'), 'user instructions (installer appended)')
   fs.writeFileSync(path.join(repoDir, '.mcp.json'), JSON.stringify({
-    mcpServers: { serena: { command: 'uvx' }, myserver: { command: 'mine' } },
+    mcpServers: { serena: { command: 'uvx', args: ['--from', 'git+https://github.com/oraios/serena', 'serena'] }, myserver: { command: 'mine' } },
   }))
 }
 
@@ -115,14 +115,7 @@ describe('migrateProject', () => {
 
   it('moves state into the workspace and leaves every other file of the repository in place', async () => {
     seedLegacyRepo()
-    const removeMcpKeys = vi.fn(async (repoPath: string, keys: string[]) => {
-      const p = path.join(repoPath, '.mcp.json')
-      const data = JSON.parse(fs.readFileSync(p, 'utf-8'))
-      for (const k of keys) delete data.mcpServers[k]
-      fs.writeFileSync(p, JSON.stringify(data))
-    })
-
-    const result = await migrateProject(project(), { removeMcpKeys })
+    const result = await migrateProject(project())
     expect(result.migrated).toBe(true)
 
     const ws = workspacePathFor('my-app')

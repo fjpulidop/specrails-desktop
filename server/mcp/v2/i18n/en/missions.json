@@ -65,6 +65,7 @@
   "end.limit": "{{provider}} usage limit reached",
   "end.refused": "{{provider}} declined to answer this",
   "end.no_answer": "It ended without an answer",
+  "end.plan_kept": "Stopped to keep part of your plan free.",
   "end.provider_inactivity": "The provider stopped responding for too long, so the turn ended. Send your message again to continue.",
   "end.tool_inactivity": "A tool ran too long without any provider activity, so the turn ended. Send your message again to continue, or ask the agent to split the step.",
   "end.policy_unenforceable": "{{provider}} can't turn sub-agents off. Enable “Allow sub-agents” in this project's settings, or use another provider for this mission.",
@@ -157,5 +158,7 @@
   "summary.session_renewal_none": "Nothing to renew in {{mission}}.",
   "summary.files": "Found {{count}} file(s) matching “{{query}}”.",
   "word.named": "the mission \"{{title}}\"",
-  "word.untitled": "this mission"
+  "word.untitled": "this mission",
+  "offer.schedule_approve": "Schedule",
+  "choice.schedule_approve": "Leaves them for that time; you see exactly what starts before saying yes."
 }

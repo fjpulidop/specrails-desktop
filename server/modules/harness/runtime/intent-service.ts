@@ -182,7 +182,7 @@ export async function checkIntent(env: SpecRecordsEnv, id: number, deps: ReaderD
     }
   }
   const said = failure instanceof Error ? failure.message : String(failure), why = passes(failure)
-  throw new HarnessFailure(`The Intent could not be read: ${said}`, failure, why ? { of: deps.provider, why } : undefined)
+  throw new HarnessFailure(`The Intent could not be read: ${said}`, failure, why ? { of: deps.provider, why, said } : undefined)
 }
 const passes = (error: unknown): PassingFailure | null => (error as Partial<PureModelError> | undefined)?.timedOut ? 'provider' : passingFailure({ error: error instanceof Error ? error.message : String(error) })
 /** Why it was not read, as its reading keeps it: what was said, and what it needed when that passes. */
