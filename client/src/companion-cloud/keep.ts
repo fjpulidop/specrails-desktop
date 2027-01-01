@@ -129,6 +129,9 @@ export interface KeptOrder {
   replies: number
   /** While the server has not said that it has it: it only leaves as it was sealed the first time. */
   body?: string
+  /** It went over a direct line: that computer may have done it, whatever is said of it later by who does not know. `isDirect`: and the mailbox does not have it. */
+  isTried?: true
+  isDirect?: true
   /** It was taken back when nobody could say whether it had left: it is looked for until its time is over. */
   isUnsure?: true
   changedAt: number

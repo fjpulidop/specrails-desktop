@@ -22,6 +22,7 @@ import { forPhone } from '../../../server/mobile/mobile-redact'
 import { toolsInThePage } from '../server-in-page/tools'
 import type { Calls } from './calls'
 import type { Desk } from './desk/desk'
+import type { LiveReads } from './live-reads'
 
 const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool]
 /** What can be read, by tool: the only thing that is announced. */
@@ -102,8 +103,10 @@ export interface AnswersDeps {
   orders?: () => readonly OrderKind[]
   /** What a computer does for this phone. Without it, nothing can be done from here but by an order. */
   calls?: Pick<Calls, 'works' | 'acts' | 'make' | 'standing'>
+  /** What is read over a direct line, as it is now. Null: it has to be read here. */
+  live?: LiveReads['read']
 }
-export function createAnswers({ desk, language, missing = () => [], orders = () => [], calls }: AnswersDeps) {
+export function createAnswers({ desk, language, missing = () => [], orders = () => [], calls, live = async () => null }: AnswersDeps) {
   const { call, catalog } = toolsInThePage({ tools: TOOLS, phone: 'cloud', projects: () => desk.projects.all().map(({ row }) => row) })
 
   /** Both have to say that it only reads: the list above, and the tool itself. */
@@ -157,7 +160,7 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
     }),
     async call(tool: string, body: Args): Promise<Reply> {
       const action = typeof body.action === 'string' ? body.action : '', args = { ...body, lang: isLang(body.lang) ? body.lang : language() }
-      if (isRead(tool, action, args)) { const reply = await read(tool, action, args); return action === 'record' ? withHands(args, reply) : reply }
+      if (isRead(tool, action, args)) { const now = await live(tool, args), reply = now ? { ...now, json: withoutOffers(now.json) } : await read(tool, action, args); return action === 'record' ? withHands(args, reply) : reply }
       return calls?.works() && isCarried(tool, args) ? calls.make(tool, args) : notAvailable(`${tool}(${action})`)
     },
   }

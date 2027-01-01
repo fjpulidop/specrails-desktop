@@ -19,6 +19,9 @@ import { createCopy, type ProfileCopy, type Reading } from './copy'
 import { bindDesk, createDesk } from './desk/desk'
 import { framesOf } from './frames'
 import { openKeep } from './keep'
+import { createLive } from './live'
+import { thisOffer, type OfferPeer } from './live-peer'
+import { createLiveReads } from './live-reads'
 import { createLooks, thisPage, type Around } from './looks'
 import { createNews, type News } from './news'
 import { createNotices, type NoticesState, type SetNotices, type TestNotices } from './notices'
@@ -35,6 +38,8 @@ const NEWEST_FORMAT = FORMAT + 1
 const LEAVING_MS = 15_000
 /** While an agent works in a mission that is on the screen, what it has finished saying is looked for this often. */
 const AT_WORK_MS = 4_000
+/** A computer that was heard of within this may be there. */
+const THERE_MS = 10 * 60_000
 
 export interface Options {
   server: string
@@ -58,6 +63,8 @@ export interface State {
   syncedAt: string | null
   offline: boolean
   needsUpdate?: true
+  /** The computers that this phone has a direct line with, by their ids: what happens in them is seen as it happens. Without it, none. */
+  live?: string[]
   /** Only while it is in, once it is known whether the server has them. */
   notices?: NoticesState
   /** What waits for the person, and what happened in the last day, the newest first. Only while it is in, once something has been read. */
@@ -85,7 +92,7 @@ export interface Door {
   close(): void
 }
 /** Of the page it runs in. */
-export interface Surroundings { factory?: IDBFactory; fetch?: typeof fetch; around?: Around; browser?: Browser; now?: () => number }
+export interface Surroundings { factory?: IDBFactory; fetch?: typeof fetch; around?: Around; browser?: Browser; now?: () => number; /** Null: there are no direct lines. */ offer?: OfferPeer | null }
 
 interface OneProfile { name: string; copy: ProfileCopy; /** What the server gives now opens it. */ opens: boolean; /** It could not be read to the end the last time. */ failed: boolean }
 
@@ -100,13 +107,14 @@ const refusalOf = (error: unknown): string | null => error instanceof CloudRefus
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const count = (many: number, one: string, more: string): string => `${many} ${many === 1 ? one : more}`
 
-export async function openDoor(options: Options, { factory, fetch, around = thisPage, browser = globalThis as Browser, now = Date.now }: Surroundings = {}): Promise<Door> {
+export async function openDoor(options: Options, { factory, fetch, around = thisPage, browser = globalThis as Browser, now = Date.now, offer = thisOffer ?? null }: Surroundings = {}): Promise<Door> {
   const server = originOf(options.server)
   let isReplaced = false, language = languageOf(options.language)
   const keep = await openKeep(factory, () => { isReplaced = true; void publish() })
   const cloud = createCloud({ server, now, ...(fetch ? { fetch } : {}) }), session = createSession({ keep, cloud, redirectUri: options.redirectUri, device: options.device, entering: async () => notices?.undo(), now })
   const desk = createDesk({ now }), profiles = new Map<string, OneProfile>()
-  const answers = createAnswers({ desk, language: () => language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS, calls: { works: () => calls.works(), acts: (project, item) => calls.acts(project, item), make: (tool, args) => calls.make(tool, args), standing: (project, id) => calls.standing(project, id) } })
+  const liveReads = createLiveReads({ desk, live: () => live })
+  const answers = createAnswers({ live: liveReads.read, desk, language: () => language, missing, orders: () => session.carries() === 'never' ? [] : ORDER_KINDS, calls: { works: () => calls.works(), acts: (project, item) => calls.acts(project, item), make: (tool, args) => calls.make(tool, args), standing: (project, id) => calls.standing(project, id) } })
   /** The server has said which profiles there are. Until then none is known, which is not the same as none. */
   let listed = false, syncedAt: string | null = null, offline = false, isNewer = false, closed = false
   /** What the app knows of the projects and the computers, to tell it when it is something else. */
@@ -118,16 +126,35 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   const pictures = createPictures({ keep, cloud, session, desk, now })
   const orders = createOrders({
     sendPictures: pictures.send,
-    keep, cloud, session, about: createAbout({ desk, session }), now, isReady: () => reading() === 'ready', isOffline: () => offline,
+    keep, cloud, session, about: createAbout({ desk, session }), now, isReady: () => reading() === 'ready', isOffline: () => offline, live: () => live,
     tell: order => tell('onFrame', JSON.stringify({ type: 'cloud.order', order })), look: () => void looks.look(), soon: () => looks.plan(),
   })
 
   /** Whoever waits for what there is now to have been read. */
   let readers: Array<() => void> = []
   const calls = createCalls({
-    desk, session, orders, now, fresh: () => new Promise(resolve => { readers.push(resolve) }),
+    desk, session, orders, now, fresh: isDirect => isDirect ? looks.look() : new Promise(resolve => { readers.push(resolve) }),
     changed: project => tell('onFrame', JSON.stringify({ type: 'spec_record_updated', projectId: project.row.id })),
     sendFile: async (to, file) => (await pictures.send(to, [file]))[0]!.id,
+  })
+
+  /** With whom a direct line can be had now, and in the name of which project: one that both have. */
+  const places = () => {
+    const me = session.identity()?.device, all = desk.projects.all()
+    if (!me || !session.isIn() || reading() !== 'ready' || offline || session.carries() !== 'now' || cloud.isLeft()) return []
+    return session.known().filter(({ compared, lastSeenAt }) => compared && now() - Date.parse(lastSeenAt) < THERE_MS).sort((a, b) => Date.parse(b.lastSeenAt) - Date.parse(a.lastSeenAt)).flatMap(({ id }) => {
+      const said = desk.computers.saysOf(id), project = said?.live && said.accepts.includes(me) ? all.find(({ row }) => said.projects.includes(row.id)) : undefined
+      return project ? [{ id, project }] : []
+    })
+  }
+  const live = offer && createLive({
+    offer, now, isHidden: around.isHidden, there: () => places().map(({ id }) => id),
+    ask: async (to, where) => { const place = places().find(({ id }) => id === to); return place ? orders.connect(to, place.project, where).catch(error => { if (error instanceof Error && !(error instanceof CloudRefusal)) console.warn('[cloud] no direct line:', error.message); return null }) : null },
+    reply: (from, { id, body }) => void orders.said(from, id, body).catch(error => console.error('[cloud] what was said of an order could not be written down:', error)),
+    // It says only what happens in the missions of that computer.
+    frame: (_from, frame) => { if (isObject(frame) && frame.type === 'mission.updated' && typeof frame.projectId === 'string' && told.ids.has(frame.projectId)) tell('onFrame', JSON.stringify(frame)) },
+    news: () => void looks.look(), changed: () => { looks.plan(); void publish().catch(error => console.error('[cloud]', error)) },
+    cut: from => void orders.cut(from).catch(error => console.warn('[cloud] what went over a line is looked for later:', (error as Error).message)),
   })
 
   const notices = options.worker ? createNotices({
@@ -169,7 +196,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     return {
       session: !own ? 'out' : isWaiting ? 'waiting' : 'in', ...(error && !own ? { error } : {}), account: own ? { name: own.account.name } : null, approvers: isWaiting ? approvers : [], computers,
       reading: isWaiting ? 'nothing' : reading(), profiles: (session.isIn() ? [...profiles] : []).flatMap(([id, profile]) => profile.opens ? [{ id, name: profile.name, reading: readingOf(profile) }] : []),
-      syncedAt, offline, ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}), ...(told ? { notices: told } : {}), ...(fresh ? { news: fresh } : {}),
+      syncedAt, offline, ...(live?.all().length ? { live: live.all() } : {}), ...(isNewer || isReplaced ? { needsUpdate: true as const } : {}), ...(told ? { notices: told } : {}), ...(fresh ? { news: fresh } : {}),
     }
   }
   let shown = '', last = 0
@@ -195,7 +222,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   }
   function forgetAll(): void {
     profiles.clear(); listed = false; isNewer = false; offline = false; syncedAt = null
-    orders.forget(); calls.forget(); pictures.forget(); news.forget()
+    live?.forget(); liveReads.forget(); orders.forget(); calls.forget(); pictures.forget(); news.forget()
     desk.put([], new Set(), '', [])
     told = { ids: new Set(), projects: '[]', computers: '[]', hands: false }
   }
@@ -333,7 +360,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
       // Together with what is new: once it has looked, the app takes what there is for all that came while nobody saw the page.
       if (isUpToDate && isOwner() && !cloud.isLeft()) { syncedAt = new Date(now()).toISOString(); offline = false }
       for (const done of readers.splice(0)) done()
-      if (!closed) await publish().catch(error => console.error('[cloud]', error))
+      if (!closed) { live?.bring(); await publish().catch(error => console.error('[cloud]', error)) }
       const there = isUpToDate && isRenewed ? await onScreen : undefined
       // From here on the app says all that was on the screen of the phone when it began. What came while the page was hidden is for the look that begins now.
       if (there && !cloud.isLeft() && !around.isHidden()) void notices?.looked(there, news.ended())
@@ -341,10 +368,11 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   }
   /** The missions that are on the screen. */
   let watched: unknown[] = []
-  function isOneAtWork(): boolean { return !offline && watched.some(id => { const there = desk.missions.get(String(id))?.elsewhere; return there?.workingSince && !there.gone }) }
+  /** Over a line it is told as it happens: it is not looked for. */
+  function isOneAtWork(): boolean { return !offline && watched.some(id => { const there = desk.missions.get(String(id))?.elsewhere; return there?.workingSince && !there.gone && !live?.isOpen(there.computerId) }) }
   const looks = createLooks({
     look, leaveOff: cloud.leaveOff, isWaiting: isToBeLetIn, awaited: () => Math.min(orders.pace() ?? Infinity, isOneAtWork() ? AT_WORK_MS : Infinity),
-    shown: () => { void notices?.shown(); void notices?.bring() }, hidden: () => notices?.hidden(news.isUnseen), now, around,
+    shown: () => { void notices?.shown(); void notices?.bring(); live?.awake() }, hidden: () => { void notices?.hidden(news.isUnseen); live?.asleep() }, online: () => live?.awake(), now, around,
   })
 
   // ── What the app asks ────────────────────────────────────────────────────────────────────
@@ -364,7 +392,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   async function receive({ type, id, method, path, body, t, conversationIds }: Record<string, unknown>): Promise<void> {
     if (type === 'ping') return tell('onFrame', JSON.stringify({ type: 'pong', ...(typeof t === 'number' ? { t } : {}) }))
     // Everything that changes is told: which projects it looks at makes no difference, and which missions, only to how soon.
-    if (type === 'watch_missions') { watched = Array.isArray(conversationIds) ? conversationIds : []; return looks.plan() }
+    if (type === 'watch_missions') { watched = Array.isArray(conversationIds) ? conversationIds : []; live?.watch(watched.map(String)); return looks.plan() }
     if (type !== 'rpc') return
     let reply: Reply
     try { reply = await answer(method, path, body) } catch (error) {
@@ -417,7 +445,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     testNotices: async computer => notices ? notices.test(computer) : 'failed',
     seen: keys => news.seen(keys),
     speak(next) { language = languageOf(next); void notices?.speak() },
-    close() { if (closed) return; closed = true; notices?.stop(); looks.stop(); keep.close(); bindDesk(null) },
+    close() { if (closed) return; closed = true; live?.stop(); notices?.stop(); looks.stop(); keep.close(); bindDesk(null) },
   }
 }
 

@@ -12,6 +12,8 @@ type Known = WhichPicture & { isWritten?: boolean }
 const known = new Map<string, Known>()
 /** The same one each time, by its place in the message. */
 export function pictureId(which: Known, place: number): string { const id = `cloud-${place}-${which.message}`; known.set(id, which); return id }
+/** The same, without losing what was known of it: its path says more than its number. */
+export function samePictureId(which: Known, place: number): string { const id = `cloud-${place}-${which.message}`; return known.has(id) ? id : pictureId(which, place) }
 export const pictureOf = (id: string): Known | null => known.get(id) ?? null
 export const forgetPictures = (): void => known.clear()
 /** As the app keeps an attachment. Its size is not known here. */
