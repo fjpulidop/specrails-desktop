@@ -94,6 +94,51 @@ it('retains same-account spending as stale and clears money on account changes a
   expect(f.service.snapshot().providers[0]).toMatchObject({ spend: null, availability: 'signed-out' })
 })
 
+describe('a sign-in that is no longer good', () => {
+  const claude = (f: ReturnType<typeof fixture>) => f.service.snapshot().providers[0]!
+  /** As the window, or a phone that looks, asks for it: nobody pressed anything. */
+  const byItself = async (f: ReturnType<typeof fixture>) => { f.advance(); f.service.refresh('claude', true); await f.service.settled() }
+
+  it('that renews itself keeps what was read, as old, and is read again once it was renewed, without asking the provider before', async () => {
+    const f = fixture(); f.service.refresh('claude'); await f.service.settled()
+    f.read.mockRejectedValueOnce(new UsageError('sign-in-expired', true)); await byItself(f)
+    expect(claude(f)).toMatchObject({ availability: 'available', windows: result.windows, freshness: 'stale', issue: { code: 'sign-in-expired' } })
+    expect(f.read).toHaveBeenCalledTimes(2)
+    await byItself(f); await byItself(f)
+    expect(f.read).toHaveBeenCalledTimes(2)
+    expect(claude(f)).toMatchObject({ windows: result.windows, freshness: 'stale', refreshState: 'error', issue: { code: 'sign-in-expired' } })
+    f.context.mockResolvedValue('renewed'); await byItself(f)
+    expect(claude(f)).toMatchObject({ availability: 'available', freshness: 'fresh', issue: null })
+  })
+  it('is looked at again when the person signs in, and not only when they ask for it', async () => {
+    const f = fixture(); f.context.mockResolvedValue('none'); f.read.mockResolvedValue({ availability: 'signed-out', windows: [], plan: null, source: null })
+    f.service.refresh('claude'); await f.service.settled(); await byItself(f)
+    expect([claude(f).availability, f.read.mock.calls.length]).toEqual(['signed-out', 1])
+    f.context.mockResolvedValue('signed-in'); f.read.mockResolvedValue(result); await byItself(f)
+    expect(claude(f)).toMatchObject({ availability: 'available', windows: result.windows, issue: null })
+  })
+  it('is asked about again when the person asks, with the same one too', async () => {
+    const f = fixture(); f.read.mockRejectedValueOnce(new UsageError('signed-out'))
+    f.service.refresh('claude'); await f.service.settled(); f.advance(); f.service.refresh('claude'); await f.service.settled()
+    expect([claude(f).availability, f.read.mock.calls.length]).toEqual(['available', 2])
+  })
+  it('is looked at as soon as an agent works with it, whether or not something was read before', async () => {
+    for (const wasRead of [true, false]) {
+      const f = fixture()
+      if (wasRead) { f.service.refresh('claude'); await f.service.settled(); f.advance() }
+      f.read.mockRejectedValueOnce(wasRead ? new UsageError('sign-in-expired', true) : new UsageError('signed-out'))
+      f.service.refresh('claude'); await f.service.settled(); f.advance(); f.context.mockResolvedValue('renewed')
+      f.service.observe('claude', [], new Date(Date.parse('2030-01-01T01:00:00Z')).toISOString()); await f.service.settled()
+      expect(claude(f)).toMatchObject({ availability: 'available', freshness: 'fresh', issue: null })
+    }
+  })
+  it('that cannot be read is not tried again by itself: the system would ask the person each time', async () => {
+    const f = fixture(); f.context.mockRejectedValue(new UsageError('credentials-unreadable'))
+    f.service.refresh('claude'); await f.service.settled(); await byItself(f); await byItself(f)
+    expect(f.context).toHaveBeenCalledTimes(1)
+  })
+})
+
 it('does not query a detected CLI which is disabled or incompatible', async () => {
   const read = vi.fn(), context = vi.fn()
   const service = createUsageService({ installed: async () => true, eligible: async () => false, readers: { claude: { read, context }, codex: { read, context } } })

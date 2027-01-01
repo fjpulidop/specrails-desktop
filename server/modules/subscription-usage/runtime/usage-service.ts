@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto'
-import { initialUsage, providerBilling, USAGE_PROVIDERS, windowLabel, type ProviderBilling, type UsageProvider, type UsageSnapshot } from '../domain'
+import { initialUsage, providerBilling, USAGE_PROVIDERS, windowLabel, type ProviderBilling, type ProviderUsage, type UsageProvider, type UsageSnapshot } from '../domain'
 import { backoff, withFreshness } from '../application'
 import type { UsageDependencies } from '../ports'
 import { UsageError } from '../adapters/errors'
 /** How soon a missing CLI is looked for again (detection itself is cached for a minute). */
 const CLI_MISSING_RETRY_MS = 60_000
+/** How soon it is looked at whether the person, or the CLI itself, signed in again. */
+const SIGN_IN_RETRY_MS = 60_000
+/** What only another sign-in changes: with the same one, the provider would say the same again. */
+const SIGN_IN_ISSUES: ReadonlySet<string> = new Set(['signed-out', 'sign-in-expired', 'unsupported-auth', 'permission-denied'])
+const waitsForSignIn = ({ issue }: ProviderUsage): boolean => !!issue && SIGN_IN_ISSUES.has(issue.code)
 export function createUsageService(deps: UsageDependencies) {
   const now = deps.now ?? Date.now
   const instanceId = randomUUID()
@@ -20,7 +25,8 @@ export function createUsageService(deps: UsageDependencies) {
     identities.delete(id)
     revision++
   }
-  async function collect(id: UsageProvider, signal: AbortSignal) {
+  /** `before`: how it was, when nobody asked for it to be read now. */
+  async function collect(id: UsageProvider, signal: AbortSignal, before: ProviderUsage | null) {
     const reader = deps.readers[id]
     try {
       const installed = await deps.installed(id)
@@ -34,13 +40,17 @@ export function createUsageService(deps: UsageDependencies) {
       // the CLI as not executable once; the next detection usually succeeds.
       if (deps.eligible && !await deps.eligible(id)) throw new UsageError('unsupported-cli', true, CLI_MISSING_RETRY_MS)
       if (signal.aborted) return
-      const before = await reader.context(signal)
+      const context = await reader.context(signal)
       if (signal.aborted) return
-      if (contexts.get(id) !== before) { clear(id); contexts.set(id, before) }
+      if (before && waitsForSignIn(before) && contexts.get(id) === context) {
+        rows.set(id, { ...rows.get(id)!, refreshState: before.refreshState, retryAt: new Date(now() + SIGN_IN_RETRY_MS).toISOString() })
+        return
+      }
+      if (contexts.get(id) !== context) { clear(id); contexts.set(id, context) }
       const result = await reader.read(signal)
       const after = await reader.context(signal)
       if (signal.aborted) return
-      if (before !== after) { clear(id); contexts.set(id, after); throw new UsageError('account-changed', true) }
+      if (context !== after) { clear(id); contexts.set(id, after); throw new UsageError('account-changed', true) }
       if (result.identity && identities.get(id) && identities.get(id) !== result.identity) clear(id)
       if (result.identity) identities.set(id, result.identity)
       const available = result.availability === 'available'
@@ -70,12 +80,12 @@ export function createUsageService(deps: UsageDependencies) {
       // "Install a CLI, then refresh": a manual refresh looks for a missing CLI at once.
       const lookAgain = !automatic && (row.issue?.code === 'cli-missing' || row.issue?.code === 'unsupported-cli')
       if (!lookAgain && row.retryAt && Date.parse(row.retryAt) > now()) continue
-      if (automatic && row.issue && !row.issue.retryable) continue
+      if (automatic && row.issue && !row.issue.retryable && !waitsForSignIn(row)) continue
       const controller = new AbortController()
       controllers.set(id, controller)
       rows.set(id, { ...row, attemptedAt: new Date(now()).toISOString(), refreshState: 'refreshing' })
       revision++; scheduled = true
-      const task = collect(id, controller.signal).finally(() => { running.delete(id); controllers.delete(id) })
+      const task = collect(id, controller.signal, automatic ? row : null).finally(() => { running.delete(id); controllers.delete(id) })
       running.set(id, task)
     }
     const view = snapshot()
@@ -90,15 +100,16 @@ export function createUsageService(deps: UsageDependencies) {
   function observe(providerId: string, windows: Array<{ id: string; usedPercent: number | null; resetsAt: string | null; windowMinutes: number | null }>, observedAt: string) {
     if (disposed || !(USAGE_PROVIDERS as readonly string[]).includes(providerId)) return
     const id = providerId as UsageProvider
-    const row = rows.get(id)!
-    // A turn of this provider just ran, so its CLI exists: a row that says
-    // otherwise (not detected, unavailable) is out of date. Re-read it now
-    // rather than merging, so the status bar and Settings never disagree.
-    if (row.availability !== 'available' && !row.spend) {
-      const attempted = row.attemptedAt ? Date.parse(row.attemptedAt) : 0
-      if (!running.has(id) && now() - attempted >= CLI_MISSING_RETRY_MS) { rows.set(id, { ...row, retryAt: null }); refresh(id, true) }
-      return
+    const known = rows.get(id)!, isUnread = known.availability !== 'available' && !known.spend
+    // A turn of this provider just ran, so its CLI exists and is signed in: a row
+    // that says otherwise (not detected, unavailable, a session that ended) is out
+    // of date. Re-read it now, so the status bar and Settings never disagree.
+    if (isUnread || waitsForSignIn(known)) {
+      const attempted = known.attemptedAt ? Date.parse(known.attemptedAt) : 0
+      if (!running.has(id) && now() - attempted >= CLI_MISSING_RETRY_MS) { rows.set(id, { ...known, retryAt: null }); refresh(id, true) }
+      if (isUnread) return
     }
+    const row = rows.get(id)!
     if (row.spend || !Number.isFinite(Date.parse(observedAt))) return
     if (row.observedAt && Date.parse(row.observedAt) > Date.parse(observedAt)) return
     let changed = false

@@ -35,6 +35,7 @@
   "issues": {
     "cli-missing": "未检测到 CLI",
     "signed-out": "请通过 CLI 登录后刷新",
+    "sign-in-expired": "登录已过期。Claude 在这台电脑上工作时会自动续期",
     "unsupported-auth": "此登录方式无法获取订阅额度",
     "unsupported-cli": "请更新 CLI",
     "unsupported-platform": "此环境不支持用量查询",

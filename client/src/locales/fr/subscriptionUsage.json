@@ -35,6 +35,7 @@
   "issues": {
     "cli-missing": "CLI non détecté",
     "signed-out": "Connectez-vous avec le CLI, puis actualisez",
+    "sign-in-expired": "La connexion a expiré. Elle se renouvelle toute seule quand Claude travaille sur cet ordinateur",
     "unsupported-auth": "Quota indisponible pour cette connexion",
     "unsupported-cli": "Mettez le CLI à jour",
     "unsupported-platform": "Utilisation non prise en charge ici",

@@ -30,7 +30,7 @@ export function createDesk({ now = Date.now }: { now?: () => number } = {}) {
   return {
     files, projects, missions, computers, chainOf: routes.chainOf, startRefusal: routes.startRefusal,
     put(profiles: ReadonlyArray<{ profile: Named; copy: ProfileCopy }>, changed: ReadonlySet<string>, name: string, known: readonly KnownComputer[]): void {
-      account = name; computers.put(known, profiles.flatMap(({ copy }) => copy.documents())); projects.put(profiles, changed)
+      account = name; computers.put(known, profiles.flatMap(({ copy }) => copy.documents())); projects.put(profiles, changed, computers.enginesIn)
     },
     /** `on`: the computer that is asked about, for what is of one of them. Runs a call of a tool with an address of its own for the app's API: several may be going on at once. */
     async during<Value>(work: (address: number, db: DbInstance) => Promise<Value>, on?: string): Promise<{ value: Value; unknown: string[]; partial: string[] }> {

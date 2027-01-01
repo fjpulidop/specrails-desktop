@@ -61,6 +61,7 @@ export function createClaudeReader(options: ClaudeOptions = {}): UsageReader {
       try { data = record(JSON.parse(raw)) } catch { throw new UsageError('credentials-unreadable') }
       const oauth = record(data.claudeAiOauth)
       if (typeof oauth.accessToken !== 'string' || !oauth.accessToken) return { availability: 'unsupported-auth', windows: [], plan: null, source: null }
+      const isExpired = typeof oauth.refreshToken === 'string' && !!oauth.refreshToken && typeof oauth.expiresAt === 'number' && oauth.expiresAt <= (options.now ?? Date.now)()
       async function query(route: 'usage' | 'profile') {
         const response = await (options.request ?? fetch)(`https://api.anthropic.com/api/oauth/${route}`, {
           headers: { Authorization: `Bearer ${oauth.accessToken}`, 'anthropic-beta': 'oauth-2025-04-20', 'User-Agent': 'claude-code/2.1.0' },
@@ -68,6 +69,9 @@ export function createClaudeReader(options: ClaudeOptions = {}): UsageReader {
         })
         if (!response.ok) {
           await response.body?.cancel().catch(() => {})
+          // Claude Code renews its own session each time it works. Until then the person is signed in all the same,
+          // and what was read before is still theirs.
+          if (response.status === 401 && isExpired) throw new UsageError('sign-in-expired', true)
           if (response.status === 401) throw new UsageError('signed-out')
           if (response.status === 403) throw new UsageError('permission-denied')
           if (response.status === 429) {

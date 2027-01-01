@@ -26,6 +26,18 @@ describe('what is left of the plans of a computer', () => {
     expect(after.providers[0]).not.toHaveProperty('fresh')
     expect(plansNow(meters({ ...initialUsage('claude', 'four'), availability: 'signed-out' }), [], before, {}, NOW).providers).toMatchObject([{ availability: 'signed-out', windows: [] }])
   })
+  it('goes on with what was read, as old, while a sign-in waits to be renewed, and says that it does', () => {
+    const issue = { code: 'sign-in-expired', retryable: true }, before = plansNow(meters(claude(41)), [], undefined, {}, NOW)
+    const waiting = meters({ ...initialUsage('claude', 'five'), installed: true, availability: 'unavailable', refreshState: 'error', issue })
+    const [read] = plansNow(waiting, [], before, {}, NOW).providers
+    expect(read).toMatchObject({ availability: 'available', observedAt: at(-1), windows: [{ usedPercent: 41 }], issue })
+    expect(read).not.toHaveProperty('fresh')
+    // Nothing was read, or it was said that nobody was signed in: only that it waits.
+    const closed = plansNow(meters({ ...initialUsage('claude', 'four'), availability: 'signed-out' }), [], undefined, {}, NOW)
+    for (const last of [undefined, closed]) expect(plansNow(waiting, [], last, {}, NOW).providers).toMatchObject([{ availability: 'unavailable', windows: [], issue }])
+    const [still] = plansNow(meters(claude(41, { refreshState: 'error', freshness: 'stale', issue })), [], before, {}, NOW).providers
+    expect(still).toMatchObject({ windows: [{ usedPercent: 41 }], issue }); expect(still).not.toHaveProperty('fresh')
+  })
   it('is of now while that computer is there, of when it was heard of when it is not, and old once it stops reading them', () => {
     const plans = plansNow(meters(claude(41)), [], undefined, {}, NOW), later = NOW + 60 * 60_000
     const row = (said: PlansSaid, isThere: boolean) => { const [{ freshness, observedAt }] = metersFromAfar(said, { seenAt: NOW + 10 * 60_000, isThere }, later).providers; return [freshness, observedAt] }
