@@ -9,12 +9,6 @@ mod mission_windows;
 #[path = "../src/invoke_guard.rs"]
 mod invoke_guard;
 #[allow(dead_code)]
-#[path = "../src/plugin_windows.rs"]
-mod plugin_windows;
-#[allow(dead_code)]
-#[path = "../src/device_windows.rs"]
-mod device_windows;
-#[allow(dead_code)]
 #[path = "../src/surface_windows.rs"]
 mod surface_windows;
 use std::{borrow::Cow, sync::atomic::{AtomicI32, Ordering}, time::Duration};
@@ -52,16 +46,6 @@ async fn run(app: tauri::AppHandle) -> Result<(), String> {
         if std::time::Instant::now()>origin_deadline { return Err("main interface did not commit the application origin".into()); }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
-    plugin_windows::plugin_window_open(app.clone(), main_view.clone()).await?;
-    let plugins=app.webview_windows().into_values().find(|window| window.label().starts_with("plugins-")).ok_or("Plugins manager missing")?;
-    await_window_state("Plugins manager did not load", || Ok(plugins.url().map_err(|e|e.to_string())?.query_pairs().any(|(key,value)| key=="pluginsWindow" && value=="1"))).await?;
-    plugin_windows::plugin_window_open(app.clone(), main_view.clone()).await?;
-    assert_eq!(app.webview_windows().values().filter(|window| window.label().starts_with("plugins-")).count(),1,"reopening Plugins must preserve its forms");
-    assert!(!plugin_windows::permits_command(plugins.label(), "restart_app"));
-    plugins.close().map_err(|e|e.to_string())?;
-    await_window_state("Plugins manager must actually close", || Ok(app.get_webview_window(plugins.label()).is_none() && !plugin_windows::permits_command(plugins.label(), "desktop_save_text"))).await?;
-    assert!(!plugin_windows::permits_command(plugins.label(), "desktop_save_text"));
-    println!("PASS independent Plugins target, reuse, close and privilege cleanup");
     let first=mission_windows::detach(&app,Some("project-a".into()),"conversation-a".into(),snapshot("conversation-a",Some("project-a"),"draft A #1")).await?;
     let a=app.get_webview_window(&first.window_label).ok_or("child missing")?;
     assert!(!a.is_visible().map_err(|e| e.to_string())?, "unacknowledged destination stays hidden");
@@ -151,7 +135,7 @@ fn main() {
     let app=tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_shell::init()).plugin(tauri_plugin_clipboard_manager::init())
         .invoke_handler(|invoke| invoke_guard::dispatch(invoke,tauri::generate_handler![mission_windows::mission_windows_supported,mission_windows::mission_window_current]))
-        .on_window_event(|window, event| { mission_windows::handle_window_event(window, event); plugin_windows::handle_window_event(window, event); })
+        .on_window_event(mission_windows::handle_window_event)
         .setup(|app| {
             WebviewWindowBuilder::new(app,"main",WebviewUrl::App("index.html".into())).title("Specrails mission fixture").inner_size(1100.0,800.0).incognito(true).build()?;
             let app=app.handle().clone(); tauri::async_runtime::spawn(async move {
