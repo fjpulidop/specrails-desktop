@@ -1,6 +1,6 @@
 // Which computer is being looked at. The page chooses one, and everything inside it reads and changes the schedule of that one.
 
-import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { MissionPlaceChoice } from '../../cloud-profiles/components/MissionComputer'
 import { useCloud } from '../../cloud-profiles/hooks/useCloud'
@@ -40,8 +40,11 @@ export function useChosenPlace(): { place: SchedulePlace; others: MissionPlaceCh
 
 /** How old what is shown of another computer may be before it is asked again: nobody says here that something changed there, and each time it is asked it takes some seconds. */
 const OLD_MS = 60_000
+/** What is about to change there takes some seconds: how soon it is asked how it went, and how many times in a row at most. */
+const SETTLED_MS = 4_000, SETTLED_TIMES = 4
 /** Keeps what is shown of another computer current while it is looked at. Of this one the window does it all the time (`ScheduleBridge`). */
-export function usePlaceReading({ computer, store }: SchedulePlace, isMoving: boolean): void {
+export function usePlaceReading({ computer, store }: SchedulePlace, { isMoving = false, isSettling = false }: { isMoving?: boolean; isSettling?: boolean } = {}): void {
+  const readAt = useSyncExternalStore(store.subscribe, () => store.get().readAt), asked = useRef(0)
   useEffect(() => {
     if (!computer) return
     const read = (): void => { if (document.visibilityState !== 'hidden' && !store.get().isReading && Date.now() - store.get().readAt > OLD_MS) void store.refresh() }
@@ -54,4 +57,10 @@ export function usePlaceReading({ computer, store }: SchedulePlace, isMoving: bo
     const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') void store.refresh() }, OLD_MS)
     return () => window.clearInterval(timer)
   }, [computer, store, isMoving])
+  useEffect(() => {
+    if (!isSettling) asked.current = 0
+    if (!computer || !isSettling || asked.current >= SETTLED_TIMES) return
+    const timer = window.setTimeout(() => { asked.current++; void store.refresh() }, SETTLED_MS)
+    return () => window.clearTimeout(timer)
+  }, [computer, store, isSettling, readAt])
 }

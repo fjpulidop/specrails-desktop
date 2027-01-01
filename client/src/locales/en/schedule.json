@@ -529,7 +529,7 @@
   },
   "there": {
     "asking": "Asking {{computer}}…",
-    "asOf": "This is how it was at {{time}}.",
+    "asOf": "As of {{time}}.",
     "readAgain": "Refresh",
     "off": "{{computer}} did not answer. It has to be on, with Specrails open.",
     "older": "{{computer}} has an earlier version of Specrails. Update it there to schedule from here.",

@@ -71,6 +71,18 @@ describe('the schedule of another computer', () => {
     pc.cloud.orders.accept(idOf(atlas.mac), false)
     expect(await no()).toEqual([409, 'there-refused'])
   })
+  it('is known sooner not to answer when it was only to be read', async () => {
+    const real = Date.now.bind(Date), later = (ms: number) => new Promise<'waits'>(resolve => setTimeout(() => resolve('waits'), ms)); let ahead = 0
+    vi.spyOn(Date, 'now').mockImplementation(() => real() + ahead)
+    const asked = (method: 'GET' | 'POST', path: string, body?: Record<string, unknown>) => atlas.mac.cloud.scheduleThere(idOf(pc), { method, path, ...(body ? { body } : {}) })
+    const read = asked('GET', ''), change = asked('POST', '/items/remove', { ids: ['i1'] })
+    expect(await Promise.race([read, later(300)])).toBe('waits')
+    ahead = 41_000
+    expect(await read).toEqual({ no: 'there-off' }); expect(await Promise.race([change, later(300)])).toBe('waits')
+    ahead = 121_000
+    expect(await change).toEqual({ no: 'there-off' })
+  })
+
   it('is changed by the person alone, here or on their phone, and read by the agent of a mission too', async () => {
     const agent: MarkedCaller = { kind: 'agent', mission: 'm1' }
     expect([(await ask('get', '', undefined, agent)).status, (await ask('post', '/preview', { do: 'add' }, agent)).status, (await ask('post', '/items', {}, agent)).status, (await ask('post', '/items', { items: [] }, { kind: 'phone', device: 'p1' })).status, (await ask('post', '/items', { items: [] }, { kind: 'order', device: 'x' })).status]).toEqual([200, 200, 403, 200, 403])

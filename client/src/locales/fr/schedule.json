@@ -529,7 +529,7 @@
   },
   "there": {
     "asking": "Demande à {{computer}}…",
-    "asOf": "Voici l’état à {{time}}.",
+    "asOf": "État à {{time}}.",
     "readAgain": "Actualiser",
     "off": "{{computer}} n’a pas répondu. Il doit être allumé, avec Specrails ouvert.",
     "older": "{{computer}} a une version plus ancienne de Specrails. Mettez-la à jour là-bas pour programmer d’ici.",

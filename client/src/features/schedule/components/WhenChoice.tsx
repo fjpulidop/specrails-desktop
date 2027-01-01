@@ -82,7 +82,7 @@ function limitsOf(hour: NonNullable<WhenChosen['hour']>, draft: Draft, { s, cloc
 /** `isWholeChain`: it is of a chain, and the rest of it goes too. */
 export const WhenChoice = (props: { chosen: WhenChosen; isWholeChain?: boolean }) => <PlaceProvider place={props.chosen.place}><Options {...props} /></PlaceProvider>
 function Options({ chosen, isWholeChain = false }: { chosen: WhenChosen; isWholeChain?: boolean }) {
-  usePlaceReading(chosen.place, false)
+  usePlaceReading(chosen.place)
   const { view, failed, why } = useSchedule(), words = useWords(), { s, clock, language } = words, { kind, draft, hour, tonight, has, count } = chosen, id = useId()
   const isAtWork = !!has && Date.parse(has.group.startsAt) <= clock.now
   const said = hour && (chosen.isSame ? [s(isAtWork ? 'spec.itsTurn' : 'dialog.sameHour')] : [

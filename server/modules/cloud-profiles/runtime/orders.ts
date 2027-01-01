@@ -13,7 +13,7 @@ import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking
 import { isLiveRead } from '../domain/live-link'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isQuiet, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
 import { LONGEST_ANSWER, readCallAnswer, renamed, type CallAnswer } from '../domain/phone-calls'
-import { SCHEDULE_THERE, projectsOf, type ScheduleAsk, type ScheduleSaid } from '../domain/schedule-there'
+import { SCHEDULE_THERE, kindOf, projectsOf, type ScheduleAsk, type ScheduleSaid } from '../domain/schedule-there'
 import { hasNoNetwork, isToWait, type CloudApi, type MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
@@ -109,6 +109,8 @@ const MAILBOX = 'mailbox'
 const PAGE = 100
 /** A call lives less than this, with the time that its answer takes. */
 const CARRIES_MS = ORDER_LIMITS.callLifeMs + 45_000
+/** Nothing is lost by no longer waiting for what was only to be read: one that is on sees it well before this, and the person is told sooner that it is not. */
+const READS_MS = 40_000
 /** Something may still be said of it. After any other state nothing more comes, or nothing that whoever waits for its answer can do anything with. */
 const isUnderWay = ({ state }: OrderRow): boolean => state === 'sending' || state === 'waiting' || state === 'running'
 const short = (text: string, most = 200): string => text.slice(0, most)
@@ -337,17 +339,17 @@ export function createOrders(deps: OrdersDeps) {
     const answer = packed ? readCallAnswer(gunzipSync(Buffer.from(packed, 'base64'), { maxOutputLength: LONGEST_ANSWER }).toString('utf8')) : null
     return { order: viewOf(row), ...(answer ? { answer: renamed(answer, { id: cloudId, slug }, { id: projectId, slug }) } : {}) }
   }
-  async function carried(to: string, linked: StoredProject | undefined, tool: string, args: Record<string, unknown>): Promise<{ row: OrderRow; packed?: string; slug: string }> {
+  async function carried(to: string, linked: StoredProject | undefined, tool: string, args: Record<string, unknown>, isRead = false): Promise<{ row: OrderRow; packed?: string; slug: string }> {
     needOrders()
     const said = there(to)
     if (!linked?.projectId) throw new CloudError('not_found')
     if (session.compared(to)?.kind !== 'computer') throw new CloudError('not_compared')
     if (!said?.calls) throw new CloudError('earlier_version')
     const slug = host.slug(linked.projectId), { id } = await sender.send(to, { kind: 'call', item: 'project', tool, slug, args: { ...args, project: linked.id } }, { profile: linked.profileId, project: linked.id }, '')
-    const until = Date.now() + CARRIES_MS
+    const from = Date.now(), until = (state: OrderRow['state']): number => from + (isRead && state !== 'running' ? READS_MS : CARRIES_MS)
     let row = ledger.find('out', id)!
     deps.soon()
-    while (isUnderWay(row) && Date.now() < until) { await new Promise(resolve => setTimeout(resolve, 200)); row = ledger.find('out', id)! }
+    while (isUnderWay(row) && Date.now() < until(row.state)) { await new Promise(resolve => setTimeout(resolve, 200)); row = ledger.find('out', id)! }
     return { row, slug, ...(row.state === 'done' && row.reply?.answer ? { packed: row.reply.answer } : {}) }
   }
   /** The projects of the cloud that are open here, by both of their ids. */
@@ -358,7 +360,7 @@ export function createOrders(deps: OrdersDeps) {
    */
   async function schedule(to: string, ask: ScheduleAsk): Promise<ScheduleSaid | { no: NoAnswer; why?: string }> {
     const has = there(to)?.projects ?? [], named = projectsOf(ask), linked = named.length ? store.projectOf(named[0]!) : store.projects().find(({ id, projectId }) => projectId && has.includes(id))
-    const { row, packed } = await carried(to, linked, SCHEDULE_THERE, askedFor(ask, shared()))
+    const { row, packed } = await carried(to, linked, SCHEDULE_THERE, askedFor(ask, shared()), kindOf(ask) === 'read')
     return heardFrom(viewOf(row), packed, shared())
   }
   /** What a computer of the account says of itself. */

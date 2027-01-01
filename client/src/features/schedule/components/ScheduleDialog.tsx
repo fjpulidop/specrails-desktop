@@ -69,7 +69,7 @@ function whenOf(purpose: Purpose, view: ScheduleView | null, now: number): When 
 function Content({ purpose, onClose, onDone, onPlace }: ContentProps & { onPlace: (place: SchedulePlace) => void }) {
   const place = usePlace(), { api, store } = place, isThere = !!place.computer, { view, failed, why } = useSchedule(), words = useWords(), { s, clock, language } = words, say = useScheduledToast(), { kind } = purpose
   const isPicking = kind === 'new' || kind === 'add', { choices, hasFailed: hasNoChoices, why: whyNoChoices, retry } = useChoices(true), computers = usePlaces()
-  usePlaceReading(place, false)
+  usePlaceReading(place)
   const isUnread = isThere && !view, hasFailed = hasNoChoices || (isUnread && failed), noAnswer = NO_ANSWER[(whyNoChoices ?? why) as keyof typeof NO_ANSWER]
   // Its hour is moved only while it is ahead; its hour limit, until it comes; what they may spend, always.
   const isChange = kind === 'change' || kind === 'raise', hasBegun = isChange && purpose.group.moment !== 'ahead', asks = kind === 'raise' || (hasBegun && purpose.group.moment === 'over') ? 'spend' : 'all'
@@ -130,6 +130,7 @@ function Content({ purpose, onClose, onDone, onPlace }: ContentProps & { onPlace
 
   // Nothing can be given an hour yet: it says why, and it closes.
   const isNothing = isPicking && !isUnread && !!choices && !all.length, tells = !hasBegun && kind !== 'agent' && !isNothing, isWrong = count > 0 && !isSame && !isReady
+  const isWhereChosen = kind === 'new' && computers.length > 0
   const title = { new: 'dialog.title', add: 'dialog.titleAdd', change: 'dialog.titleChange', raise: 'dialog.titleRaise', move: 'dialog.titleMove', agent: 'dialog.titleAgent' } as const, left = kind === 'new' && choices && purpose.marked ? purpose.marked - (purpose.chosen ?? []).filter(({ projectId, what }) => all.some(({ key }) => key === choiceKey(projectId, what))).length : 0
   return (
     <DialogContent size={isPicking ? 'wide' : 'form'} data-testid="schedule-dialog" onKeyDown={(event) => { if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && isReady && !isBusy) { event.preventDefault(); event.stopPropagation(); void confirm() } }}
@@ -139,7 +140,7 @@ function Content({ purpose, onClose, onDone, onPlace }: ContentProps & { onPlace
         <DialogDescription className={cn(kind === 'new' && 'sr-only')}>{kind === 'new' ? s('dialog.body') : kind === 'move' || kind === 'agent' ? purpose.items.map(({ title: name }) => name).join(', ') : sentence(heading(clock, Date.parse(purpose.group.startsAt)), language)}</DialogDescription>
       </DialogHeader>
       <DialogBody className={cn('flex flex-col pt-1', tells ? 'pb-0' : 'pb-1')}>
-        {kind === 'new' && computers.length > 0 && <div className="shrink-0 pb-3"><Field label={s('dialog.where')}>
+        {isWhereChosen && <div className="shrink-0 pb-3"><Field label={s('dialog.where')}>
           <MissionComputerSelector look="field" computers={computers} chosen={place.computer?.id ?? null} busy={false} onChoose={(computer) => { setBuild((before) => ({ ...before, engine: null })); onPlace(placeOf(computer && { id: computer.id, name: computer.name })) }} />
         </Field></div>}
         {isNothing ? <NothingYet choices={choices} words={words} /> : isPicking && (hasFailed ? <LoadError message={s(noAnswer ?? 'loadFailed')} onRetry={() => { retry(); if (isUnread) void store.refresh() }} className="py-6" /> : choices && !isUnread ? <SpecPicker choices={choices} chosen={chosen} onChoose={setChosen} words={words} left={left} />
@@ -150,7 +151,7 @@ function Content({ purpose, onClose, onDone, onPlace }: ContentProps & { onPlace
             {isOpen ? <>
               <div className={FIELDS}>
               {!hasBegun && <DayField draft={draft} onChange={setDraft} words={words} />}
-              {!joins && !isSame && <LimitFields draft={draft} onChange={setDraft} words={words} count={hasBegun ? 0 : count + others} choices={choices} asks={asks} spent={spent} />}
+              {!joins && !isSame && <LimitFields draft={draft} onChange={setDraft} words={words} count={hasBegun ? 0 : count + others} choices={choices} asks={asks} spent={spent} isWhereChosen={isWhereChosen} />}
               </div>
               {kind === 'new' && picked.length > 0 && <Builders isThere={isThere} minutes={picked.map(({ item }) => item.minutes)} build={build} choice={choice} onChange={setBuild} words={words} />}
             </> : (

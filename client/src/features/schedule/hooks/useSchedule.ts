@@ -23,6 +23,11 @@ export function useSchedule<Part>(read?: (state: ScheduleState) => Part, of?: Sc
 }
 /** Something works in it: its time, its spend and its steps move. */
 export const isMoving = ({ view }: ScheduleState): boolean => !!view && [...view.groups.flatMap(({ items }) => items), ...view.byHand].some(({ specs }) => specs.some(isAtWork))
+/** A list is at work, or something launched by hand. What goes from one Spec to the next is between two of them for a moment: the list is still at work. */
+export const isUnderWay = (state: ScheduleState): boolean => isMoving(state) || !!state.view?.groups.some(({ moment, items }) => moment === 'working' || items.some(({ chain }) => chain?.standing === 'working' || chain?.standing === 'checks'))
+/** Something is about to change: it was just given its hour and what it may lack is being looked at, or it is its turn and it has not begun. */
+export const isSettling = ({ view }: ScheduleState): boolean => !!view && view.groups.some(({ moment, items }) => moment !== 'over' && items.some(({ state, lookedAt, lacks, specs }) =>
+  state === 'waiting' ? !lookedAt || (moment === 'working' && !lacks.length) : state === 'launched' && specs.every(({ standing }) => standing === 'saved')))
 
 /** Reads the one of this computer and keeps it current: once per window, from the row of the left column. */
 export function useScheduleConnection(): void {

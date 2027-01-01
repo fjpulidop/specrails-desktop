@@ -529,7 +529,7 @@
   },
   "there": {
     "asking": "Preguntando a {{computer}}…",
-    "asOf": "Así estaba a esta hora: {{time}}.",
+    "asOf": "Última lectura: {{time}}.",
     "readAgain": "Actualizar",
     "off": "{{computer}} no ha contestado. Tiene que estar encendido y con Specrails abierto.",
     "older": "{{computer}} tiene una versión anterior de Specrails. Actualízala allí para programar desde aquí.",

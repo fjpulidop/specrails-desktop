@@ -200,14 +200,15 @@ async function preview(ctx: V2CallContext, args: Row): Promise<PreviewInput> {
     const group = groupOf(ctx, reading, listIdOf(ctx, args)), left = group.items.filter(isWaiting).length
     return { effect: sentences([ctx.v2.t('schedule.choice.go_on'), ...limitWords({ count: Math.max(1, left), endsAt: Date.parse(group.endsAt), spendUsd: group.spendUsd, keepFree: group.keepFree, startsAt: reading.words.clock.now }, reading.words)], ctx.v2.lang), whole: true, refs: [scheduleRef(group.id)], version: shortHash([group.id, group.hold, left]) }
   }
-  const outcome = await comesTo(ctx, args, op, reading), plans = op === 'remove' ? [] : (await choicesOf(ctx, args)).plans
+  // Together: each one asked of another computer takes its seconds.
+  const [outcome, { plans }] = await Promise.all([comesTo(ctx, args, op, reading), op === 'remove' ? { plans: [] } : choicesOf(ctx, args)])
   const nothing = (op === 'set' && !outcome.letsMore) || ((op === 'add' || op === 'move') && !outcome.goes.length)
   return { effect: effectOf(ctx, args, op, outcome, reading, plans), whole: true, refs: outcome.goes.map(({ projectId, what }) => refOfWhat(reading.slugOf(projectId), what)), version: outcome.seen, ...(nothing ? { nothingToAsk: true } : {}) }
 }
 
 /** The same yes and the same answer for what the agent of a mission proposed on a card (`specrails_missions(card_decide)`). */
 export async function whatItLeaves(ctx: V2CallContext, outcome: Outcome, args: Row = {}): Promise<{ effect: string; card: Row }> {
-  const where = computerIn(args), reading = await read(ctx, where), choices = await choicesOf(ctx, where)
+  const where = computerIn(args), [reading, choices] = await Promise.all([read(ctx, where), choicesOf(ctx, where)])
   return { effect: effectOf(ctx, args, 'add', outcome, reading, choices.plans), card: phoneCard(outcome, choices, one => reasonOf(ctx, reading.words, one), reading) }
 }
 /** What was proposed, changed by the person: as they would leave it themself. */

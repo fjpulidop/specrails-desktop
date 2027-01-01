@@ -14,7 +14,7 @@ import { GroupHead } from '../components/GroupHead'
 import { ItemList } from '../components/ItemList'
 import { useKeepFocus } from '../hooks/useKeepFocus'
 import { PlaceProvider, useChosenPlace, usePlace, usePlaceReading } from '../hooks/usePlace'
-import { isMoving, useSchedule, useWords } from '../hooks/useSchedule'
+import { isSettling, isUnderWay, useSchedule, useWords } from '../hooks/useSchedule'
 import { lookAgain, useScheduleActs } from '../hooks/useScheduleActs'
 import { pageGroups } from '../lib/page-groups'
 import { COLUMNS, SHARED } from '../lib/row-grid'
@@ -22,7 +22,7 @@ import type { SchedulePlace } from '../lib/places'
 import { goneWords } from '../lib/said'
 import { NO_ANSWER } from '../lib/schedule-api'
 import { needsPerson, type GroupView, type ItemView } from '../lib/view'
-import { heading, hourOf, sentence, soon } from '../lib/when'
+import { heading, hourOf, sentence } from '../lib/when'
 
 /** A list that is not what matters now: its hour, one line of how it stands, and all of it at a press. */
 function Folded({ title, note, level = 2, children }: { title: string; note?: ReactNode; level?: 2 | 3; children: () => ReactNode }) {
@@ -78,7 +78,7 @@ function OfComputer({ chooser }: { chooser: ReactNode }) {
   const { acts, dialogs, openDialog, actedAt } = useScheduleActs(view, words), page = useRef<HTMLDivElement>(null)
   useKeepFocus(page, actedAt, s('a11y.changed'))
   useLookAgain(!!view, place)
-  usePlaceReading(place, isMoving(state))
+  usePlaceReading(place, { isMoving: isUnderWay(state), isSettling: isSettling(state) })
   const goToFirst = useCallback(() => { const row = page.current?.querySelector<HTMLElement>('[data-testid="schedule-item"][data-state="needs-input"]'); row?.scrollIntoView({ block: 'center' }); (row?.querySelector<HTMLElement>('[data-fix]') ?? row)?.focus() }, [])
   const groups = useMemo(() => view && pageGroups(view, clock.now), [view, clock.now])
   const nameOf = (group: GroupView): string => sentence(heading(clock, Date.parse(group.startsAt)), language)
@@ -135,7 +135,7 @@ function OfComputer({ chooser }: { chooser: ReactNode }) {
               {hands(groups.handEnded, s('byHand.many'), groups.handEnded.length === 1)}
             </section>
           )}
-          {groups.next?.isOpen && <section className={SHARED}>{body(groups.next.group, nameOf(groups.next.group), { note: soon(clock, Date.parse(groups.next.group.startsAt)) })}</section>}
+          {groups.next?.isOpen && <section className={SHARED}>{body(groups.next.group, nameOf(groups.next.group))}</section>}
           <div className="-mt-1 space-y-2">
             {groups.next && !groups.next.isOpen && <Folded title={nameOf(groups.next.group)} note={counted(groups.next.group)}>{() => folded(groups.next!.group)}</Folded>}
             {groups.later.map((group) => <Folded key={group.id} title={nameOf(group)} note={counted(group)}>{() => folded(group)}</Folded>)}

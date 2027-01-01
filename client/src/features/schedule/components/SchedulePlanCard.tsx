@@ -21,7 +21,7 @@ export function PlanDecided({ startsAt }: { /** Null: they said no. */ startsAt:
 
 /** Inside the place where it would start (`PlaceProvider`): its words and its figures are of that computer. */
 export function SchedulePlanCard({ plan: { reason, outcome }, isBusy: isWorking, onAccept, onChange, onDismiss }: { plan: PlanPreview; /** Its agent is still writing. */ isBusy: boolean; onAccept: () => Promise<void>; onChange: () => void; onDismiss: () => void }) {
-  usePlaceReading(usePlace(), false)
+  usePlaceReading(usePlace())
   const { view } = useSchedule(), words = useWords(), { s } = words, [isSaving, setBusy] = useState(false), isBusy = isSaving || isWorking
   const { goes, not, others, spendUsd, keepFree } = outcome, count = goes.reduce((sum, item) => sum + item.count, 0), startsAt = Date.parse(outcome.startsAt), endsAt = Date.parse(outcome.endsAt)
   return (
