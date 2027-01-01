@@ -12,8 +12,8 @@ import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission
 import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking'
 import { isLiveRead } from '../domain/live-link'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isQuiet, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
-import { hasEnded } from '../domain/order-state'
 import { LONGEST_ANSWER, readCallAnswer, renamed, type CallAnswer } from '../domain/phone-calls'
+import { SCHEDULE_THERE, projectsOf, type ScheduleAsk, type ScheduleSaid } from '../domain/schedule-there'
 import { hasNoNetwork, isToWait, type CloudApi, type MissionAway } from '../ports'
 import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
@@ -25,12 +25,15 @@ import { createOrderRunner, refused, type Looked, type OrderLine, type OrderSend
 import { createOrderSender } from './order-sender'
 import { CloudError, MoreComes } from './refusal'
 import { carryCall, readLive, type PhoneCallPorts } from './phone-calls'
+import { answerThere, askedFor, heardFrom, type AnswerSchedule, type NoAnswer } from './schedule-there'
 import type { Rests } from './rests'
 import type { CloudSession } from './session'
 import type { CloudStore, StoredProject } from './store'
 
 /** What the app does for what is asked of this computer. */
 export interface OrderHost extends PhoneCallPorts {
+  /** What another computer of the person asks of the schedule of this one. */
+  schedule: AnswerSchedule
   /** Of Specrails. */
   version(): string
   /** One of the app's own routes, for that computer or phone of the person, by its id: its name is what the cloud says, and may be none. Throws when nobody answers, which says nothing of what was done. */
@@ -106,6 +109,8 @@ const MAILBOX = 'mailbox'
 const PAGE = 100
 /** A call lives less than this, with the time that its answer takes. */
 const CARRIES_MS = ORDER_LIMITS.callLifeMs + 45_000
+/** Something may still be said of it. After any other state nothing more comes, or nothing that whoever waits for its answer can do anything with. */
+const isUnderWay = ({ state }: OrderRow): boolean => state === 'sending' || state === 'waiting' || state === 'running'
 const short = (text: string, most = 200): string => text.slice(0, most)
 
 export type Orders = ReturnType<typeof createOrders>
@@ -196,9 +201,12 @@ export function createOrders(deps: OrdersDeps) {
       if (row) ledger.change('in', id, { reply: { v: 1, state: 'done', ...(openedAfter === null ? { code: 'not_connected' } : { code: 'connected', detail: `${openedAfter} ms` }) } }, row.changedAt)
     })
     if (order.kind === 'call') {
+      const inStep = (): Promise<void> => deps.inStep(order.profile, order.project)
       try {
+        // Of the window of a computer. A phone has the tools for it, which ask it before anything begins.
+        if (order.tool === SCHEDULE_THERE && sender.kind === 'computer') return await answerThere(order, sender.id, host.schedule, shared(), inStep)
         const picture = order.picture ? await deps.takePicture(sender, order.picture) : undefined
-        return await carryCall(order, projectId, sender.id, host, { ...(picture ? { picture } : {}), isLive: links.of(sender.id), inStep: () => deps.inStep(order.profile, order.project), shared: store.projects().flatMap(({ id, projectId: local }) => local ? [{ id, projectId: local }] : []) })
+        return await carryCall(order, projectId, sender.id, host, { ...(picture ? { picture } : {}), isLive: links.of(sender.id), inStep, shared: shared() })
       } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
     }
     if (order.kind === 'spec.start' || order.kind === 'chain.launch') {
@@ -325,18 +333,33 @@ export function createOrders(deps: OrdersDeps) {
    * nothing is left for later: what is not taken in a moment runs out. `answer`: what it said, with what this computer calls the project.
    */
   async function carry(to: string, projectId: string, tool: string, args: Record<string, unknown>): Promise<{ order: OrderView; answer?: CallAnswer }> {
+    const linked = store.projectOf(projectId), { row, packed, slug } = await carried(to, linked, tool, args), cloudId = linked!.id
+    const answer = packed ? readCallAnswer(gunzipSync(Buffer.from(packed, 'base64'), { maxOutputLength: LONGEST_ANSWER }).toString('utf8')) : null
+    return { order: viewOf(row), ...(answer ? { answer: renamed(answer, { id: cloudId, slug }, { id: projectId, slug }) } : {}) }
+  }
+  async function carried(to: string, linked: StoredProject | undefined, tool: string, args: Record<string, unknown>): Promise<{ row: OrderRow; packed?: string; slug: string }> {
     needOrders()
-    const linked = store.projectOf(projectId), said = there(to)
+    const said = there(to)
     if (!linked?.projectId) throw new CloudError('not_found')
     if (session.compared(to)?.kind !== 'computer') throw new CloudError('not_compared')
     if (!said?.calls) throw new CloudError('earlier_version')
-    const slug = host.slug(projectId), { id } = await sender.send(to, { kind: 'call', item: 'project', tool, slug, args: { ...args, project: linked.id } }, { profile: linked.profileId, project: linked.id }, '')
+    const slug = host.slug(linked.projectId), { id } = await sender.send(to, { kind: 'call', item: 'project', tool, slug, args: { ...args, project: linked.id } }, { profile: linked.profileId, project: linked.id }, '')
     const until = Date.now() + CARRIES_MS
     let row = ledger.find('out', id)!
     deps.soon()
-    while (!hasEnded(row) && Date.now() < until) { await new Promise(resolve => setTimeout(resolve, 200)); row = ledger.find('out', id)! }
-    const packed = row.state === 'done' ? row.reply?.answer : undefined, answer = packed ? readCallAnswer(gunzipSync(Buffer.from(packed, 'base64'), { maxOutputLength: LONGEST_ANSWER }).toString('utf8')) : null
-    return { order: viewOf(row), ...(answer ? { answer: renamed(answer, { id: linked.id, slug }, { id: projectId, slug }) } : {}) }
+    while (isUnderWay(row) && Date.now() < until) { await new Promise(resolve => setTimeout(resolve, 200)); row = ledger.find('out', id)! }
+    return { row, slug, ...(row.state === 'done' && row.reply?.answer ? { packed: row.reply.answer } : {}) }
+  }
+  /** The projects of the cloud that are open here, by both of their ids. */
+  const shared = (): Array<{ id: string; projectId: string }> => store.projects().flatMap(({ id, projectId }) => projectId ? [{ id, projectId }] : [])
+  /**
+   * The schedule of another computer, asked as its own window asks it. It is of no project: it goes in the name of the first one that it
+   * names, whose changes that computer brings before giving it an hour, or of any that the two have.
+   */
+  async function schedule(to: string, ask: ScheduleAsk): Promise<ScheduleSaid | { no: NoAnswer; why?: string }> {
+    const has = there(to)?.projects ?? [], named = projectsOf(ask), linked = named.length ? store.projectOf(named[0]!) : store.projects().find(({ id, projectId }) => projectId && has.includes(id))
+    const { row, packed } = await carried(to, linked, SCHEDULE_THERE, askedFor(ask, shared()))
+    return heardFrom(viewOf(row), packed, shared())
   }
   /** What a computer of the account says of itself. */
   function there(id: string): ComputerView['there'] { const said = deps.computers.of(id), here = session.deviceId(); return said ? { app: said.app, accepts: !!here && said.accepts.includes(here), projects: said.projects, ...(said.calls && { calls: true as const }) } : undefined }
@@ -404,7 +427,7 @@ export function createOrders(deps: OrdersDeps) {
   }
 
   return {
-    attend, rhythm, view, there, send, carry,
+    attend, rhythm, view, there, send, carry, schedule,
     async cancel(id: string): Promise<OrderView> { needOrders(); const row = await sender.cancel(id); return viewOf(row) },
     one(id: string): OrderView { const row = ledger.find('out', id) ?? ledger.find('in', id); if (!row) throw new CloudError('not_found'); return viewOf(row) },
     /** `size`: how many of them, up to a whole page. */

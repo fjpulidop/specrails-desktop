@@ -15,6 +15,7 @@ import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } f
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
 import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type SentThere, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type NoticeEnd, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
+import { projectsOf, type ScheduleAsk, type ScheduleSaid } from '../domain/schedule-there'
 import { wrongIn } from '../domain/shapes'
 import { CloudRefusal, CloudUnreachable, hasNoNetwork, isToWait, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil, type SendPush } from '../ports'
 import type { CloneFolders } from './clone-folders'
@@ -33,6 +34,7 @@ import { createOrders, type OrderHost } from './orders'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
 import { createProfileOpener, twinOf, type CloudProject, type LocalProject, type OpenFrom, type RepositoryFolder } from './open-profile'
 import { CloudError, MoreComes } from './refusal'
+import type { NoAnswer } from './schedule-there'
 import { matchRepositories } from './repository-match'
 import { createRests } from './rests'
 import type { CloudSession } from './session'
@@ -1108,6 +1110,12 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       await inStep(project.profileId, project.id)
       return broughtUp(projectId, sentThere(await orders.carry(to, projectId, 'specrails_projects', { action: 'profiles', ref: `mission:${id}`, options: { op: 'continue_mission' }, ...(confirm ? { confirm } : {}) })))
     }),
+    /** What is scheduled on another computer, looked at or changed from here (`domain/schedule-there.ts`). What is to be given an hour there leaves this one first. */
+    async scheduleThere(to: string, ask: ScheduleAsk): Promise<ScheduleSaid | { no: NoAnswer; why?: string }> {
+      needIn()
+      if (ask.path === '/items' && ask.method === 'POST') for (const id of projectsOf(ask)) { const project = store.projectOf(id); if (project) await inStep(project.profileId, project.id) }
+      return orders.schedule(to, ask)
+    },
     /** Another computer is working in that mission, or building a Spec in it, as far as it is seen: of one that is gone nobody waits for the end. */
     isMissionLive(id: string): boolean {
       const mission = deps.missions.find(id), project = mission?.projectId && isShared(mission.projectId) ? store.projectOf(mission.projectId) : undefined
