@@ -17,6 +17,8 @@ test('a page without the app or without its project is a problem', () => {
   assert.match(problemOf('<div id="root"></div>'), /window/)
   assert.match(problemOf('<nav data-tour="sidebar-projects"></nav>'), /project/)
   assert.equal(problemOf('<nav data-tour="sidebar-projects">my-saas-app</nav>'), null)
+  assert.equal(problemOf('<nav data-tour="sidebar-projects">online-shop</nav>', 'night'), null)
+  assert.match(problemOf('<nav data-tour="sidebar-projects">my-saas-app</nav>', 'night'), /project/)
 })
 test('a phone that is not told the projects is a problem', () => {
   assert.match(phoneProblemOf('<iframe src="/desktop-demo/demo.html"></iframe><pre></pre>'), /projects/)

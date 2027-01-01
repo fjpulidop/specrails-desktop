@@ -56,10 +56,13 @@ export function serve(dir, missing) {
   })
 }
 
+/** A project that the window of a scene shows, in English. The scenes with projects of their own say which. */
+const PROJECT = { night: 'online-shop' }
+
 /** What is wrong with the page of a scene, if anything. */
-export function problemOf(dom) {
+export function problemOf(dom, scene = '') {
   if (!/data-tour="sidebar-projects"/.test(dom)) return 'the app did not draw its window'
-  if (!dom.includes('my-saas-app')) return 'the project of the scene is not there'
+  if (!dom.includes(PROJECT[scene] ?? 'my-saas-app')) return 'the project of the scene is not there'
   return null
 }
 
@@ -83,7 +86,7 @@ async function main() {
   if (!chrome) throw new Error('Chrome not found; set CHROME to its path')
   const scenes = sceneNames(dir)
   const missing = [], problems = []
-  const left = [...scenes.map(name => ({ name, page: `${BASE}demo.html?scene=${name}&lang=en`, wrong: problemOf })), { name: 'the phone', page: PHONE, wrong: phoneProblemOf }]
+  const left = [...scenes.map(name => ({ name, page: `${BASE}demo.html?scene=${name}&lang=en`, wrong: dom => problemOf(dom, name) })), { name: 'the phone', page: PHONE, wrong: phoneProblemOf }]
   const server = serve(dir, missing)
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   // A few at a time: each is a browser of its own.
