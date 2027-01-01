@@ -43,6 +43,10 @@ every item is projected from state other capabilities already persist, one proje
 - `mission`: a mission pinned to the project whose wait for its provider's network
   stopped (`mission_network_wait:<id>` in mode `manual`), action `open-mission`
   with a `network-wait` card. Archived and deleted missions never count.
+- `engine`: Specs on rails wait for something that only the person can put right: an engine that asks to sign in or that does
+  not work, or git when it has to deliver (`engine`: which one, why, and what to type in a terminal when that is enough), action
+  `retry-engine`. One of the Specs asks for all that wait for the same (`asks`, in its `supervisor.json`), so it is one item, whose
+  title is the id of the engine: each surface puts the name that it uses. What passes by itself is no item.
 
 A Spec that was deleted asks nothing: its record stays on disk with all that it asked, so only a Spec whose card is on the
 board is an item, and taking it out of the trash brings its items back. A chain that waits on one still is: others are

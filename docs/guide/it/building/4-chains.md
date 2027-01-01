@@ -26,6 +26,7 @@ Una catena mantiene il suo ordine. Avviare singolarmente la sua prima Spec, dal 
 ## Quando qualcosa si mette di mezzo
 
 - **Una Spec si ferma**: quelle dietro aspettano; una catena non ne salta mai una. Riprendila o rilanciala; una volta consegnata, la catena va avanti da sola. Scartala e il suo lavoro viene messo da parte su un branch suo; la catena prosegue da dov’era.
+- **Una Spec aspetta** qualcosa che torna, come la connessione: la catena dice **In pausa** e [perché](1-live-or-alone.md#waits), e va avanti con lei da sola.
 - **Metti in pausa** impedisce che partano nuove Spec. Quella già al lavoro continua. **Lancia di nuovo** riprende la catena.
 - Scrivere nella conversazione della Spec in costruzione la porta dal vivo, come sempre; la catena la aspetta.
 

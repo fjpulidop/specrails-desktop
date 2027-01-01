@@ -963,6 +963,7 @@
       "limit": "Sa session a atteint la limite de temps en arrière-plan ; elle a repris le plan ouvert là où elle s’était arrêtée.",
       "stalled": "Sa session n’avançait plus ; elle a repris le plan ouvert là où elle s’était arrêtée."
     },
+    "waitOver": "L’attente est terminée",
     "show": "Voir pourquoi",
     "hide": "Masquer",
     "network": {

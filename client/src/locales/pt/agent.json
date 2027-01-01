@@ -963,6 +963,7 @@
       "limit": "A sessão atingiu o limite de tempo em segundo plano; retomou o plano aberto de onde parou.",
       "stalled": "A sessão deixou de avançar; retomou o plano aberto de onde parou."
     },
+    "waitOver": "A espera terminou",
     "show": "Ver por quê",
     "hide": "Ocultar",
     "network": {

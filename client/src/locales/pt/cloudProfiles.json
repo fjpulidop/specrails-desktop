@@ -57,7 +57,7 @@
     "updateNow": "Procurar alterações",
     "signOut": "Terminar sessão",
     "delete": "Eliminar a conta…",
-    "limits": "Os limites de gastos contam em cada computador em separado.",
+    "limits": "Os limites de gasto contam em cada computador em separado.",
     "failed": {
       "access_denied": "Não deu autorização no GitHub. Entre outra vez quando quiser.",
       "not_invited": "Esta conta do GitHub ainda não tem convite. Entre com outra ou peça um.",
@@ -552,7 +552,7 @@
       "findings": "A revisão encontrou outra coisa que a bloqueia.",
       "only_there": "Isso sai do Specrails, por isso só se responde no computador que a tem.",
       "built_alone": "Está a construir uma Spec sem ninguém presente. Pare antes a Spec.",
-      "limit": "Um limite de gastos desse computador esgotou-se.",
+      "limit": "Um limite de gasto desse computador esgotou-se.",
       "other": "Foi recusado lá."
     },
     "byOrder": "Enviado a partir de {{computer}}",

@@ -181,6 +181,27 @@ describe('quiet delivery lines (and automatic continuations already in a history
     rerender(<AgentMissionHealthLine row={{ kind: 'mission-auto-continue', status: 'capped', reason: 'limit', attempt: null, max: 6, at: null }} />)
     expect(screen.getByTestId('agent-mission-health-line')).toHaveTextContent('Paused: 6 automatic continuations reached today')
   })
+
+  it('says what a Spec that is built alone waits for, in the same line until it is over, with what was said when it is opened', () => {
+    const wait = (over: Record<string, unknown>) => parseMissionHealthRow(row({ kind: 'rail-wait', v: 1, since: 't', dedupeKey: 'rail-wait:t', ...over }))!
+    const line = () => screen.getByTestId('agent-mission-health-line'), detail = () => screen.queryByTestId('agent-mission-health-detail')
+    const { rerender } = render(<AgentMissionHealthLine row={wait({ code: 'waiting-network' })} />)
+    expect(line()).toHaveTextContent(/^Waiting for the connection to come back\.$/)
+    // Nothing was said: there is nothing to open.
+    expect(screen.queryByRole('button')).toBeNull()
+    rerender(<AgentMissionHealthLine row={wait({ code: 'waiting-provider', said: 'It answers 529.' })} />)
+    expect(line()).toHaveTextContent("Waiting for the provider's service to work again.")
+    fireEvent.click(line())
+    expect(detail()).toHaveTextContent(/^It answers 529\.$/)
+    rerender(<AgentMissionHealthLine row={wait({ code: 'waiting-provider', said: 'It answers 529.', isOver: true })} />)
+    expect(line()).toHaveTextContent('The wait is over')
+    expect(detail()).toHaveTextContent("Waiting for the provider's service to work again.It answers 529.")
+    // Its sentence says already what was said.
+    rerender(<AgentMissionHealthLine row={wait({ code: 'waiting-delivery', said: 'could not read Username' })} />)
+    expect(line()).toHaveTextContent('Its work is finished, but it could not be delivered: could not read Username')
+    expect(detail()).toBeNull()
+    expect(parseMissionHealthRow(row({ kind: 'rail-wait', code: 'waiting-moon' }))).toBeNull()
+  })
 })
 
 describe('Advanced plan reminder settings', () => {

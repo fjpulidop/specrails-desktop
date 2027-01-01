@@ -11,10 +11,10 @@ import { MISSION_PARAM, SPEC_PARAM } from '../../../lib/places'
  * What waits for the person: a Spec that `stopped`, an `amendment` the agent asked for, a `delivery` that waits
  * for the person's word, an `intent` (or a plan of several) that waits for them to agree to it, a `start` they agreed to that could not happen, a `chain` that waits, a Spec or a chain `abandoned` by a computer that is not the
  * person's any more, a reached spend `limit`, a failed `jira` write, a `mission` that stopped waiting for its
- * provider's network.
+ * provider's network, an `engine` (or git) that the Specs built alone wait for and that only the person can put right.
  */
-export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'intent' | 'jira' | 'limit' | 'mission' | 'start' | 'stopped'
-type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit' | 'retry-jira'
+export type InboxKind = 'abandoned' | 'amendment' | 'chain' | 'delivery' | 'engine' | 'intent' | 'jira' | 'limit' | 'mission' | 'start' | 'stopped'
+type InboxAction = 'open-chain' | 'open-mission' | 'open-spec' | 'raise-limit' | 'retry-engine' | 'retry-jira'
 
 /** `amendment`: a change to a criterion the agent asked for. */
 interface InboxAmendment {
@@ -48,6 +48,15 @@ interface InboxMissionCard {
   provider?: string
 }
 
+/** `engine`: one Spec asks for all that wait for the same. */
+interface InboxEngine {
+  /** The id of the engine, or `git`. */
+  of: string
+  why: 'signin' | 'engine'
+  /** What to type in a terminal to sign in, when there is something. */
+  command?: string
+}
+
 /** `limit`: a spend limit reached right now. */
 interface InboxLimit {
   scope: 'project' | 'desktop'
@@ -71,7 +80,7 @@ export interface InboxItem {
   subjectId: string
   /** The mission that defines or builds the Spec (or the chain), when known. */
   conversationId: string | null
-  /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec a `chain` waits on). */
+  /** The Spec the item is about (`stopped`, `amendment`, `delivery`, `abandoned`; the Spec a `chain` waits on; the one that asks for an `engine`). */
   specId?: number | null
   stop?: { rule: string; reason: string } | null
   amendment?: InboxAmendment | null
@@ -85,6 +94,7 @@ export interface InboxItem {
   computer?: string | null
   limit?: InboxLimit | null
   card?: InboxMissionCard | null
+  engine?: InboxEngine | null
 }
 
 export interface InboxSnapshot {
@@ -93,8 +103,8 @@ export interface InboxSnapshot {
   generatedAt: string
 }
 
-const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'intent', 'jira', 'limit', 'mission', 'start', 'stopped']
-const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit', 'retry-jira']
+const KINDS: readonly string[] = ['abandoned', 'amendment', 'chain', 'delivery', 'engine', 'intent', 'jira', 'limit', 'mission', 'start', 'stopped']
+const ACTIONS: readonly string[] = ['open-chain', 'open-mission', 'open-spec', 'raise-limit', 'retry-engine', 'retry-jira']
 const CARD_KINDS: readonly string[] = ['network-wait']
 
 type Raw = Record<string, unknown>
@@ -147,6 +157,11 @@ function readCard(raw: unknown): InboxMissionCard | null {
   return { id, kind: c.kind as InboxCardKind, ...(text(c.provider) ? { provider: c.provider as string } : {}) }
 }
 
+function readEngine(raw: unknown): InboxEngine | null {
+  const e = obj(raw), of = text(e?.of), command = text(e?.command)
+  return of && (e?.why === 'signin' || e?.why === 'engine') ? { of, why: e.why, ...(command ? { command } : {}) } : null
+}
+
 function readLimit(raw: unknown): InboxLimit | null {
   const c = obj(raw)
   if (!c) return null
@@ -170,11 +185,13 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
     const specId = int(v.specId, 1) ?? (action === 'open-spec' && /^\d+$/.test(subjectId) ? Number(subjectId) : null)
     const chain = kind === 'chain' ? readChain(v.chain) : null
     const card = kind === 'mission' ? readCard(v.card) : null
-    // Only actionable with what the action needs: a Spec to open, a chain (or a mission) to show, a mission card.
+    const engine = kind === 'engine' ? readEngine(v.engine) : null
+    // Only actionable with what the action needs: a Spec to open, a chain (or a mission) to show, a mission card, a Spec whose engine is tried again.
     if (action === 'open-spec' && specId === null) return []
     if (kind === 'chain' && !chain) return []
     if (action === 'open-chain' && !conversationId && specId === null) return []
     if (kind === 'mission' && (!card || !conversationId)) return []
+    if (kind === 'engine' && (!engine || specId === null)) return []
     return [{
       id, projectId, title, at, subjectId, kind, action, conversationId, specId,
       projectName: text(v.projectName) ?? projectId,
@@ -189,6 +206,7 @@ export function readInboxSnapshot(raw: unknown): InboxSnapshot {
       ...(kind === 'start' ? { start: readStart(v.start) } : {}),
       ...(kind === 'abandoned' ? { computer: text(v.computer) } : {}),
       ...(card ? { card } : {}),
+      ...(engine ? { engine } : {}),
     }]
   })
   const projects = (Array.isArray(body.projects) ? body.projects : []).flatMap((value) => {
@@ -296,7 +314,7 @@ export function groupByProject(items: readonly InboxItem[]): InboxGroup[] {
 /** i18n key (inbox namespace) of the primary action's label. */
 export function primaryLabelKey(item: Pick<InboxItem, 'kind' | 'action'>): string {
   if (item.action === 'raise-limit') return 'actions.raiseCap'
-  if (item.action === 'retry-jira') return 'actions.retry'
+  if (item.action === 'retry-jira' || item.action === 'retry-engine') return 'actions.retry'
   if (item.action === 'open-mission') return 'actions.openMission'
   if (item.kind === 'intent') return item.action === 'open-chain' ? 'actions.openPlan' : 'actions.openIntent'
   if (item.action === 'open-chain') return item.kind === 'start' ? 'actions.openPlan' : 'actions.openChain'
@@ -332,9 +350,12 @@ export function inboxTarget(item: Pick<InboxItem, 'action' | 'specId' | 'chain' 
 
 // ── Item versions: what the person has seen, what was announced ─────────────
 
-/** One state of one item: a new `version` is new news (it re-arms Done, unseen and announcements alike). */
-export function inboxItemKey(item: Pick<InboxItem, 'id' | 'version'>): string {
-  return `${item.id}\u0000${item.version}`
+/**
+ * One state of one item: a new `version` is new news (it re-arms Done, unseen and announcements alike). What an engine
+ * needs is the same news when the Spec that asked for it is over and one of another project asks instead.
+ */
+export function inboxItemKey(item: Pick<InboxItem, 'id' | 'version' | 'engine'>): string {
+  return `${item.engine ? `engine:${item.engine.of}` : item.id}\u0000${item.version}`
 }
 
 /** A version the person has seen (displayed in the open inbox, or opened). */

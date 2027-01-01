@@ -17,10 +17,11 @@ import { builtElsewhere } from '../../cloud-profiles/lib/profile-projects'
 import type { BuildView, CloudView } from '../../cloud-profiles/lib/types'
 import { ChainCard } from '../../specs/components/spec-chain/ChainCard'
 import { RailFacts } from '../../specs/components/spec-panel/RailFacts'
+import { RailWait } from '../../specs/components/spec-panel/RailWait'
 import { StandingPill } from '../../specs/components/spec-panel/StandingPill'
 import { useSpecChains } from '../../specs/hooks/useSpecChains'
+import { useSpecRails } from '../../specs/hooks/useSpecRails'
 import type { RailRow } from '../../specs/lib/spec-record'
-import { useSpecRails } from '../hooks/useSpecRails'
 
 interface SpecRailsListProps {
   projectId: string
@@ -30,16 +31,17 @@ interface SpecRailsListProps {
 }
 
 /** `elsewhere`: another computer builds it, and how it goes is what that one says. An older version of the app there says nothing. */
-function Row({ rail, elsewhere, onOpen }: { rail: RailRow; elsewhere: BuildView | null; onOpen: () => void }) {
+function Row({ projectId, rail, elsewhere, onOpen }: { projectId: string; rail: RailRow; elsewhere: BuildView | null; onOpen: () => void }) {
   const { t } = useTranslation('specPanel')
   const seen = useLastSeen(elsewhere), known = !elsewhere || !!elsewhere.progress
   return (
     <li>
       <button type="button" onClick={onOpen} data-testid="spec-rail-row" data-spec-id={rail.id} data-standing={elsewhere ? 'elsewhere' : rail.standing}
         className="flex w-full min-w-0 flex-col gap-1 px-3 py-(--density-row-y) text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
-        <span className="flex min-w-0 items-center gap-2">
+        {/* What a rail waits for takes some words: its title goes under them before it is cut to nothing. */}
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {known && <StandingPill state="building" standing={rail.standing} seen={seen} quiet={rail.standing === 'watching-ci'} />}
-          <span className="min-w-0 flex-1 truncate text-strong text-foreground">{rail.title || t('untitled')}</span>
+          <span className="min-w-0 flex-1 basis-40 truncate text-strong text-foreground">{rail.title || t('untitled')}</span>
           <span className="num shrink-0 font-mono text-caption text-muted-foreground">#{rail.id}</span>
         </span>
         <span className={cn('flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-caption text-muted-foreground', elsewhere ? 'items-center' : 'items-baseline')}>
@@ -47,6 +49,7 @@ function Row({ rail, elsewhere, onOpen }: { rail: RailRow; elsewhere: BuildView 
           {known ? <RailFacts rail={rail} lineBelow={!!elsewhere} unseen={seen !== null} /> : <span className="num shrink-0">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>}
         </span>
       </button>
+      {rail.wait && <RailWait projectId={projectId} specId={rail.id} wait={rail.wait} className="px-3 pb-2" />}
     </li>
   )
 }
@@ -78,7 +81,7 @@ export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsLis
   )
   if (chainList && !rails.length) return <div className={cn('flex min-h-0 flex-col overflow-y-auto', className)} data-testid="spec-rails-list">{chainList}</div>
   if (loading && !rails.length) return <div className={cn('flex h-24 items-center justify-center', className)}><RailTrack running className="w-16" aria-label={t('loading')} /></div>
-  if (error && !rails.length) return <LoadError message={t('errors.unreachable')} onRetry={refresh} className={cn('m-3', className)} testId="spec-rails-error" />
+  if (error && !rails.length) return <LoadError message={t('errors.unreachable')} onRetry={() => refresh()} className={cn('m-3', className)} testId="spec-rails-error" />
   if (!rails.length) {
     return <EmptyState className={cn('m-3', className)} data-testid="spec-rails-empty" icon={<TrainTrack className="h-5 w-5" />} title={t('rails.empty.title')} description={t('rails.empty.description')} />
   }
@@ -93,7 +96,7 @@ export function SpecRailsList({ projectId, onOpenSpec, className }: SpecRailsLis
       <p className="num shrink-0 px-3 pb-1.5 pt-0.5 text-caption text-muted-foreground" data-testid="spec-rails-summary">{t('rails.summary', { count: here.length, working, capacity })}</p>
       {alone.length > 0 && (
         <ul className={cn('divide-y divide-border/50 border-y border-border/50', chainList ? 'shrink-0' : 'min-h-0 flex-1 overflow-y-auto')}>
-          {alone.map((rail) => <Row key={rail.id} rail={rail} elsewhere={elsewhere.get(rail.id) ?? null} onOpen={() => { if (rail.conversationId) requestOpenMission(rail.conversationId); else onOpenSpec?.(rail.id) }} />)}
+          {alone.map((rail) => <Row key={rail.id} projectId={projectId} rail={rail} elsewhere={elsewhere.get(rail.id) ?? null} onOpen={() => { if (rail.conversationId) requestOpenMission(rail.conversationId); else onOpenSpec?.(rail.id) }} />)}
         </ul>
       )}
     </div>

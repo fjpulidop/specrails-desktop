@@ -24,6 +24,8 @@ const INBOX_KIND_RUN_STATE = {
   jira: 'blocked',
   // A mission card (network wait) waits on the person's decision.
   mission: 'needs-input',
+  // An engine that the Specs built alone wait for: none of them goes on until somebody puts it right.
+  engine: 'blocked',
 } as const satisfies Record<InboxKind, RunState>
 
 /** A chain Specrails held is paused, not blocked. */

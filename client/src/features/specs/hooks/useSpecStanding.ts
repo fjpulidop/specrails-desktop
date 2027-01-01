@@ -1,23 +1,13 @@
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
-import { useSharedWebSocket } from '../../../hooks/useSharedWebSocket'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { specApi } from '../lib/spec-record-api'
 import { movedSpecs } from '../lib/moved-specs'
 import { specStandingStore } from '../lib/spec-standing-store'
 import type { SpecStanding, SpecState, SpecSummary } from '../lib/spec-record'
+import { useKeptCurrent } from './useKeptCurrent'
 import { isSpecRecordUpdated } from './useSpecSummaries'
 
 /** How often a Spec that is being built is read again for what no frame announces: time worked, spend, the supervisor's last line. */
 const BUILD_REFRESH_MS = 20_000
-
-/** Calls `then` each time the connection is back: what happened while it was down is not told again. */
-function useOnReturn(status: string, then: () => void): void {
-  const latest = useRef(then), before = useRef(status)
-  latest.current = then
-  useEffect(() => {
-    if (status === 'connected' && before.current !== 'connected') latest.current()
-    before.current = status
-  }, [status])
-}
 
 interface SpecStandingState {
   standing: SpecStanding | null
@@ -35,28 +25,15 @@ interface SpecStandingState {
  */
 export function useSpecStanding(projectId: string | null, specId: number | null): SpecStandingState {
   const cell = useSyncExternalStore((listener) => specStandingStore.subscribe(projectId, specId, listener), () => specStandingStore.read(projectId, specId))
-  const { registerHandler, unregisterHandler, connectionStatus } = useSharedWebSocket()
-  const handlerId = `spec-standing-${useId()}`
-  const refresh = useCallback((): Promise<void> => projectId && specId !== null ? specStandingStore.refresh(projectId, specId) : Promise.resolve(), [projectId, specId])
-
-  useEffect(() => { if (projectId && specId !== null) void specStandingStore.refresh(projectId, specId, 1_000) }, [projectId, specId])
-  useOnReturn(connectionStatus, () => void refresh())
-
-  useEffect(() => {
-    if (!projectId || specId === null) return
-    registerHandler(handlerId, (raw) => {
-      if (isSpecRecordUpdated(raw) && raw.projectId === projectId && raw.ticketId === specId) void specStandingStore.refresh(projectId, specId)
-    })
-    return () => unregisterHandler(handlerId)
-  }, [projectId, specId, handlerId, registerHandler, unregisterHandler])
-
+  const read = useCallback((maxAgeMs?: number): Promise<void> => projectId && specId !== null ? specStandingStore.refresh(projectId, specId, maxAgeMs) : Promise.resolve(), [projectId, specId])
+  const refresh = useCallback(() => read(), [read])
   const state = cell.standing?.record.state
-  const moving = state === 'building' || (state === 'delivered' && cell.standing?.standing !== undefined && cell.standing.standing !== 'delivered')
-  useEffect(() => {
-    if (!moving || !projectId || specId === null) return
-    const timer = window.setInterval(() => { if (document.visibilityState !== 'hidden') void specStandingStore.refresh(projectId, specId, BUILD_REFRESH_MS / 2) }, BUILD_REFRESH_MS)
-    return () => window.clearInterval(timer)
-  }, [moving, projectId, specId])
+  const moves = state === 'building' || (state === 'delivered' && cell.standing?.standing !== undefined && cell.standing.standing !== 'delivered')
+  useKeptCurrent(projectId && specId !== null ? `${projectId}:${specId}` : null, {
+    refresh: (maxAgeMs) => void read(maxAgeMs),
+    isChange: (frame) => isSpecRecordUpdated(frame) && frame.projectId === projectId && frame.ticketId === specId,
+    everyMs: moves ? BUILD_REFRESH_MS : null,
+  })
 
   return { standing: cell.standing, loading: cell.loading || (!cell.standing && !cell.error && !!projectId && specId !== null), error: cell.error, refresh }
 }
@@ -71,34 +48,21 @@ export function useMovedSpec(projectId: string | null, conversationId: string | 
 /** The Spec a conversation is defining, has saved or is building; null when it has none (or none yet). */
 export function useConversationSpec(projectId: string | null, conversationId: string | null): { spec: ConversationSpec | null; refresh: () => void } {
   const [spec, setSpec] = useState<ConversationSpec | null>(null)
-  const { registerHandler, unregisterHandler, connectionStatus } = useSharedWebSocket()
-  const handlerId = `conversation-spec-${useId()}`
-  const target = useRef('')
-  target.current = projectId && conversationId ? `${projectId}:${conversationId}` : ''
-  const current = useRef<ConversationSpec | null>(null)
-  current.current = spec
+  const of = projectId && conversationId ? `${projectId}:${conversationId}` : null, target = useRef(of)
+  target.current = of
 
   const refresh = useCallback((): void => {
     if (!projectId || !conversationId) return
-    const key = `${projectId}:${conversationId}`
-    void specApi.ofConversation(projectId, conversationId).then((found) => { if (target.current === key) setSpec(found) }, () => undefined)
-  }, [projectId, conversationId])
+    void specApi.ofConversation(projectId, conversationId).then((found) => { if (target.current === of) setSpec(found) }, () => undefined)
+  }, [projectId, conversationId, of])
 
-  useEffect(() => {
-    setSpec(null)
-    refresh()
-  }, [refresh])
-  useOnReturn(connectionStatus, refresh)
-
-  useEffect(() => {
-    if (!projectId || !conversationId) return
-    registerHandler(handlerId, (raw) => {
-      if (!isSpecRecordUpdated(raw) || raw.projectId !== projectId) return
-      // A change of this conversation's Spec, or of the one shown (it may have stopped being this conversation's).
-      if (raw.summary.conversationId === conversationId || raw.ticketId === current.current?.id) refresh()
-    })
-    return () => unregisterHandler(handlerId)
-  }, [projectId, conversationId, handlerId, registerHandler, unregisterHandler, refresh])
+  useEffect(() => setSpec(null), [of])
+  useKeptCurrent(of, {
+    refresh,
+    // A change of this conversation's Spec, or of the one shown (it may have stopped being this conversation's).
+    isChange: (frame) => isSpecRecordUpdated(frame) && frame.projectId === projectId && (frame.summary.conversationId === conversationId || frame.ticketId === spec?.id),
+    everyMs: null,
+  })
 
   return { spec, refresh }
 }

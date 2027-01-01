@@ -26,8 +26,10 @@ vi.mock('sonner', () => ({
   toast: Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }),
 }))
 
+// The same function each time, as the real one gives: with a new one the chips are drawn again, and the one that was found is not on screen when it is clicked.
+const webView = { openWebView: vi.fn(), canOpenWebView: false }
 vi.mock('../../../browser/context/WebViewModalContext', () => ({
-  useWebViewModal: () => ({ openWebView: vi.fn(), canOpenWebView: false }),
+  useWebViewModal: () => webView,
 }))
 
 // The app-root ticket modal provider — spy on the cross-project open.

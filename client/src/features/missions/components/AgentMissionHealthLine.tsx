@@ -1,13 +1,16 @@
 // ─── Delivery and autonomy events in the history ───────────────────────────────
 // Server-authored rows that say, in one quiet line, that something happened on
 // its own: the delivery supervisor healed the mission (a message that waited
-// behind background work, a turn that looked stuck), or an autonomous mission
-// continued after its session reached a limit (or hit its daily cap). They only
-// exist when something actually happened; the line expands to say why.
+// behind background work, a turn that looked stuck), an autonomous mission
+// continued after its session reached a limit (or hit its daily cap), or a Spec
+// that is built alone waits for what its agent needs. They only exist when
+// something actually happened; the line expands to say why.
 
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CircleSlash, PauseCircle, RotateCw, Wifi, WifiOff, Wrench } from 'lucide-react'
+import { CircleSlash, PauseCircle, RotateCw, Wifi, WifiOff, Wrench, type LucideIcon } from 'lucide-react'
+import { logLine, saidUnder } from '../../specs/components/spec-panel/spec-words'
+import type { RailLogLine } from '../../specs/lib/spec-record'
 import { AgentRunEventLine } from './AgentRunEventLine'
 
 const HEAL_ACTIONS = ['released-input', 'settled-turn', 'released-stranded', 'delivered-queue'] as const
@@ -38,7 +41,18 @@ interface MissionNetworkRow {
   at: string | null
 }
 
-type MissionHealthRow = MissionHealedRow | MissionAutoContinueRow | MissionNetworkRow
+const WAITS = ['waiting-quota', 'waiting-network', 'waiting-provider', 'waiting-signin', 'waiting-engine', 'waiting-delivery', 'waiting-limit'] as const satisfies ReadonlyArray<RailLogLine['code']>
+
+/** What the Spec that is built alone in this mission waits for. One row for each wait: the server writes it again when what it waits for changes, and when it is over. */
+interface RailWaitRow {
+  kind: 'rail-wait'
+  code: typeof WAITS[number]
+  /** What was said when it was not there. */
+  detail?: string
+  isOver: boolean
+}
+
+type MissionHealthRow = MissionHealedRow | MissionAutoContinueRow | MissionNetworkRow | RailWaitRow
 
 const int = (value: unknown): number | null => typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 const str = (value: unknown): string | null => typeof value === 'string' && value ? value : null
@@ -68,65 +82,59 @@ export function parseMissionHealthRow(content: string): MissionHealthRow | null 
       at: str(o.at),
     }
   }
+  if (o.kind === 'rail-wait') {
+    const code = WAITS.find((wait) => wait === o.code), detail = str(o.said)
+    return code ? { kind: 'rail-wait', code, ...(detail ? { detail } : {}), isOver: o.isOver === true } : null
+  }
   return null
+}
+
+/** One event, which says why when it is opened, if there is anything to say. */
+function HealthLine({ kind, event, icon, why, children }: { kind: MissionHealthRow['kind']; event: string; icon: LucideIcon; why: readonly string[]; children: ReactNode }) {
+  const { t } = useTranslation('agent')
+  const [open, setOpen] = useState(false)
+  return (
+    <div data-testid="agent-mission-health" data-kind={kind} className="my-0.5">
+      <AgentRunEventLine
+        icon={icon}
+        testId="agent-mission-health-line"
+        attributes={{ 'data-event': event }}
+        {...(why.length > 0 ? { onActivate: () => setOpen((value) => !value), expanded: open, actionLabel: t(open ? 'missionHealth.hide' : 'missionHealth.show') } : {})}
+      >
+        {children}
+      </AgentRunEventLine>
+      {open && why.length > 0 && <div data-testid="agent-mission-health-detail" className="space-y-1 break-words px-8 pb-1 text-caption text-muted-foreground">{why.map((line) => <p key={line}>{line}</p>)}</div>}
+    </div>
+  )
 }
 
 export function AgentMissionHealthLine({ row }: { row: MissionHealthRow }) {
   const { t } = useTranslation('agent')
-  const [open, setOpen] = useState(false)
-  if (row.kind === 'mission-network-wait') return <MissionNetworkLine row={row} />
-  const healed = row.kind === 'mission-healed'
-  const label = healed
-    ? t(`missionHealth.healed.${row.action}`)
-    : row.status === 'continued'
-      ? (row.attempt !== null && row.max !== null ? t('missionHealth.continued', { attempt: row.attempt, max: row.max }) : t('missionHealth.continuedPlain'))
-      : t('missionHealth.capped', { max: row.max ?? 0 })
-  const why = healed
-    ? t(`missionHealth.healedWhy.${row.action}`)
-    : row.status === 'continued'
-      ? t(`missionHealth.reason.${row.reason ?? 'limit'}`)
-      : t('missionHealth.cappedWhy')
-  return (
-    <div data-testid="agent-mission-health" data-kind={row.kind} className="my-0.5">
-      <AgentRunEventLine
-        icon={healed ? Wrench : row.status === 'continued' ? RotateCw : PauseCircle}
-        tone="neutral"
-        testId="agent-mission-health-line"
-        attributes={{ 'data-event': healed ? row.action : row.status }}
-        onActivate={() => setOpen((value) => !value)}
-        expanded={open}
-        actionLabel={open ? t('missionHealth.hide') : t('missionHealth.show')}
-      >
-        {label}
-      </AgentRunEventLine>
-      {open && <p data-testid="agent-mission-health-detail" className="px-8 pb-1 text-caption text-muted-foreground">{why}</p>}
-    </div>
-  )
+  switch (row.kind) {
+    case 'mission-healed':
+      return <HealthLine kind={row.kind} event={row.action} icon={Wrench} why={[t(`missionHealth.healedWhy.${row.action}`)]}>{t(`missionHealth.healed.${row.action}`)}</HealthLine>
+    case 'mission-auto-continue': return row.status === 'capped'
+      ? <HealthLine kind={row.kind} event={row.status} icon={PauseCircle} why={[t('missionHealth.cappedWhy')]}>{t('missionHealth.capped', { max: row.max ?? 0 })}</HealthLine>
+      : <HealthLine kind={row.kind} event={row.status} icon={RotateCw} why={[t(`missionHealth.reason.${row.reason ?? 'limit'}`)]}>
+          {row.attempt !== null && row.max !== null ? t('missionHealth.continued', { attempt: row.attempt, max: row.max }) : t('missionHealth.continuedPlain')}
+        </HealthLine>
+    case 'mission-network-wait':
+      return (
+        <HealthLine kind={row.kind} event={`network-${row.status}`} icon={row.status === 'resumed' ? Wifi : row.status === 'expired' ? WifiOff : CircleSlash} why={[t(`missionHealth.network.why.${row.status}`)]}>
+          {row.status === 'resumed'
+            ? t(row.by === 'person' ? 'missionHealth.network.resumedByPerson' : 'missionHealth.network.resumed')
+            : row.status === 'expired'
+              ? t('missionHealth.network.expired', { minutes: row.minutes ?? 30 })
+              : t(row.by === 'stop' ? 'missionHealth.network.stopped' : 'missionHealth.network.cancelled')}
+        </HealthLine>
+      )
+    case 'rail-wait': return <RailWaitLine row={row} />
+  }
 }
 
-function MissionNetworkLine({ row }: { row: MissionNetworkRow }) {
-  const { t } = useTranslation('agent')
-  const [open, setOpen] = useState(false)
-  const label = row.status === 'resumed'
-    ? t(row.by === 'person' ? 'missionHealth.network.resumedByPerson' : 'missionHealth.network.resumed')
-    : row.status === 'expired'
-      ? t('missionHealth.network.expired', { minutes: row.minutes ?? 30 })
-      : t(row.by === 'stop' ? 'missionHealth.network.stopped' : 'missionHealth.network.cancelled')
-  const why = t(`missionHealth.network.why.${row.status}`)
-  return (
-    <div data-testid="agent-mission-health" data-kind={row.kind} className="my-0.5">
-      <AgentRunEventLine
-        icon={row.status === 'resumed' ? Wifi : row.status === 'expired' ? WifiOff : CircleSlash}
-        tone="neutral"
-        testId="agent-mission-health-line"
-        attributes={{ 'data-event': `network-${row.status}` }}
-        onActivate={() => setOpen((value) => !value)}
-        expanded={open}
-        actionLabel={open ? t('missionHealth.hide') : t('missionHealth.show')}
-      >
-        {label}
-      </AgentRunEventLine>
-      {open && <p data-testid="agent-mission-health-detail" className="px-8 pb-1 text-caption text-muted-foreground">{why}</p>}
-    </div>
-  )
+/** Once it is over it says no more than that: it is also over when the Spec stops, or when what was finished goes out. */
+function RailWaitLine({ row }: { row: RailWaitRow }) {
+  const { t } = useTranslation('specPanel')
+  const what = logLine(t, row), why = [row.isOver ? what : undefined, saidUnder(row)].filter((line) => line !== undefined)
+  return <HealthLine kind={row.kind} event={row.code} icon={row.isOver ? RotateCw : PauseCircle} why={why}>{row.isOver ? t('agent:missionHealth.waitOver') : what}</HealthLine>
 }

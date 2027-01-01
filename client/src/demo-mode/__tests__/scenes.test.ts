@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { automaticTurnKey } from '../../features/missions/components/AgentAutomaticTurn'
+import { automaticTurnKey } from '../../features/missions/lib/transcript-list'
 import { LANGUAGE_IDS } from '../../lib/i18n'
 import { installDemoFetchInterceptor } from '../demo-api'
 import { demoServer } from '../world/demo-server'

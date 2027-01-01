@@ -15,10 +15,10 @@ import { useWorkedMs } from '../../hooks/useWorkedMs'
 import { specApi } from '../../lib/spec-record-api'
 import {
   SPEC_RULE_NAMES, activeCriteria, carefulOf, criterionStanding, limitUsed, proofCommandLine, proofOf, sinceAgreed, verificationIsCurrent,
-  type CheckClass, type CriterionKind, type CriterionStanding, type SpecCriterion, type SpecRecord, type SpecStanding, type VerificationCheck,
+  type CheckClass, type CriterionKind, type CriterionStanding, type RailLogLine, type SpecCriterion, type SpecRecord, type SpecStanding, type VerificationCheck,
 } from '../../lib/spec-record'
 import { CardSketch } from '../intent-card/CardSketch'
-import { deliveryGapText, limitWords, logLine, ruleSummary, type SpecT } from './spec-words'
+import { deliveryGapText, limitWords, logLine, ruleSummary, saidUnder, type SpecT } from './spec-words'
 import { useSpecAction } from './spec-actions'
 
 const QUIET = 'inline-flex h-6 shrink-0 items-center gap-1 rounded-control px-1.5 text-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50'
@@ -354,6 +354,15 @@ export function RulesSection({ standing, action }: { standing: SpecStanding; act
   )
 }
 
+function LogLine({ line, className }: { line: RailLogLine; className: string }) {
+  const { t } = useTranslation('specPanel'), said = saidUnder(line)
+  return (
+    <li className={cn('flex items-baseline gap-2', className)}>
+      <span className="min-w-0 flex-1 break-words">{logLine(t, line)}{said && <span className="block text-caption text-muted-foreground" data-testid="spec-supervisor-said">{said}</span>}</span>
+      <span className="num shrink-0 text-caption text-muted-foreground">{localizedRelativeTime(line.at)}</span>
+    </li>
+  )
+}
 /** What the supervisor did while nobody was there, the latest first. */
 export function SupervisorSection({ standing }: { standing: SpecStanding }) {
   const { t } = useTranslation('specPanel')
@@ -363,12 +372,12 @@ export function SupervisorSection({ standing }: { standing: SpecStanding }) {
   return (
     <Section title={t('log.heading')} testId="spec-supervisor">
       <ul className="space-y-0.5">
-        {lines.slice(0, 4).map((line, index) => <li key={`${line.at}:${index}`} className="flex items-baseline gap-2 text-body text-foreground"><span className="min-w-0 flex-1 break-words">{logLine(t, line)}</span><span className="num shrink-0 text-caption text-muted-foreground">{localizedRelativeTime(line.at)}</span></li>)}
+        {lines.slice(0, 4).map((line, index) => <LogLine key={`${line.at}:${index}`} line={line} className="text-body text-foreground" />)}
       </ul>
       {lines.length > 4 && (
         <details className="mt-1">
           <summary className="cursor-pointer rounded-control text-caption text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">{t('log.earlier', { count: lines.length - 4 })}</summary>
-          <ul className="mt-1 space-y-0.5">{lines.slice(4).map((line, index) => <li key={`${line.at}:${index}`} className="flex items-baseline gap-2 text-caption text-muted-foreground"><span className="min-w-0 flex-1 break-words">{logLine(t, line)}</span><span className="num shrink-0">{localizedRelativeTime(line.at)}</span></li>)}</ul>
+          <ul className="mt-1 space-y-0.5">{lines.slice(4).map((line, index) => <LogLine key={`${line.at}:${index}`} line={line} className="text-caption text-muted-foreground" />)}</ul>
         </details>
       )}
     </Section>

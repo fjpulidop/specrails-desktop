@@ -161,10 +161,11 @@ export function useAgentWsEvents(core: AgentChatCore, opts: {
         // The messages that wait stay: the turn of the next one is about to begin (`agent_dequeued` follows).
         liveStore.end(convId, { turnId: msg.coreTurnId, at: msg.timestamp })
       } else if (msg.type === 'agent_error') {
-        // A rail that waits says it in its own place: nobody is called for each try.
-        if (!msg.waits) markUnread(convId)
         liveStore.end(convId, { at: msg.timestamp })
-        if (!fixedConversationId && !msg.waits) {
+        // A rail that waits says it in its own place: nobody is called for each try, and nothing is added for it.
+        if (msg.waits) return
+        markUnread(convId)
+        if (!fixedConversationId) {
           void readWindowFocus().then((focus) => {
             if (isMissionOnScreen(convId, focus)) return
             const { title, detail } = describeAgentErrorToast(msg)

@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1751 source/build files. Nearby tests are linked where names
+Includes 1754 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -804,10 +804,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [SpecRailsList.tsx](../../client/src/features/rails/components/SpecRailsList.tsx) · [test](../../client/src/features/rails/components/__tests__/SpecRailsList.test.tsx)
 
-## client/src/features/rails/hooks
-
-- [useSpecRails.ts](../../client/src/features/rails/hooks/useSpecRails.ts)
-
 ## client/src/features/settings/components
 
 - [AccessibilitySection.tsx](../../client/src/features/settings/components/AccessibilitySection.tsx) · [test](../../client/src/features/settings/components/__tests__/AccessibilitySection.test.tsx)
@@ -837,7 +833,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [ProjectRepositoriesSection.tsx](../../client/src/features/settings/components/ProjectRepositoriesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRepositoriesSection.test.tsx)
 - [ProjectRulesSection.tsx](../../client/src/features/settings/components/ProjectRulesSection.tsx) · [test](../../client/src/features/settings/components/__tests__/ProjectRulesSection.test.tsx)
 - [ProjectSettingsSections.tsx](../../client/src/features/settings/components/ProjectSettingsSections.tsx)
-- [RailsAtOnceSection.tsx](../../client/src/features/settings/components/RailsAtOnceSection.tsx) · [test](../../client/src/features/settings/components/__tests__/RailsAtOnceSection.test.tsx)
 - [RecentlyDeletedSection.tsx](../../client/src/features/settings/components/RecentlyDeletedSection.tsx) · [test](../../client/src/features/settings/components/__tests__/RecentlyDeletedSection.test.tsx)
 - [SessionRenewalSettingsSection.tsx](../../client/src/features/settings/components/SessionRenewalSettingsSection.tsx) · [test](../../client/src/features/settings/components/__tests__/SessionRenewalSettingsSection.test.tsx)
 - [SettingAnchor.tsx](../../client/src/features/settings/components/SettingAnchor.tsx)
@@ -976,6 +971,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [CommandsElsewhere.tsx](../../client/src/features/specs/components/spec-panel/CommandsElsewhere.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/CommandsElsewhere.test.tsx)
 - [ProjectSpecRulesSection.tsx](../../client/src/features/specs/components/spec-panel/ProjectSpecRulesSection.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/ProjectSpecRulesSection.test.tsx)
 - [RailFacts.tsx](../../client/src/features/specs/components/spec-panel/RailFacts.tsx)
+- [RailWait.tsx](../../client/src/features/specs/components/spec-panel/RailWait.tsx)
 - [SpecHistory.tsx](../../client/src/features/specs/components/spec-panel/SpecHistory.tsx) · [test](../../client/src/features/specs/components/spec-panel/__tests__/SpecHistory.test.tsx)
 - [SpecLaunchDialog.tsx](../../client/src/features/specs/components/spec-panel/SpecLaunchDialog.tsx)
 - [SpecOrders.tsx](../../client/src/features/specs/components/spec-panel/SpecOrders.tsx)
@@ -1001,9 +997,12 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [useAgreement.ts](../../client/src/features/specs/hooks/useAgreement.ts)
 - [useBuiltElsewhere.ts](../../client/src/features/specs/hooks/useBuiltElsewhere.ts)
+- [useKeptCurrent.ts](../../client/src/features/specs/hooks/useKeptCurrent.ts) · [test](../../client/src/features/specs/hooks/__tests__/useKeptCurrent.test.ts)
+- [useRetry.ts](../../client/src/features/specs/hooks/useRetry.ts)
 - [useSpecChains.ts](../../client/src/features/specs/hooks/useSpecChains.ts)
 - [useSpecHistory.ts](../../client/src/features/specs/hooks/useSpecHistory.ts)
 - [useSpecNotifications.ts](../../client/src/features/specs/hooks/useSpecNotifications.ts) · [test](../../client/src/features/specs/hooks/__tests__/useSpecNotifications.test.ts)
+- [useSpecRails.ts](../../client/src/features/specs/hooks/useSpecRails.ts)
 - [useSpecStanding.ts](../../client/src/features/specs/hooks/useSpecStanding.ts)
 - [useSpecSummaries.ts](../../client/src/features/specs/hooks/useSpecSummaries.ts)
 - [useStandingsOf.ts](../../client/src/features/specs/hooks/useStandingsOf.ts)
@@ -1024,8 +1023,10 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [spec-filters.ts](../../client/src/features/specs/lib/spec-filters.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-filters.test.ts)
 - [spec-history.ts](../../client/src/features/specs/lib/spec-history.ts)
 - [spec-intent.ts](../../client/src/features/specs/lib/spec-intent.ts)
+- [spec-rails-store.ts](../../client/src/features/specs/lib/spec-rails-store.ts)
 - [spec-record-api.ts](../../client/src/features/specs/lib/spec-record-api.ts)
 - [spec-record.ts](../../client/src/features/specs/lib/spec-record.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-record.test.ts)
+- [spec-retries.ts](../../client/src/features/specs/lib/spec-retries.ts)
 - [spec-search.ts](../../client/src/features/specs/lib/spec-search.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-search.test.ts)
 - [spec-sort.ts](../../client/src/features/specs/lib/spec-sort.ts) · [test](../../client/src/features/specs/lib/__tests__/spec-sort.test.ts)
 - [spec-standing-store.ts](../../client/src/features/specs/lib/spec-standing-store.ts)
@@ -1297,7 +1298,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [api-version.ts](../../server/api-version.ts) · [test](../../server/api-version.test.ts)
 - [app-resources-router.ts](../../server/app-resources-router.ts) · [test](../../server/app-resources-router.test.ts)
 - [artifact-registry.ts](../../server/artifact-registry.ts) · [test](../../server/artifact-registry.test.ts)
-- [asked-by-person.ts](../../server/asked-by-person.ts) · [test](../../server/asked-by-person.test.ts)
 - [attachment-manager.ts](../../server/attachment-manager.ts) · [test](../../server/attachment-manager.test.ts)
 - [auth.ts](../../server/auth.ts) · [test](../../server/auth.test.ts)
 - [binary-probe.ts](../../server/binary-probe.ts) · [test](../../server/binary-probe.test.ts)
@@ -1321,7 +1321,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [delivery-failure.ts](../../server/delivery-failure.ts) · [test](../../server/delivery-failure.test.ts)
 - [dev-ports.ts](../../server/dev-ports.ts) · [test](../../server/dev-ports.test.ts)
 - [docs-router.ts](../../server/docs-router.ts) · [test](../../server/docs-router.test.ts)
-- [engine-turns.ts](../../server/engine-turns.ts) · [test](../../server/engine-turns.test.ts)
+- [engine-turns.ts](../../server/engine-turns.ts)
 - [external-mcp.ts](../../server/external-mcp.ts) · [test](../../server/external-mcp.test.ts)
 - [feature-flags.ts](../../server/feature-flags.ts) · [test](../../server/feature-flags.test.ts)
 - [git-diagnostics.ts](../../server/git-diagnostics.ts) · [test](../../server/git-diagnostics.test.ts)
@@ -1513,7 +1513,6 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [size-guard.ts](../../server/mcp/v2/core/size-guard.ts) · [test](../../server/mcp/v2/core/size-guard.test.ts)
 - [spec-card.ts](../../server/mcp/v2/core/spec-card.ts) · [test](../../server/mcp/v2/core/spec-card.test.ts)
 - [spec-events.ts](../../server/mcp/v2/core/spec-events.ts)
-- [spec-rail.ts](../../server/mcp/v2/core/spec-rail.ts)
 - [status-map.ts](../../server/mcp/v2/core/status-map.ts) · [test](../../server/mcp/v2/core/status-map.test.ts)
 - [text.ts](../../server/mcp/v2/core/text.ts)
 - [untrusted.ts](../../server/mcp/v2/core/untrusted.ts)
@@ -2084,7 +2083,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 - [activity.ts](../../server/modules/power/activity.ts)
 - [application.ts](../../server/modules/power/application.ts)
-- [awake.ts](../../server/modules/power/awake.ts) · [test](../../server/modules/power/__tests__/awake.test.ts)
+- [awake.ts](../../server/modules/power/awake.ts)
 - [domain.ts](../../server/modules/power/domain.ts)
 - [index.ts](../../server/modules/power/index.ts)
 - [ports.ts](../../server/modules/power/ports.ts)
@@ -2387,6 +2386,5 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [main.rs](../../src-tauri/src/main.rs)
 - [mission_windows.rs](../../src-tauri/src/mission_windows.rs)
 - [plugin_windows.rs](../../src-tauri/src/plugin_windows.rs)
-- [quit.rs](../../src-tauri/src/quit.rs)
 - [sidecar_supervisor.rs](../../src-tauri/src/sidecar_supervisor.rs)
 - [surface_windows.rs](../../src-tauri/src/surface_windows.rs)

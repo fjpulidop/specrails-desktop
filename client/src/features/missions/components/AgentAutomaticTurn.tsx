@@ -2,19 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Sparkles } from 'lucide-react'
 import { AgentContextInlineTokens } from './AgentMessage'
-import type { AgentContextReference, AgentMessage } from '../lib/agent-api'
-
-/**
- * A `user` row Specrails wrote itself, not the person: its first context ref is
- * `{ kind: 'system-briefing', id: <turn key> }` (server: agent-chat-manager).
- * Returns the turn's key, or null for a message the person typed.
- */
-export function automaticTurnKey(message: Pick<AgentMessage, 'role' | 'context_refs'>): string | null {
-  if (message.role !== 'user') return null
-  const first = (message.context_refs ?? [])[0] as { kind?: unknown; id?: unknown } | undefined
-  if (!first || first.kind !== 'system-briefing') return null
-  return typeof first.id === 'string' && first.id ? first.id : null
-}
+import type { AgentContextReference } from '../lib/agent-api'
 
 /**
  * A turn Specrails sent to the agent on its own: rendered as a muted,

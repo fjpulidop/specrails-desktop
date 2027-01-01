@@ -556,7 +556,7 @@
       },
       "failed": {
         "label": "Échecs",
-        "hint": "Une Spec construite seule s’est arrêtée"
+        "hint": "Une Spec construite seule s’est arrêtée ou ne peut pas continuer sans vous"
       },
       "budget": {
         "label": "Limites de dépense",

@@ -556,7 +556,7 @@
       },
       "failed": {
         "label": "Failures",
-        "hint": "A Spec built alone stopped"
+        "hint": "A Spec built alone stopped, or cannot go on without you"
       },
       "budget": {
         "label": "Spending limits",

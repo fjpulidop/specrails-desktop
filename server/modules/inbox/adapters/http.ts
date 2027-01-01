@@ -14,8 +14,9 @@ import { listAdapters } from '../../../providers'
 import { waitingOnLimit } from './spec-source'
 import type { LimitWaiting } from '../domain'
 
+/** What is typed to sign in, when that is enough. To deliver, only for GitHub: another server, and the key that signs, have their own way, and what git said is what tells it. */
 const signInCommand = (of: string, said: string): string | undefined =>
-  of === GIT ? (isSignature(said) ? undefined : 'gh auth login') : listAdapters().find((adapter) => adapter.id === of)?.signInCommand
+  of === GIT ? (/github|gh auth/i.test(said) && !isSignature(said) ? 'gh auth login' : undefined) : listAdapters().find((adapter) => adapter.id === of)?.signInCommand
 
 /**
  * One inbox source per registered project, each read through its own context,

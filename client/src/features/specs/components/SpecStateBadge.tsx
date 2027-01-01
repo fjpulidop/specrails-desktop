@@ -5,8 +5,10 @@ import { cn } from '../../../lib/utils'
 import type { TicketStatus } from '../../../types'
 import { useLastSeen } from '../../cloud-profiles/hooks/useLastSeen'
 import { useSpecTurnElsewhere } from '../hooks/useBuiltElsewhere'
+import { useSpecRails } from '../hooks/useSpecRails'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
-import { specRunState, type SpecState, type SpecSummary } from '../lib/spec-record'
+import type { RailStanding, SpecState, SpecSummary } from '../lib/spec-record'
+import { useStandingLook } from './spec-panel/StandingPill'
 
 /**
  * The state of a card's Spec. A card with no record is a spec from before Specs had
@@ -22,13 +24,23 @@ export function cardBoardStatus(status: TicketStatus, summary: Pick<SpecSummary,
   return state === 'intent' ? 'draft' : state === 'saved' ? 'todo' : state === 'building' || state === 'stopped' ? 'in_progress' : state === 'delivered' ? 'on_review' : state === 'closed' ? 'done' : 'cancelled'
 }
 
+interface BadgeProps { ticketId: number; state: SpecState; /** Words more specific than those of its standing. */ label?: string; className?: string }
+
+function Badge({ ticketId, state, standing, label, className }: BadgeProps & { standing?: RailStanding }) {
+  const look = useStandingLook(state, standing, useLastSeen(useSpecTurnElsewhere(getActiveProjectId(), ticketId))), words = label ?? look.label
+  return <RunStatePill state={look.state} label={<span className="truncate">{words}</span>} title={words} quiet className={cn('min-w-0 max-w-full shrink', className)} data-testid={`spec-state-badge-${ticketId}`} data-spec-state={state} />
+}
+
+/** One that is built with nobody present says what Rails says of it; until that is read, that it is on one. */
+function OnRail(badge: BadgeProps) {
+  const { t } = useTranslation('specPanel'), rail = useSpecRails(getActiveProjectId()).rails.find(({ id }) => id === badge.ticketId)
+  return <Badge {...badge} standing={rail?.standing} label={rail || badge.state !== 'building' ? undefined : t('board.onRail')} />
+}
+
 /** Where a card's Spec stands, as a state lamp with its words: a stopped one names the rule that stopped it. */
 export function SpecStateBadge({ ticketId, status, className }: { ticketId: number; status: TicketStatus; className?: string }) {
   const { t } = useTranslation('specPanel')
-  const projectId = getActiveProjectId(), summary = useSpecSummaries(projectId).get(ticketId)
-  const seen = useLastSeen(useSpecTurnElsewhere(projectId, ticketId))
-  const state = cardSpecState(status, summary)
-  const label = state === 'stopped' && summary?.stop ? t('board.stoppedBy', { rule: t(`rules.name.${summary.stop.rule}`) }) : state === 'building' && summary?.mode === 'alone' ? t('board.onRail') : t(`state.${state}`)
-  // It is lit only while the computer that builds it is seen.
-  return <RunStatePill state={state === 'building' && seen !== null ? 'queued' : specRunState(state)} label={<span className="truncate">{label}</span>} title={label} quiet className={cn('min-w-0 max-w-full shrink', className)} data-testid={`spec-state-badge-${ticketId}`} data-spec-state={state} />
+  const summary = useSpecSummaries(getActiveProjectId()).get(ticketId), state = cardSpecState(status, summary)
+  if (summary?.mode === 'alone' && (state === 'building' || state === 'delivered')) return <OnRail ticketId={ticketId} state={state} className={className} />
+  return <Badge ticketId={ticketId} state={state} label={state === 'stopped' && summary?.stop ? t('board.stoppedBy', { rule: t(`rules.name.${summary.stop.rule}`) }) : undefined} className={className} />
 }

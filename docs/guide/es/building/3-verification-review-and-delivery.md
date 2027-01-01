@@ -48,6 +48,7 @@ Hay una revisión completa y después hasta dos rondas de revisión que miran so
 Entregar hace commit solo del trabajo (ninguno de los archivos propios de Specrails), sube la rama de la Spec y abre una pull request en borrador en cada repositorio. Specrails escribe la descripción a partir de la Spec: cada criterio con su prueba, las decisiones, las enmiendas, los arreglos ajenos a la Spec, lo que ya fallaba, lo que solo pasó al segundo intento y lo que queda para que lo mires tú.
 
 - Un repositorio sin remoto se entrega en su rama local, y la Spec dice en cuál.
+- En un repositorio que no está en GitHub se sube la rama, y esa es la entrega: no hay pull request.
 - Volver a entregar después de más trabajo añade commits a la misma pull request. El historial nunca se reescribe.
 - Cuando lo hayas visto y quieras otra cosa, dilo en la conversación. Entra primero en la Spec, como un criterio con tus palabras, y después se construye, se comprueba y se entrega en la misma pull request.
 - Si se trabaja después de una entrega en vivo, la Spec muestra **Entregar de nuevo**. Cada entrega abre una ronda más de review que mira lo corregido, así un hallazgo arreglado se cierra en vez de salir como abierto.

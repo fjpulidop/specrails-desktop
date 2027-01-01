@@ -45,6 +45,12 @@ describe('a chain, as it is shown', () => {
     expect(screen.queryByTestId('chain-launch')).toBeNull()
   })
 
+  it('says what the Spec it is at waits for: nothing of it goes on meanwhile', () => {
+    card(chainOf({ state: 'running', standing: 'working', current: 11, members: [member(11, 'building', { mode: 'alone', standing: 'paused-signin' }), member(12, 'saved', { waitsFor: 11 })] }))
+    expect(screen.getByTestId('chain-standing')).toHaveTextContent('Paused: sign-in needed')
+    expect(screen.getByTestId('chain-hold')).toBeInTheDocument()
+  })
+
   it('has every Intent of a plan settled at once, says how far it is, and what each Spec got', async () => {
     const intents = [member(11, 'intent'), member(12, 'intent')]
     const { calls } = card(chainOf({ standing: 'plan', members: intents }))
@@ -68,9 +74,10 @@ describe('a chain, as it is shown', () => {
   })
 
   it('names what waits for the person: a Spec that stopped, or why Specrails held it', () => {
-    const { unmount } = render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'stopped', current: 12, members: [member(11, 'closed', { finished: true }), member(12, 'stopped', { stop: { rule: 'budget', reason: 'r', at: '' } }), member(13, 'saved', { waitsFor: 12 })] })} />)
+    const { unmount } = render(<ChainCard projectId="p1" chain={chainOf({ state: 'running', standing: 'stopped', current: 12, members: [member(11, 'closed', { finished: true }), member(12, 'stopped', { stop: { rule: 'budget', reason: 'r', at: '', said: 'API Error: 500' } }), member(13, 'saved', { waitsFor: 12 })] })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('#12 stopped. The Specs behind it wait until it goes on.')
     expect(screen.getAllByTestId('chain-member')[1]).toHaveTextContent('Stopped by: Limit')
+    expect(screen.getAllByTestId('chain-member')[1]).toHaveTextContent('Its last turn failed: API Error: 500')
     unmount()
     render(<ChainCard projectId="p1" chain={chainOf({ state: 'held', standing: 'held', heldReason: 'Spec #11 could not be started: no checkout.' })} />)
     expect(screen.getByTestId('chain-note')).toHaveTextContent('Specrails held it: Spec #11 could not be started: no checkout.')

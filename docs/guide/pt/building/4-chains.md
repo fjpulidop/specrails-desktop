@@ -26,6 +26,7 @@ Uma cadeia mantém a sua ordem. Iniciar a sua primeira Spec individualmente, em 
 ## Quando algo se mete no caminho
 
 - **Uma Spec para**: as que estão atrás dela esperam; uma cadeia nunca salta nenhuma. Retome-a ou relance-a; quando for entregue, a cadeia continua sozinha. Se a descartar, o seu trabalho é guardado à parte no seu próprio ramo; a cadeia continua de onde estava.
+- **Uma Spec espera** por algo que volta, como a ligação: a cadeia diz **Em pausa** e [porquê](1-live-or-alone.md#waits), e continua com ela sozinha.
 - **Pausar** impede que comecem Specs novas. A que já está a trabalhar continua. **Lançar de novo** retoma a cadeia.
 - Escrever na conversa da Spec que está a ser construída passa-a para em direto, como sempre; a cadeia espera por ela.
 

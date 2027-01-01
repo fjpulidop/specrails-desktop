@@ -28,6 +28,15 @@ describe('what a Spec has to tell', () => {
     expect(told(spec({}, { progress: { mac: part } }))).toEqual(['waits_delivery delivery:word:s1'])
     expect(told(spec({}, { progress: { pc: part } }))).toEqual([])
   })
+  it('is that what it needs to go on waits for the person, when it is the one that asks for all, once for each time', () => {
+    const asks = (of: string, why = 'signin', since = T1): object => ({ rail: { started: true, finished: false, log: [{ code: 'started', at: T1 }, { code: `waiting-${why}`, at: since }], asks: { of, why, since, said: 'x' } } })
+    for (const state of ['building', 'delivered']) expect(factsIn(SPEC, spec({ mode: 'alone', state }, asks('claude')), reading()), state).toEqual([{ fact: `asks:signin:claude:${T1}`, kind: 'waits_you', at: Date.parse(T1) }])
+    expect([told(spec({ mode: 'alone' }, asks('git', 'engine'))), told(spec({ mode: 'alone' }, asks('claude', 'signin', T2)))]).toEqual([[`waits_you asks:engine:git:${T1}`], [`waits_you asks:signin:claude:${T2}`]])
+    // The rest of the ones that wait for the same say nothing, and neither does a wait that ends by itself.
+    for (const code of ['waiting-signin', 'waiting-engine', 'waiting-quota', 'waiting-network', 'waiting-provider', 'waiting-delivery']) expect(told(spec({ mode: 'alone' }, { rail: { started: true, finished: false, log: [{ code, at: T1 }] } })), code).toEqual([])
+    // It is with the person now, or it is over: what its rail had written down asks for nothing.
+    expect([told(spec({ mode: 'live' }, asks('claude'))), told(spec({ mode: 'alone', state: 'closed' }, asks('claude'))), told(spec({ mode: 'alone', state: 'stopped', stop: { rule: 'person', reason: 'x', at: T2 } }, asks('claude')))]).toEqual([[], [], []])
+  })
   it('is how its rail ended when it was built alone, once for each time that it ran', () => {
     expect(told(delivered(['started', T1], ['woken-ci', T1], ['finished', T2]))).toEqual([`ready ready:${T1}`])
     // Woken by a conflict days later, it ends once more: it is the same run, and it was already told.
@@ -132,6 +141,10 @@ describe('a fact', () => {
     expect([mission({ asks: [{ card: 'c1', seen: 's1' }] }), mission({ workingSince: T1 }), mission({}), null].map(content => standsNow(MISSION, content, card, how))).toEqual(['yes', 'later', 'over', 'over'])
     expect([part({ asks: { delivery: { waits: 'word', seen: 's1' } } }), part({ workingSince: T1 }), part({ delivering: true }), part({ asks: { delivery: { waits: 'word', seen: 's2' } } })].map(content => standsNow(SPEC, content, delivery, how))).toEqual(['yes', 'later', 'later', 'over'])
   })
+  it('that asks for what its agent needs is over as soon as the Spec goes on, or asks for something else', () => {
+    const asks = (of: string, since: string): Json => spec({ mode: 'alone' }, { rail: { started: true, finished: false, log: [], asks: { of, why: 'signin', since } } }), fact = { fact: `asks:signin:claude:${T1}`, kind: 'waits_you' } as const
+    expect([asks('claude', T1), asks('claude', T2), asks('git', T1), spec({ mode: 'alone' }, { rail: { started: true, finished: false, log: [] } })].map(content => standsNow(SPEC, content, fact, reading()))).toEqual(['yes', 'over', 'over', 'over'])
+  })
   it('of something that happened stands while nobody has seen to it', () => {
     const how = reading(), stop = { fact: `stopped:machine:${T1}`, kind: 'stopped' } as const, ready = { fact: `ready:${T1}`, kind: 'ready' } as const, done = { fact: `done:${T2}`, kind: 'ready_chain' } as const, answered = { fact: 'answer:q1', kind: 'answers' } as const
     const stopped = (at: string): Json => spec({ state: 'stopped', stop: { rule: 'machine', reason: 'x', at } })
@@ -164,6 +177,7 @@ describe('a fact', () => {
     for (const [fact, kind, record, rest] of [
       [`stopped:machine:${T1}`, 'stopped', { state: 'stopped', stop: { rule: 'machine', reason: 'x', at: T1 } }, {}],
       ['amendment:A1', 'waits_change', { amendments: [{ id: 'A1', state: 'pending' }] }, {}],
+      [`asks:signin:claude:${T1}`, 'waits_you', { mode: 'alone' }, { rail: { started: true, finished: false, log: [], asks: { of: 'claude', why: 'signin', since: T1 } } }],
       ['delivery:word:s1', 'waits_delivery', {}, asks],
       [`ready:${T1}`, 'ready', { mode: 'alone', state: 'delivered' }, rail(['started', T1], ['finished', T2])],
       [`ended_limit:ended-budget:${T1}`, 'ended_limit', { mode: 'alone', state: 'delivered' }, rail(['started', T1], ['ended-budget', T2])],

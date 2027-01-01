@@ -48,6 +48,7 @@ There is one full review, then up to two review rounds that look only at what ch
 Delivering commits only the work (none of Specrails' own files), pushes the Spec's branch and opens a draft pull request in each repository. Specrails writes the description from the Spec: each criterion with its proof, decisions, amendments, repairs outside the Spec, what was already failing, what passed only on a second try and what is left for you to look at.
 
 - A repository with no remote is delivered on its local branch, and the Spec says which.
+- In a repository that is not on GitHub the branch is pushed, and that is the delivery: there is no pull request.
 - Delivering again after more work adds commits to the same pull request. History is never rewritten.
 - When you have seen it and want something else, say so in the conversation. It goes into the Spec first, as a criterion in your words, and is then built, shown to be met and delivered to the same pull request.
 - Work done after a live delivery shows **Deliver again** on the Spec. Each delivery opens one more review round that looks at what was put right, so a fixed finding closes instead of going out as open.

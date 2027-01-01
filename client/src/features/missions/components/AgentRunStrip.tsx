@@ -298,7 +298,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [panelOpen])
 
-  // Space above the strip: the panel never grows past it, so it is never clipped.
+  // Space above the strip: the panel never grows past it, however little it is, so its top can always be reached.
   const [maxHeight, setMaxHeight] = useState<number>(420)
   useLayoutEffect(() => {
     if (!panelOpen) return
@@ -312,7 +312,7 @@ export function AgentRunStrip({ conversationId, projectId, inline }: AgentRunStr
     const around = bounds
     const measure = (): void => {
       const space = strip.getBoundingClientRect().top - around.getBoundingClientRect().top - 12
-      setMaxHeight(space > 120 ? space : 420)
+      setMaxHeight(space > 0 ? space : 420)
     }
     measure()
     window.addEventListener('resize', measure)

@@ -129,7 +129,7 @@ export function SpecCard({
 
   const isDraft = ticket.status === 'draft'
   const isOnReview = ticket.status === 'on_review'
-  const baseClass = 'relative flex items-center gap-2 px-3 py-(--density-card-y) rounded-lg border transition-colors group touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-info/60'
+  const baseClass = 'relative flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-(--density-card-y) rounded-lg border transition-colors group touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-info/60'
   // No grab cursor when the card cannot actually be dragged.
   const cursorClass = jiggleMode || isOnReview || elsewhere ? '' : 'cursor-grab active:cursor-grabbing'
   const variantClass = isDraft
@@ -179,7 +179,8 @@ export function SpecCard({
         />
       )}
       <span className="text-caption font-mono text-foreground shrink-0">#{ticket.id}</span>
-      <span className="flex-1 text-sm truncate text-foreground">{ticket.title}</span>
+      {/* What says how it stands goes under the title before the title is cut to nothing. */}
+      <span className="flex-1 basis-24 text-sm truncate text-foreground">{ticket.title}</span>
       {ticket.is_epic ? (
         <Badge
           variant="outline"

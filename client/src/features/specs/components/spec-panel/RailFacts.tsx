@@ -14,7 +14,7 @@ import { limitWords, logLine, stepWords, stopWords } from './spec-words'
 
 /**
  * `lineBelow`: the line of words takes a row of its own, under the numbers, where the row already holds a pill and would cut it short.
- * Elsewhere the numbers go under it, all together, before it is cut to nothing.
+ * Elsewhere the numbers go under it, all together, before it is cut.
  * `unseen`: nobody sees the computer that builds it, so only what it did is said.
  */
 export function RailFacts({ rail, lineBelow = false, unseen = false }: { rail: RailRow; lineBelow?: boolean; unseen?: boolean }) {
@@ -27,7 +27,8 @@ export function RailFacts({ rail, lineBelow = false, unseen = false }: { rail: R
   const worked = formatElapsed(useWorkedMs(workedMs, !unseen && !!rail.workingSince))
   return (
     <>
-      <span className={cn('min-w-0 flex-1 truncate', lineBelow ? 'order-last basis-full' : 'basis-24')} title={line} data-testid="spec-rail-line">{line}</span>
+      <span className={cn('min-w-0 flex-1 truncate', lineBelow ? 'order-last basis-full' : 'basis-auto')} title={line} data-testid="spec-rail-line">{line}</span>
+      {stop?.said && <span className="order-last min-w-0 basis-full truncate" title={stop.said} data-testid="spec-rail-said">{stop.said}</span>}
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
         <span className="num">{t('criteria.progress', { proven: rail.criteria.proven, total: rail.criteria.total })}</span>
         <span className="num" data-testid="spec-rail-time">{rail.total || rail.limit.minutes === null || rail.standing === 'delivered' ? worked : t('rules.usage.of', { used: worked, limit: limitWords(t, rail.limit).time })}</span>

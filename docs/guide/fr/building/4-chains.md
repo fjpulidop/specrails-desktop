@@ -26,6 +26,7 @@ Une chaîne garde son ordre. Démarrer directement sa première Spec, en direct 
 ## Quand quelque chose bloque
 
 - **Une Spec s'arrête** : celles qui la suivent attendent ; une chaîne n'en saute jamais une. Reprenez-la ou relancez-la ; une fois qu'elle est livrée, la chaîne continue d'elle-même. Abandonnez-la et son travail est mis de côté sur sa propre branche ; la chaîne reprend là où elle en était.
+- **Une Spec attend** quelque chose qui revient, comme la connexion : la chaîne indique **En pause** et [pourquoi](1-live-or-alone.md#waits), puis continue avec elle d'elle-même.
 - **Mettre en pause** empêche de nouvelles Specs de démarrer. Celle qui est déjà au travail continue. **Relancer** fait repartir la chaîne.
 - Écrire dans la conversation de la Spec en construction la fait passer en direct, comme toujours ; la chaîne l'attend.
 

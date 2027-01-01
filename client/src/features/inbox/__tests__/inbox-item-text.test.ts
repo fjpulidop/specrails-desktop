@@ -55,6 +55,22 @@ describe('one wording per inbox item (row, notification)', () => {
     expect([empty, closed].map((item) => inboxItemText(item, i18n.getFixedT('es')).detail)).toEqual(['El repositorio de este proyecto aún no tiene ningún commit. Haz el primero y vuelve a construirla.', 'Specrails se cerró antes de que empezara.'])
   })
 
+  it('says how to sign in to what the Specs built alone wait for, and gives the words of whoever failed only when they are all there is', async () => {
+    const said = 'Failed to authenticate. API Error: 401 {"type":"error"}'
+    const engine = (over: Partial<NonNullable<InboxItem['engine']>>, title = 'Claude', detail = said): InboxItem => mk({ id: 'p1:engine:claude', kind: 'engine', action: 'retry-engine', title, detail, engine: { of: 'claude', why: 'signin', ...over } })
+    const signIn = engine({ command: 'claude auth login' })
+    expect(text(signIn)).toEqual({ title: 'Claude', kindLabel: 'Sign-in needed', detail: 'Run claude auth login in a terminal on this computer, then press “Retry”. Every Spec that waits for it goes on.' })
+    expect(inboxAttentionText(signIn)).toEqual({ title: 'Sign-in needed', body: 'Alpha · Claude · Run claude auth login in a terminal on this computer, then press “Retry”. Every Spec that waits for it goes on.' })
+    // One with a key has nothing to type.
+    expect(text(engine({ of: 'gemini' }, 'Gemini'))).toEqual({ title: 'Gemini', kindLabel: 'Sign-in needed', detail: 'Sign in to Gemini on this computer, then press “Retry”. Every Spec that waits for it goes on.' })
+    expect(text(engine({ of: 'codex', why: 'engine' }, 'Codex', 'spawn codex ENOENT'))).toEqual({ title: 'Codex', kindLabel: 'The agent keeps failing', detail: 'spawn codex ENOENT' })
+    expect(text(engine({ of: 'git', command: 'gh auth login' }, 'Git'))).toMatchObject({ title: 'Git', kindLabel: 'Git needs you', detail: expect.stringContaining('Run gh auth login in a terminal') })
+    // Signing in does not unlock the key that it signs with: only git says what to do.
+    expect(text(engine({ of: 'git' }, 'Git', 'error: gpg failed to sign the data'))).toEqual({ title: 'Git', kindLabel: 'Git needs you', detail: 'error: gpg failed to sign the data' })
+    await loadLanguage('es')
+    expect(inboxItemText(signIn, i18n.getFixedT('es'))).toMatchObject({ kindLabel: 'Falta iniciar sesión', detail: 'Ejecuta claude auth login en un terminal de este ordenador y pulsa «Reintentar». Seguirán todas las Specs que lo esperan.' })
+  })
+
   it('words an amendment, in the person\'s language', async () => {
     const amendment = mk({ kind: 'amendment', detail: 'No network in the tests' })
     expect(text(amendment)).toMatchObject({ kindLabel: 'Change to a criterion asked', detail: 'No network in the tests' })

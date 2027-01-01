@@ -346,6 +346,11 @@ export function chainRunState(standing: ChainStanding): RunState {
     case 'done': return 'done'
   }
 }
+/** What the Spec that a chain is at waits for: nothing of the chain goes on meanwhile. */
+export function chainPause({ standing, members, current }: Pick<SpecChain, 'standing' | 'members' | 'current'>): RailStanding | undefined {
+  const rail = standing === 'working' || standing === 'checks' ? members.find(({ id }) => id === current)?.standing : undefined
+  return rail && railRunState(rail) === 'paused' ? rail : undefined
+}
 /** Something on the chain waits for the person: a Spec stopped, or Specrails held it and says why. */
 export function chainNeedsPerson(chain: Pick<SpecChain, 'standing' | 'heldReason'>): boolean {
   return chain.standing === 'stopped' || (chain.standing === 'held' && !!chain.heldReason)

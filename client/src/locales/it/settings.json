@@ -556,7 +556,7 @@
       },
       "failed": {
         "label": "Errori",
-        "hint": "Una Spec costruita da sola si è fermata"
+        "hint": "Una Spec costruita da sola si è fermata o non può proseguire senza di te"
       },
       "budget": {
         "label": "Limiti di spesa",
