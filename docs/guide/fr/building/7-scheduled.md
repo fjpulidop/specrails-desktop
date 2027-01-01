@@ -8,6 +8,7 @@ Laissez vos Specs prêtes et elles démarrent seules à l'heure que vous choisis
 
 Choisissez **Programmer**, ou sélectionnez plusieurs Specs sur le Tableau et choisissez **Programmer…**. La boîte de dialogue vous demande :
 
+- **Où** : cet ordinateur ou [un autre des vôtres](#another-computer), si vous en avez un dans Specrails Cloud.
 - **Quelles Specs** : celles qui peuvent déjà être lancées et n'ont pas encore d'heure. **Voir pourquoi** vous dit ce qui manque aux autres. Une Spec d'une [chaîne](4-chains.md) amène le reste de sa chaîne, dans l'ordre.
 - **Quand** : ce soir, demain ou un autre jour, et l'heure.
 - **Rien ne démarre après** : l'heure limite. Une Spec en cours se termine. Pour une nuit, c'est 7:00, sauf si vous la modifiez.
@@ -52,6 +53,15 @@ Du moment où vous programmez quelque chose jusqu'à la fin, Specrails garde l'o
 - Pour toute la liste : **Lancer maintenant…**, **Modifier l’heure et les limites…**, **Ajouter des Specs…** ou **Tout retirer…**.
 - Pour une Spec : faites-la glisser pour changer sa place, ou choisissez **Lancer maintenant…**, **Déplacer à une autre heure…** ou **Retirer de la liste**. Une Spec retirée reste enregistrée.
 - Écrivez dans la mission d'une Spec au travail et elle continue avec vous. Après une demi-heure sans message, elle retravaille seule, ou plus tôt si vous choisissez **Le laisser continuer seul…**.
+
+## Sur un autre ordinateur {#another-computer}
+
+Si un projet est dans Specrails Cloud, ses Specs peuvent démarrer sur un autre de vos ordinateurs. Choisissez-le en haut à droite de **Programmées** pour voir ce qu'il a et le modifier d'ici, ou dans **Où** quand vous programmez ou lancez.
+
+- Il doit être allumé, avec Specrails ouvert et à jour, avoir le projet et [accepter ce que vous demandez depuis celui-ci](../cloud/3-ask-another-computer.md#accept-orders).
+- L'heure, les agents et l'abonnement sont ceux de cet ordinateur.
+- Ce que vous en voyez date de la dernière lecture. **Actualiser** le relit.
+- Une Spec qui avait une heure ici quitte cette liste quand vous lui en donnez une là-bas.
 
 ## Le demander avec des mots {#words}
 

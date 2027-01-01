@@ -8,6 +8,7 @@ Leg deine Specs bereit, und sie starten zur gewählten Uhrzeit von allein, auf d
 
 Wähle **Planen**, oder markiere mehrere Specs auf dem Board und wähle **Planen…**. Der Dialog fragt nach:
 
+- **Wo**: dieser Computer oder [ein anderer von dir](#another-computer), wenn du einen in Specrails Cloud hast.
 - **Welche Specs**: die, die sich schon starten lassen und noch keine Uhrzeit haben. **Warum?** sagt dir, was den anderen fehlt. Eine Spec aus einer [Kette](4-chains.md) bringt den Rest ihrer Kette mit, in der Reihenfolge.
 - **Wann**: heute Abend, morgen oder an einem anderen Tag, und die Uhrzeit.
 - **Danach startet nichts mehr**: die späteste Startzeit. Eine angefangene Spec wird fertig. Für eine Nacht ist es 7:00 Uhr, solange du es nicht änderst.
@@ -52,6 +53,15 @@ Um 7:00 Uhr, oder zur spätesten Startzeit, wenn die danach liegt, fasst eine ei
 - Für die ganze Liste: **Jetzt starten…**, **Uhrzeit und Limits ändern…**, **Specs hinzufügen…** oder **Alle entfernen…**.
 - Für eine Spec: Zieh sie an einen anderen Platz, oder wähle **Jetzt starten…**, **Auf eine andere Uhrzeit legen…** oder **Aus der Liste entfernen**. Eine entfernte Spec bleibt gespeichert.
 - Schreib in die Mission einer Spec, die gerade arbeitet, und sie macht mit dir weiter. Nach einer halben Stunde ohne Nachricht arbeitet sie wieder allein, oder früher, wenn du **Allein weitermachen lassen…** wählst.
+
+## Auf einem anderen Computer {#another-computer}
+
+Wenn ein Projekt in Specrails Cloud ist, können seine Specs auf einem anderen deiner Computer starten. Wähl ihn oben rechts in **Geplant**, um zu sehen, was er hat, und es von hier aus zu ändern, oder unter **Wo**, wenn du planst oder startest.
+
+- Er muss eingeschaltet sein, mit geöffnetem und aktuellem Specrails, das Projekt haben und [annehmen, was du von diesem aus verlangst](../cloud/3-ask-another-computer.md#accept-orders).
+- Uhrzeit, Agenten und Abo sind die jenes Computers.
+- Was du von ihm siehst, ist der Stand der letzten Abfrage. **Aktualisieren** fragt ihn erneut.
+- Eine Spec, die hier eine Uhrzeit hatte, verlässt diese Liste, wenn du ihr dort eine gibst.
 
 ## Sag es in Worten {#words}
 

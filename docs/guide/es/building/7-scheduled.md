@@ -8,6 +8,7 @@ Deja tus Specs listas y empiezan solas a la hora que elijas, en este ordenador, 
 
 Elige **Programar**, o selecciona varias Specs en el Tablero y elige **Programar…**. El diálogo te pide:
 
+- **Dónde**: este ordenador u [otro de los tuyos](#another-computer), si tienes alguno en Specrails Cloud.
 - **Qué Specs**: las que ya se pueden lanzar y aún no tienen hora. **Ver por qué** te dice qué les falta a las demás. Una Spec de una [cadena](4-chains.md) trae el resto de su cadena, en orden.
 - **Cuándo**: esta noche, mañana u otro día, y la hora.
 - **No empieza nada después de**: la hora límite. La Spec que esté a medias termina. Para una noche son las 7:00, si no la cambias.
@@ -52,6 +53,15 @@ A las 7:00, o a la hora límite si es más tarde, un solo aviso resume toda la n
 - En toda la lista: **Lanzar ahora…**, **Cambiar hora y límites…**, **Añadir Specs…** o **Quitar todas…**.
 - En una Spec: arrástrala para cambiarla de sitio, o elige **Lanzar ahora…**, **Mover a otra hora…** o **Quitar de la lista**. La Spec que quitas se queda guardada.
 - Escribe en la misión de una Spec que está trabajando y sigue contigo. Tras media hora sin mensajes vuelve a trabajar sola, o antes si eliges **Que siga solo…**.
+
+## En otro ordenador {#another-computer}
+
+Si un proyecto está en Specrails Cloud, sus Specs pueden empezar en otro de tus ordenadores. Elígelo arriba a la derecha en **Programadas** para ver lo que tiene y cambiarlo desde aquí, o en **Dónde** cuando programas o lanzas.
+
+- Tiene que estar encendido, con Specrails abierto y al día, tener el proyecto y [aceptar lo que le pides desde este](../cloud/3-ask-another-computer.md#accept-orders).
+- La hora, los agentes y el plan son los de ese ordenador.
+- Lo que ves de él es como estaba en la última lectura. **Actualizar** lo lee otra vez.
+- Una Spec que tenía hora aquí deja esta lista cuando le das hora allí.
 
 ## Pídelo con palabras {#words}
 

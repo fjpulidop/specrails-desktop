@@ -8,6 +8,7 @@ Leave your Specs ready and they start by themselves at the time you choose, on t
 
 Choose **Schedule**, or select several Specs on the Board and choose **Schedule…**. The dialog asks for:
 
+- **Where**: this computer or [another one of yours](#another-computer), if you have one in Specrails Cloud.
 - **Which Specs**: the ones that can be launched now and have no time yet. **See why** tells you what the others lack. A Spec of a [chain](4-chains.md) brings the rest of its chain, in order.
 - **When**: tonight, tomorrow or another day, and the time.
 - **Nothing starts after**: the time limit. A Spec that is halfway finishes. For a night it is 7:00 unless you change it.
@@ -52,6 +53,15 @@ At 7:00, or at the time limit if it is later, one notice sums up the whole night
 - For the whole list: **Launch now…**, **Change time and limits…**, **Add Specs…** or **Remove all…**.
 - For one Spec: drag it to change its place, or choose **Launch now…**, **Move to another time…** or **Remove from the list**. A Spec you remove stays saved.
 - Write in the mission of a Spec that is working and it goes on with you. After half an hour without messages it works alone again, or sooner if you choose **Let it go on alone…**.
+
+## On another computer {#another-computer}
+
+If a project is in Specrails Cloud, its Specs can start on another of your computers. Choose it at the top right of **Scheduled** to see what it has and change it from here, or in **Where** when you schedule or launch.
+
+- It has to be on, with Specrails open and up to date, have the project and [accept what you ask from this one](../cloud/3-ask-another-computer.md#accept-orders).
+- The time, the agents and the plan are those of that computer.
+- What you see of it is how it was the last time it was read. **Refresh** reads it again.
+- A Spec that had a time here leaves this list when you give it one there.
 
 ## Ask for it in words {#words}
 

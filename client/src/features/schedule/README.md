@@ -22,6 +22,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [hooks/useSchedule.ts](hooks/useSchedule.ts)
 - [lib/hours.ts](lib/hours.ts)
 - [lib/money.ts](lib/money.ts)
+- [lib/places.ts](lib/places.ts)
 - [lib/said.ts](lib/said.ts)
 - [lib/schedule-api.ts](lib/schedule-api.ts)
 - [lib/view.ts](lib/view.ts)

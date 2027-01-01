@@ -90,6 +90,8 @@ before anything is asked for again.
 | Running rounds and looks, late answers, what is announced | [application.ts](application.ts) |
 | The two tables of `desktop.sqlite`, and what was chosen the last time | [schema.ts](adapters/schema.ts), [store.ts](adapters/store.ts) |
 | `/api/schedule`: what is sent and answered, and who may ask for it | [http.ts](adapters/http.ts) |
+| The plan that an agent wrote, asked here or of the computer that it names | [plan-http.ts](adapters/plan-http.ts), [schedule-elsewhere.ts](../../schedule-elsewhere.ts) |
+| Another computer asks for the schedule of this one | [schedule-from-afar.ts](../../schedule-from-afar.ts) |
 
 Figures and codes only: the words are of whoever shows them, in the language of
 the person. A new code needs its sentence in every language before it is used.

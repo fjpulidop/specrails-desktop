@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1852 source/build files. Nearby tests are linked where names
+Includes 1858 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -816,6 +816,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [useChoices.ts](../../client/src/features/schedule/hooks/useChoices.ts)
 - [useFocusOnOpen.ts](../../client/src/features/schedule/hooks/useFocusOnOpen.ts)
 - [useKeepFocus.ts](../../client/src/features/schedule/hooks/useKeepFocus.ts)
+- [usePlace.tsx](../../client/src/features/schedule/hooks/usePlace.tsx)
 - [useQuitNote.ts](../../client/src/features/schedule/hooks/useQuitNote.ts)
 - [useSchedule.ts](../../client/src/features/schedule/hooks/useSchedule.ts)
 - [useScheduleActs.tsx](../../client/src/features/schedule/hooks/useScheduleActs.tsx)
@@ -829,6 +830,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [hours.ts](../../client/src/features/schedule/lib/hours.ts)
 - [money.ts](../../client/src/features/schedule/lib/money.ts)
 - [page-groups.ts](../../client/src/features/schedule/lib/page-groups.ts)
+- [places.ts](../../client/src/features/schedule/lib/places.ts)
 - [plan.ts](../../client/src/features/schedule/lib/plan.ts) · [test](../../client/src/features/schedule/lib/__tests__/plan.test.ts)
 - [row-grid.ts](../../client/src/features/schedule/lib/row-grid.ts)
 - [said.ts](../../client/src/features/schedule/lib/said.ts) · [test](../../client/src/features/schedule/lib/__tests__/said.test.ts)
@@ -1412,6 +1414,8 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [repo-lock.ts](../../server/repo-lock.ts) · [test](../../server/repo-lock.test.ts)
 - [retired-plugins.ts](../../server/retired-plugins.ts) · [test](../../server/retired-plugins.test.ts)
 - [schedule-door.ts](../../server/schedule-door.ts)
+- [schedule-elsewhere.ts](../../server/schedule-elsewhere.ts) · [test](../../server/schedule-elsewhere.test.ts)
+- [schedule-from-afar.ts](../../server/schedule-from-afar.ts) · [test](../../server/schedule-from-afar.test.ts)
 - [schedule-host.ts](../../server/schedule-host.ts)
 - [schedule-plans.ts](../../server/schedule-plans.ts) · [test](../../server/schedule-plans.test.ts)
 - [schedule-setup.ts](../../server/schedule-setup.ts)
@@ -1820,6 +1824,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [phone-calls.ts](../../server/modules/cloud-profiles/domain/phone-calls.ts) · [test](../../server/modules/cloud-profiles/domain/phone-calls.test.ts)
 - [pictures.ts](../../server/modules/cloud-profiles/domain/pictures.ts) · [test](../../server/modules/cloud-profiles/domain/pictures.test.ts)
 - [plans.ts](../../server/modules/cloud-profiles/domain/plans.ts) · [test](../../server/modules/cloud-profiles/domain/plans.test.ts)
+- [schedule-there.ts](../../server/modules/cloud-profiles/domain/schedule-there.ts)
 - [shapes.ts](../../server/modules/cloud-profiles/domain/shapes.ts) · [test](../../server/modules/cloud-profiles/domain/shapes.test.ts)
 
 ## server/modules/cloud-profiles/runtime
@@ -1861,6 +1866,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [refusal.ts](../../server/modules/cloud-profiles/runtime/refusal.ts)
 - [repository-match.ts](../../server/modules/cloud-profiles/runtime/repository-match.ts) · [test](../../server/modules/cloud-profiles/runtime/repository-match.test.ts)
 - [rests.ts](../../server/modules/cloud-profiles/runtime/rests.ts) · [test](../../server/modules/cloud-profiles/runtime/rests.test.ts)
+- [schedule-there.ts](../../server/modules/cloud-profiles/runtime/schedule-there.ts) · [test](../../server/modules/cloud-profiles/runtime/schedule-there.test.ts)
 - [sealed-records.ts](../../server/modules/cloud-profiles/runtime/sealed-records.ts)
 - [sealed.ts](../../server/modules/cloud-profiles/runtime/sealed.ts) · [test](../../server/modules/cloud-profiles/runtime/sealed.test.ts)
 - [service.ts](../../server/modules/cloud-profiles/runtime/service.ts) · [test](../../server/modules/cloud-profiles/runtime/service.test.ts)
