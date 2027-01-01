@@ -4,6 +4,8 @@
  */
 import { afterEach } from 'vitest'
 import { initDesktopDb, addProject } from '../../../desktop-db'
+import type { ComputerSays, PhoneSays } from '../domain/live-link'
+import type { MissionWatcher } from '../runtime/orders'
 import type { DbInstance } from '../../../db'
 import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from '../../agents/runtime/mission-home'
 import type { Buildable } from '../../specs/domain/spec-ownership'
@@ -130,6 +132,9 @@ export class MemoryProject implements ProjectFiles {
   unset(): string[] { return this.withoutValue }
 }
 
+/** One end of a direct line, as the phone at the other one uses it. */
+export interface TestLine { offer: string; told: ComputerSays[]; isClosed: boolean; says(what: PhoneSays | string): void; cut(): void }
+
 /** What the app of a computer does for what is asked of it from another one. */
 export interface TestHost {
   version: string
@@ -142,6 +147,10 @@ export interface TestHost {
   wrong: Awaited<ReturnType<OrderHost['preflight']>>
   preflights: Array<{ projectId: string; item: Buildable; engine?: object }>
   /** What phones did here from afar. */
+  /** The direct lines that phones asked for, and what each one was told over it. */
+  lines: TestLine[]
+  /** Who follows what happens in the missions. Null: nobody. */
+  following: { of: (projectId: string) => MissionWatcher[]; tell: (watcher: MissionWatcher, frame: Record<string, unknown>) => void } | null
   phoned: Array<{ device: string; projectId: string; tool: string; args: Record<string, unknown> }>
   onPhone?: (tool: string, args: Record<string, unknown>) => unknown
   toAccept: Array<{ hash: string; line: string }>
@@ -252,6 +261,13 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
         async call(from, method, route, body) { self.host.calls.push({ from, route: `${method} ${route}`, body }); const { status, body: said = null } = await self.host.answer?.(route, body) ?? { status: 200 }; return { status, body: said } },
         phone: async (device, projectId, tool, args) => { self.host.phoned.push({ device, projectId, tool, args }); return { status: 200, json: await self.host.onPhone?.(tool, args) ?? { v: 2, ok: true } } },
         slug: projectId => `${name.toLowerCase()}-${projectId}`,
+        async answerPeer(offer, hears) {
+          if (offer === 'nonsense') return null
+          const line: TestLine = { offer, told: [], isClosed: false, says: text => hears.said(typeof text === 'string' ? text : JSON.stringify(text)), cut: () => { line.isClosed = true; hears.closed() } }
+          self.host.lines.push(line)
+          return { sdp: `answer to ${offer}`, peer: { send: text => { if (!line.isClosed) line.told.push(JSON.parse(text) as ComputerSays) }, close: () => { line.isClosed = true; hears.closed() } } }
+        },
+        followMissions(of, tell) { self.host.following = { of, tell }; return { tellNow: () => undefined, stop: () => { self.host.following = null } } },
         deliveryOf: () => self.host.delivery,
         preflight: async (projectId, item, engine) => { self.host.preflights.push({ projectId, item, ...(engine ? { engine } : {}) }); return self.host.wrong },
         toAccept: () => self.host.toAccept,
@@ -304,7 +320,7 @@ export function testComputer(name: string, server: FakeCloud, handover?: CloudPr
     return service
   }
   const self: TestComputer = {
-    name, db, identity, projects, pictureOf: null, seenPictures: memoryPictures(), pushed: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], phoned: [], toAccept: [], accepted: [], rails: [], messages: [] },
+    name, db, identity, projects, pictureOf: null, seenPictures: memoryPictures(), pushed: [], delivers: null, muted: [], preferences: {}, lost: [], took: [], missionNews: [], amended: [], clones: [], unreadable: [], watched: true, missions: missionsOf(db, () => Date.now() + self.clock, news => { self.missionNews.push(news) }), disk: new Map(), made: new Set(), others: [], takenTo: [], cloning: null, equipment: { tools: [], providers: [], variables: { names: [], ofChecks: [], sure: true } }, shown: [], who: { here: () => null, isHere: () => false, nameOf: () => '' }, clock: 0, before: null, cloud: undefined as unknown as CloudProfiles, session: undefined as unknown as CloudSession, host: { version: '4.2.0', calls: [], answer: null, delivery: undefined, wrong: null, preflights: [], lines: [], following: null, phoned: [], toAccept: [], accepted: [], rails: [], messages: [] },
     signIn: person => self.cloud.signedIn(server.signIn(self.cloud.signIn().url, person)),
     addProject: (id, remote = `github.com/acme/${id}`, folder = `/${name}/${id}`) => add(id, remote, folder),
     restart() { void self.cloud.stop(); self.cloud = start() },

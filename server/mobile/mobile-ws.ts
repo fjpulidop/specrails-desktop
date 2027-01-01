@@ -107,6 +107,13 @@ function toMobileWire(msg: WsMessage): unknown {
   return legacyType ? { ...(msg as unknown as Record<string, unknown>), type: legacyType } : msg
 }
 
+/** The mission that a message is about, when it is one of those that phones are told of a mission. */
+export function missionOf(msg: WsMessage): string | null {
+  if (topicFor(msg.type) !== 'missions') return null
+  const { conversationId, process } = msg as { conversationId?: string; process?: { chatId?: string } }
+  return conversationId ?? process?.chatId ?? null
+}
+
 export class MobileWsBridge {
   private _socks = new Set<SockState>()
   private _unsub: (() => void) | null = null
@@ -231,8 +238,7 @@ export class MobileWsBridge {
     const topic = topicFor(msg.type)
     if (!topic || this._socks.size === 0) return
     if (topic === 'missions') {
-      const { conversationId, process } = msg as { conversationId?: string; process?: { chatId?: string } }
-      const id = conversationId ?? process?.chatId
+      const id = missionOf(msg)
       // The mission's project is only looked up when somebody follows missions.
       if (id && [...this._socks].some((s) => s.topics.has('missions'))) this._missions.hear(id, msg)
       return
