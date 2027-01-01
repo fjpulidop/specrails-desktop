@@ -589,6 +589,7 @@
       "older": "Non ha detto se accetta richieste. Potrebbe avere una versione precedente di Specrails.",
       "notAccepting": "Non accetta richieste da questo computer. Si attiva lì, in Impostazioni > Profili.",
       "noProject": "Non ha aperto questo progetto.",
+      "noProjects": "Lì non è aperto nessuno dei progetti di questo computer.",
       "asking": "Chiediamo a {{computer}} cosa ha…",
       "noAnswer": "{{computer}} non ha risposto. Se la lanci, parte quando quel computer torna, se torna entro la prossima ora.",
       "gone": "Il computer che avevi scelto non c’è più. Scegli dove costruirla.",

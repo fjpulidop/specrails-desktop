@@ -589,6 +589,7 @@
       "older": "It has not said whether it accepts orders. It may have an older version of Specrails.",
       "notAccepting": "It does not accept orders from this computer. That is turned on there, in Settings > Profiles.",
       "noProject": "It does not have this project open.",
+      "noProjects": "None of the projects of this computer is open there.",
       "asking": "Asking {{computer}} what it has…",
       "noAnswer": "{{computer}} has not answered. If you launch it, it starts when that computer is back, if that is within the next hour.",
       "gone": "The computer that you had chosen is no longer there. Choose where to build it.",

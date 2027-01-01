@@ -47,6 +47,17 @@ describe('the schedule of another computer', () => {
     await ask('post', '/items', { items: [{ projectId: 'atlas', what: { spec: 15 } }] })
     expect(there).toBe('Agreed just now')
   })
+  it('leaves this one once it has an hour there, and only then', async () => {
+    const goes = [{ projectId: atlas.pcProject, what: { spec: 15 }, title: 'x' }]
+    pc.host.onSchedule = () => ({ status: 200, answer: { goes } })
+    await ask('post', '/preview', { do: 'add', items: [] }); await ask('post', '/items/move', { ids: ['i1'] })
+    pc.host.onSchedule = () => ({ status: 409, answer: { code: 'changed', error: 'no', goes } })
+    await ask('post', '/items', { items: [{ projectId: 'atlas', what: { spec: 15 } }] })
+    expect(atlas.mac.scheduledThere).toEqual([])
+    pc.host.onSchedule = () => ({ status: 200, answer: { goes } })
+    await ask('post', '/items', { items: [{ projectId: 'atlas', what: { spec: 15 } }] })
+    expect(atlas.mac.scheduledThere).toEqual([{ projectId: 'atlas', what: { spec: 15 } }])
+  })
   it('says no as its own routes do', async () => {
     pc.host.onSchedule = () => ({ status: 409, answer: { code: 'changed', error: 'Somebody changed it.' } })
     expect(await ask('post', '/items/move', { ids: ['i1'] })).toEqual({ status: 409, said: { code: 'changed', error: 'Somebody changed it.' } })

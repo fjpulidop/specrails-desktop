@@ -40,6 +40,7 @@ import { stopCostBackfill } from '../../../modules/accounting/runtime/cost-backf
 import { createScheduleRouter } from '../../../modules/schedule/adapters/http'
 import { createSchedulePlanRouter } from '../../../modules/schedule/adapters/plan-http'
 import { at, world, type World } from '../../../modules/schedule/__fixtures__/world'
+import { PC, otherComputer, type OtherComputer } from './__fixtures__/other-computer'
 import { FLOW, fixture, stamped, writeCoreJournal } from '../../../modules/accounting/runtime/__fixtures__/dunes-session'
 
 // End to end: the MCP tool → loopback HTTP → the real /api/agent router (with a
@@ -50,6 +51,7 @@ type Row = Record<string, any>
 
 let h: Harness
 let night: World
+let pc: OtherComputer
 let client: Client
 let server: Server
 let busy: Set<string>
@@ -205,15 +207,18 @@ beforeEach(async () => {
       return { queueId, queued }
     },
   }))
-  night = world({ now: at('18:00') })
-  night.projects.add('p1')
-  for (const id of [41, 47, 52]) night.has(id, { title: `Title ${id}`, projectId: 'p1' })
+  night = world({ now: at('18:00') }); pc = otherComputer(world({ now: at('18:00') }))
+  for (const one of [night, pc.world]) { one.projects.add('p1'); for (const id of [41, 47, 52]) one.has(id, { title: `Title ${id}`, projectId: 'p1' }) }
   app.use('/api/agent', createSchedulePlanRouter({
     schedule: night.schedule, now: () => Date.parse(night.clock()), projectOf: () => 'p1',
+    computerOf: name => name !== PC.name ? undefined : { ...PC, ask: async (path, body) => {
+      const response = await fetch(`http://127.0.0.1:${h.ctx.desktopPort}/api/cloud/computers/${PC.id}/schedule${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), said = await response.json() as { answer: unknown }
+      return { status: response.status, answer: response.ok ? said.answer : said }
+    } },
     message: (conversationId, messageId) => { const m = getAgentMessage(h.db, messageId); return m && m.conversation_id === conversationId ? { role: m.role, content: m.content, intents: m.intents } : null },
     recordAccepted: (messageId, proposalIndex, config) => { setAgentMessageIntent(h.db, messageId, { kind: 'schedule-plan', proposalIndex, status: 'accepted', at: 'now', config }) },
   }))
-  app.use('/api/schedule', createScheduleRouter(night.schedule))
+  app.use('/api/schedule', createScheduleRouter(night.schedule)); app.use('/api', pc.router)
   app.use('/api/agent', createAgentChatRouter({ manager, desktopDb: h.db }))
   app.use('/api/projects', stubProjectRoutes())
   app.get('/api/inbox', (_req, res) => { res.json({ items: inboxItems, projects: [], generatedAt: '2026-12-19T10:00:00Z' }) })
@@ -942,6 +947,20 @@ describe('specrails_missions: get, cards and links', () => {
     expect(night.groups).toMatchObject([{ keepFree: 30, createdBy: 'mcp' }])
     expect((await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards ?? []).toEqual([])
     expect((await missions({ action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve' })).envelope.error.code).toBe('conflict')
+  })
+  it('a proposal for another computer is asked of that one, and may be taken to this one instead', async () => {
+    const id = mission(), block = '```schedule-plan\n{"version":1,"specs":["spec:shop-api/41"],"at":"tonight","keepFree":30,"computer":"PC"}\n```', cards = async () => (await missions({ action: 'get', ref: `mission:${id}` })).envelope.data.pendingCards ?? []
+    say(id, 'assistant', block)
+    const [card] = await cards(), approve = { action: 'card_decide', ref: `mission:${id}`, cardId: card.id, decision: 'approve' }
+    const asked = (await missions(approve)).envelope.error
+    expect(asked.preview.effect).toMatch(/^Tonight at 11:30 PM, 1 Spec starts on PC\..*Title 41/)
+    expect((await missions({ ...approve, confirm: asked.confirmToken })).envelope).toMatchObject({ ok: true, summary: 'Scheduled on PC for tonight at 11:30 PM.', data: { computer: 'PC', schedule: `schedule:${pc.world.groups[0]!.id}` } })
+    expect([night.groups.length, pc.world.groups.length, (await cards()).length]).toEqual([0, 1, 0])
+    say(id, 'assistant', block.replace('41', '47'))
+    const [again] = await cards(), here = { ...approve, cardId: again.id, options: { computer: 'Mac' } }, other = (await missions(here)).envelope.error
+    expect(other.preview.effect).toMatch(/1 Spec starts on this computer/)
+    expect((await missions({ ...here, confirm: other.confirmToken })).envelope).toMatchObject({ ok: true, summary: 'Scheduled for tonight at 11:30 PM.' })
+    expect([night.groups.length, pc.world.groups.length]).toEqual([1, 1])
   })
   it('the phone draws that card by its parts, and accepts it as it is or changed', async () => {
     h.ctx.sessionState = { activeProjectId: 'p1', sessionKey: 'phone', external: true, companion: true } as never

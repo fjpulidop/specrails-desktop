@@ -37,7 +37,9 @@ interface ItemRowProps {
 }
 
 /** What can be done with one that stopped: the same words and the same order as in the panel of the Spec. */
-function StoppedActs({ item, spec, acts, words: { p } }: { item: ItemView; spec: SpecView; acts: Acts; words: Words }) {
+function StoppedActs({ item, spec, acts, words: { p, inbox } }: { item: ItemView; spec: SpecView; acts: Acts; words: Words }) {
+  // What it did is on that computer: its panel says what can be done from here.
+  if (acts.isThere) return <Button type="button" size="sm" variant="secondary" onClick={() => acts.openSpec(item, spec)}>{inbox('actions.openSpec')}</Button>
   return <>
     <Button type="button" size="sm" variant="secondary" onClick={() => acts.resume(item, spec)}>{p('tasks.stopped.resume')}</Button>
     <Button type="button" size="sm" variant="outline" onClick={() => acts.relaunch(item, spec)}>{p('tasks.stopped.relaunch')}</Button>

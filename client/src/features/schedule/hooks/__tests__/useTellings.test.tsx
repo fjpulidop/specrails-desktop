@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAttentionCenter, type AttentionEvent } from '../../../../lib/attention/attention-center'
 import { DEFAULT_ATTENTION_PREFS } from '../../../../lib/attention/attention-policy'
 import { quietHours } from '../../../../lib/attention/quiet'
-import { scheduleStore } from '../../lib/schedule-store'
+import { HERE } from '../../lib/places'
 import type { ScheduleView, Telling } from '../../lib/view'
 import { useTellings } from '../useTellings'
 
@@ -14,7 +14,7 @@ const none = { needsYou: 0, ready: 0, waiting: 0, working: 0, paused: 0, deliver
 const night = (id: string, to = iso(-60_000)): Telling => ({ id, kind: 'night', night: '2026-12-26', from: iso(-8 * HOUR), to, counts: { ...none, delivered: 2 }, byHand: none, first: null, gap: null })
 let view: Partial<ScheduleView>, told: string[][], answers: boolean
 /** The server, as it says it each time it is asked. */
-async function reads(next: Partial<ScheduleView>): Promise<void> { view = next; await act(() => scheduleStore.refresh()) }
+async function reads(next: Partial<ScheduleView>): Promise<void> { view = next; await act(() => HERE.store.refresh()) }
 function open() {
   const notify = vi.fn(async (_event: unknown) => true), center = createAttentionCenter({ prefs: async () => structuredClone(DEFAULT_ATTENTION_PREFS), focus: async () => ({ appFocused: false, label: null }), notify, toast: vi.fn(), burstMs: 0 })
   const dispatch = vi.spyOn(center, 'dispatch')
@@ -30,7 +30,7 @@ beforeEach(() => {
     return answers ? new Response('{}', { status: 200 }) : new Response('{"error":"away"}', { status: 503 })
   }))
 })
-afterEach(async () => { view = { groups: [], quiet: null, tell: [] }; await act(() => scheduleStore.refresh()); vi.unstubAllGlobals(); quietHours.set(null) })
+afterEach(async () => { view = { groups: [], quiet: null, tell: [] }; await act(() => HERE.store.refresh()); vi.unstubAllGlobals(); quietHours.set(null) })
 
 describe('what the server says is still to be told', () => {
   it('is told once, and the server hears it', async () => {

@@ -58,6 +58,7 @@ import { createRests } from './modules/cloud-profiles/runtime/rests'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
 import type { Json, MissionAsk } from './modules/cloud-profiles/domain/contract'
+import type { ScheduledThere } from './modules/cloud-profiles/domain/schedule-there'
 import { agentsSaid } from './modules/cloud-profiles/domain/plans'
 import type { PlanPorts } from './modules/cloud-profiles/runtime/plans'
 import { missionUsage } from './modules/accounting/runtime/mission-usage'
@@ -84,11 +85,13 @@ export interface CloudProfilesSetup {
   plans: PlanPorts
   /** Until when what works with nobody there tells the phones nothing, or null. */
   quietUntil: () => number | null
+  /** These have an hour on another computer now. */
+  scheduledThere: (items: readonly ScheduledThere[]) => void
 }
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, plans, quietUntil }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, plans, quietUntil, scheduledThere }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -180,6 +183,7 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       shared = now
     },
     notices: { push: createPush(), server: cloudProfilesServer, isMuted: projectId => readAttentionPrefs(settings.get(ATTENTION_PREFS_KEY)).mutedProjects.includes(projectId), quietUntil },
+    scheduledThere,
     projects: {
       files: (projectId, repositories, computers) => {
         const { project, db: projectDb } = contextOf(projectId), ticketStorePath = resolveProjectTicketsPath({ slug: project.slug, path: project.path })

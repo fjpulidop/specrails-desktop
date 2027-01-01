@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { appAttention } from '../../../lib/attention/app-attention'
 import type { AttentionCenter } from '../../../lib/attention/attention-center'
 import { quietHours } from '../../../lib/attention/quiet'
-import { scheduleApi } from '../lib/schedule-api'
+import { tellDone } from '../lib/schedule-api'
 import { isTooLate, tellingEvent } from '../lib/telling'
 import { useSchedule, useWords } from './useSchedule'
 
@@ -23,6 +23,6 @@ export function useTellings(center: AttentionCenter = appAttention): void {
     }
     const ids = fresh.map(({ id }) => id)
     // Without an answer it is still to be told: the next time it is read it is answered again, and in this window it is not shown twice.
-    void scheduleApi.told(ids).catch(() => { for (const id of ids) sent.current.delete(id) })
+    void tellDone(ids).catch(() => { for (const id of ids) sent.current.delete(id) })
   }, [tell, center, navigate])
 }

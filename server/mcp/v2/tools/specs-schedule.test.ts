@@ -6,17 +6,19 @@ import { createScheduleRouter } from '../../../modules/schedule/adapters/http'
 import { at, settle, world, type World } from '../../../modules/schedule/__fixtures__/world'
 import { createHarness, call, type Harness } from '../__fixtures__/harness'
 import { registerV2Surface } from '../index'
+import { otherComputer, type OtherComputer } from './__fixtures__/other-computer'
 import { startDesktop, type FakeDesktop } from './__fixtures__/wp2-desktop'
 
 // The schedule through an assistant: the real routes and the real rules over a computer that is made up, so that what is asked,
 // what the person is told before their yes and what is answered are the ones they would have.
 
-let h: Harness, desktop: FakeDesktop, client: Client, w: World
+let h: Harness, desktop: FakeDesktop, client: Client, w: World, pc: World
+let other: OtherComputer
 beforeEach(async () => {
-  w = world({ now: at('18:00') })
-  for (const id of [41, 43, 47, 52, 53]) w.has(id, { title: `Title ${id}` })
+  w = world({ now: at('18:00') }); pc = world({ now: at('18:00') }); other = otherComputer(pc)
+  for (const id of [41, 43, 47, 52, 53]) { w.has(id, { title: `Title ${id}` }); pc.has(id, { title: `Title ${id}` }) }
   h = createHarness({ projects: [{ id: 'shop', slug: 'shop', name: 'Shop', path: '/tmp/v2-schedule-shop' }, { id: 'booking', slug: 'booking', name: 'Booking', path: '/tmp/v2-schedule-booking' }] })
-  desktop = await startDesktop(h, () => Router().use('/schedule', createScheduleRouter(w.schedule)))
+  desktop = await startDesktop(h, () => Router().use('/schedule', createScheduleRouter(w.schedule)).use(other.router))
   registerV2Surface(h.server, h.ctx, { inApp: false })
   client = await h.connect()
 })
@@ -182,5 +184,65 @@ describe('of some projects only', () => {
     expect([JSON.stringify([read, list]).includes('Secret'), read.data.lists[0].counts, list.others]).toEqual([false, { ready: 1 }, 'And 1 more, of a project that is not seen here.'])
     const id = `schedule:${w.groups[0]!.id}`, { done } = await agreed({ ...ofShop, ref: id, options: { op: 'remove' } })
     expect([done.ok, (await schedule()).data.lists[0].items.map(({ ref }: { ref: string }) => ref)]).toEqual([true, ['spec:booking/7']])
+  })
+})
+
+describe('on another computer of the person', () => {
+  const onPc = { computer: 'pc' }
+  it('leaves them there, and says where in every sentence', async () => {
+    pc.missing.set('shop/52', [{ code: 'agent', detail: 'Codex' }])
+    const { effect, done } = await agreed({ refs: refs(41, 52), options: { op: 'add', at: 'tonight', ...onPc } })
+    expect(effect).toMatch(/^Tonight at 11:30 PM, 2 Specs start on PC, 2 at once\./); expect(effect).not.toContain('this computer')
+    expect([w.groups.length, pc.groups.length]).toEqual([0, 1])
+    expect(done).toMatchObject({ ok: true, summary: '2 Specs scheduled on PC for tonight at 11:30 PM.', data: { computer: 'PC', list: { ref: `schedule:${pc.groups[0]!.id}` } } })
+    const all = await schedule({ options: onPc })
+    expect(all.data).toMatchObject({ computer: 'PC', lists: [{ items: [{ ref: 'spec:shop/52', needs: [{ text: 'Its agent, Codex, is not installed on PC.', next: { args: { options: { op: 'set', computer: 'PC' } } } }] }, { ref: 'spec:shop/41' }] }] })
+    expect((await schedule()).data.lists).toEqual([])
+  })
+
+  it('reads a list of it whole, and what can be done with it names the computer', async () => {
+    await pc.leave([41]); await settle()
+    const { data: { list } } = await schedule({ ref: `schedule:${pc.groups[0]!.id}`, options: onPc })
+    expect(list.items).toMatchObject([{ ref: 'spec:shop/41' }])
+    for (const { call: { args } } of list.state.offers) expect(args.options).toMatchObject({ computer: 'PC' })
+    expect((await schedule({ ref: `schedule:${pc.groups[0]!.id}` })).error.code).toBe('not_found')
+  })
+
+  it('moves, takes off and launches there, asking how it stayed only once', async () => {
+    await pc.leave([41, 43]); await settle(); other.asked = []
+    expect(await schedule({ refs: refs(41), options: { op: 'remove', ...onPc } })).toMatchObject({ ok: true, data: { next: [{ args: { options: { op: 'add', computer: 'PC' } } }] } })
+    expect(other.asked).toEqual(['GET /', 'POST /items/remove'])
+    const { effect, done } = await agreed({ refs: refs(43), options: { op: 'now', ...onPc } })
+    expect(effect).toMatch(/^It starts now on PC/); expect(done.summary).toMatch(/^Launched on PC\./)
+    await settle(); expect([pc.starts.map(({ spec }) => spec), w.starts]).toEqual([['shop/43'], []])
+  })
+
+  it('keeps it awake, says how many at once and tries again what waits there, and of this one says who does it', async () => {
+    expect(await schedule({ options: { op: 'settings', awake: true, atOnce: 3, ...onPc } })).toMatchObject({ ok: true, data: { computer: 'PC', places: {} } })
+    expect(await schedule({ refs: refs(41), options: { op: 'retry', ...onPc } })).toMatchObject({ ok: true })
+    expect(other.asked.filter(one => one.startsWith('P'))).toEqual(['PUT /settings {"keepAwake":"runs","railCapacity":3}', 'POST /retry {"projectId":"shop","spec":41}'])
+    expect((await schedule({ options: { op: 'settings', awake: true } })).error.message).toContain('specrails_settings')
+    expect((await schedule({ options: { op: 'settings', awake: false, ...onPc } })).error.code).toBe('invalid_input')
+  })
+
+  it('says why it did not answer, and never that it was done', async () => {
+    for (const [code, said] of [['there-off', /^PC did not answer/], ['there-older', /^PC has an earlier version/], ['there-refused', /^PC did not take/]] as const) {
+      other.no = { code, error: code }; expect((await schedule({ options: onPc })).error).toMatchObject({ code: 'conflict', message: expect.stringMatching(said) })
+    }
+    other.no = { code: 'there-silent', error: 'x' }
+    expect((await schedule({ options: onPc })).error).toMatchObject({ message: expect.stringContaining('PC has not said how it ended'), next: [{ args: { action: 'schedule', options: { computer: 'PC' } } }] })
+  })
+
+  it('is one of theirs: this one by its name, and no other', async () => {
+    await schedule({ options: { computer: 'Mac' } }); expect(other.asked).toEqual([])
+    expect((await schedule({ options: { computer: 'Nobody' } })).error.code).toBe('not_found')
+    expect((await schedule({ options: { computer: 'Phone' } })).error.code).toBe('not_found')
+    expect((await schedule({ filter: { project: 'shop' }, options: onPc })).error.code).toBe('invalid_input')
+  })
+
+  it('can be read by the agent of a mission, and not changed', async () => {
+    h.ctx.firstPartyAgent = true
+    expect(await schedule({ options: onPc })).toMatchObject({ ok: true, data: { computer: 'PC' } })
+    expect((await schedule({ refs: refs(41), options: { op: 'add', at: 'tonight', ...onPc } })).error.code).toBe('unauthorized')
   })
 })

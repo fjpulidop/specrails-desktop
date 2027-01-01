@@ -25,12 +25,13 @@ export function useMissionComputers(projectId: string | null): MissionPlaceChoic
   }), [isIn, computers, projects, orders, projectId, t])
 }
 
-/** On which computer a mission is, or is to begin. Null is this one. It is not drawn when there is no other. */
-export function MissionComputerSelector({ computers, chosen, onChoose, busy = false }: {
+/** On which computer a mission is, or is to begin, or what is scheduled. Null is this one. It is not drawn when there is no other. `look`: `field`, with its box, out of the message box. */
+export function MissionComputerSelector({ computers, chosen, onChoose, busy = false, look = 'bar' }: {
   computers: readonly MissionPlaceChoice[]
   chosen: string | null
   onChoose: (computer: MissionPlaceChoice | null) => void
   busy?: boolean
+  look?: 'bar' | 'field'
 }) {
   const { t } = useTranslation('cloudProfiles')
   if (!computers.length) return null
@@ -48,9 +49,9 @@ export function MissionComputerSelector({ computers, chosen, onChoose, busy = fa
   return (
     <DropdownMenu>
       <DropdownMenuTrigger disabled={busy} aria-busy={busy || undefined} aria-label={t('mission.choose.label', { computer: name })} title={t('mission.choose.label', { computer: name })} data-agent-interactive data-testid="mission-computer"
-        className="flex h-8 min-w-0 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-foreground transition-colors hover:bg-surface/70 disabled:opacity-60">
+        className={cn('flex h-8 min-w-0 shrink-0 items-center gap-1.5 text-foreground transition-colors disabled:opacity-60', look === 'field' ? 'rounded-md border border-input bg-transparent px-3 text-body hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring' : 'rounded-md px-1.5 text-sm font-medium hover:bg-surface/70')}>
         {busy ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden /> : <Laptop className={cn('h-3.5 w-3.5 shrink-0', chosen ? 'text-accent-primary' : 'text-muted-foreground')} aria-hidden />}
-        <span className="max-w-28 truncate @max-[640px]:hidden">{name}</span>
+        <span className={cn('truncate', look === 'field' ? 'max-w-48' : 'max-w-28 @max-[640px]:hidden')}>{name}</span>
         <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
       </DropdownMenuTrigger>
       <DropdownMenuContent className="w-64">

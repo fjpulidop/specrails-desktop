@@ -163,7 +163,7 @@ export function projectCards(messages: readonly MessageLike[], options: { busy: 
         id: cardId(message.id, 'schedule-plan', index), kind: 'schedule-plan', messageId: message.id, pending: !intent, ...(intent ? { decided: intent.status } : { decisions: ['approve', 'dismiss'] }),
         data: {
           specs: specs.map(({ project, what }) => `${'spec' in what ? 'spec' : 'chain'}:${project ? `${project}/` : ''}${'spec' in what ? what.spec : what.chain}`), ...said, ...limits, ...(reason ? { reason } : {}),
-          ...(intent?.config ? { result: pick(intent.config, ['groupId', 'startsAt']) } : {}),
+          ...(intent?.config ? { result: pick(intent.config, ['groupId', 'startsAt', 'computer']) } : {}),
         },
         at: message.created_at,
       })

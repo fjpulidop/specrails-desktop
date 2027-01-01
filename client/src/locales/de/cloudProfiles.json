@@ -589,6 +589,7 @@
       "older": "Er hat nicht gesagt, ob er Aufträge annimmt. Vielleicht hat er eine ältere Version von Specrails.",
       "notAccepting": "Er nimmt keine Aufträge von diesem Computer an. Das wird dort eingeschaltet, unter Einstellungen > Profile.",
       "noProject": "Dieses Projekt ist dort nicht geöffnet.",
+      "noProjects": "Keines der Projekte dieses Computers ist dort geöffnet.",
       "asking": "{{computer}} wird gefragt, was er hat…",
       "noAnswer": "{{computer}} hat nicht geantwortet. Wenn du startest, geht es los, sobald der Computer wieder da ist, falls das innerhalb der nächsten Stunde ist.",
       "gone": "Der Computer, den du gewählt hattest, ist nicht mehr da. Wähle, wo gebaut werden soll.",

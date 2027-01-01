@@ -11,6 +11,8 @@ export type AskMethod = 'GET' | 'POST' | 'PATCH' | 'PUT'
 export interface ScheduleAsk { method: AskMethod; /** After `/api/schedule`, without its query. */ path: string; query?: Record<string, string>; body?: Json }
 /** What comes back. `answer`: of the route. `view`: how everything is there once it was done, so that nobody asks again. */
 export interface ScheduleSaid { status: number; answer: unknown; view?: unknown }
+/** What was given an hour there, by the id that its project has here. */
+export interface ScheduledThere { projectId: string; what: { spec: number } | { chain: string } }
 
 /** `read`: nothing changes. `change`: of the schedule, which only that computer has. `begins`: something starts to be built. */
 type Kind = 'read' | 'change' | 'begins'

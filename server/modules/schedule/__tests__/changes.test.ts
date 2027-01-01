@@ -185,6 +185,12 @@ describe('moving, taking off and launching now', () => {
     await w.schedule.act({ do: 'remove', ids: [id] }); await w.leave([42], { from: at('1:00') }); expect(await refused(() => w.schedule.restore([id]))).toBe('changed')
     await w.schedule.act({ do: 'remove', ids: [w.row(42).id] }); await w.until(at('7:05')); expect(await refused(() => w.schedule.restore([id]))).toBe('over')
   })
+  it('lets go of what was given an hour on another computer, whatever list it is in, and of nothing that has begun', async () => {
+    const w = shop(); await w.leave([41, 42, 43]); await w.until(at('23:45')) // Two at once: the third one waits.
+    w.schedule.takenThere([{ projectId: 'shop', what: { spec: 41 } }, { projectId: 'shop', what: { spec: 43 } }, { projectId: 'home', what: { spec: 42 } }])
+    expect([41, 42, 43].map(id => w.rows(id).at(-1)?.state)).toEqual(['launched', 'launched', 'left'])
+    w.schedule.takenThere([{ projectId: 'shop', what: { spec: 43 } }]); await w.until(at('7:05')); expect(started(w)).not.toContain('shop/43')
+  })
   it('launches now the ones that can begin, with time enough and the same limit, and leaves the others where they are', async () => {
     const w = shop([41, 42, 52]); w.missing.set('shop/52', [{ code: 'signin', detail: 'Codex' }]); await w.leave([41, 42, 52], { spendUsd: 20 }); await settle(); const ids = [41, 42, 52].map(id => w.row(id).id)
     expect(w.schedule.preview({ do: 'launch', ids })).toMatchObject({ groupId: null, startsAt: at('18:00'), endsAt: at('7:00'), spendUsd: 20, goes: [{ what: { spec: 41 } }, { what: { spec: 42 } }], not: [{ id: 52, why: 'needsYou' }] })

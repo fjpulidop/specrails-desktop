@@ -589,6 +589,7 @@
       "older": "No ha dicho si acepta órdenes. Puede que tenga una versión anterior de Specrails.",
       "notAccepting": "No acepta órdenes de este ordenador. Se activa allí, en Ajustes > Perfiles.",
       "noProject": "No tiene abierto este proyecto.",
+      "noProjects": "No tiene abierto ninguno de los proyectos de este ordenador.",
       "asking": "Preguntando a {{computer}} qué tiene…",
       "noAnswer": "{{computer}} no ha contestado. Si la lanzas, empieza cuando vuelva ese ordenador, si es en la próxima hora.",
       "gone": "El ordenador que habías elegido ya no está. Elige dónde construirla.",

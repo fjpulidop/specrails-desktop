@@ -3,6 +3,7 @@
 import { CalendarClock, CheckCircle2, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../../components/ui/button'
+import { usePlace, usePlaceReading } from '../hooks/usePlace'
 import { useSchedule, useWords } from '../hooks/useSchedule'
 import { lackWords } from '../lib/said'
 import type { PlanPreview } from '../lib/schedule-api'
@@ -18,7 +19,9 @@ export function PlanDecided({ startsAt }: { /** Null: they said no. */ startsAt:
   return <p className="my-1 flex items-center gap-1.5 text-label font-normal text-muted-foreground"><Icon className="h-3.5 w-3.5" aria-hidden />{startsAt ? s('proposal.done', { when: when(clock, Date.parse(startsAt), 'for') }) : s('proposal.dismissed')}</p>
 }
 
+/** Inside the place where it would start (`PlaceProvider`): its words and its figures are of that computer. */
 export function SchedulePlanCard({ plan: { reason, outcome }, isBusy: isWorking, onAccept, onChange, onDismiss }: { plan: PlanPreview; /** Its agent is still writing. */ isBusy: boolean; onAccept: () => Promise<void>; onChange: () => void; onDismiss: () => void }) {
+  usePlaceReading(usePlace(), false)
   const { view } = useSchedule(), words = useWords(), { s } = words, [isSaving, setBusy] = useState(false), isBusy = isSaving || isWorking
   const { goes, not, others, spendUsd, keepFree } = outcome, count = goes.reduce((sum, item) => sum + item.count, 0), startsAt = Date.parse(outcome.startsAt), endsAt = Date.parse(outcome.endsAt)
   return (

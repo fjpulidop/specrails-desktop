@@ -11,7 +11,7 @@ const ELSEWHERE: ReadonlySet<Lack['code']> = new Set(['signin', 'cloud', 'reposi
 
 export function FixButton({ item, lack, group, words: { s }, acts }: { item: ItemView; lack: Lack; group: GroupView; words: Words; acts: Acts }) {
   const [isBack, setBack] = useState(false), [isLooking, setLooking] = useState(false), own = FIX[lack.code as keyof typeof FIX]
-  const isLook = isBack || own === 'act.recheck' || (lack.code === 'signin' && !lack.command)
+  const isLook = isBack || (acts.isThere && lack.code !== 'question') || own === 'act.recheck' || (lack.code === 'signin' && !lack.command)
   const press = (): void => {
     if (isLooking) return
     if (!isLook) { acts.fix(item, lack, group); setBack(ELSEWHERE.has(lack.code)); return }

@@ -96,7 +96,7 @@ function HoldLine({ group, words, acts }: { group: GroupView; words: Words; acts
   const { s } = words, hold = group.hold!
   const act = hold.code === 'spend' ? { label: s('act.raise'), go: () => acts.raise(group) }
     : hold.code === 'sameCause' && group.moment === 'working' ? { label: s('act.goOn'), go: () => acts.goOn(group) }
-    : hold.code === 'signin' && hold.command ? { label: s('act.signin'), go: () => acts.signIn(group.items[0]!.project.id, hold.agent, hold.command!) } : null
+    : hold.code === 'signin' && hold.command && !acts.isThere ? { label: s('act.signin'), go: () => acts.signIn(group.items[0]!.project.id, hold.agent, hold.command!) } : null
   if (!act && hold.code !== 'signin') return <p className="num mb-1.5 text-label font-normal text-muted-foreground">{holdWords(hold, group, words)}{CAN_TRY.has(hold.code) && <TryAgain group={group} words={words} acts={acts} isLink />}</p>
   return (
     <div className="mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-2">

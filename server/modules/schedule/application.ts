@@ -168,6 +168,11 @@ export function createSchedule(ports: SchedulePorts) {
       else aside(Promise.all(items.filter(({ state, lookedAt }) => state === 'waiting' && !lookedAt).map(lookAt)))
       return { ...outcome, groupId: outcome.groupId ?? groups[0]?.id ?? items[0]?.groupId ?? '' }
     },
+    /** They have an hour on another computer of the person now: what waited here for its own does not begin twice. */
+    takenThere(chosen: readonly Chosen[]): void {
+      const taken = new Set(chosen.map(keyOf)), ids = store.read().items.filter(item => item.state === 'waiting' && taken.has(keyOf(item))).map(({ id }) => id)
+      if (ids.length) save({ items: agreed({ do: 'remove', ids }).items })
+    },
     restore(ids: readonly string[]): void { save({ items: restore(current(), ids, iso(ports.now())) }) },
     reorder(groupId: string, order: readonly string[]): void { save({ items: reorder(current(), groupId, order) }) },
     async buildWith(ids: readonly string[], { engine, ownLimits }: { engine?: ScheduledEngine | null; ownLimits?: OwnLimits }): Promise<void> {
