@@ -53,6 +53,7 @@ import { RailWait } from './RailWait'
 import { SpecPersonTasks } from './SpecPersonTasks'
 import { SpecProgressLine } from './SpecProgressLine'
 import { StandingPill } from './StandingPill'
+import { SpecHourLine } from '../../../schedule/components/SpecHourLine'
 import { MergeRow } from '../spec-merge/MergeRow'
 import { CriteriaSection, DecisionsSection, DeliveryGapsSection, ReviewSection, RulesSection, SpecOutcomeSection, SpecTextSection, SupervisorSection, VerificationSection } from './SpecSections'
 import { useCommandConsent } from './CommandsElsewhere'
@@ -200,6 +201,8 @@ function SpecPanelBody({ projectId, standing, conversationId, heading, refresh, 
       )}
 
       {(!elsewhere || left) && <SpecPersonTasks projectId={projectId} standing={standing} conversationId={conversationId} readOnly={left} onChanged={refresh} onRelaunch={() => setLaunch('relaunch')} onStarted={started} />}
+      {/* It starts by itself at an hour: when, with how many, and what is missing before then. Or a night left it, and why. Under the card of its chain, that one says it. */}
+      {!elsewhere && leads && <SpecHourLine projectId={projectId} specId={record.id} />}
       {elsewhere && !left && <SpecOrders projectId={projectId} standing={standing} build={elsewhere} onRelaunch={() => setLaunch('launch')} />}
       {!elsewhere && <OrdersAbout projectId={projectId} item={`spec/${record.id}`} />}
       {/* Delivered to pull requests of its own: the person merges them here once GitHub lets them in. A Spec of a chain is merged with its chain. */}

@@ -23,7 +23,8 @@
     "watching-ci": "A vigiar os checks",
     "delivered": "Entregue",
     "stopped": "Parada",
-    "nextTry": "Próxima tentativa: {{time}}"
+    "nextTry": "Próxima tentativa: {{time}}",
+    "paused-hour": "À sua espera"
   },
   "mode": {
     "live": "Consigo",
@@ -471,7 +472,8 @@
     "rejoined": "Ninguém escreveu durante meia hora: voltou a pôr a Spec no seu rail.",
     "slept": "Este computador esteve suspenso das {{from}} às {{to}}.",
     "closed": "O Specrails esteve fechado das {{from}} às {{to}}.",
-    "waiting-delivery": "O trabalho está terminado, mas não foi possível entregá-lo: {{said}}"
+    "waiting-delivery": "O trabalho está terminado, mas não foi possível entregá-lo: {{said}}",
+    "waiting-hour": "A hora limite passou: está à sua espera."
   },
   "tasks": {
     "heading": "À sua espera",
@@ -823,7 +825,8 @@
     "via": {
       "mcp": "por MCP",
       "companion": "a partir do seu telemóvel",
-      "order": "pedido a partir de outro computador"
+      "order": "pedido a partir de outro computador",
+      "schedule": "à hora agendada"
     },
     "look": "Ver esta versão",
     "title": "Versão de {{when}}",

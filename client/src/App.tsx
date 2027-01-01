@@ -52,6 +52,7 @@ const CodePage = lazy(() => import('./features/code/pages/CodePage'))
 const IntegrationsPage = lazy(() => import('./features/integrations/pages/IntegrationsPage'))
 const PluginsPage = lazy(() => import('./features/plugins/pages/PluginsPage'))
 const DesktopAnalyticsPage = lazy(() => import('./features/analytics/pages/DesktopAnalyticsPage'))
+const SchedulePage = lazy(() => import('./features/schedule/pages/SchedulePage'))
 const DocsPage = lazy(() => import('./features/docs/pages/DocsPage'))
 const DocsDialog = lazy(() => import('./features/docs/components/DocsDialog'))
 const ReportProblemDialog = lazy(() => import('./features/diagnostics/components/ReportProblemDialog'))
@@ -96,6 +97,8 @@ import { AgentBrowserCaptureHost } from './features/missions/components/AgentBro
 import { MissionExtensionsProvider } from './features/missions/context/MissionExtensionsContext'
 import { KeptAgreements } from './features/specs/components/intent-card/KeptAgreements'
 import { SPEC_MISSION_EXTENSIONS } from './features/specs/components/SpecMissionRuns'
+import { MessageHint } from './features/schedule/components/MessageHint'
+import { ScheduleFenceCard } from './features/schedule/components/ScheduleFenceCard'
 import { useSpecNotifications } from './features/specs/hooks/useSpecNotifications'
 import { AgentChatProvider, useAgentChat } from './features/missions/context/AgentChatContext'
 import { BackgroundProcessesProvider } from './features/background/context/BackgroundProcessesContext'
@@ -117,6 +120,7 @@ import { MISSION_PARAM, OVERLAY_PARAM, PLACE_PUSH_STATE, PROJECT_PARAM, type Ove
 import { SPECRAILS_TOAST_CLASS_NAMES } from './lib/toast-class-names'
 import { onOpenShellTool, type ShellTool } from './lib/shell-tool-events'
 import { ProviderQuotaBridge } from './features/provider-quota/components/ProviderQuotaBridge'
+import { ScheduleBridge } from './features/schedule/components/ScheduleBridge'
 
 
 const STATUSBAR_HEIGHT_PX = 36
@@ -148,7 +152,7 @@ const ROUTE_MEMORY_EXCLUDE = new Set<string>(['/settings', '/settings/', '/plugi
 // of that project's dashboard. Covers exact excludes + the /plugins and /docs
 // route trees.
 function isNonProjectRoute(path: string): boolean {
-  return ROUTE_MEMORY_EXCLUDE.has(path) || path.startsWith('/plugins') || path.startsWith('/docs')
+  return ROUTE_MEMORY_EXCLUDE.has(path) || path.startsWith('/plugins') || path.startsWith('/docs') || path.startsWith('/schedule')
 }
 
 // One-time cleanup of legacy persisted route memory so users upgrading from a
@@ -569,6 +573,7 @@ function DesktopApp() {
       <ArcSidebar
         onAddProject={() => setAddDialogOpen(true)}
         onOpenPlugins={() => { if (uiMode === 'agent') openOverlay('plugins'); else navigate('/plugins') }}
+        onOpenSchedule={() => navigate('/schedule')}
       />
 
       {/* Main area — navbar + content */}
@@ -600,6 +605,8 @@ function DesktopApp() {
             <Suspense fallback={<div className="flex-1 flex items-center justify-center" role="status" aria-label={t('states.loading')}><RailMark size={64} state="travel" /></div>}>
               <Routes>
                 <Route path="/docs" element={<DocsPage />} />
+                {/* Scheduled rails: a GLOBAL route in both modes; the person stays on it and leaves it to open missions. */}
+                <Route path="/schedule" element={<SchedulePage />} />
                 <Route path="/settings" element={null} />
                 <Route path="/docs/:category/:slug" element={<DocsPage />} />
                 {/* Plugins — a GLOBAL route (cross-project), outside ProjectLayout.
@@ -639,6 +646,7 @@ function DesktopApp() {
           />
         )}
         <ProviderQuotaBridge />
+        <ScheduleBridge />
         <StatusBar
           connectionStatus={connectionStatus}
           rightSlot={<TerminalPanelStatusToggle enabled={FEATURE_TERMINAL_PANEL && !inMission} projectId={activeProjectId} />}
@@ -897,6 +905,9 @@ function useSurfaceWindowPrewarm(enabled: boolean) {
   }, [enabled])
 }
 
+/** What builds on missions: the Specs they define and build, and what waits for an hour. */
+const MISSION_EXTENSIONS = Object.freeze({ ...SPEC_MISSION_EXTENSIONS, fenceCards: Object.freeze({ 'schedule-plan': ScheduleFenceCard }), ComposerNote: MessageHint })
+
 function AppRoutes() {
   const secondary = isMissionWindowRoute()
   const surface = surfaceWindowRoute()
@@ -967,7 +978,7 @@ function AppRoutes() {
                       <AgentWorkspaceProvider>
                       <MissionWindowsProvider secondary={secondary}>
                       {/* The Spec a conversation defines and builds leads the mission's run strip. */}
-                      <MissionExtensionsProvider value={SPEC_MISSION_EXTENSIONS}>
+                      <MissionExtensionsProvider value={MISSION_EXTENSIONS}>
                       <AgentChatProvider>
                         <BackgroundProcessesProvider>
                         <TicketDetailModalProvider>

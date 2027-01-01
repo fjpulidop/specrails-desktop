@@ -7,7 +7,7 @@
   },
   "dialog": {
     "title": "Prueba Specrails en un proyecto de ejemplo",
-    "description": "Un juego pequeño y tres specs ya escritas. Verás una spec construirse en un rail y entregarse, sin tocar tu propio código.",
+    "description": "Un juego pequeño y tres specs ya escritas. Verás una spec construirse en un raíl y entregarse, sin tocar tu propio código.",
     "gets": {
       "repo": "Un pequeño juego web ({{name}}) en su propio repositorio git",
       "specs": "Tres specs ya escritas en tu tablero",
@@ -54,8 +54,8 @@
       "body": "Estas tres specs están escritas para ti. Cada una dice qué construir y cómo saber que está terminada."
     },
     "rail": {
-      "title": "El rail",
-      "body": "Un rail construye una Spec en solitario hasta un cambio terminado: demuestra cada criterio de aceptación y luego la entrega. Lanza la primera."
+      "title": "El raíl",
+      "body": "Un raíl construye una Spec en solitario hasta un cambio terminado: demuestra cada criterio de aceptación y luego la entrega. Lanza la primera."
     },
     "review": {
       "title": "La revisión",
@@ -68,7 +68,7 @@
     "watchRecording": "Ver una ejecución grabada",
     "recheck": "Comprobar de nuevo",
     "recordingNote": "Es una grabación: no se ejecuta nada y no se cobra nada.",
-    "started": "Iniciada. Tarda unos {{low}}–{{high}} min; síguela en el rail.",
+    "started": "Iniciada. Tarda unos {{low}}–{{high}} min; síguela en el raíl.",
     "delivered": "Entregada: cada criterio tiene su prueba. Abre la Spec para verla.",
     "stopped": "Se ha parado antes de terminar. Abre la Spec para ver por qué y seguir.",
     "cta": "Ejecutar la primera spec",
@@ -152,7 +152,7 @@
           },
           "overnight": {
             "title": "Construye solo de noche",
-            "body": "Los rails siguen construyendo y comprobando mientras duermes, dentro de los límites que fijes."
+            "body": "Los raíles siguen construyendo y comprobando mientras duermes, dentro de los límites que fijes."
           },
           "phone": {
             "title": "En tu móvil",
@@ -174,7 +174,7 @@
       },
       "start": {
         "title": "¿No sabes por dónde empezar?",
-        "body": "Empieza por un problema: el agente acuerda contigo qué construir y lo deja por escrito como un Intent. Guardado, se convierte en una Spec, que se construye contigo o sola en un rail."
+        "body": "Empieza por un problema: el agente acuerda contigo qué construir y lo deja por escrito como un Intent. Guardado, se convierte en una Spec, que se construye contigo o sola en un raíl."
       },
       "projects": {
         "title": "Tus proyectos y misiones",
@@ -182,8 +182,8 @@
       },
       "panel": {
         "title": "El trabajo, de cerca",
-        "body": "Este panel lateral muestra los rails, specs, costes, navegador, terminal y archivos del proyecto sin salir de la misión.",
-        "bodyGuided": "Este panel lateral muestra los costes, navegador, terminal y archivos del proyecto sin salir de la misión. Las specs y los rails se suman cuando los tengas."
+        "body": "Este panel lateral muestra los raíles, specs, costes, navegador, terminal y archivos del proyecto sin salir de la misión.",
+        "bodyGuided": "Este panel lateral muestra los costes, navegador, terminal y archivos del proyecto sin salir de la misión. Las specs y los raíles se suman cuando los tengas."
       },
       "topbar": {
         "title": "Lo demás, aquí arriba",
@@ -195,7 +195,7 @@
       },
       "modes": {
         "title": "Y también hay un Tablero",
-        "body": "Misión es para conversar. El Tablero muestra el mismo trabajo como specs y rails, y tiene su propio recorrido la primera vez que lo abres. Para encontrar cualquier cosa, pulsa {{search}}."
+        "body": "Misión es para conversar. El Tablero muestra el mismo trabajo como specs y raíles, y tiene su propio recorrido la primera vez que lo abres. Para encontrar cualquier cosa, pulsa {{search}}."
       }
     },
     "board": {
@@ -208,12 +208,12 @@
         "body": "Describe una idea y deja que la IA escriba la spec, o escríbela tú."
       },
       "rail": {
-        "title": "Los rails hacen el trabajo",
-        "body": "Aquí aparecen las Specs que se construyen solas, en rails: cada una con su estado, su tiempo y gasto frente a su límite y la última línea del supervisor."
+        "title": "Los raíles hacen el trabajo",
+        "body": "Aquí aparecen las Specs que se construyen solas, en raíles: cada una con su estado, su tiempo y gasto frente a su límite y la última línea del supervisor."
       },
       "review": {
         "title": "Tú tienes la última palabra",
-        "body": "Cuando un rail entrega, el pull request de la Spec te espera. Cuando uno se detiene, la bandeja dice por qué y qué puedes hacer."
+        "body": "Cuando un raíl entrega, el pull request de la Spec te espera. Cuando uno se detiene, la bandeja dice por qué y qué puedes hacer."
       },
       "pages": {
         "title": "El resto del proyecto",
@@ -232,8 +232,8 @@
     "dismiss": "Ocultar este consejo",
     "hint": {
       "mission": "Una misión es tu chat: la misma conversación que en tu CLI, con tu repositorio y todo su historial.",
-      "spec": "Una spec es el prompt que pegarías, por escrito y con criterios de aceptación que un rail construye y comprueba.",
-      "rail": "Un rail es una sesión que dejas en marcha: el agente construye una spec solo, dentro de sus reglas, hasta entregarla."
+      "spec": "Una spec es el prompt que pegarías, por escrito y con criterios de aceptación que un raíl construye y comprueba.",
+      "rail": "Un raíl es una sesión que dejas en marcha: el agente construye una spec solo, dentro de sus reglas, hasta entregarla."
     }
   }
 }

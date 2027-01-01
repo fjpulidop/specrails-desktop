@@ -565,6 +565,10 @@
       "done": {
         "label": "Specs entregues",
         "hint": "Uma Spec foi entregue (só quando não está na app)"
+      },
+      "schedule": {
+        "label": "Rails agendados",
+        "hint": "Meia hora antes, só se faltar algo, e um resumo de manhã"
       }
     },
     "sound": "Tocar um som",

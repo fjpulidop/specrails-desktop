@@ -565,6 +565,10 @@
       "done": {
         "label": "Spec consegnate",
         "hint": "Una Spec è stata consegnata (solo quando non sei nell’app)"
+      },
+      "schedule": {
+        "label": "Rail programmati",
+        "hint": "Mezz’ora prima, solo se manca qualcosa, e un riepilogo al mattino"
       }
     },
     "sound": "Riproduci un suono",

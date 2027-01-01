@@ -106,5 +106,10 @@
     "signIn": "请在这台电脑的终端中运行 {{command}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
     "signInTo": "请在这台电脑上登录 {{engine}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
     "lastTry": "上次重试：{{time}}"
-  }
+  },
+  "waitsForThis_one": "{{count}} 个 Spec 在等这件事解决",
+  "waitsForThis_other": "{{count}} 个 Spec 在等这件事解决",
+  "scheduleHeld": "它做到一半停下了，在等你",
+  "behind_one": "链中它后面有 {{count}} 个在等待",
+  "behind_other": "链中它后面有 {{count}} 个在等待"
 }

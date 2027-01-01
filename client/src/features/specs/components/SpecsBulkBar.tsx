@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowRight, ArrowUp, AlertCircle, ChevronUp, MoreHorizontal, Tag, Trash2, X } from 'lucide-react'
+import { CalendarClock, ArrowDown, ArrowRight, ArrowUp, AlertCircle, ChevronUp, MoreHorizontal, Tag, Trash2, X } from 'lucide-react'
 import { getActiveProjectId } from '../../../lib/api'
 import { cn } from '../../../lib/utils'
 import {
@@ -19,6 +19,8 @@ interface SpecsBulkBarProps {
   selected: LocalTicket[]
   handlers: SpecBulkHandlers
   onClear: () => void
+  /** Gives the selected ones an hour. Absent: the board cannot (another computer has the project). */
+  onSchedule?: () => void
 }
 
 const PRIORITY_ICON: Record<TicketPriority, React.ReactNode> = {
@@ -39,7 +41,7 @@ function Heading({ children }: { children: React.ReactNode }) {
  * selected. Every action is a menu or button that hands the selected ids to the
  * host's handlers (see SpecBulkHandlers) — nothing here talks to the server.
  */
-export function SpecsBulkBar({ selected, handlers, onClear }: SpecsBulkBarProps) {
+export function SpecsBulkBar({ selected, handlers, onClear, onSchedule }: SpecsBulkBarProps) {
   const { t } = useTranslation('specs')
   const specs = useSpecSummaries(getActiveProjectId())
   const ids = selected.map((s) => s.id)
@@ -126,6 +128,7 @@ export function SpecsBulkBar({ selected, handlers, onClear }: SpecsBulkBarProps)
       </button>
       <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-border" />
 
+      {onSchedule && <button type="button" className={barButton} onClick={onSchedule} data-testid="specs-bulk-schedule" aria-label={t('schedule:board.schedule')}><CalendarClock className="h-3.5 w-3.5" aria-hidden /><span className="hidden @[26rem]:inline" aria-hidden>{t('schedule:board.schedule')}</span></button>}
       <DropdownMenu onOpenChange={(open) => { if (open && jiraIds.length > 0 && jiraStatuses.state === 'idle') loadJira() }}>
         <DropdownMenuTrigger className={barButton} data-testid="specs-bulk-move">
           {t('bulk.moveTo')}

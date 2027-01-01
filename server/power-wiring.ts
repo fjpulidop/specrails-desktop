@@ -18,6 +18,8 @@ interface PowerActivitySources {
   missionTurns: () => string[]
   /** Rails that wait for something that comes back by itself: `<project>/<spec>` (harness/runtime/rails-at-work.ts). */
   waitingRails?: () => string[]
+  /** Lists of Specs left for an hour that need this computer awake now (modules/schedule). */
+  schedule?: () => string[]
   /** Mains or battery, for the status note (default: read from the system, cached). */
   powerSource?: () => PowerSource
 }
@@ -27,6 +29,7 @@ export function readPowerHolders(sources: PowerActivitySources): string[] {
   const keys: string[] = []
   try { for (const id of sources.missionTurns()) keys.push(`mission:${id}`) } catch { /* no mission host yet */ }
   try { for (const rail of sources.waitingRails?.() ?? []) keys.push(`rail:${rail}`) } catch { /* no project yet */ }
+  try { for (const list of sources.schedule?.() ?? []) keys.push(`schedule:${list}`) } catch { /* no schedule yet */ }
   return [...new Set(keys)]
 }
 

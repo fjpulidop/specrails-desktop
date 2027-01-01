@@ -246,8 +246,8 @@
           "keywords": "repositorio, repo, espacio de trabajo, carpeta, git, multi-repo, principal"
         },
         "prePrompt": {
-          "label": "Pre-prompt del rail",
-          "keywords": "pre-prompt, preprompt, instrucciones, prompt, rail"
+          "label": "Pre-prompt del raíl",
+          "keywords": "pre-prompt, preprompt, instrucciones, prompt, raíl, rail"
         },
         "agentInstructionsProject": {
           "label": "Instrucciones del agente del proyecto",
@@ -286,8 +286,8 @@
           "keywords": "auditoría, acciones de agentes, registro, llamadas a herramientas, historial, audit"
         },
         "specRules": {
-          "label": "Reglas de un rail",
-          "keywords": "rail, reglas, límite, tiempo, gasto, solo, desatendido, máquina, rules"
+          "label": "Reglas de un raíl",
+          "keywords": "raíl, reglas, límite, tiempo, gasto, solo, desatendido, máquina, rules, rail"
         },
         "projectRules": {
           "label": "Reglas del proyecto",
@@ -373,7 +373,7 @@
       "boardSelectClick": "Tablero: clic alterna una spec, Mayús+clic selecciona un rango",
       "boardSelectColumn": "Tablero: seleccionar todas las specs de la columna",
       "boardClearSelection": "Tablero: quitar la selección",
-      "boardMove": "Tablero: mover la spec enfocada (estado o rail)",
+      "boardMove": "Tablero: mover la spec enfocada (estado o raíl)",
       "splitFocusPane": "Ir al panel de misión siguiente / anterior",
       "splitMaximize": "Maximizar o restaurar el panel de misión activo",
       "splitEqualize": "Igualar los paneles de misión",

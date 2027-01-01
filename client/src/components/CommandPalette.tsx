@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Command } from 'cmdk'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
 import {
+  CalendarClock,
   Search,
   FolderOpen,
   Gauge,
@@ -445,6 +446,7 @@ export function CommandPalette({ onOpenSettings, onOpenAnalytics, onOpenDocs }: 
       : []),
     { key: 'projectAnalytics', label: t('palette.nav.projectAnalytics'), keywords: ['metrics'], icon: <BarChart3 className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleNavigate('/analytics') },
     { key: 'desktopSettings', label: t('palette.nav.desktopSettings'), keywords: ['configuration'], icon: <Settings className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => (onOpenSettings ? handleDesktopAction(onOpenSettings) : handleNavigate('/settings')) },
+    { key: 'schedule', label: t('schedule:title'), keywords: ['schedule', 'scheduled', 'rails', 'tonight', 'night'], icon: <CalendarClock className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleNavigate('/schedule') },
     { key: 'docs', label: t('palette.nav.docs'), keywords: ['documentation'], icon: <FileText className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => (onOpenDocs ? handleDesktopAction(onOpenDocs) : handleNavigate('/docs')) },
     // Help ▸ Replay tour: the platform tour lives behind Help now, not on the Welcome screen.
     { key: 'replayTour', label: t('palette.nav.replayTour'), keywords: ['onboarding', 'tutorial', 'help', 'tour', 'welcome'], icon: <GraduationCap className="w-4 h-4 text-muted-foreground shrink-0" />, onSelect: () => handleDesktopAction(replayTour) },

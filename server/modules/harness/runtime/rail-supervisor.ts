@@ -26,7 +26,7 @@ import type { Gap } from '../../power/awake'
 import { GIT } from '../../../delivery-failure'
 import type { Needs } from './harness-failure'
 
-type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-provider' | 'waiting-signin' | 'waiting-engine' | 'waiting-limit' | 'waiting-delivery' | 'waiting-ci' | 'waiting-queue' | 'resumed' | 'rejoined' | 'slept' | 'closed'
+type RailLogCode = 'started' | 'continued' | 'warned-budget' | 'warned-no-progress' | 'woken-ci' | 'woken-conflict' | 'stopped' | 'finished' | 'ended-budget' | 'ended-failure' | 'ended-mission' | 'waiting-quota' | 'waiting-network' | 'waiting-provider' | 'waiting-signin' | 'waiting-engine' | 'waiting-limit' | 'waiting-hour' | 'waiting-delivery' | 'waiting-ci' | 'waiting-queue' | 'resumed' | 'rejoined' | 'slept' | 'closed'
 /** `checks`: what those of its pull request said when it ended without them passing. Still running, how they end is written later (`noteLateChecks`). */
 export interface RailLogLine { at: string; code: RailLogCode; detail?: string; checks?: CiState }
 /** What a delivery could not go out for: git, or the engine of its reviewer. */
@@ -125,6 +125,8 @@ export interface RailPorts {
   delivering(projectId: string, id: number): boolean
   /** Why no rail of this project may work now: a spending limit of the project or of the app is used up. Null when none is. */
   limitSpent?(projectId: string): string | null
+  /** What the list a Spec was launched by has against its going on: its hour limit came while it waited, or what all of them may spend is used up. */
+  holds?(projectId: string, id: number): 'hour' | 'limit' | null
   /** How long nothing ran on this computer between two moments. */
   lost?(from: number, to: number): number
   now(): Date
@@ -358,8 +360,9 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
       const mayTry = isToldTo || (mayOwn && (wait ? conversation.held === wait.why && isDue(wait.next, now) && !trying.has(wait.engine) : !!own || (conversation.held === 'network' && isRail(record))))
       // A spent limit of the project or the app holds the rail like a provider's usage limit: the turn that
       // runs ends, nothing new is said, and it goes on by itself once the limit resets or is raised.
-      const limit = conversation.held === 'no' || mayTry || deliver ? ports.limitSpent?.(projectId) ?? null : null
-      const held: RailFacts['held'] = conversation.held !== 'no' && !mayTry ? conversation.held : limit ? 'limit' : 'no'
+      const hold = isRail(record) ? ports.holds?.(projectId, record.id) ?? null : null
+      const limit = conversation.held === 'no' || mayTry || deliver || hold === 'limit' ? ports.limitSpent?.(projectId) ?? (hold === 'limit' ? 'What all of its list may spend is used up.' : null) : null
+      const held: RailFacts['held'] = hold === 'hour' ? 'hour' : conversation.held !== 'no' && !mayTry ? conversation.held : limit ? 'limit' : 'no'
       // What is finished and only waits for git has nothing left to pay for.
       const isHeldToo = !!deliver && !!limit && deliver.of !== GIT
       const undelivered = deliver && { why: isHeldToo ? 'limit' as const : deliver.why, isDue: !isHeldToo && !delivering.has(deliver.of) && !ports.delivering(projectId, record.id) && (again.deliveries.has(deliver.of) || isDue(deliver.next, now)) }
@@ -370,8 +373,8 @@ export async function superviseRails(ports: RailPorts, onlyWaiting = false): Pro
       let action = decide(conversation.turnLive)
       const at = ports.now().toISOString()
       const log = (code: RailLogCode, detail?: string, checks?: CiState): RailLogLine[] => kept([...state.log, { at, code, ...(detail ? { detail } : {}), ...(checks ? { checks } : {}) }])
-      // Asked by one of those that wait for it, once one of them has tried, until it is there again. One that is over, or whose checks run, needs nobody.
-      const isOver = !isRail(record) || action.kind === 'finish' || action.kind === 'stop' || (action.kind === 'wait' && action.why === 'ci')
+      // Asked by one of those that wait for it, once one of them has tried, until it is there again. One that is over, whose checks run or whose hour limit has come needs nobody for it.
+      const isOver = !isRail(record) || action.kind === 'finish' || action.kind === 'stop' || (action.kind === 'wait' && (action.why === 'ci' || action.why === 'hour'))
       const need = isOver || (wait && !deliver && !tried.has(wait.engine)) ? undefined : needsPerson(state, wait, now), { asks } = state
       if (need && (asking.get(need.of) ?? rail) === rail) { asking.set(need.of, rail); if (asks?.of !== need.of || asks.why !== need.why) state = { ...state, asks: { ...need, since: since.get(`${need.why}:${need.of}`) ?? need.since } } }
       else if (asks) state = { ...state, asks: undefined }

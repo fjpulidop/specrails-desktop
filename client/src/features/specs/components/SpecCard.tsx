@@ -10,6 +10,7 @@ import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { PriorityBadge } from './PriorityBadge'
 import { SpecElsewhereMark } from './SpecElsewhereMark'
 import { SpecStateBadge } from './SpecStateBadge'
+import { ScheduledMark } from '../../schedule/components/ScheduledMark'
 import { ChainChip } from './spec-chain/ChainChip'
 import { SpecSelectCheckbox, SELECTED_CARD_CLASS, type CardSelection } from './SpecSelectCheckbox'
 import { gestureOfClick } from '../lib/board-selection'
@@ -235,6 +236,8 @@ export function SpecCard({
       ) : null}
       {/* Where its Spec stands: Intent, saved, being built, stopped (and by which rule), delivered, closed, discarded. */}
       <SpecStateBadge ticketId={ticket.id} status={ticket.status} />
+      {/* The hour at which it starts by itself: beside its state, which stays what it was. */}
+      <ScheduledMark specId={ticket.id} />
       {/* Its place in a chain, when it is in one: the chain's name and "2/3". */}
       <ChainChip specId={ticket.id} compact className="hidden shrink-0 @[22rem]/card:inline-flex" />
       <SpecElsewhereMark specId={ticket.id} narrow="hidden @[30rem]/card:inline" className="shrink-0" />

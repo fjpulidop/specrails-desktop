@@ -23,7 +23,8 @@
     "watching-ci": "Beobachtet die Checks",
     "delivered": "Geliefert",
     "stopped": "Gestoppt",
-    "nextTry": "Nächster Versuch um {{time}}"
+    "nextTry": "Nächster Versuch um {{time}}",
+    "paused-hour": "Wartet auf dich"
   },
   "mode": {
     "live": "Mit dir",
@@ -471,7 +472,8 @@
     "rejoined": "Eine halbe Stunde lang hat niemand geschrieben: Sie hat die Spec wieder auf ihr Rail gesetzt.",
     "slept": "Dieser Computer war von {{from}} bis {{to}} im Ruhezustand.",
     "closed": "Specrails war von {{from}} bis {{to}} geschlossen.",
-    "waiting-delivery": "Die Arbeit ist fertig, konnte aber nicht geliefert werden: {{said}}"
+    "waiting-delivery": "Die Arbeit ist fertig, konnte aber nicht geliefert werden: {{said}}",
+    "waiting-hour": "Die späteste Startzeit ist vorbei: Sie wartet auf dich."
   },
   "tasks": {
     "heading": "Wartet auf dich",
@@ -823,7 +825,8 @@
     "via": {
       "mcp": "über MCP",
       "companion": "von deinem Telefon",
-      "order": "von einem anderen Computer beauftragt"
+      "order": "von einem anderen Computer beauftragt",
+      "schedule": "zur geplanten Uhrzeit"
     },
     "look": "Diese Version ansehen",
     "title": "Version vom {{when}}",

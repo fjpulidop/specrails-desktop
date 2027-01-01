@@ -13,8 +13,8 @@ import type { EngineWait, WaitReason } from '../domain/engine-wait'
 import { isRail, lookedAfter, readRailState, WAITS, type ConversationFacts, type RailLogLine, type RailState } from './rail-supervisor'
 
 /** Where a rail stands, in the order a person cares: what needs them first, what is over last. */
-export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-provider' | 'paused-signin' | 'paused-engine' | 'paused-limit' | 'queued' | 'watching-ci' | 'delivered'
-const RAIL_STANDINGS: readonly RailStanding[] = ['stopped', 'working', 'delivering', 'paused-signin', 'paused-engine', 'paused-quota', 'paused-network', 'paused-provider', 'paused-limit', 'queued', 'watching-ci', 'delivered']
+export type RailStanding = 'stopped' | 'working' | 'delivering' | 'paused-quota' | 'paused-network' | 'paused-provider' | 'paused-signin' | 'paused-engine' | 'paused-limit' | 'paused-hour' | 'queued' | 'watching-ci' | 'delivered'
+const RAIL_STANDINGS: readonly RailStanding[] = ['stopped', 'paused-hour', 'working', 'delivering', 'paused-signin', 'paused-engine', 'paused-quota', 'paused-network', 'paused-provider', 'paused-limit', 'queued', 'watching-ci', 'delivered']
 
 export type ConversationFactsReader = (conversationId: string, since: string) => ConversationFacts | undefined
 
@@ -86,6 +86,8 @@ export function railStanding(record: Pick<SpecRecord, 'state'>, rail: (Pick<Rail
   if (rail?.deliver && !isLive) return waiting === 'limit' ? 'paused-limit' : `paused-${rail.deliver.why}`
   // What is delivered needs its engine only for what its checks ask for, and its rail says then that it waits for it.
   if (isDelivered && !isLive && (waiting ?? 'ci') === 'ci') return 'watching-ci'
+  // What its list holds it for, as the last look at the rails left it: whatever its engine says, it is the person who has to say something.
+  if (waiting === 'hour') return 'paused-hour'
   // Without what its mission says now, what the rail itself wrote.
   const held = usage ? usage.held : waiting && waiting !== 'queue' && waiting !== 'ci' ? waiting as WaitReason | 'limit' : 'no'
   if (held !== 'no') return `paused-${held}`
@@ -113,9 +115,9 @@ export function railWaitRow(record: SpecRecord, { log }: Pick<RailState, 'log'> 
   return { key: `rail-wait:${since}`, row: { kind: 'rail-wait', v: 1, code, since, ...(detail ? { said: detail } : {}), ...(end < log.length - 1 || !isRail(record) ? { isOver: true } : {}) } }
 }
 
-/** What a rail that is paused says besides its standing. What is finished waits for what its delivery needs; what a spending limit holds is not tried. */
+/** What a rail that is paused says besides its standing. What is finished waits for what its delivery needs; what a spending limit holds is not tried, nor what its hour limit left for the person. */
 export const railWait = (rail: Pick<RailState, 'deliver'> & Partial<Pick<RailState, 'waiting'>> | undefined, usage: Pick<SpecUsage, 'turnLive' | 'wait'> | undefined): SpecWait | undefined =>
-  !rail?.deliver || usage?.turnLive ? usage?.wait : rail.waiting === 'limit' ? undefined : waitOf(rail.deliver)
+  usage?.turnLive ? usage.wait : rail?.deliver ? (rail.waiting === 'limit' ? undefined : waitOf(rail.deliver)) : rail?.waiting === 'hour' ? undefined : usage?.wait
 /** Where a rail stands and, only while it is paused, since when and until when: the same in Rails and in its chain. */
 export function railNow(record: SpecRecord, rail: RailState | undefined, usage: SpecUsage | undefined, told: ToldOfSpec | undefined, delivering: boolean, limitSpent = false): Pick<RailRow, 'standing' | 'wait'> {
   if (told?.there !== undefined) return { standing: railStandingThere(record, rail, told) }

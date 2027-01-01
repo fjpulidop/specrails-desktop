@@ -11,8 +11,8 @@ const railsOf = (projects: Reads['projects']): Array<{ projectId: string; record
   return listSpecRecords(env.projectHome).filter(record => isRail(record) && workedHere(env, record) && looked(record)).map(record => ({ projectId, record, state: readRailState(env, record.id) }))
 })
 
-/** Conversations with a rail that is being built, in line or waiting. One whose engine opens nothing has nothing under way: what a restart brings may be what it waits for. */
-export const railsAtWork = (projects: Reads['projects']): string[] => railsOf(projects).filter(({ record, state }) => record.state === 'building' && state?.waiting !== 'engine').map(({ record }) => record.conversationId!)
+/** Conversations with a rail that is being built, in line or waiting. One whose engine opens nothing has nothing under way: what a restart brings may be what it waits for. Nor has one that waits for the person since its hour limit. */
+export const railsAtWork = (projects: Reads['projects']): string[] => railsOf(projects).filter(({ record, state }) => record.state === 'building' && state?.waiting !== 'engine' && state?.waiting !== 'hour').map(({ record }) => record.conversationId!)
 
 /** When what it waits for began: while nothing outside has answered it is one wait, whatever it is called. */
 function waitsSince({ waiting, log }: RailState): string | undefined {
@@ -29,7 +29,7 @@ export function railsKeepingAwake({ projects, delivering }: Reads, comesBackAt: 
     const key = `${projectId}/${record.id}`
     if (!state || state.finished) return []
     if (delivering(projectId, record.id)) return [key]
-    const since = state.waiting && state.waiting !== 'signin' ? waitsSince(state) : undefined
+    const since = state.waiting && state.waiting !== 'signin' && state.waiting !== 'hour' ? waitsSince(state) : undefined
     if (!since || now - Date.parse(since) >= AWAKE_FOR) return []
     const at = comesBackAt(projectId, record.conversationId!, state.waiting!)
     return at && Date.parse(at) - now > AWAKE_FOR ? [] : [key]

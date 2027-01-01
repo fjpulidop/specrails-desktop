@@ -17,7 +17,7 @@ import { MissionTerminalTabs } from './MissionTerminalTabs'
 import { composerDrafts } from '../lib/agent-composer-drafts'
 import { extractAgentOptions } from './agent-options'
 import { promoteAgentProtocolFences } from './agent-fence-promotion'
-import { useMissionConversationMode } from '../context/MissionExtensionsContext'
+import { useMissionConversationMode, useMissionExtensions } from '../context/MissionExtensionsContext'
 import { lastToRead } from '../lib/transcript-list'
 import { isUnstartedMission } from '../lib/mission-unstarted'
 import { MissionAnnouncements } from './MissionAnnouncements'
@@ -73,6 +73,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
   } = useAgentChat()
   // Another computer has it: it is read here, and nothing of it runs or is answered here.
   const elsewhere = !!active?.elsewhere
+  const { ComposerNote } = useMissionExtensions()
   const wasHere = useRef(false)
   if (active && !elsewhere) wasHere.current = true
   const isStreaming = useIsStreaming() && !elsewhere
@@ -210,6 +211,7 @@ function AgentConversationContent({ variant }: { variant: 'floating' | 'inline' 
               className="relative mx-auto w-full max-w-[960px]"
               data-testid="agent-composer-dock"
             >
+              {active && ComposerNote && <ComposerNote conversationId={active.id} />}
               <AgentComposer autoFocus={split.composerFocusId === active?.id} queueEditRequest={queueEditRequest} focusShortcut lost={elsewhere && wasHere.current} />
             </motion.div>
           </div>

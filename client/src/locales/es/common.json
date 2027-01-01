@@ -123,8 +123,9 @@
       "serverRecovery": "Si el servidor local se detiene",
       "glossaryMission": "las misiones",
       "glossarySpec": "las specs",
-      "glossaryRail": "los rails",
-      "interfaceLevel": "qué aparece y cuándo"
+      "glossaryRail": "los raíles",
+      "interfaceLevel": "qué aparece y cuándo",
+      "scheduledRails": "los raíles programados"
     }
   },
   "errors": {

@@ -23,11 +23,12 @@
     "watching-ci": "Vigilando las comprobaciones",
     "delivered": "Entregada",
     "stopped": "Parada",
-    "nextTry": "Próximo intento: {{time}}"
+    "nextTry": "Próximo intento: {{time}}",
+    "paused-hour": "Te espera"
   },
   "mode": {
     "live": "Contigo",
-    "alone": "En un rail",
+    "alone": "En un raíl",
     "goLive": "Trabajar con él en vivo",
     "goAlone": "Que siga solo…",
     "goesBack": "Si nadie escribe durante media hora, el agente sigue solo.",
@@ -214,7 +215,7 @@
     "undoKeptIn": "Está guardado en {{places}}.",
     "youSaid": "Dijiste: «{{words}}»",
     "notStarted": "Se ha guardado, pero no ha podido empezar: {{reason}}",
-    "noPlace": "Todos los rails están ocupados ({{running}} de {{most}}). Empezará cuando se libere uno",
+    "noPlace": "Todos los raíles están ocupados ({{running}} de {{most}}). Empezará cuando se libere uno",
     "step": {
       "name": "Paso {{step}}",
       "criteria_one": "{{count}} criterio",
@@ -417,7 +418,7 @@
       "specrailsFailure_other": "Fallo de Specrails: {{count}} reintentos y después para."
     },
     "project": {
-      "title": "Reglas de un rail",
+      "title": "Reglas de un raíl",
       "description": "Lo que sigue cada Spec de este proyecto mientras el agente la construye solo, salvo que cambies una regla para esa Spec. Solo tú las cambias.",
       "unreachable": "No se han podido leer las reglas de este proyecto.",
       "invalid": "Falta una cifra o está fuera de rango.",
@@ -455,10 +456,10 @@
     "woken-ci": "Las comprobaciones de la pull request fallaron: despertó al agente para arreglarlas.",
     "woken-conflict": "La pull request ya no se fusiona limpia: despertó al agente para resolverlo.",
     "stopped": "Paró el trabajo.",
-    "finished": "Entregada y sus comprobaciones pasan: el rail ha terminado.",
-    "ended-budget": "Su límite se agotó después de entregar: el rail termina y la entrega se queda como está.",
-    "ended-failure": "El propio Specrails seguía fallando después de entregar: el rail termina y la entrega se queda como está.",
-    "ended-mission": "Las comprobaciones de la pull request fallan, y su misión no está aquí o está archivada, así que nadie puede arreglarlas: el rail termina y la entrega se queda como está.",
+    "finished": "Entregada y sus comprobaciones pasan: el raíl ha terminado.",
+    "ended-budget": "Su límite se agotó después de entregar: el raíl termina y la entrega se queda como está.",
+    "ended-failure": "El propio Specrails seguía fallando después de entregar: el raíl termina y la entrega se queda como está.",
+    "ended-mission": "Las comprobaciones de la pull request fallan, y su misión no está aquí o está archivada, así que nadie puede arreglarlas: el raíl termina y la entrega se queda como está.",
     "waiting-quota": "Esperando a que se renueve el límite de uso del proveedor.",
     "waiting-network": "Esperando a que vuelva la conexión.",
     "waiting-provider": "Esperando a que el servicio del proveedor vuelva a funcionar.",
@@ -466,12 +467,13 @@
     "waiting-engine": "El agente no arranca o falla una y otra vez.",
     "waiting-limit": "Esperando a que se renueve o se suba un límite de gasto.",
     "waiting-ci": "Esperando las comprobaciones de la pull request.",
-    "waiting-queue": "Esperando plaza: otros rails están trabajando.",
+    "waiting-queue": "Esperando plaza: otros raíles están trabajando.",
     "resumed": "Se acabó la espera: el agente vuelve a trabajar.",
-    "rejoined": "Nadie escribió en media hora: devolvió la Spec a su rail.",
+    "rejoined": "Nadie escribió en media hora: devolvió la Spec a su raíl.",
     "slept": "Este ordenador estuvo en reposo de {{from}} a {{to}}.",
     "closed": "Specrails estuvo cerrado de {{from}} a {{to}}.",
-    "waiting-delivery": "Su trabajo está terminado, pero no se pudo entregar: {{said}}"
+    "waiting-delivery": "Su trabajo está terminado, pero no se pudo entregar: {{said}}",
+    "waiting-hour": "Ha pasado la hora límite: te espera."
   },
   "tasks": {
     "heading": "Te toca a ti",
@@ -529,7 +531,7 @@
     "moreRules": "Más reglas",
     "forProject": "Usar también estas reglas en las próximas Specs de este proyecto",
     "title": {
-      "launch": "Que se construya en un rail",
+      "launch": "Que se construya en un raíl",
       "relaunch": "Relanzar con más margen",
       "rules": "Las reglas de esta Spec"
     },
@@ -562,7 +564,7 @@
     "more": "Más acciones",
     "openConversation": "Abrir su conversación",
     "rules": "Cambiar sus reglas",
-    "rulesHint": "El límite y las demás reglas de un rail, para esta Spec.",
+    "rulesHint": "El límite y las demás reglas de un raíl, para esta Spec.",
     "close": "Cerrarla",
     "closeHint": "Su trabajo ya está dentro: no le pasará nada más.",
     "takeBack": "Retirar la entrega",
@@ -582,21 +584,21 @@
     "confirmBody": "Sale de la lista de lo que se está trabajando. Su trabajo sigue donde está y puedes restaurarla."
   },
   "rails": {
-    "title": "Rails",
+    "title": "Raíles",
     "subtitle": "Specs que el agente construye solo.",
     "notStarted": "Sin empezar",
     "step": "Paso {{number}} de {{of}}: {{text}}",
-    "summary_one": "{{count}} rail · {{working}} trabajando de {{capacity}} plazas",
-    "summary_other": "{{count}} rails · {{working}} trabajando de {{capacity}} plazas",
+    "summary_one": "{{count}} raíl · {{working}} trabajando de {{capacity}} plazas",
+    "summary_other": "{{count}} raíles · {{working}} trabajando de {{capacity}} plazas",
     "empty": {
-      "title": "Todavía no hay rails",
-      "description": "Una Spec guardada que lances en un rail aparece aquí mientras el agente la construye solo, con lo que lleva trabajado y gastado."
+      "title": "Todavía no hay raíles",
+      "description": "Una Spec guardada que lances en un raíl aparece aquí mientras el agente la construye solo, con lo que lleva trabajado y gastado."
     },
-    "limitSpent": "Los rails esperan: {{detail}}"
+    "limitSpent": "Los raíles esperan: {{detail}}"
   },
   "board": {
     "stoppedBy": "Parada: {{rule}}",
-    "onRail": "En un rail",
+    "onRail": "En un raíl",
     "originalText": "Texto original de la tarjeta"
   },
   "notify": {
@@ -729,7 +731,7 @@
       "relaunch": "Relanzar la cadena",
       "discard": "Descartar la cadena",
       "discardTitle": "¿Descartar la cadena «{{name}}»?",
-      "discardBody": "Sus Specs que no están cerradas se descartan y la cadena sale de los rails. Su trabajo se queda en su rama, y cada Spec se puede restaurar."
+      "discardBody": "Sus Specs que no están cerradas se descartan y la cadena sale de los raíles. Su trabajo se queda en su rama, y cada Spec se puede restaurar."
     }
   },
   "merge": {
@@ -823,7 +825,8 @@
     "via": {
       "mcp": "por MCP",
       "companion": "desde tu teléfono",
-      "order": "ordenado desde otro ordenador"
+      "order": "ordenado desde otro ordenador",
+      "schedule": "a la hora programada"
     },
     "look": "Ver esta versión",
     "title": "Versión del {{when}}",

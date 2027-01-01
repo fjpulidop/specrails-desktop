@@ -20,6 +20,7 @@ import { SpecActiveFilters, type ActiveFilterChip } from './SpecActiveFilters'
 import { SpecsDisplayControls } from './SpecsDisplayControls'
 import { SpecsViewsMenu, type SpecsViewsMenuHandle } from './SpecsViewsMenu'
 import { SpecsBulkBar } from './SpecsBulkBar'
+import { ScheduleSelected } from '../../schedule/components/ScheduleSelected'
 import { SpecMovePicker } from './SpecMovePicker'
 import type { CardSelection } from './SpecSelectCheckbox'
 import { epicNameFor } from './SpecEpicFilterOptions'
@@ -464,6 +465,7 @@ export function SpecsBoard({
 
   // ── Keyboard moves (BB4): `m` on a focused card is the keyboard equivalent of drag and drop ──
   const [movePickerIds, setMovePickerIds] = useState<number[]>([])
+  const [givingHour, setGivingHour] = useState<number[] | null>(null)
   const lastFocusedCardRef = useRef<number | null>(null)
   /** The focused card, or the whole selection when the card belongs to it. */
   const moveTargetsFor = useCallback((cardId: number): number[] => {
@@ -1031,8 +1033,9 @@ export function SpecsBoard({
         <SpecMovePicker tickets={movePickerTickets} handlers={bulk} onClose={() => setMovePickerIds([])} />
       )}
 
+      <ScheduleSelected specs={givingHour} onClose={() => { setGivingHour(null); clearSelection() }} />
       {bulk && selectedTickets.length > 0 && (
-        <SpecsBulkBar selected={selectedTickets} handlers={bulk} onClear={clearSelection} />
+        <SpecsBulkBar selected={selectedTickets} handlers={bulk} onClear={clearSelection} onSchedule={() => setGivingHour(selectedTickets.map(({ id }) => id))} />
       )}
 
     </section>

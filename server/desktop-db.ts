@@ -1,3 +1,4 @@
+import { SCHEDULE_SCHEMA } from './modules/schedule/adapters/schema'
 import { addAskedToClaims, CLOUD_ASIDE_SCHEMA, CLOUD_SCHEMA } from './modules/cloud-profiles/runtime/store'
 import { NOTICES_SCHEMA } from './modules/cloud-profiles/runtime/notice-ledger'
 import { ORDERS_SCHEMA } from './modules/cloud-profiles/runtime/order-ledger'
@@ -1098,6 +1099,8 @@ function applyDesktopMigrations(db: DbInstance): void {
       for (const column of ['failed_why', 'failed_with']) if (!columns.includes(column)) db.exec(`ALTER TABLE agent_invocations ADD COLUMN ${column} TEXT`)
       db.exec('CREATE INDEX IF NOT EXISTS idx_agent_inv_provider ON agent_invocations(provider)')
     },
+    // 63: Specs left for an hour, and the lists they are in (modules/schedule/README.md).
+    () => { db.exec(SCHEDULE_SCHEMA) },
   ]
 
   // Migration 43 rebuilds `projects`: with foreign keys on, its DROP would cascade-delete the

@@ -16,6 +16,8 @@ export type MarkedCaller =
   | { kind: 'mcp' }
   | { kind: 'phone'; device: string }
   | { kind: 'order'; device: string }
+  /** What the person left for an hour. `item`: the row it is for, which the history of the Spec keeps. */
+  | { kind: 'schedule'; item?: string }
 export type Caller = { kind: 'window' } | MarkedCaller
 
 export const CALLER_HEADER = 'x-specrails-caller'
@@ -64,7 +66,7 @@ export function onlyPersonHere(req: Request, res: Response, next: NextFunction):
 
 /** For what the person decides wherever they are: also from their phone, or from another of their computers. */
 export function onlyPerson(req: Request, res: Response, next: NextFunction): void {
-  if (!['agent', 'app'].includes(callerOf(req).kind)) next()
+  if (!['agent', 'app', 'schedule'].includes(callerOf(req).kind)) next()
   else res.status(403).json({ error: 'person-only', detail: 'Only the person decides this.' })
 }
 
@@ -73,18 +75,20 @@ export function onlyPerson(req: Request, res: Response, next: NextFunction): voi
  * mission passes on, which whoever answers looks for (`person-words.ts`). An order was given in front of another computer.
  */
 export function onlyPersonOrTheirWords(req: Request, res: Response, next: NextFunction): void {
-  if (!['app', 'order'].includes(callerOf(req).kind)) next()
+  if (!['app', 'order', 'schedule'].includes(callerOf(req).kind)) next()
   else res.status(403).json({ error: 'person-only', detail: 'Only the person decides this, with it in front of them.' })
 }
 
 /** Who a request changes a Spec for, in its history. What the body says of who worded it (`by`) is another thing. */
 export function changeAuthor(req: Pick<Request, 'headers'>): ChangeAuthor {
-  switch (callerOf(req).kind) {
+  const caller = callerOf(req)
+  switch (caller.kind) {
     case 'window': return PERSON
     case 'app': return SPECRAILS
     case 'agent': return AGENT
     case 'mcp': return { actor: 'person', via: 'mcp' }
     case 'phone': return { actor: 'person', via: 'companion' }
     case 'order': return { actor: 'person', via: 'order' }
+    case 'schedule': return { actor: 'person', via: 'schedule', ...(caller.item ? { ref: caller.item } : {}) }
   }
 }

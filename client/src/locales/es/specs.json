@@ -151,8 +151,8 @@
       "labeled_other": "Etiquetas actualizadas en {{count}} specs",
       "prioritized_one": "Prioridad cambiada en {{count}} spec",
       "prioritized_other": "Prioridad cambiada en {{count}} specs",
-      "railed_one": "{{count}} spec añadida al rail",
-      "railed_other": "{{count}} specs añadidas al rail",
+      "railed_one": "{{count}} spec añadida al raíl",
+      "railed_other": "{{count}} specs añadidas al raíl",
       "deleted_one": "{{count}} spec eliminada",
       "deleted_other": "{{count}} specs eliminadas"
     },

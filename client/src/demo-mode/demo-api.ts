@@ -11,6 +11,7 @@ import { getActiveLanguage } from '../lib/i18n'
 import { demoCatalog, demoModels } from './world/agents'
 import { AGENTS } from './world/computer-world'
 import { demoServer } from './world/demo-server'
+import { planAnswer, scheduleAnswer, settingsChanged, triedAgain } from './world/schedule-world'
 import { notInTheDemo } from './world/not-in-the-demo'
 import { demoConfig } from './world/project-config'
 import { DemoFile } from './world/spending-export'
@@ -63,6 +64,11 @@ function refuse(method: string, url: string): Response {
 async function answerInScene(method: string, url: string, body: BodyInit | null | undefined): Promise<Response> {
   let given: Record<string, unknown> = {}
   if (typeof body === 'string') { try { given = JSON.parse(body) as Record<string, unknown> } catch { /* not JSON: nothing the scene reads */ } }
+  const path = new URL(url, window.location.origin).pathname
+  if (path.includes('/schedule-plan/')) return json(planAnswer(path.includes('/apply')))
+  if (path.endsWith('/build/retry')) { triedAgain(); return json({ retrying: 'claude' }) }
+  if (path.startsWith('/api/schedule')) { const said = scheduleAnswer(method, path.slice('/api/schedule'.length), given); if (said === 'never') return new Promise(() => undefined); if (said) return json(said.body, said.status) }
+  if (method === 'PUT' && path === '/api/settings') settingsChanged(given)
   const answer = await demoServer.answer(method, url, given)
   if (answer?.body instanceof DemoFile) return new Response(answer.body.text, { headers: { 'Content-Type': answer.body.type, 'Content-Disposition': `attachment; filename="${answer.body.name}"` } })
   if (answer) return json(answer.body, answer.status)

@@ -66,6 +66,8 @@ export interface RailPortDeps {
   delivering: (projectId: string, id: number) => boolean
   /** Why no rail of this project may work now (a spending limit of the project or the app is used up); null when none is. */
   limitSpent?: (projectId: string) => string | null
+  /** What the list a Spec was launched by has against its going on. */
+  holds?: (projectId: string, id: number) => 'hour' | 'limit' | null
   now?: () => Date
 }
 
@@ -156,6 +158,7 @@ export function createRailPorts(deps: RailPortDeps): RailPorts {
     ...(deps.chainMoved ? { chainMoved: deps.chainMoved } : {}),
     delivering: deps.delivering,
     ...(deps.limitSpent ? { limitSpent: deps.limitSpent } : {}),
+    ...(deps.holds ? { holds: deps.holds } : {}),
     ...(deps.lost ? { lost: deps.lost } : {}),
     now,
   }
@@ -169,7 +172,7 @@ export interface RailSupervisor { stop(): void; wake(): void }
  * first turn as soon as whoever launched it is done. Every `mergedEvery` passes it also looks
  * at the pull requests of what was delivered.
  */
-export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts, isSettled: () => boolean = () => true): RailSupervisor {
+export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onError: (error: unknown) => void = error => console.error('[harness] supervisor pass failed:', error), mergedEvery = 20, chains?: ChainPorts, isSettled: () => boolean = () => true, schedule?: { tick(): Promise<void> }): RailSupervisor {
   let running = false, stopped = false, passes = 0
   /** What is done beside the look at the rails, one at a time: however long it takes, no rail waits for it. */
   const beside = (work: () => Promise<unknown>): (() => void) => {
@@ -188,9 +191,11 @@ export function startRailSupervisor(ports: RailPorts, intervalMs = 15_000, onErr
   const wake = (): void => { launched = true; if (!running) soon() }
   const timer = setInterval(() => {
     // A closed computer wakes for some seconds: what began then would sleep again half done. What a person launches does not wait.
-    if (running || !isSettled()) return
+    if (running) return
+    if (!isSettled()) { void schedule?.tick().catch(onError); return }
     // The Spec that a chain starts is launched like any other: it is looked at at once.
     lookAtChains()
+    void schedule?.tick().catch(onError)
     run(() => rails())
     if (++passes % mergedEvery === 0) lookAtMerges()
   }, intervalMs)

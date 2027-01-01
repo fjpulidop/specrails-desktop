@@ -36,7 +36,7 @@ import { extractExtensionFences } from './agent-extension-fences'
 import { AgentWorkspacePlanCard } from './AgentWorkspacePlanCard'
 import { WORKSPACE_PLAN_TAG } from '../lib/workspace-plan'
 import { useIsConversationStreaming } from '../hooks/useAgentLive'
-import type { MissionFenceCardProps } from '../context/MissionExtensionsContext'
+import { useMissionExtensions, type MissionFenceCardProps } from '../context/MissionExtensionsContext'
 import { LiveDot } from '../../../components/ui/live-dot'
 
 // Token-based markdown styling — works across ALL themes (no prose-invert, which
@@ -616,7 +616,6 @@ function useConversationBusy(conversationId: string | null, rowStreaming: boolea
 }
 /** The cards that replace a fenced protocol block of an assistant message, by fence tag. */
 const MISSION_FENCE_CARDS: Readonly<Record<string, ComponentType<MissionFenceCardProps>>> = Object.freeze({ [WORKSPACE_PLAN_TAG]: AgentWorkspacePlanCard })
-const FENCE_CARD_TAGS: readonly string[] = Object.freeze(Object.keys(MISSION_FENCE_CARDS).sort())
 
 function LiveBusyFenceCard({ Card, ...props }: { Card: ComponentType<MissionFenceCardProps> } & MissionFenceCardProps) {
   const busy = useConversationBusy(props.conversationId, props.isStreaming)
@@ -676,6 +675,9 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
     ),
   }), [openWebView, canOpenWebView, onOpenRef])
 
+  const { fenceCards: extensionCards } = useMissionExtensions()
+  const fenceCards = useMemo(() => ({ ...MISSION_FENCE_CARDS, ...extensionCards }), [extensionCards])
+
   if (isUser) {
     return (
       <article aria-label={t('message.you')} className="group flex flex-col items-end gap-0.5">
@@ -712,7 +714,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
     // Small/local models emit protocol JSON under ```json: re-tag first.
     const promoted = tolerantFences ? promoteAgentProtocolFences(content) : content
     const withoutOptions = extractAgentOptions(promoted, streaming)
-    const withoutCards = extractExtensionFences(withoutOptions.body, FENCE_CARD_TAGS, streaming)
+    const withoutCards = extractExtensionFences(withoutOptions.body, Object.keys(fenceCards).sort(), streaming)
     return {
       body: withoutCards.body,
       options: withoutOptions.options,
@@ -734,7 +736,7 @@ export function AgentMessage({ role, content, createdAt, streaming, isLast, isLa
       </div>
       <AgentReplyAttachments conversationId={conversationId} attachments={attachments} remoteFiles={remoteFiles} />
       {!streaming && cardBlocks.map((block) => {
-        const Card = MISSION_FENCE_CARDS[block.tag]
+        const Card = fenceCards[block.tag]
         return Card ? (
           <LiveBusyFenceCard
             Card={Card}

@@ -23,7 +23,8 @@
     "watching-ci": "Watching the checks",
     "delivered": "Delivered",
     "stopped": "Stopped",
-    "nextTry": "Next try at {{time}}"
+    "nextTry": "Next try at {{time}}",
+    "paused-hour": "Waiting for you"
   },
   "mode": {
     "live": "With you",
@@ -471,7 +472,8 @@
     "rejoined": "Nobody wrote for half an hour: it put the Spec back on its rail.",
     "slept": "This computer slept from {{from}} to {{to}}.",
     "closed": "Specrails was closed from {{from}} to {{to}}.",
-    "waiting-delivery": "Its work is finished, but it could not be delivered: {{said}}"
+    "waiting-delivery": "Its work is finished, but it could not be delivered: {{said}}",
+    "waiting-hour": "The time limit has passed: it waits for you."
   },
   "tasks": {
     "heading": "Waiting for you",
@@ -823,7 +825,8 @@
     "via": {
       "mcp": "through MCP",
       "companion": "from your phone",
-      "order": "ordered from another computer"
+      "order": "ordered from another computer",
+      "schedule": "at its scheduled time"
     },
     "look": "See this version",
     "title": "Version of {{when}}",

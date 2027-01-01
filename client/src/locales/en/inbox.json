@@ -106,5 +106,10 @@
     "signIn": "Run {{command}} in a terminal on this computer, then press “Retry”. Every Spec that waits for it goes on.",
     "signInTo": "Sign in to {{engine}} on this computer, then press “Retry”. Every Spec that waits for it goes on.",
     "lastTry": "Last try: {{time}}"
-  }
+  },
+  "waitsForThis_one": "{{count}} Spec waits for this",
+  "waitsForThis_other": "{{count}} Specs wait for this",
+  "scheduleHeld": "It was left halfway and waits for you",
+  "behind_one": "{{count}} behind it in its chain waits",
+  "behind_other": "{{count}} behind it in its chain wait"
 }
