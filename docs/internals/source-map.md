@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1820 source/build files. Nearby tests are linked where names
+Includes 1826 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -40,6 +40,9 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [frames.ts](../../client/src/companion-cloud/frames.ts)
 - [index.ts](../../client/src/companion-cloud/index.ts)
 - [keep.ts](../../client/src/companion-cloud/keep.ts) · [test](../../client/src/companion-cloud/__tests__/keep.test.ts)
+- [live-peer.ts](../../client/src/companion-cloud/live-peer.ts)
+- [live-reads.ts](../../client/src/companion-cloud/live-reads.ts)
+- [live.ts](../../client/src/companion-cloud/live.ts) · [test](../../client/src/companion-cloud/__tests__/live.test.ts)
 - [looks.ts](../../client/src/companion-cloud/looks.ts) · [test](../../client/src/companion-cloud/__tests__/looks.test.ts)
 - [news.ts](../../client/src/companion-cloud/news.ts) · [test](../../client/src/companion-cloud/__tests__/news.test.ts)
 - [no-eval.ts](../../client/src/companion-cloud/no-eval.ts)
@@ -1332,6 +1335,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [bundled-core.ts](../../server/bundled-core.ts) · [test](../../server/bundled-core.test.ts)
 - [caller.ts](../../server/caller.ts) · [test](../../server/caller.test.ts)
 - [chromium-resolver.ts](../../server/chromium-resolver.ts) · [test](../../server/chromium-resolver.test.ts)
+- [cloud-live-peer.ts](../../server/cloud-live-peer.ts) · [test](../../server/cloud-live-peer.test.ts)
 - [cloud-profiles-equipment.ts](../../server/cloud-profiles-equipment.ts) · [test](../../server/cloud-profiles-equipment.test.ts)
 - [cloud-profiles-orders.ts](../../server/cloud-profiles-orders.ts) · [test](../../server/cloud-profiles-orders.test.ts)
 - [cloud-profiles-pictures.ts](../../server/cloud-profiles-pictures.ts) · [test](../../server/cloud-profiles-pictures.test.ts)
@@ -1785,6 +1789,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [contract.ts](../../server/modules/cloud-profiles/domain/contract.ts)
 - [encryption.ts](../../server/modules/cloud-profiles/domain/encryption.ts) · [test](../../server/modules/cloud-profiles/domain/encryption.test.ts)
 - [left-alone.ts](../../server/modules/cloud-profiles/domain/left-alone.ts) · [test](../../server/modules/cloud-profiles/domain/left-alone.test.ts)
+- [live-link.ts](../../server/modules/cloud-profiles/domain/live-link.ts) · [test](../../server/modules/cloud-profiles/domain/live-link.test.ts)
 - [merge.ts](../../server/modules/cloud-profiles/domain/merge.ts) · [test](../../server/modules/cloud-profiles/domain/merge.test.ts)
 - [notice-box.ts](../../server/modules/cloud-profiles/domain/notice-box.ts) · [test](../../server/modules/cloud-profiles/domain/notice-box.test.ts)
 - [notice-rule.ts](../../server/modules/cloud-profiles/domain/notice-rule.ts) · [test](../../server/modules/cloud-profiles/domain/notice-rule.test.ts)
@@ -1808,6 +1813,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [history-files.ts](../../server/modules/cloud-profiles/runtime/history-files.ts) · [test](../../server/modules/cloud-profiles/runtime/history-files.test.ts)
 - [identity-file.ts](../../server/modules/cloud-profiles/runtime/identity-file.ts)
 - [kept-values.ts](../../server/modules/cloud-profiles/runtime/kept-values.ts)
+- [live-links.ts](../../server/modules/cloud-profiles/runtime/live-links.ts) · [test](../../server/modules/cloud-profiles/runtime/live-links.test.ts)
 - [machine-id.ts](../../server/modules/cloud-profiles/runtime/machine-id.ts) · [test](../../server/modules/cloud-profiles/runtime/machine-id.test.ts)
 - [missing.ts](../../server/modules/cloud-profiles/runtime/missing.ts) · [test](../../server/modules/cloud-profiles/runtime/missing.test.ts)
 - [mission-files.ts](../../server/modules/cloud-profiles/runtime/mission-files.ts) · [test](../../server/modules/cloud-profiles/runtime/mission-files.test.ts)

@@ -50,6 +50,7 @@ On by default, and it asks nothing of the network until the person signs in: see
 | Which routes of the app each one is | [runtime/order-kinds.ts](runtime/order-kinds.ts) |
 | A mission that begins on another computer, or is sent to one | `carry` in [runtime/orders.ts](runtime/orders.ts), `startThere` and `sendThere` in [runtime/service.ts](runtime/service.ts): the same call that a phone makes, and the same door there |
 | What a phone does here through the cloud, as if it were connected directly | [domain/phone-calls.ts](domain/phone-calls.ts) (pure, it runs in the phone's page too), [runtime/phone-calls.ts](runtime/phone-calls.ts); its door, `answerPhoneFromAfar` in [mobile-mcp.ts](../../mobile/mobile-mcp.ts); the phone's side, [calls.ts](../../../client/src/companion-cloud/calls.ts) |
+| The direct line of a phone: who gets one, what goes over it, its limits, when it is closed | [domain/live-link.ts](domain/live-link.ts) (pure, it runs in the phone's page too), [runtime/live-links.ts](runtime/live-links.ts); the WebRTC end, [cloud-live-peer.ts](../../cloud-live-peer.ts); the phone's side, [live.ts](../../../client/src/companion-cloud/live.ts) |
 | What of a Spec or a mission can be answered from elsewhere | [runtime/order-asks.ts](runtime/order-asks.ts) |
 | What was asked, and whom this computer accepts | [runtime/order-ledger.ts](runtime/order-ledger.ts) (`cloud_orders`, `cloud_order_senders`) |
 | When the mailbox is looked at, and all of the above together | [runtime/orders.ts](runtime/orders.ts); what the app does for it, [cloud-profiles-orders.ts](../../cloud-profiles-orders.ts) |
@@ -454,9 +455,29 @@ another one, or a phone, until its person says so on it.**
   and how it ended (`GET /orders`), never what a message said. What never left this computer says so (`not_sent`): it is not that the other one was not there.
 - **Signing out, or in as somebody else**, ends all of them here: what waited is `interrupted`, and what was sent and not answered is `unknown`. None goes on in another account.
 - **Rhythm.** A computer that accepts somebody looks every 15 s, and asks for the mailbox only when its mark (`mail`) moved; for two minutes after an order
-  about a mission comes in, every 3 s: whoever wrote is probably still in front of it. One that waits for an answer looks every 3 s for two minutes, and then
+  about a mission comes in, and for ten after a direct line of a phone ended, every 3 s: whoever it was is probably still there, or about to look again. One that waits for an answer looks every 3 s for two minutes, and then
   every 10 s; once it is done, a few seconds more, until what was done has come.
 - **A cloud that does not carry orders** (`offers('orders')`) leaves everything as it was: `orders.ready` is false, sending says `not_yet`, and nothing is asked of it.
+
+## The direct line of a phone
+
+An order waits for the computer to look at the mailbox. A phone that is being looked at does better: it asks for a line (`connect`), and the two
+talk over WebRTC without the cloud. **The line is another way for the same orders, and not another door.**
+
+- **How it is made.** The phone sends its offer inside an order, sealed and signed as any other, and the computer answers inside the sealed reply, with a word
+  that is good once. Nothing is heard on the line until the phone says it. So whoever reads or changes what the cloud carries can neither
+  connect nor put themselves in the middle: the fingerprints of both ends travel sealed.
+- **Who gets one.** A phone whose letters were compared and that this computer accepts orders from, for the projects that are in the cloud. It is looked at again with everything that
+  is said on either side: when the person stops accepting it, removes it or signs out, the line is closed at once.
+- **An order is done once.** What goes over the line is the very order that would be left in the mailbox, with its id and its bytes, and it goes through the same thirteen steps and the same
+  ledger. Cut in the middle, the phone leaves that one in the mailbox: if it was done, it is answered with how it ended.
+- **What is read over it** is only a mission as it is now (`isLiveRead`), and what its agent writes while the phone has it on the screen. The rest is read in the copy, and
+  `news` says that there is something new in it.
+- **Where each one is.** Both ask `stun.cloudflare.com` for their public address. Only when it is the same one, so they are behind the same router, does this computer also say its
+  local one. Addresses of a private network over the internet, `.local` names and IPv6 are never said. There is no relay: two networks that do not let them through go on by the mailbox.
+- **The ports are open only meanwhile.** They close if nobody connects in 25 s, after 45 s of silence, when the phone leaves, and with too much or anything that no phone says (`LIVE_LIMITS`).
+- **What stays** of one that is over is whether it was opened and after how long (`connected`, `not_connected` in `cloud_orders`), and never an address: that is what would say whether a relay is missed.
+- A Specrails that can have one says so in its own document (`live`). To an earlier one, and from an earlier phone, everything goes by the mailbox.
 
 ## Telling a phone while its app is closed
 
@@ -565,7 +586,7 @@ drives several computers at random, also removing each other, changing the keys,
 server in memory, with its rules, lost answers and lies: whoever changes the real one changes it too, and nothing
 else checks that they agree. [__fixtures__/computers.ts](__fixtures__/computers.ts)
 gives whole computers that share it, each closed when its test ends: restart them, close them in the middle
-of a write, take them offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [deleted.test.ts](runtime/deleted.test.ts) has what was taken away, and a server that goes back. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [notices.test.ts](runtime/notices.test.ts) has two computers that tell a phone, a company that delivers and answers anything, and a server that gives back what is old. [orders-and-keys.test.ts](runtime/orders-and-keys.test.ts) crosses orders with keys that change, computers and phones that come and go, and a server that goes back. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
+of a write, take them offline. [unusable.test.ts](runtime/unusable.test.ts) has a computer that writes anything. [deleted.test.ts](runtime/deleted.test.ts) has what was taken away, and a server that goes back. [live-links.test.ts](runtime/live-links.test.ts) has the direct lines, with whoever should not be there, and [cloud-live-peer.test.ts](../../cloud-live-peer.test.ts) two real ends. [order-runner.test.ts](runtime/order-runner.test.ts) closes Specrails after each step, and has a server that lies in every way it can. [notices.test.ts](runtime/notices.test.ts) has two computers that tell a phone, a company that delivers and answers anything, and a server that gives back what is old. [orders-and-keys.test.ts](runtime/orders-and-keys.test.ts) crosses orders with keys that change, computers and phones that come and go, and a server that goes back. [building.test.ts](runtime/building.test.ts) builds and takes over with the harness itself, on the real
 files that [__fixtures__/disk.ts](__fixtures__/disk.ts) makes. [cloud-profiles-setup.test.ts](../../cloud-profiles-setup.test.ts) puts the module in the app, with real
 projects on the disk: switched off, at start, with a project that cannot be loaded or is removed, and at stop.
 To try the real one, run `npm run dev` in `specrails-cloud` and start Desktop with

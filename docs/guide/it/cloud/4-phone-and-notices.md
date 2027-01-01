@@ -21,6 +21,8 @@ Il telefono può anche chiedere qualcosa a un computer, se lo permetti su quel c
 
 Finché è acceso un computer che accetta richieste da questo telefono, puoi anche scrivere o modificare una Spec, iniziare una missione e scegliere [su quale computer](2-several-computers.md#continue-here) prosegue. Far entrare o rimuovere un computer ed eliminare l’account si fa su un computer. Puoi anche [associare il telefono a uno](../integrations/4-mobile-companion.md) e lavorarci direttamente.
 
+Finché l'app è aperta e uno di questi computer è acceso, i due si trovano tramite il cloud e poi parlano direttamente, con una connessione cifrata. Quello che chiedi riceve subito risposta, vedi l'agente mentre scrive e l'app dice **In diretta**. Se le vostre reti non lo permettono, o se la connessione cade, tutto continua tramite il cloud, un po' più lentamente. Per trovarsi, ciascuno chiede a un server pubblico di Cloudflare quale indirizzo internet ha: niente di tuo passa da quel server.
+
 ## Attivare le notifiche {#notices}
 
 Nell’app, vai in **Impostazioni ▸ Cloud ▸ Notifiche** e scegli **Attiva le notifiche**. Il telefono ti chiede di consentirle.

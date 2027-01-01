@@ -375,6 +375,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         announce()
         try {
           await sync.sync(profile.id)
+          orders.news()
           unreached.delete(profile.id); behind.delete(profile.id)
           if (sync.problemOf(profile.id)?.code === 'server') rests.failed(profile.id); else rests.over(profile.id)
         } catch (error) {
@@ -416,7 +417,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     clearTimeout(timer)
     if (!started || stopped || state() === 'out') return
     const isBuilding = (): boolean => store.profiles().some(profile => store.claims(profile.id).some(claim => claim.deviceId === session.deviceId()))
-    const wait = ms ?? Math.min(isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS, (isIn() && orders.rhythm()) || IDLE_INTERVAL_MS, (isIn() && pictures.rhythm()) || IDLE_INTERVAL_MS)
+    const wait = ms ?? Math.min(isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || orders.isLinked() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS, (isIn() && orders.rhythm()) || IDLE_INTERVAL_MS, (isIn() && pictures.rhythm()) || IDLE_INTERVAL_MS)
     timer = setTimeout(() => { void run() }, wait)
     unhurried = wait > SYNC_INTERVAL_MS
     timer.unref()
@@ -524,6 +525,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   async function inStep(profileId: string, cloudProjectId?: string): Promise<void> {
     const problem = await sync.upToDate(profileId, cloudProjectId)
     if (problem) throw refusalFor(problem)
+    orders.news()
   }
   /**
    * Brings what the others published before the cloud forgets it, and says what would still be missing on this computer, by its name: the projects
@@ -900,6 +902,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       try {
         if (isIn()) {
           leaving = true; awaited = true
+          orders.unlink()
           await run()
           // Something failed. Once on its own is no reason to leave without publishing.
           if (!force && (away || rests.areAny())) { awaited = true; await run() }
@@ -924,6 +927,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (opener.view()?.running || [...asked.keys()].some(action => action.startsWith('open '))) throw new CloudError('opening')
       const wasAsked = session.isDeleting()
       ending = true
+      orders.unlink()
       try {
         // What another computer asked for and is in hand here ends first.
         await current

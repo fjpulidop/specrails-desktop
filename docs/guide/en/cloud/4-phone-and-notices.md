@@ -21,6 +21,8 @@ The phone can also ask a computer to do something, if you allow it on that compu
 
 While a computer that accepts orders from this phone is on, you can also write or edit a Spec, start a mission and choose [on which computer](2-several-computers.md#continue-here) it goes on. Letting in or removing a computer and deleting the account are done on a computer. You can also [pair the phone with one](../integrations/4-mobile-companion.md) and work with it directly.
 
+While the app is open and such a computer is on, the two find each other through the cloud and then talk directly, over an encrypted connection. What you ask is answered at once, you see the agent as it writes, and the app says **Live now**. If your networks do not allow it, or the connection goes, everything goes on through the cloud, a little slower. To find each other, each one asks a public Cloudflare server which internet address it has: nothing of yours goes through that server.
+
 ## Turn on notices {#notices}
 
 In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notices**. Your phone asks you to allow them.

@@ -83,6 +83,9 @@ describe('the Analytics scene', () => {
   })
 
   it('keeps those of the whole app, which every project sees', async () => {
+    // On the first day of a month nothing has been spent in it yet.
+    vi.useFakeTimers({ now: new Date('2026-11-20T10:00:00Z'), toFake: ['Date'] })
+    spendingWorld.reset(sceneFor('analytics', 'en').spending)
     expect((await fetchBudgetOverview(null))!.config).toEqual({ day: null, week: null, month: null })
     await fetch('/api/budget', { method: 'PATCH', body: JSON.stringify({ desktopMonthlyBudgetUsd: 200 }) })
     expect((await fetchBudgetOverview(null))!.config).toEqual({ day: null, week: null, month: 200 })

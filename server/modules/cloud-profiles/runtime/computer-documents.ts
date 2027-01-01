@@ -22,6 +22,8 @@ export interface ComputerSays {
   pictures?: true
   /** It does what a phone does when it is connected to it directly. Absent: that Specrails only does what is on the list of orders. */
   calls?: true
+  /** A phone can have a direct line with it. Absent: that Specrails only looks at the mailbox. */
+  live?: true
   /** What is left of the plans that its agents run on. Absent: it has not read them, or that Specrails does not say it. */
   plans?: PlansSaid
 }
@@ -48,12 +50,12 @@ export const isComputerDocument = (name: string): boolean => name.startsWith('co
 /** What it said last, in whichever profile, and what it has open in all of them. */
 export function lastSaid(said: ReadonlyArray<ComputerSays & { at: number }>): ComputerSays | null {
   const [last] = [...said].sort((a, b) => b.at - a.at), notices = noticesSaid(last?.notices), plans = plansSaid(last?.plans)
-  return last ? { app: last.app, accepts: last.accepts, projects: said.flatMap(({ projects }) => projects), ...(notices && { notices }), ...(last.pictures === true && { pictures: true as const }), ...(last.calls === true && { calls: true as const }), ...(plans && { plans }) } : null
+  return last ? { app: last.app, accepts: last.accepts, projects: said.flatMap(({ projects }) => projects), ...(notices && { notices }), ...(last.pictures === true && { pictures: true as const }), ...(last.calls === true && { calls: true as const }), ...(last.live === true && { live: true as const }), ...(plans && { plans }) } : null
 }
 
 export type ComputerDocuments = ReturnType<typeof createComputerDocuments>
 export function createComputerDocuments({ store, here, isOurs, version, accepts, isWanted, isLeaving, notices, plans }: ComputerDocumentsDeps) {
-  const says = (profileId: string, own: PlansSaid | undefined): ComputerSays => ({ app: version(), accepts: [...accepts()].sort(), projects: store.projects().flatMap(({ id, profileId: profile, projectId }) => profile === profileId && projectId ? [id] : []).sort(), notices: notices(), pictures: true, calls: true, ...(own && { plans: own }) })
+  const says = (profileId: string, own: PlansSaid | undefined): ComputerSays => ({ app: version(), accepts: [...accepts()].sort(), projects: store.projects().flatMap(({ id, profileId: profile, projectId }) => profile === profileId && projectId ? [id] : []).sort(), notices: notices(), pictures: true, calls: true, live: true, ...(own && { plans: own }) })
   const of = (id: string): ComputerSays | null => lastSaid(store.profiles().flatMap(profile => { const document = store.document(profile.id, nameOf(id)); return document?.content ? [{ at: document.changedAt, ...document.content as unknown as ComputerSays }] : [] }))
   /** Null: it has never said it, as one that has a Specrails from before this. */
   const versionOf = (id: string): string | null => of(id)?.app ?? null

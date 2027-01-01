@@ -123,6 +123,11 @@ export async function createAccount({ page = 1000 }: { page?: number } = {}) {
       const { from, body } = mail.get(id)!, phone = phones.find(one => one.id === from) ?? world.phone()
       try { return readOrder(await openOrder(bytes(body), { ...computers.get(by)!.keys, id: by }, { id: from, publicKey: bytes(phone.publicKey) }, { accountId: account.id, orderId: id })) } catch { return null }
     },
+    /** One that came over a direct line, as the computer at its other end opens it. */
+    async openedOver(id: string, body: string, by = STUDIO): Promise<Order | null> {
+      const phone = world.phone()
+      try { return readOrder(await openOrder(bytes(body), { ...computers.get(by)!.keys, id: by }, { id: phone.id, publicKey: bytes(phone.publicKey) }, { accountId: account.id, orderId: id })) } catch { return null }
+    },
     /** What a computer answers, sealed. `about`: the order that it is sealed for, when it is not that one. */
     async sealed(id: string, reply: OrderReply | Uint8Array, { by = mail.get(id)!.to, n = (replies.get(id) ?? 0) + 1, about = id }: { by?: string; n?: number; about?: string } = {}): Promise<string> {
       const phone = world.phone()

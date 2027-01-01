@@ -10,6 +10,7 @@ import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { SpecAsks } from '../../specs/domain/spec-progress'
 import { SYNC_INTERVAL_MS, documentName, type CloudNotice, type ComesWithMission, type ComputerView, type Json, type LocalName, type MissionAsk, type MissionDocument, type OrderRequest, type OrderView, type OrdersView, type SpecDocument } from '../domain/contract'
 import { saysOf as sayingOf, seenNow as seenIn, specsIn } from '../domain/asking'
+import { isLiveRead } from '../domain/live-link'
 import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isQuiet, isToStart, type Order, type OrderCheck, type OrderKind, type OrderOf, type OrderRefusalCode, type OrderReply, type OrderSays } from '../domain/orders'
 import { hasEnded } from '../domain/order-state'
 import { LONGEST_ANSWER, readCallAnswer, renamed, type CallAnswer } from '../domain/phone-calls'
@@ -18,11 +19,12 @@ import type { ComputerDocuments } from './computer-documents'
 import { itemOf, messageOf, titleIn } from './documents'
 import { seenOf } from './order-asks'
 import { DONE, answerOf, callsOf, deliveredOr, saidNo, stoppedOr, whyNotDelivered } from './order-kinds'
+import { createLiveLinks, type AnswerPeer, type LiveLink } from './live-links'
 import type { OrderLedger, OrderRow } from './order-ledger'
-import { createOrderRunner, refused, type Looked, type OrderSender } from './order-runner'
+import { createOrderRunner, refused, type Looked, type OrderLine, type OrderSender } from './order-runner'
 import { createOrderSender } from './order-sender'
 import { CloudError, MoreComes } from './refusal'
-import { carryCall, type PhoneCallPorts } from './phone-calls'
+import { carryCall, readLive, type PhoneCallPorts } from './phone-calls'
 import type { Rests } from './rests'
 import type { CloudSession } from './session'
 import type { CloudStore, StoredProject } from './store'
@@ -46,7 +48,12 @@ export interface OrderHost extends PhoneCallPorts {
   isRail(projectId: string, mission: string): boolean
   /** The message that this order brought is in it. */
   hasMessage(mission: string, order: string): boolean
+  /** A direct line with a phone (`live-links.ts`). */
+  answerPeer: AnswerPeer
+  /** What happens in the missions, for whoever has one in front: each thing with the project it is of here. */
+  followMissions(followers: (projectId: string) => MissionWatcher[], tell: (watcher: MissionWatcher, frame: Record<string, unknown>) => void): { /** What was gathered goes now: before a read that has it already. */ tellNow(): void; stop(): void }
 }
+export interface MissionWatcher { watchedMissions: ReadonlySet<string> | null }
 export interface OrdersDeps {
   api: Pick<CloudApi, 'sendOrder' | 'orders' | 'takeOrder' | 'answerOrder' | 'cancelOrder'>
   session: CloudSession
@@ -90,6 +97,8 @@ const SHOWN_MS = 10 * 60_000
 const CLOSELY_MS = 3_000, CLOSELY_FOR_MS = 2 * 60_000, AWAITED_MS = 10_000
 /** What was done there comes a moment after its answer, with everything else. */
 const ARRIVES_MS = 15_000
+/** A phone that had a direct line sleeps in a pocket, and asks for another as soon as it is looked at: it is not made to wait. */
+const AFTER_LINE_MS = 10 * 60_000
 /** Whoever sends an order here waits this long for it to be seen. */
 const ACCEPTING_MS = 15_000
 /** What it is called among what is left alone (`rests.ts`). */
@@ -121,7 +130,7 @@ export function createOrders(deps: OrdersDeps) {
     const local = order.item as LocalName
     switch (order.kind) {
       // What a phone saw when it makes a call is in the call, and whoever answers it looks at it.
-      case 'check': case 'mission.stop': case 'call': return true
+      case 'check': case 'mission.stop': case 'call': case 'connect': return true
       case 'spec.stop': return asksOf(project, local).build === order.seen
       case 'spec.answer': return asksOf(project, local).changes?.find(({ id }) => id === order.change)?.seen === order.seen
       case 'spec.deliver': return asksOf(project, local).delivery?.seen === order.seen
@@ -181,10 +190,15 @@ export function createOrders(deps: OrdersDeps) {
   async function run(order: Order, id: string, projectId: string, sender: OrderSender): Promise<OrderReply> {
     const project = openProject(order)!, local = order.item as LocalName
     if (order.kind === 'check') return check(order, project)
+    if (order.kind === 'connect') return sender.kind !== 'phone' ? refused('not_accepted') : links.open(sender.id, order.offer, openedAfter => {
+      // Where this computer is goes no further than the line. What stays is whether their networks let them through: nothing else says whether a relay is missed.
+      const row = ledger.find('in', id)
+      if (row) ledger.change('in', id, { reply: { v: 1, state: 'done', ...(openedAfter === null ? { code: 'not_connected' } : { code: 'connected', detail: `${openedAfter} ms` }) } }, row.changedAt)
+    })
     if (order.kind === 'call') {
       try {
         const picture = order.picture ? await deps.takePicture(sender, order.picture) : undefined
-        return await carryCall(order, projectId, sender.id, host, { ...(picture ? { picture } : {}), inStep: () => deps.inStep(order.profile, order.project) })
+        return await carryCall(order, projectId, sender.id, host, { ...(picture ? { picture } : {}), isLive: links.of(sender.id), inStep: () => deps.inStep(order.profile, order.project) })
       } catch (error) { return { v: 1, state: 'unknown', detail: short(messageOf(error), 500) } }
     }
     if (order.kind === 'spec.start' || order.kind === 'chain.launch') {
@@ -225,6 +239,45 @@ export function createOrders(deps: OrdersDeps) {
       if (!isQuiet(order.kind)) deps.note({ code: 'order', at: new Date(now()).toISOString(), projectId, computer: sender.name, ...(sender.kind === 'phone' ? { phone: true as const } : {}), kind: order.kind, about: order.item, title })
     },
   })
+
+  // ── Over a direct line ───────────────────────────────────────────────────────────────────
+
+  const isLetIn = (device: string): boolean => !!session.self() && session.compared(device)?.kind === 'phone' && ledger.acceptedSince(device) !== null
+  /** What each line is for whoever tells what happens in the missions. */
+  const watchers = new Map<MissionWatcher, LiveLink>()
+  let following: ReturnType<OrderHost['followMissions']> | null = null
+  const links = createLiveLinks({
+    answer: host.answerPeer, now, isLetIn,
+    order(link, { id, body }) {
+      const line = lineOf(link)
+      void runner.receiveOver(line, { id, from: link.device, body }).then(() => { if (runner.knows(id)) link.say({ t: 'got', id }) }, () => undefined)
+    },
+    async read(link, { profile, project, slug, tool, args }) {
+      const open = openProject({ profile, project })
+      if (!open) return { status: 409, json: { error: 'project_closed' } }
+      if (!isLiveRead(tool, args)) return { status: 403, json: { error: 'action_not_allowed_for_companion' } }
+      following?.tellNow()
+      return readLive({ project, slug, tool, args }, open.projectId, link.device, host)
+    },
+    // The same mission is called the same on all of them, and its project is not.
+    changed() {
+      watchers.clear()
+      for (const link of links.now()) watchers.set({ get watchedMissions() { return link.watched } }, link)
+      if (!watchers.size) { following?.stop(); following = null; return }
+      following ??= host.followMissions(projectId => store.projectOf(projectId) ? [...watchers.keys()] : [], (watcher, frame) => {
+        const project = typeof frame.projectId === 'string' ? store.projectOf(frame.projectId) : undefined
+        if (project) watchers.get(watcher)?.say({ t: 'frame', frame: { ...frame, projectId: project.id } })
+      })
+    },
+  })
+  ledger.forgetLines()
+  const lineOfLinks = new WeakMap<LiveLink, OrderLine>()
+  /** The same one each time, so that an order that is sent twice over it is answered once. */
+  function lineOf(link: LiveLink): OrderLine {
+    const line = lineOfLinks.get(link) ?? { tell: (id: string, body: string, final: boolean) => link.say({ t: 'reply', id, body, final }) }
+    lineOfLinks.set(link, line)
+    return line
+  }
   const sender = createOrderSender({ api, keys: session, ledger, settings: deps.settings, now, changed: deps.changed })
 
   // ── What goes ────────────────────────────────────────────────────────────────────────────
@@ -299,6 +352,7 @@ export function createOrders(deps: OrdersDeps) {
   /** Who is not in the account any more, or has another key, sends nothing here: letting it in again is another decision. And nobody will say how what it was asked for went. */
   function forgetStrangers(): void {
     for (const id of ledger.senders()) if (!session.compared(id)) ledger.stopAccepting(id)
+    links.look()
     for (const { id, peer } of ledger.open('out')) if (!session.compared(peer)) { ledger.change('out', id, { state: 'unknown', reply: null, body: null }, now()); deps.changed() }
   }
   /** `heard`: the mark that the mailbox has now; undefined when nobody has said it, and then it is looked at. `isWhole`: it is looked at whatever the mark. `isAwaited`: the person is waiting. */
@@ -344,7 +398,7 @@ export function createOrders(deps: OrdersDeps) {
     if (!session.offers('orders')) return null
     if (ledger.sentSince(now() - ARRIVES_MS).some(({ state, kind }) => state === 'done' && kind !== null && !isQuiet(kind))) return CLOSELY_MS
     // Whoever has just written in a mission of this computer is probably still in front of it there.
-    if (ledger.cameSince(now() - CLOSELY_FOR_MS)) return CLOSELY_MS
+    if (ledger.cameSince(now() - CLOSELY_FOR_MS) || now() - links.endedAt() < AFTER_LINE_MS) return CLOSELY_MS
     const last = Math.max(0, ...ledger.open('out').map(({ createdAt }) => createdAt))
     return last ? now() - last < CLOSELY_FOR_MS ? CLOSELY_MS : AWAITED_MS : runner.owes() ? SYNC_INTERVAL_MS : ledger.senders().length ? ACCEPTING_MS : null
   }
@@ -363,7 +417,7 @@ export function createOrders(deps: OrdersDeps) {
     },
     /** Whether this computer does what is asked from that one, or from that phone. What was sent before saying yes is not done. */
     accept(id: string, on: boolean): void {
-      if (!on) { ledger.stopAccepting(id); return }
+      if (!on) { ledger.stopAccepting(id); links.close(id); return }
       needOrders()
       if (!session.compared(id) || isHere(id)) throw new CloudError('not_compared')
       ledger.accept(id, now())
@@ -378,10 +432,16 @@ export function createOrders(deps: OrdersDeps) {
     forgetStrangers,
     recover: runner.recover,
     /** It is another person's account. */
-    clear: ledger.clear,
+    clear(): void { links.close(); ledger.clear() },
+    /** What was done here is in the cloud: who has a direct line looks at its copy now. */
+    news: links.news,
+    /** A phone is connected to this computer. */
+    isLinked: links.isAny,
+    /** Nothing more is taken from any of them. */
+    unlink: (): void => links.close(),
     /** This computer is another one for the server, which keeps nothing of what the one before sent or was asked for. */
-    signedInAgain(): void { since = 0; mail = tried = undefined; isLooked = false; runner.forget(); sender.forget() },
+    signedInAgain(): void { since = 0; mail = tried = undefined; isLooked = false; links.close(); runner.forget(); sender.forget() },
     idle: runner.idle,
-    stop: runner.stop,
+    stop(): void { links.stop(); runner.stop() },
   }
 }

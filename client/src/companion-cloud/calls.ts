@@ -7,6 +7,7 @@
  */
 import { whyNotAsked } from '../../../server/modules/cloud-profiles/domain/asking'
 import { PICTURE_BYTES } from '../../../server/modules/cloud-profiles/domain/encryption'
+import { isQuick } from '../../../server/modules/cloud-profiles/domain/live-link'
 import { LONGEST_ANSWER, isCallRead, isCarried, isMove, itemOfCall, readCallAnswer, type CallAnswer } from '../../../server/modules/cloud-profiles/domain/phone-calls'
 import type { Reply } from './answers'
 import type { Desk } from './desk/desk'
@@ -34,8 +35,8 @@ export interface CallsDeps {
   orders: Pick<Orders, 'call'>
   /** Leaves the file of a call for that computer. Its id. */
   sendFile: (to: string, file: { name: string; content: Uint8Array }) => Promise<string>
-  /** Once what is there now has been read. */
-  fresh: () => Promise<void>
+  /** Once what is there now has been read. `isDirect`: it was told over a line, so the last look does not have it. */
+  fresh: (isDirect: boolean) => Promise<void>
   /** How that Spec stands is known better than a moment ago. */
   changed: (project: DeskProject, id: number) => void
   now: () => number
@@ -102,13 +103,14 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
       picture = await sendFile(computer.id, { name: String(options.file ?? 'file').slice(0, 200), content })
       said = { ...args, options: others }
     }
-    const { state, reply } = await orders.call({ to: computer.id, project, item, tool, args: said, slug: project.row.slug, ...(picture ? { picture } : {}) })
-    if (state === 'expired' || state === 'cancelled') throw new No(0, 'offline')
+    const { state, reply, isDirect = false } = await orders.call({ to: computer.id, project, item, tool, args: said, slug: project.row.slug, ...(picture ? { picture } : {}) })
+    if (state === 'expired' || state === 'cancelled' || (state === 'refused' && reply?.code === 'expired')) throw new No(0, 'offline')
     const answer = reply?.answer ? readCallAnswer(await unzipped(bytesOf(reply.answer), LONGEST_ANSWER)) : null
     // It may have been done: the app looks at how it is, and says that it did not hear.
     if (state === 'unknown' || (state === 'done' && !answer)) throw new No(408, 'timeout')
     if (!answer) throw new No(409, reply?.code ?? 'not_available')
-    if (!isCallRead(args)) await fresh()
+    // What moves a mission is seen over the same line: nobody waits for the copy to have it.
+    if (!isCallRead(args) && !(isDirect && isQuick(tool, args))) await fresh(isDirect)
     if (answer.after !== undefined && item.startsWith('spec/')) keepHow(project, item, answer.after)
     return answer
   }

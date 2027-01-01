@@ -24,8 +24,8 @@ describe('what a computer says of itself', () => {
   })
 
   it('is its version, whom it listens to and what it has open of that profile, and nothing of the others', () => {
-    expect(documents().own('work')).toEqual([{ name: 'computer/mac', content: { app: '4.2.0', accepts: ['book', 'pc'], projects: ['c-shop'], notices: {}, pictures: true, calls: true } }])
-    expect(documents().own('home')).toEqual([{ name: 'computer/mac', content: { app: '4.2.0', accepts: ['book', 'pc'], projects: ['c-notes'], notices: {}, pictures: true, calls: true } }])
+    expect(documents().own('work')).toEqual([{ name: 'computer/mac', content: { app: '4.2.0', accepts: ['book', 'pc'], projects: ['c-shop'], notices: {}, pictures: true, calls: true, live: true } }])
+    expect(documents().own('home')).toEqual([{ name: 'computer/mac', content: { app: '4.2.0', accepts: ['book', 'pc'], projects: ['c-notes'], notices: {}, pictures: true, calls: true, live: true } }])
   })
   it('is not said to a cloud that does not carry orders, nor when nobody is signed in', () => {
     expect([documents({ isWanted: () => false }).own('work'), documents({ here: () => null }).own('work')]).toEqual([[], []])

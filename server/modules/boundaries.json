@@ -571,6 +571,7 @@
       "adapters/push.ts",
       "domain/asking.ts",
       "domain/contract.ts",
+      "domain/live-link.ts",
       "domain/orders.ts",
       "domain/plans.ts",
       "runtime/app-preferences.ts",
@@ -579,6 +580,7 @@
       "runtime/cloud-api.ts",
       "runtime/history-files.ts",
       "runtime/identity-file.ts",
+      "runtime/live-links.ts",
       "runtime/machine-id.ts",
       "runtime/missing.ts",
       "runtime/mission-files.ts",
@@ -648,6 +650,7 @@
         "./contract",
         "./merge"
       ],
+      "domain/live-link.ts": [],
       "domain/merge.ts": [
         "../../specs/domain/intent-card",
         "../../specs/domain/spec-record",
@@ -671,6 +674,7 @@
       ],
       "domain/orders.ts": [
         "../../specs/domain/spec-history",
+        "./live-link",
         "./pictures",
         "zod"
       ],
@@ -773,6 +777,12 @@
         "../domain/contract",
         "../domain/merge"
       ],
+      "runtime/live-links.ts": [
+        "../domain/live-link",
+        "../domain/orders",
+        "crypto",
+        "zlib"
+      ],
       "runtime/machine-id.ts": [
         "child_process",
         "crypto",
@@ -873,12 +883,14 @@
         "../../specs/domain/spec-progress",
         "../domain/asking",
         "../domain/contract",
+        "../domain/live-link",
         "../domain/order-state",
         "../domain/orders",
         "../domain/phone-calls",
         "../ports",
         "./computer-documents",
         "./documents",
+        "./live-links",
         "./order-asks",
         "./order-kinds",
         "./order-ledger",
@@ -893,6 +905,7 @@
       ],
       "runtime/phone-calls.ts": [
         "../domain/contract",
+        "../domain/live-link",
         "../domain/orders",
         "../domain/phone-calls",
         "zlib"
