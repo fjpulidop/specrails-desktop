@@ -87,11 +87,12 @@ export interface AgentMessage {
 /**
  * Persisted decision on an agent-emitted card. `workspace-plan`: the plan at
  * `proposalIndex` (0-based order of ```workspace-plan blocks in the message) was
- * accepted (→ the FINAL edited config) or dismissed. Decisions are unique per
+ * accepted (→ the FINAL edited config) or dismissed. `schedule-plan`: what was left
+ * for an hour (→ its list and when it starts). Decisions are unique per
  * (kind, proposalIndex). A decision of a kind that no longer exists (stored by an
  * older version) is not read back.
  */
-type AgentMessageIntentKind = 'workspace-plan'
+type AgentMessageIntentKind = 'workspace-plan' | 'schedule-plan'
 
 export interface AgentMessageIntent {
   kind: AgentMessageIntentKind
@@ -101,9 +102,9 @@ export interface AgentMessageIntent {
   config?: Record<string, unknown>
 }
 
-const INTENT_KINDS: ReadonlySet<string> = new Set<AgentMessageIntentKind>(['workspace-plan'])
+const INTENT_KINDS: ReadonlySet<string> = new Set<AgentMessageIntentKind>(['workspace-plan', 'schedule-plan'])
 
-/** Legal statuses of a card decision: a workspace plan is accepted or dismissed. */
+/** Legal statuses of a card decision: both plans are accepted or dismissed. */
 export function isIntentStatusFor(_kind: AgentMessageIntentKind, status: unknown): status is AgentMessageIntent['status'] {
   return status === 'accepted' || status === 'dismissed'
 }

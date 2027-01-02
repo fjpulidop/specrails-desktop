@@ -1,0 +1,20 @@
+{
+  "title": "ドキュメント",
+  "dialogDescription": "このバージョンに同梱されている Specrails ユーザーガイドです。",
+  "sidebarEmpty": "ドキュメントはまだありません",
+  "indexEmpty": "ドキュメントはここに表示されます。ユーザーガイドはアプリに同梱され docs/guide/ にあります。~/.specrails/docs/guide/ 以下に Markdown ファイルを置くとカスタマイズできます。",
+  "categoryEmpty": "このカテゴリにはまだドキュメントがありません。",
+  "documentCount_one": "{{count}} 件のドキュメント",
+  "documentCount_other": "{{count}} 件のドキュメント",
+  "categoryCount_one": "{{count}} カテゴリ",
+  "categoryCount_other": "{{count}} カテゴリ",
+  "summary": "{{categories}}にわたって{{documents}}。",
+  "loadError": "このドキュメントを読み込めませんでした。",
+  "loading": "ドキュメントを読み込み中…",
+  "errorDetails": "詳細",
+  "navLabel": "ドキュメントのセクション",
+  "guideCount_one": "このバージョンに同梱のガイド {{count}} 件",
+  "guideCount_other": "このバージョンに同梱のガイド {{count}} 件",
+  "filterPlaceholder": "ガイドを絞り込む",
+  "filterNoResults": "「{{query}}」に一致するガイドはありません。"
+}

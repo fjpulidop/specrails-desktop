@@ -35,6 +35,7 @@
   "issues": {
     "cli-missing": "CLI não detetado",
     "signed-out": "Inicie sessão com o CLI e atualize",
+    "sign-in-expired": "O início de sessão expirou. Renova-se sozinho quando o Claude trabalha neste computador",
     "unsupported-auth": "Quota indisponível para este login",
     "unsupported-cli": "Atualize o CLI",
     "unsupported-platform": "Uso não suportado neste ambiente",

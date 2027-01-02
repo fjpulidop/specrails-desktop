@@ -1,8 +1,9 @@
 /**
- * An Intent as it stands now, for whoever shows it. Its record says that it is being read, or that an Auto Check is at
- * it, and that is only so while somebody is: what was going on when Specrails closed, or goes on in another computer,
- * is not going on here.
+ * An Intent as it stands now. Its record says that it is being read, or that an Auto Check is at it, and that is only so
+ * while somebody is: what was going on when Specrails closed is not going on. Whoever shows it is also told of what goes
+ * on in another of their computers (`shownIntent`); whoever acts on it, only of what goes on in this one (`intentHere`).
  */
+import { saysAtIt } from '../../specs/domain/intent-card'
 import type { SpecRecord } from '../../specs/domain/spec-record'
 import { intentsBeside, planGoneWith, specOfConversation, summarizeSpec, type SpecRecordsEnv, type SpecSummary } from '../../specs/runtime/spec-records'
 import { startingAs } from './about-to-start'
@@ -38,7 +39,14 @@ export function whenRead(env: Where, id: number): Promise<void> {
 }
 
 /** The record as it is shown. Nothing is written. */
-export function shownIntent(env: Where, record: SpecRecord): SpecRecord {
+export function shownIntent(env: Where & Pick<SpecRecordsEnv, 'ownership'>, record: SpecRecord): SpecRecord {
+  if (!saysAtIt(record) || isBeingRead(env, record.id) || !env.ownership?.isAtIt?.(record.id)) return intentHere(env, record)
+  // An Auto Check can only be stopped where it runs: here it is one more reading.
+  const { autoCheck, ...rest } = record
+  return autoCheck?.state === 'running' ? { ...rest, reading: { state: 'reading', round: 1, startedAt: autoCheck.startedAt } } : record
+}
+/** The record for whoever agrees to it here: another computer that is at it is not waited for, as nothing here would say that it ended. */
+export function intentHere(env: Where, record: SpecRecord): SpecRecord {
   const { autoCheck, reading } = record
   let shown = record
   if (autoCheck?.state === 'running' && !isUnderWay('auto-check', env, record.id)) shown = { ...shown, autoCheck: { ...autoCheck, state: 'stopped', reason: 'interrupted', endedAt: record.updatedAt } }

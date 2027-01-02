@@ -20,6 +20,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [hooks/useLastSeen.ts](hooks/useLastSeen.ts)
 - [hooks/useOrders.ts](hooks/useOrders.ts)
 - [hooks/useShownProjects.ts](hooks/useShownProjects.ts)
+- [hooks/useSignIn.ts](hooks/useSignIn.ts)
 - [hooks/useWrittenThere.ts](hooks/useWrittenThere.ts)
 - [lib/cloud-api.ts](lib/cloud-api.ts)
 - [lib/cloud-words.ts](lib/cloud-words.ts)

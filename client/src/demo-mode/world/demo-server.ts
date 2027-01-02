@@ -11,7 +11,7 @@ import { takesWhatIsAdded } from '../../features/missions/lib/mission-input'
 import { PROVIDER_MODELS } from '../../features/providers/lib/provider-models'
 import type { LocalTicket } from '../../types'
 import { carefulOf, unanswered } from '../../../../server/modules/specs/domain/intent-card'
-import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, intentFromLegacy, restoreSpec, saveSpec, setRepositories, setRule, SpecRecordError, type AgreedNext, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
+import { amend, boardStatus, closeSpec, discardSpec, decideAmendment, followCardMove, restoreSpec, saveSpec, setRepositories, setRule, SpecRecordError, type AgreedNext, type BoardStatus, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import { workspaceReadyNote } from '../../../../server/modules/workspace-setup/application'
 import { agentSession } from './agent-session'
 import { appRoutes, appWorld } from './app-world'
@@ -21,7 +21,6 @@ import { historyWorld } from './history-world'
 import { inboxNow } from './inbox-world'
 import { intentWorld } from './intent-world'
 import { broadcast } from './live'
-import { jiraWorld } from './jira-world'
 import { missionWorld, type TurnStage } from './mission-world'
 import { onlyAnExample } from './not-in-the-demo'
 import { DEMO_PROJECT, demoSpecRules } from './project'
@@ -31,7 +30,6 @@ import { cloudRoutes } from './cloud-routes'
 import { refuseIfElsewhere } from './cloud-turns'
 import { cloudWorld } from './cloud-world'
 import { computers } from './computers'
-import { pluginsWorld } from './plugins-world'
 import { projectWorld } from './project-world'
 import type { Scene } from './scene'
 import { serverCodeRoutes } from './server-code'
@@ -99,20 +97,10 @@ function example({ id, title, created_at }: AgentConversation): AgentMessage[] {
 const tickets = () => allTickets().filter(({ id }) => !deleted.has(id))
 const allTickets = () => (scene?.tickets ?? []).map(ticket => {
   const record = specWorld.get(ticket.id)
-  const card = jiraWorld.follow(ticket)
-  return record && specWorld.persisted(ticket.id) ? { ...card, title: record.title, status: boardStatus(record.state), updated_at: record.updatedAt } : card
+  return record && specWorld.persisted(ticket.id) ? { ...ticket, title: record.title, status: boardStatus(record.state), updated_at: record.updatedAt } : ticket
 })
 const inProject = (projectId: string) => ({ id }: { id: number }): boolean => projectWorld.homeOf(id) === projectId
 
-/** Cards that arrive from outside: the board learns of each one. */
-function receive(projectId: string, cards: LocalTicket[]): void {
-  scene = { ...scene!, tickets: [...scene!.tickets, ...cards] }
-  for (const card of cards) {
-    projectWorld.settle(card.id, projectId)
-    specWorld.addCard(intentFromLegacy(card.id, card.created_at, { title: card.title, description: card.description, repositoryIds: card.repositoryIds }))
-    broadcast({ type: 'ticket_created', projectId, ticket: card })
-  }
-}
 /** A new Intent: a card appears in the project of its mission, and the panel in the mission. `home`: the project of one without a mission. */
 function write(record: SpecRecord, home?: string): void {
   const projectId = record.conversationId ? missionWorld.get(record.conversationId)?.pinned_project_id : home
@@ -358,34 +346,6 @@ const routes: Route[] = [
 
   ['GET', '/api/inbox', () => inboxNow()],
 
-  // ── Jira ──
-  ['GET', `${ours}/jira/connection`, ([id]) => jiraWorld.connection(id!)],
-  ['POST', `${ours}/jira/test`, async () => { await thinking(1_100); return jiraWorld.test() }],
-  ['POST', `${ours}/jira/discover-projects`, async (_params, body) => { await thinking(500); return jiraWorld.projects(String(body.query ?? '')) }],
-  ['POST', `${ours}/jira/discover-statuses`, async () => { await thinking(500); return jiraWorld.statuses() }],
-  ['GET', `${ours}/jira/statuses`, () => jiraWorld.statuses()],
-  ['POST', `${ours}/jira/connect`, async ([id], body) => {
-    await thinking(900)
-    const answer = jiraWorld.connect(id!, body)
-    // The first sync comes right after, as in the app.
-    window.setTimeout(() => receive(id!, jiraWorld.sync(id!)), scenePace * 700)
-    return answer
-  }],
-  ['PATCH', `${ours}/jira/connection`, ([id], body) => jiraWorld.change(id!, body)],
-  ['DELETE', `${ours}/jira/connection`, ([id]) => jiraWorld.disconnect(id!)],
-  ['POST', `${ours}/jira/sync`, async ([id]) => { await thinking(700); const cards = jiraWorld.sync(id!); receive(id!, cards); return { ok: true, upserted: cards.length } }],
-  ['GET', `${ours}/jira/outbox`, () => ({ ops: [], counts: jiraWorld.outbox() })],
-  ['GET', `${ours}/jira/specs/(\\d+)/details`, ([, id]) => jiraWorld.details(specWorld.get(Number(id)))],
-
-  // ── Plugins ──
-  ['GET', '/api/global-plugins/headroom', () => pluginsWorld.headroom()],
-  ['POST', '/api/global-plugins/headroom/(install|uninstall)', async ([action]) => { await thinking(2_400); return pluginsWorld.installHeadroom(action === 'install') }],
-  ['POST', '/api/global-plugins/headroom/(activate|deactivate)', async ([action], body) => { await thinking(900); return pluginsWorld.route(body.provider === 'codex' ? 'codex' : 'claude', action === 'activate') }],
-  ['GET', '/api/global-plugins/tapflow', () => pluginsWorld.tapflow()],
-  ['GET', `${ours}/plugins`, ([id]) => pluginsWorld.ofProject(id!)],
-  ['GET', `${ours}/plugins/serena/preview-install`, () => pluginsWorld.preview()],
-  ['POST', `${ours}/plugins/serena/install`, async ([id]) => { await thinking(1_600); return pluginsWorld.install(id!) }],
-
   // ── What each project has set ──
   ['GET', `${project}/spec-rules`, () => specWorld.projectRules()],
   ['PUT', `${project}/spec-rules/([^/]+)`, ([rule], body) => specWorld.projectRules(rule!, body.value)],
@@ -489,8 +449,6 @@ export const demoServer = {
     terminalWorld.reset()
     deleted.clear()
     reminders.clear()
-    jiraWorld.reset(next.jira)
-    pluginsWorld.reset()
     spendingWorld.reset(next.spending ?? spendingOf(next), cloudWorld.isShared)
     intentWorld.reset(next, { pace: scenePace })
     for (const { conversation, messages } of next.missions) missionWorld.add(conversation, messages.length ? messages : example(conversation))

@@ -2,6 +2,7 @@
 import { gzipSync } from 'zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { documentName, type Json, type SpecDocument } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { registerProof, type SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
 import type { OrderOf } from '../../../../server/modules/cloud-profiles/domain/orders'
 import { createAccount, type Account } from './account'
 import { ATLAS, atlas, LAPTOP, LOGIN_MISSION, NOW, STUDIO } from './documents'
@@ -55,6 +56,19 @@ describe('what can be done from the phone', () => {
     await write(`computer/${STUDIO}`, { app: '4.3.0', accepts: [account.phone().id], projects: [ATLAS], calls: true })
     await phone.door.refresh()
     expect(phone.frames.map(({ type }) => type)).toContain('cloud.capabilities')
+  })
+})
+
+describe('what is scheduled', () => {
+  it('is asked of the computer that is chosen, and is about the projects by the names that they have here', async () => {
+    const all = await world(), asked = all.phone.tool('specs', { action: 'schedule', on: STUDIO, refs: ['spec:atlas/1'], options: { op: 'add', at: 'tonight' } })
+    const { args } = await answers(all, { status: 200, json: { v: 2, ok: true, data: { lists: [{ rows: [{ ref: `spec:${ATLAS}/1`, project: { id: ATLAS } }] }] } } })
+    expect(args).toEqual({ action: 'schedule', lang: 'en', refs: [`spec:${ATLAS}/1`], options: { op: 'add', at: 'tonight' } })
+    expect((await asked).json).toMatchObject({ data: { lists: [{ rows: [{ ref: 'spec:atlas/1', project: { id: ATLAS } }] }] } })
+  })
+  it('is not asked of a computer that does not do what this phone asks', async () => {
+    const { phone } = await world()
+    expect((await phone.tool('specs', { action: 'schedule', on: LAPTOP, options: { view: 'mobile' } })).status).toBe(409)
   })
 })
 
@@ -123,6 +137,28 @@ describe('what a computer has', () => {
     await look()
     expect(account.mail.size).toBe(asked)
   })
+  it('is told as its computer had it while it goes on being built, with the step and the proofs that it has by now', async () => {
+    const all = await world({ held: ['spec/2'] }), { account, phone, clock, write } = all, before = structuredClone(atlas())[named('spec/2')] as unknown as SpecDocument, record = before.record as unknown as SpecRecord
+    const proves = (of: SpecRecord, criterionId: string): SpecRecord => registerProof(of, { criterionId, kind: 'evidence', artifact: `${criterionId}.png` }, new Date(clock.now).toISOString())
+    interface Said { record: { proofs: Array<{ criterionId: string }> }; summary: { criteria: { proven: number } }; usage: { step: { number: number } }; last?: string }
+    const look = async (): Promise<Said> => ((await phone.tool('specs', { action: 'record', project: ATLAS, ref: '2', options: { op: 'state' } })).json as unknown as { data: Said }).data
+    const goesOn = async (number: number, now: SpecRecord): Promise<void> => {
+      await write(named('spec/2'), { ...before, record: now, progress: { ...before.progress, [STUDIO]: { ...before.progress![STUDIO]!, step: { number, of: 5, text: 'Write the page' } } } } as unknown as Json)
+      await phone.door.refresh()
+    }
+    await look()
+    const one = proves(record, 'C1')
+    await answers(all, { status: 200, json: { v: 2, ok: true, summary: '', data: { record: one, summary: { id: 2, criteria: { total: 2, proven: 1 } }, usage: { step: { number: 2, of: 5, text: 'Write the mail' } }, last: 'verified' } } })
+    await vi.waitFor(async () => { expect(await look()).toMatchObject({ last: 'verified', usage: { step: { number: 2 } } }) })
+    const asked = account.mail.size
+    clock.now += 5_000
+    // What comes now is from before the proof that the computer spoke of: that does not go back.
+    await goesOn(3, record)
+    expect(await look()).toMatchObject({ last: 'verified', record: { proofs: [{ criterionId: 'C1' }] }, summary: { criteria: { proven: 1 } }, usage: { step: { number: 3 } } })
+    await goesOn(4, proves(one, 'C2'))
+    expect(await look()).toMatchObject({ last: 'verified', record: { title: 'Password reset', proofs: [{ criterionId: 'C1' }, { criterionId: 'C2' }] }, summary: { id: 2, criteria: { total: 2, proven: 2 } }, usage: { step: { number: 4 } } })
+    expect(account.mail.size).toBe(asked)
+  })
   it('says on the board where it is, and not that it is only read', async () => {
     const held = async (phone: Phone): Promise<string | undefined> => ((await phone.tool('specs', { action: 'record', project: ATLAS, options: { op: 'summaries' } })).json as { data: { records: { id: number; hold?: { reason: string } }[] } }).data.records.find(({ id }) => id === 4)?.hold?.reason
     expect(await held((await world({ held: ['spec/4'] })).phone)).toBe('It is on Studio.')
@@ -143,6 +179,32 @@ describe('what a computer has', () => {
     const all = await world(), create = all.phone.tool('missions', { action: 'create', project: ATLAS, provider: 'claude' })
     expect((await answers(all, { status: 200, json: { v: 2, ok: true, data: { ref: 'mission:x' } } })).item).toBe('project')
     expect((await create).json).toMatchObject({ data: { ref: 'mission:x' } })
+  })
+  it('gets the files of a new mission, and what it is about, without the copy having it', async () => {
+    const all = await world(), { phone, account } = all, NEW = '5b0f3c1e-6c1f-4f0b-9f5e-2f8a4d1c7e90', mission = `mission:${NEW}`
+    const create = phone.tool('missions', { action: 'create', project: ATLAS, provider: 'claude', on: STUDIO })
+    await answers(all, { status: 200, json: { v: 2, ok: true, data: { ref: mission } } })
+    await create
+    const attach = phone.tool('missions', { action: 'attach', ref: mission, options: { file: 'a.png', base64: Buffer.from('a picture').toString('base64') } })
+    expect((await answers(all, { status: 200, json: { v: 2, ok: true } })).item).toBe(`mission/${NEW}`)
+    expect((await attach).status).toBe(200)
+    expect(new Set([...account.mail.values()].map(({ to }) => to))).toEqual(new Set([STUDIO]))
+    // Of one that nobody began here nothing is known.
+    expect((await phone.tool('missions', { action: 'send', ref: 'mission:00000000-0000-4000-8000-000000000000', message: 'Go on' })).status).toBe(409)
+  })
+  it('is asked for something as soon as the person is about to, when nobody has for a while', async () => {
+    const all = await world(), { phone, account, clock } = all, wake = (body: object = { project: ATLAS, to: STUDIO }): Promise<unknown> => phone.ask('POST', '/v1/orders/wake', body)
+    expect(await wake()).toMatchObject({ status: 200 })
+    expect((await answers(all, { status: 200, json: { v: 2, ok: true } }))).toMatchObject({ tool: 'specrails_specs', args: { action: 'record', options: { op: 'chains' } } })
+    // It is attentive for a while. Nor is anything asked of one that is not there, or of a project that is not.
+    await wake(); await wake({ project: 'other', to: STUDIO }); await wake({ project: ATLAS, to: LAPTOP }); await wake({})
+    expect(account.mail.size).toBe(1)
+    clock.now += 100_000
+    await wake()
+    await vi.waitFor(() => expect(account.mail.size).toBe(2))
+    clock.now += 20 * 60_000
+    await wake()
+    expect(account.mail.size).toBe(2)
   })
   it('is the one that the person chose, for a new mission, for its models and to go on with one that another has', async () => {
     const all = await world(), { account, phone, write } = all

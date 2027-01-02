@@ -14,7 +14,6 @@
     "retry": "重试"
   },
   "kinds": {
-    "jira": "Jira 同步失败",
     "capReached": "工作已暂停",
     "stopped": "Spec 已停止",
     "amendment": "请求修改一条标准",
@@ -29,19 +28,22 @@
     "chainStopped": "链在等待一个已停止的 Spec",
     "chainHeld": "链已暂缓",
     "finished": "计划已完成",
-    "abandoned": "已没有电脑在构建"
+    "abandoned": "已没有电脑在构建",
+    "engineSignin": "需要登录",
+    "engineFails": "代理一直出错",
+    "engineGit": "Git 需要你处理"
   },
   "actions": {
     "open": "打开",
-    "retry": "重试",
     "raiseCap": "调高上限",
     "openMission": "打开任务",
     "openIntent": "打开 Intent",
     "openPlan": "打开计划",
     "openSpec": "打开 Spec",
-    "openChain": "打开链"
+    "openChain": "打开链",
+    "retry": "重试"
   },
-  "working": "处理中…",
+  "trying": "正在重试…",
   "rowLabel": "{{action}}：{{title}}",
   "abandoned": "之前构建它的 {{computer}} 已不再是你的电脑。你可以在这里继续。",
   "lapsed": {
@@ -68,8 +70,6 @@
     "title": "{{label}}（{{shortcut}}）"
   },
   "toast": {
-    "retried": "正在重试 Jira 更新",
-    "retryFailed": "无法重试 Jira 更新",
     "done": "已标记为完成",
     "snoozed": "已推迟到 {{when}}",
     "undo": "撤销",
@@ -108,5 +108,15 @@
   },
   "missionCard": {
     "networkWait": "连接已断开 · 等你处理"
-  }
+  },
+  "engine": {
+    "signIn": "请在这台电脑的终端中运行 {{command}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
+    "signInTo": "请在这台电脑上登录 {{engine}}，然后点击“重试”。所有等待中的 Spec 都会继续。",
+    "lastTry": "上次重试：{{time}}"
+  },
+  "waitsForThis_one": "{{count}} 个 Spec 在等这件事解决",
+  "waitsForThis_other": "{{count}} 个 Spec 在等这件事解决",
+  "scheduleHeld": "它做到一半停下了，在等你",
+  "behind_one": "链中它后面有 {{count}} 个在等待",
+  "behind_other": "链中它后面有 {{count}} 个在等待"
 }

@@ -118,16 +118,7 @@ is a read-only view of what a mission uses. `domain/mission-resources.ts` parses
 process-table snapshot and totals the process tree of each root the mission owns (its
 agent session, its registered background processes and any process whose command line
 references the checkout of the Spec it is building), counting a shared descendant once.
-An observed background process (`registerObservedProcess`: work Specrails runs elsewhere,
-such as the app's own tests, reported into the mission's Processes with its log and
-outcome, never stoppable from the list) is counted while it has a process, and is not a
-root of its own. In the app-wide view the simulators and emulators of the Tapflow plugin
-are measured by physical footprint (`withDeviceFootprints`): `rssBytes` is the part in
-RAM and `swappedBytes` the part compressed or swapped out, summed apart so totals stay
-within the machine's RAM; `runawayProcess` flags a device process leaking memory (≥ 2 GB
-out of RAM or an 8 GB footprint; never an emulator VM), and
-`POST /api/resources/devices/:deviceId/shutdown` shuts a Tapflow device down. The client
-lists running devices in a status-bar chip (`DevicesIndicator`). `runtime/resource-sampler.ts`
+`runtime/resource-sampler.ts`
 reads the process table per platform and runs the checkout disk scan only on
 `POST .../resources/worktree-scan`, asynchronously, with the result cached per project
 and chat. Core provider roots are matched through the mission-specific MCP capability
@@ -183,8 +174,7 @@ counterpart behind the status-bar Resources control. `domain/app-resources.ts`
 attributes one process-table snapshot with a claimed set, so each process is counted
 once, under the first owner that reaches it: agent sessions (missions, labelled with
 the conversation title and project; a Spec built alone is its mission's session), live
-background processes, terminal shells (`TerminalManager.listProcessRoots`), Tapflow and
-its devices, then the server's remaining children classified by command line (agent
+background processes, terminal shells (`TerminalManager.listProcessRoots`), then the server's remaining children classified by command line (agent
 CLIs, MCP bridge/local runner/MCP servers, git, other), and finally the server process
 itself. The `ps`/CIM query is excluded. `runtime/app-resources.ts` reads the table
 through `cacheProcessTableReader` (500 ms, shared in-flight read) and keeps up to 100
@@ -203,7 +193,7 @@ snapshot: every top-most process whose command line references the checkout path
 `findWorktreeRoots` boundary rules: `ticket-4` never matches `ticket-40`; Windows
 separators and case are normalized), with its descendants. It never selects, nor
 descends into, the trees of live owned roots (`listAppResourceRoots`: agent sessions,
-registered background processes, terminal shells, Tapflow), the server, its ancestors or
+registered background processes, terminal shells), the server, its ancestors or
 its own `git`/`ps` children. `isReapableWorktreePath` refuses relative or shallow paths
 and any path equal to or above the home directory, the Specrails home, the server cwd or
 a registered project checkout. The working directory is not read (`lsof` is too

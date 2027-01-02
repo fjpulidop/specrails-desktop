@@ -40,7 +40,6 @@
     "analytics": "Analysen aller Projekte",
     "companion": "Companion",
     "settings": "Einstellungen",
-    "plugins": "Plugins",
     "landmark": "Projekte und Missionen",
     "resize": "Seitenleiste skalieren",
     "sectionTools": "Arbeitsbereich",
@@ -49,9 +48,6 @@
     "showEverythingHint": "Board, Specs, Rails und Intent jetzt zeigen, auch bevor du sie nutzt",
     "showEverythingDone": "Alles wird angezeigt. Einstellungen ▸ Darstellung ▸ Oberfläche stellt die angepasste Ansicht wieder her.",
     "showEverythingFailed": "Konnte nicht alles anzeigen. Versuche es erneut."
-  },
-  "globalSurfaceModal": {
-    "pluginsDescription": "Plugins ist im Mission-Fenster geöffnet."
   },
   "rightSidebar": {
     "projectTitle": "Projekt",
@@ -103,10 +99,8 @@
       "dashboard": "Board",
       "analytics": "Analysen",
       "code": "Code",
-      "integrations": "Integrationen",
       "settings": "Projekteinstellungen",
-      "docs": "Doku",
-      "plugins": "Plugins"
+      "docs": "Doku"
     },
     "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
@@ -114,7 +108,6 @@
     "missionTitled": "Mission · {{title}}",
     "inbox": "Offen",
     "overlays": {
-      "plugins": "Plugins",
       "docs": "Doku",
       "analytics": "Analysen aller Projekte"
     },

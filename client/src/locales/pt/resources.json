@@ -21,8 +21,7 @@
     "mcp": "MCP e runners",
     "git": "Git",
     "other": "Outros",
-    "server": "Servidor do Specrails",
-    "tapflow": "Tapflow e simuladores"
+    "server": "Servidor do Specrails"
   },
   "items": {
     "server": "Servidor do Specrails",
@@ -62,21 +61,5 @@
     "cleanUp": "Limpar",
     "cleanUpHint": "Remover o que processos terminados deixaram"
   },
-  "cpuShareHint": "De todo o Mac ({{cores}} núcleos): 100% é todos os núcleos ocupados.",
-  "memoryNotice": {
-    "swapped": "{{size}} em swap",
-    "inRamHint": "Memória em RAM. A memória que um simulador tem comprimida ou em swap é mostrada à parte.",
-    "runaway": "{{process}} dentro deste dispositivo ocupa {{size}} ({{swapped}} em swap): quase de certeza uma fuga de memória do simulador. Desligar o dispositivo liberta-a.",
-    "shutDown": "Desligar",
-    "shutDownLabel": "Desligar {{device}}",
-    "done": "{{device}} está a desligar. Volta a ligar da próxima vez que testar a app.",
-    "failed": "Não foi possível desligar o dispositivo. Tente outra vez, ou feche-o no Simulator."
-  },
-  "devices": {
-    "title": "Dispositivos em execução",
-    "description": "Simuladores e emuladores que o Tapflow executa, seja quem for que os lançou.",
-    "shutDownList_one": "{{count}} dispositivo em execução: desligá-lo",
-    "shutDownList_other": "{{count}} dispositivos em execução: desligá-los",
-    "failed": "Não foi possível. Tente outra vez."
-  }
+  "cpuShareHint": "De todo o Mac ({{cores}} núcleos): 100% é todos os núcleos ocupados."
 }

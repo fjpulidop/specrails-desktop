@@ -15,5 +15,6 @@
   "reason.chain_stopped": "Une de ses Specs s’est arrêtée ; celles qui suivent attendent.",
   "reason.intent_asks": "Il attend une réponse que vous seul pouvez donner.",
   "reason.intent_ready": "Il est prêt et attend votre accord.",
-  "reason.intent_failed": "Il n’a pas pu être lu : acceptez-le tel quel ou faites-le relire."
+  "reason.intent_failed": "Il n’a pas pu être lu : acceptez-le tel quel ou faites-le relire.",
+  "reason.schedule": "Quelque chose dans cette liste a besoin de vous."
 }

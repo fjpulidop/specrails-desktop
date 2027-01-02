@@ -26,7 +26,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [components/NewMissionButton.tsx](components/NewMissionButton.tsx)
 - [components/agent-options.ts](components/agent-options.ts)
 - [components/run-primary.tsx](components/run-primary.tsx)
-- [components/useAgentProviderCatalog.ts](components/useAgentProviderCatalog.ts)
+- [components/useEngineChoice.ts](components/useEngineChoice.ts)
 - [context/AgentChatContext.tsx](context/AgentChatContext.tsx)
 - [context/AgentWorkspaceContext.tsx](context/AgentWorkspaceContext.tsx)
 - [context/MissionExtensionsContext.tsx](context/MissionExtensionsContext.tsx)
@@ -39,8 +39,10 @@ load every UI component. Changes to this surface require updating the boundary m
 - [hooks/useMissionReplyNotifications.ts](hooks/useMissionReplyNotifications.ts)
 - [hooks/useOpenMission.ts](hooks/useOpenMission.ts)
 - [lib/agent-api.ts](lib/agent-api.ts)
+- [lib/message-intents.ts](lib/message-intents.ts)
 - [lib/mission-elsewhere.ts](lib/mission-elsewhere.ts)
 - [lib/mission-input.ts](lib/mission-input.ts)
+- [lib/mission-plan-row.ts](lib/mission-plan-row.ts)
 - [lib/mission-run-state.ts](lib/mission-run-state.ts)
 - [lib/mission-search.ts](lib/mission-search.ts)
 - [lib/mission-terminal-actions.ts](lib/mission-terminal-actions.ts)
@@ -60,6 +62,7 @@ load every UI component. Changes to this surface require updating the boundary m
 - [provider-quota](../provider-quota/README.md)
 - [providers](../providers/README.md)
 - [rails](../rails/README.md)
+- [schedule](../schedule/README.md)
 - [settings](../settings/README.md)
 - [specs](../specs/README.md)
 - [terminals](../terminals/README.md)
@@ -133,7 +136,8 @@ first word the id of the row that it becomes, so it is one element from then on:
 - **One list** ([`transcriptItems`](lib/transcript-list.ts), pure): the rows and what is open, in the order of their time, each with
   its place in its turn. [`MissionTranscript`](components/MissionTranscript.tsx) draws it; the pieces of a turn are closer together
   than two turns, a line of work closest to the words above it, and the time and the actions of an answer go once, under the last
-  thing said, when the turn is over.
+  thing said, when the turn is over. What Specrails tells the agent by itself is a line; of several in a row that nobody
+  answered, as when what the agent needs is not there, only the last one is drawn.
 - **What is going on is not React state.** The open pieces, what the status line says and the messages that wait live by
   conversation in [`live-store.ts`](lib/live-store.ts) (provided through [`LiveStoreContext`](context/LiveStoreContext.ts)). Read it
   through [`useAgentLive.ts`](hooks/useAgentLive.ts), which says what each hook is woken by: `useActiveLive()`, `usePieceText(id)`,
@@ -233,9 +237,7 @@ Spec and its plan.
   button that is gone. One whose run goes on in the conversation behind (`autoFoldToken`) folds by itself, once.
 
 Things that happened in the mission are one event line each
-([`AgentRunEventLine`](components/AgentRunEventLine.tsx)). A run of the app's own
-tests (`mobile-tests` row) renders as
-[`AgentMobileTestsCard`](components/AgentMobileTestsCard.tsx), updated in place.
+([`AgentRunEventLine`](components/AgentRunEventLine.tsx)).
 
 ## Conversation and composer
 
@@ -270,7 +272,8 @@ tests (`mobile-tests` row) renders as
   beside Send is the explicit Interrupt. A repeat the server reports
   (`duplicateOf`) leaves no second bubble.
 - Quiet rows never mark the mission unread: delivery heals (`mission-healed`)
-  render as [`AgentMissionHealthLine`](components/AgentMissionHealthLine.tsx);
+  and what a Spec built alone waited for (`rail-wait`, one row for each wait, which the
+  server writes again when it is over) render as [`AgentMissionHealthLine`](components/AgentMissionHealthLine.tsx);
   a `session-handoff` row as
   [`AgentSessionHandoffLine`](components/AgentSessionHandoffLine.tsx); a
   `session-summary` row as

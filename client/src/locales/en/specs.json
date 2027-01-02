@@ -41,11 +41,6 @@
     "more": "More",
     "moreSelected": "Status: {{status}}. Choose another status"
   },
-  "jiraStatusFilter": {
-    "ariaLabel": "Filter by Jira status",
-    "all": "All Jira statuses",
-    "other": "Other"
-  },
   "sortControl": {
     "modeAriaLabel": "Sort mode",
     "tooltip": "Sort: {{mode}}",
@@ -55,8 +50,7 @@
     "modes": {
       "default": "Default",
       "ticketId": "Spec #",
-      "priority": "Priority",
-      "jiraKey": "Jira issue #"
+      "priority": "Priority"
     }
   },
   "viewTier": {
@@ -69,22 +63,13 @@
     "all": "All labels",
     "empty": "No labels in this project."
   },
-  "epicFilter": {
-    "all": "All epics",
-    "ariaLabel": "Filter by epic"
-  },
-  "sprintFilter": {
-    "current": "Current",
-    "all": "All sprints",
-    "ariaLabel": "Filter by sprint"
-  },
   "toolbar": {
     "newSpec": "New Spec",
     "newSpecTooltip": "New Spec (⌘↵)"
   },
   "search": {
     "placeholder": "Search Specs",
-    "ariaLabel": "Search Specs by title, number, label or Jira key",
+    "ariaLabel": "Search Specs by title, number or label",
     "clear": "Clear search"
   },
   "filters": {
@@ -93,10 +78,7 @@
     "triggerActive_other": "Filters, {{count}} active",
     "title": "Filters",
     "sections": {
-      "labels": "Labels",
-      "epic": "Epic",
-      "sprint": "Sprint",
-      "jiraStatus": "Jira status"
+      "labels": "Labels"
     },
     "clearSection": "Clear",
     "clearAll": "Clear all",
@@ -107,10 +89,7 @@
     "more": "+{{count}}",
     "chip": {
       "search": "Search: “{{query}}”",
-      "label": "Label: {{label}}",
-      "epic": "Epic: {{name}}",
-      "sprint": "Sprint: {{name}}",
-      "jiraStatus": "Jira: {{status}}"
+      "label": "Label: {{label}}"
     }
   },
   "display": {
@@ -135,10 +114,6 @@
     "clearTitle": "Clear the selection (Esc)",
     "statusLocal_one": "Status · {{count}} Spec",
     "statusLocal_other": "Status · {{count}} Specs",
-    "statusJira_one": "Jira status · {{count}} Spec",
-    "statusJira_other": "Jira status · {{count}} Specs",
-    "loadingStatuses": "Loading Jira statuses…",
-    "statusesFailed": "Couldn’t load the Jira statuses",
     "noStatuses": "No statuses available",
     "labelAdd": "Add label",
     "labelRemove": "Remove label",
@@ -194,9 +169,6 @@
     "titleMany": "Move {{count}} Specs",
     "description": "Pick a status. Same as dragging the card there.",
     "statusHeading": "Status",
-    "jiraLoading": "Loading Jira statuses…",
-    "jiraFailed": "Could not load the Jira statuses.",
-    "jiraStatus": "{{status}} (Jira)",
     "hintNavigate": "move",
     "hintChoose": "choose",
     "hintClose": "close",

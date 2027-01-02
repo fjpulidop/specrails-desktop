@@ -35,7 +35,7 @@ describe('who makes a call', () => {
   })
 
   it('is what the mark says, for every kind of caller', () => {
-    for (const caller of [{ kind: 'app' }, { kind: 'mcp' }, { kind: 'agent', mission: 'm1' }, { kind: 'agent', mission: null }, { kind: 'phone', device: 'd1' }, { kind: 'order', device: 'k1' }] as const) expect(callerOf(headers(markOf(caller)))).toEqual(caller)
+    for (const caller of [{ kind: 'app' }, { kind: 'mcp' }, { kind: 'agent', mission: 'm1' }, { kind: 'agent', mission: null }, { kind: 'phone', device: 'd1' }, { kind: 'order', device: 'k1' }, { kind: 'schedule' }, { kind: 'schedule', item: 'r1' }] as const) expect(callerOf(headers(markOf(caller)))).toEqual(caller)
   })
 
   it('is never guessed from a mark that is not ours', () => {
@@ -117,6 +117,7 @@ describe('who a change is of', () => {
   it.each([
     [undefined, { actor: 'person', via: 'app' }], [{ kind: 'app' }, { actor: 'specrails', via: 'app' }], [{ kind: 'agent', mission: 'conv-1' }, { actor: 'agent', via: 'app' }],
     [{ kind: 'mcp' }, { actor: 'person', via: 'mcp' }], [{ kind: 'phone', device: 'p' }, { actor: 'person', via: 'companion' }], [{ kind: 'order', device: 'm' }, { actor: 'person', via: 'order' }],
+    [{ kind: 'schedule' }, { actor: 'person', via: 'schedule' }], [{ kind: 'schedule', item: 'r1' }, { actor: 'person', via: 'schedule', ref: 'r1' }],
   ] satisfies Array<[MarkedCaller | undefined, unknown]>)('of %j', (caller, author) => {
     expect(changeAuthor({ headers: caller ? callerMark(caller) : {} })).toEqual(author)
   })

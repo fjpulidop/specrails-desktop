@@ -203,7 +203,7 @@
       },
       "diagnose": {
         "title": "Diagnostizieren",
-        "subtitle": "Sieht sich Git, die Einrichtung, Jira und Fehlschläge an"
+        "subtitle": "Sieht sich Git, die Einrichtung und Fehlschläge an"
       },
       "compare": {
         "title": "Vergleichen",
@@ -244,18 +244,6 @@
       "filesTouched": {
         "title": "Berührte Dateien anzeigen",
         "subtitle": "Zeigt, welche Dateien die gewählte Arbeit berührt hat"
-      },
-      "connectJira": {
-        "title": "Jira verbinden",
-        "subtitle": "Verbindet das Projekt mit einem Jira-Board"
-      },
-      "syncJira": {
-        "title": "Jira synchronisieren",
-        "subtitle": "Bringt die Specs auf den Stand von Jira"
-      },
-      "installPlugin": {
-        "title": "Ein Plugin installieren",
-        "subtitle": "Zeigt, was es ändert, und installiert es dann"
       },
       "setLimit": {
         "title": "Ein Limit setzen",
@@ -648,7 +636,8 @@
     "exited": "{{provider}} hat sich vorzeitig beendet",
     "signedOut": "{{provider}} verlangt, dass du dich anmeldest",
     "serviceDown": "Der Dienst von {{provider}} ist ausgefallen. Versuche es später noch einmal.",
-    "refused": "{{provider}} hat die Antwort darauf abgelehnt"
+    "refused": "{{provider}} hat die Antwort darauf abgelehnt",
+    "planKept": "Angehalten, um einen Teil deines Plans frei zu lassen"
   },
   "runStrip": {
     "decision": {
@@ -766,10 +755,7 @@
     "kind": {
       "agent-session": "Agent",
       "background-process": "Hintergrundprozess",
-      "mission-activity": "Missionsaktivität",
-      "mobile-device": "Mobilgerät",
-      "mobile-build": "Mobil-Build",
-      "tapflow-service": "Tapflow"
+      "mission-activity": "Missionsaktivität"
     },
     "finishedAt": "Beendet um {{time}}",
     "lastActive": "Letzte Aktivität während der Ausführung",
@@ -930,40 +916,6 @@
     "open": "Im Terminal öffnen",
     "output": "Ausgabe von {{command}}"
   },
-  "appTests": {
-    "title": "App-Tests",
-    "running": "Die Tests der App laufen…",
-    "passed_one": "App-Tests: {{count}} Test bestanden",
-    "passed_other": "App-Tests: alle {{count}} bestanden",
-    "failed_one": "App-Tests: {{count}} von {{total}} schlägt fehl",
-    "failed_other": "App-Tests: {{count}} von {{total}} schlagen fehl",
-    "error": "Die Tests der App konnten nicht laufen",
-    "state": {
-      "running": "Läuft",
-      "passed": "Bestanden",
-      "failed": "Fehlgeschlagen",
-      "error": "Nicht gelaufen"
-    },
-    "counts": "{{passed}} von {{total}}",
-    "failedCount_one": "{{count}} fehlgeschlagen",
-    "failedCount_other": "{{count}} fehlgeschlagen",
-    "noTests": "keine Tests",
-    "didNotRun": "nicht gelaufen",
-    "moreFailures_one": "{{count}} weiterer Fehler in der Ausgabe",
-    "moreFailures_other": "{{count}} weitere Fehler in der Ausgabe",
-    "clean": "keine Befunde",
-    "errorsCount_one": "{{count}} Fehler",
-    "errorsCount_other": "{{count}} Fehler",
-    "warningsCount_one": "{{count}} Warnung",
-    "warningsCount_other": "{{count}} Warnungen",
-    "severity": {
-      "error": "Fehler",
-      "warning": "Warnung"
-    },
-    "lintPassed": "App-Prüfungen: keine Lint-Fehler",
-    "lintFailed_one": "App-Prüfungen: {{count}} Lint-Fehler",
-    "lintFailed_other": "App-Prüfungen: {{count}} Lint-Fehler"
-  },
   "workspacePlan": {
     "heading": "Arbeitsbereich für diese Arbeit",
     "checking": "Prüfe, was auf diesem Computer schon vorhanden ist…",
@@ -1103,6 +1055,7 @@
       "limit": "Ihre Sitzung hat das Zeitlimit im Hintergrund erreicht; sie hat den offenen Plan dort fortgesetzt, wo sie aufgehört hatte.",
       "stalled": "Ihre Sitzung kam nicht mehr voran; sie hat den offenen Plan dort fortgesetzt, wo sie aufgehört hatte."
     },
+    "waitOver": "Das Warten ist vorbei",
     "show": "Warum anzeigen",
     "hide": "Ausblenden",
     "network": {

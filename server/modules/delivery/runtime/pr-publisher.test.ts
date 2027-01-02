@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { passingDeliveryFailure } from '../../../delivery-failure'
 import { PR_COMMAND_TIMEOUT_MS, createBoundedExec, openDeliveredPr, publishDraftPr, parsePrUrl, pushBranch, whyNotOpened, type Exec, type ExecResult } from './pr-publisher'
 
 function fakeExec(handlers: {
@@ -70,7 +71,7 @@ it.each([
 it('says that a push stopped, and does not take it for a missing sign-in', async () => {
   const { exec, calls } = fakeExec({ push: { code: 1, stdout: '', stderr: "git: 'credential-x' is not a git command\nWriting objects:  40% (2/5)\r", timedOut: true } })
   expect((await pushBranch(exec, input) as { reason: string }).reason).toContain('it stopped advancing')
-  expect(calls).toHaveLength(1)
+  expect(calls.some(({ args }) => args.includes('credential.helper='))).toBe(false)
 })
 
 describe('parsePrUrl', () => {
@@ -193,6 +194,27 @@ describe('opening the pull request of what is on its remote already', () => {
   })
 })
 
+describe('a session that `gh` asks for', () => {
+  // What it says once it is signed in to GitHub, and when it never was: then it does not look at the repository.
+  const ELSEWHERE = 'none of the git remotes configured for this repository point to a known GitHub host. To tell gh about a new GitHub host, please use `gh auth login`\n'
+  const SIGNED_OUT = 'To get started with GitHub CLI, please run:  gh auth login\nAlternatively, populate the GH_TOKEN environment variable with a GitHub API authentication token.\n'
+  /** Why the pull request of a repository at that address waits, once its branch is there. */
+  const waitsFor = async (address: string, stderr: string) => {
+    const { state, reason } = await publishDraftPr({ run: async (cmd, args) => cmd === 'gh' ? { code: 4, stdout: '', stderr } : { code: 0, stdout: args[0] === 'remote' ? `${address}\n` : '', stderr: '' } }, input)
+    expect(state).toBe('pushed')
+    return passingDeliveryFailure(reason!)
+  }
+  it('is waited for when the repository is on GitHub', async () => {
+    for (const address of ['https://github.com/acme/shop.git', 'git@github.com:acme/shop.git']) expect(await waitsFor(address, SIGNED_OUT), address).toBe('signin')
+  })
+
+  it('opens nothing for one that is somewhere else: its branch is the delivery', async () => {
+    for (const address of ['/srv/git/shop.git', 'https://git.example/acme/shop.git', 'git@git.example:acme/shop.git']) {
+      for (const said of [ELSEWHERE, SIGNED_OUT]) expect(await waitsFor(address, said), `${address}: ${said}`).toBeNull()
+    }
+  })
+})
+
 describe('pushBranch verified source', () => {
   it('pushes the exact verified commit to the named PR ref without resolving a mutable local branch', async () => {
     const { exec, calls } = fakeExec()
@@ -282,6 +304,7 @@ describe('publishDraftPr — HTTPS credential fallback via gh', () => {
     }
     const r = await publishDraftPr(exec, input)
     expect(r.state).toBe('local-only')
-    expect(calls.filter((c) => c.cmd === 'git').length).toBe(1) // no gh-helper retry
+    // No gh-helper retry: it only asks the remote whether it is there, which pushes nothing.
+    expect(calls.filter((c) => c.cmd === 'git' && !c.args.includes('--dry-run')).length).toBe(1)
   })
 })

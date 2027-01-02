@@ -9,10 +9,8 @@ export interface ProcessSample {
   ppid: number
   /** Percent of one core, as reported by `ps` (may exceed 100 on multi-core). */
   cpuPercent: number
-  /** Memory in RAM (for a device's processes: physical footprint minus its compressed or swapped part). */
+  /** Memory in RAM. */
   rssBytes: number
-  /** Memory compressed or swapped out (known for simulator/emulator processes only): not in RAM. */
-  swappedBytes?: number
   command: string
 }
 
@@ -35,18 +33,12 @@ export interface MissionResourceEntry {
   running: boolean
   cpuPercent: number
   memoryBytes: number
-  /** Memory compressed or swapped out (not in RAM); present only when known and non-zero. */
-  swappedBytes?: number
-  /** One process of the tree holding far more memory than it should (a leak). */
-  runaway?: RunawayProcess
   processCount: number
 }
 
 export interface MissionResourceTotals {
   cpuPercent: number
   memoryBytes: number
-  /** Memory compressed or swapped out (not in RAM); present only when non-zero. */
-  swappedBytes?: number
   processCount: number
 }
 
@@ -141,46 +133,6 @@ function treeOf(rootPid: number, children: Map<number, ProcessSample[]>, byPid: 
   return out
 }
 
-/** A process holding far more memory than it should, by its name and what it holds in RAM and out of it. */
-export interface RunawayProcess { pid: number; name: string; bytes: number; swappedBytes: number }
-
-/**
- * Memory a process allocated and no longer touches (compressed or swapped) beyond which it is leaking, and a
- * footprint no simulator or emulator process needs. A leaking simulator Spotlight held 28 GB, all swapped.
- * An Android emulator's VM process is never judged: its footprint is the guest's RAM, and an idle one is
- * paged out by macOS (4 GB of `qemu-system-aarch64-headless` in swap is normal).
- */
-const RUNAWAY_SWAPPED_BYTES = 2 * 1024 ** 3
-const RUNAWAY_FOOTPRINT_BYTES = 8 * 1024 ** 3
-
-/** The executable's name (`/…/Spotlight.app/Spotlight -flag` → `Spotlight`). */
-function processName(command: string): string {
-  const executable = /^(.*?\S)(?:\s+-|$)/.exec(command.trim())?.[1] ?? command
-  return executable.split('/').pop()!.slice(0, 80)
-}
-
-/** An emulator's virtual machine: its memory is the guest's RAM, not a leak. */
-const EMULATOR_VM = /^(qemu-system|emulator)/
-
-/** The biggest process of a tree past either threshold, or null. Only processes with a known swapped part. */
-export function runawayProcess(tree: readonly ProcessSample[]): RunawayProcess | null {
-  let worst: RunawayProcess | null = null
-  for (const s of tree) {
-    if (s.swappedBytes === undefined || EMULATOR_VM.test(processName(s.command))) continue
-    const total = s.rssBytes + s.swappedBytes
-    if (s.swappedBytes < RUNAWAY_SWAPPED_BYTES && total < RUNAWAY_FOOTPRINT_BYTES) continue
-    if (!worst || total > worst.bytes + worst.swappedBytes) worst = { pid: s.pid, name: processName(s.command), bytes: s.rssBytes, swappedBytes: s.swappedBytes }
-  }
-  return worst
-}
-
-/** `swappedBytes` / `runaway` of a measured tree, only when there is something to say. */
-export function memoryNotes(tree: readonly ProcessSample[]): { swappedBytes?: number; runaway?: RunawayProcess } {
-  const swapped = tree.reduce((sum, s) => sum + (s.swappedBytes ?? 0), 0)
-  const runaway = runawayProcess(tree)
-  return { ...(swapped > 0 ? { swappedBytes: swapped } : {}), ...(runaway ? { runaway } : {}) }
-}
-
 /**
  * Measures each root with its descendants. A process reachable from two roots
  * is counted once, under the first root, so totals never double-count.
@@ -203,7 +155,6 @@ export function measureRoots(samples: ProcessSample[], roots: MissionResourceRoo
       running: byPid.has(root.pid),
       cpuPercent: Math.round(tree.reduce((sum, s) => sum + s.cpuPercent, 0) * 10) / 10,
       memoryBytes: tree.reduce((sum, s) => sum + s.rssBytes, 0),
-      ...memoryNotes(tree),
       processCount: tree.length,
     }
   })
@@ -213,15 +164,8 @@ export function totalEntries(entries: MissionResourceEntry[]): MissionResourceTo
   return {
     cpuPercent: Math.round(entries.reduce((sum, e) => sum + e.cpuPercent, 0) * 10) / 10,
     memoryBytes: entries.reduce((sum, e) => sum + e.memoryBytes, 0),
-    ...swappedTotal(entries),
     processCount: entries.reduce((sum, e) => sum + e.processCount, 0),
   }
-}
-
-/** `{ swappedBytes }` summed over rows, or nothing when none is swapped. */
-export function swappedTotal(rows: ReadonlyArray<{ swappedBytes?: number }>): { swappedBytes?: number } {
-  const swapped = rows.reduce((sum, row) => sum + (row.swappedBytes ?? 0), 0)
-  return swapped > 0 ? { swappedBytes: swapped } : {}
 }
 
 /**

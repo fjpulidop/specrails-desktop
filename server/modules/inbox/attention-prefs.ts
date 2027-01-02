@@ -10,7 +10,7 @@
 
 export const ATTENTION_PREFS_KEY = 'attention_notifications'
 
-export const ATTENTION_CATEGORIES = ['question', 'review', 'failed', 'budget', 'done'] as const
+export const ATTENTION_CATEGORIES = ['question', 'review', 'failed', 'budget', 'done', 'schedule'] as const
 type AttentionCategory = (typeof ATTENTION_CATEGORIES)[number]
 
 export interface AttentionPrefs {
@@ -28,7 +28,7 @@ const MAX_PROJECT_ID_LENGTH = 200
 export function defaultAttentionPrefs(): AttentionPrefs {
   return {
     enabled: true,
-    categories: { question: true, review: true, failed: true, budget: true, done: true },
+    categories: { question: true, review: true, failed: true, budget: true, done: true, schedule: true },
     sound: false,
     dockBadge: true,
     mutedProjects: [],

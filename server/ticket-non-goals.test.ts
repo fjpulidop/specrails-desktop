@@ -76,16 +76,13 @@ describe('ticket non-goals over HTTP (feedback-2026-10 task 3.2)', () => {
     expect(none.body.ticket).not.toHaveProperty('nonGoals')
   })
 
-  it('edits non-goals with PATCH, clears them with an empty list, and leaves Jira alone', async () => {
-    const jira = { onSpecEdited: vi.fn() }
-    ;(ctx as unknown as { jiraSyncManager: unknown }).jiraSyncManager = jira
+  it('edits non-goals with PATCH, clears them with an empty list', async () => {
     const app = createApp(ctx)
     const created = await request(app).post('/api/projects/proj-1/tickets').send({ title: 'T' })
     const id = created.body.ticket.id
     const patched = await request(app).patch(`/api/projects/proj-1/tickets/${id}`).send({ nonGoals: ['Exports', ' Exports '] })
     expect(patched.status).toBe(200)
     expect(stored(id).nonGoals).toEqual(['Exports'])
-    expect(jira.onSpecEdited).not.toHaveBeenCalled()
     await request(app).patch(`/api/projects/proj-1/tickets/${id}`).send({ nonGoals: [] })
     expect(stored(id)).not.toHaveProperty('nonGoals')
     const bad = await request(app).patch(`/api/projects/proj-1/tickets/${id}`).send({ nonGoals: [1] })

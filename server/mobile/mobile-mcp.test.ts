@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
+import { createScheduleStore } from '../modules/schedule/adapters/store'
+import type { ScheduleGroup, ScheduleItem } from '../modules/schedule'
 import express from 'express'
 import request from 'supertest'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
@@ -8,6 +10,9 @@ import { createDevice, hashToken, setAllowedProjects, _resetAclColumnCacheForTes
 import { createMobileRouter } from './mobile-router'
 import { MOBILE_MCP_ACTIONS, answerPhoneFromAfar, relativeCodePath, type MobileMcpCall } from './mobile-mcp'
 import { v2Catalog } from '../mcp/v2'
+
+const GROUP: ScheduleGroup = { id: 'g1', startsAt: '2026-12-25T22:30:00.000Z', endsAt: '2026-12-26T06:00:00.000Z', timeZone: 'Europe/Madrid', spendUsd: null, keepFree: 20, awakeFrom: '2026-12-25T22:30:00.000Z', createdBy: 'app', createdAt: '2026-12-25T17:00:00.000Z', planSpent: [], resumedAt: null, closedAt: null, warnedAt: null, toldAt: null }
+const ITEM = { id: 'a', groupId: 'g1', projectId: 'p1', projectName: 'Shop', title: 'One', what: { spec: 1 }, position: 0, engine: null, state: 'waiting', reason: null, lacks: [], lookedAt: null, tries: 0, nextTryAt: null, addedAt: '2026-12-25T17:00:00.000Z', launchingAt: null, launchedAt: null, heldAt: null, endedAt: null, specs: [] } as unknown as ScheduleItem
 
 describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
   let db: DbInstance
@@ -137,6 +142,34 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
     expect(calls.at(-1)!.args).toEqual({ action: 'list' })
   })
 
+  it('what is scheduled is of the computer: one that does not see every project is told of its own, and a list of others is not changed', async () => {
+    db.prepare("INSERT INTO projects (id, slug, name, path, db_path) VALUES ('p1', 'shop', 'Shop', '/tmp/shop', '/tmp/shop.db'), ('p2', 'blog', 'Blog', '/tmp/blog', '/tmp/blog.db')").run()
+    const post = (body: Record<string, unknown>) => request(build(fake)).post('/v1/mcp/specrails_specs').set('Authorization', 'Bearer tok').send({ action: 'schedule', ...body })
+    expect([(await post({ options: { view: 'mobile' } })).status, calls.at(-1)!.args]).toEqual([200, { action: 'schedule', options: { view: 'mobile' } }])
+    setAllowedProjects(db, deviceId, ['p1', 'gone'])
+    await post({ options: { view: 'mobile' }, filter: { project: ['p2'] } })
+    expect(calls.at(-1)!.args.filter).toEqual({ project: ['p1'] })
+    expect((await post({ refs: ['spec:shop/1', 'spec:blog/2'], options: { op: 'add', at: 'tonight' } })).body.error).toBe('project_not_allowed')
+    expect((await post({ refs: ['spec:shop/1'], options: { op: 'add', at: 'tonight' } })).status).toBe(200)
+    const list = { ...GROUP, id: 'g1' }, item = (id: string, projectId: string): ScheduleItem => ({ ...ITEM, id, groupId: 'g1', projectId, what: { spec: id === 'a' ? 1 : 2 } })
+    createScheduleStore(db).save({ groups: [list], items: [item('a', 'p1')] })
+    expect((await post({ ref: 'schedule:g1', options: { op: 'set', spendUsd: 5 } })).status).toBe(200)
+    createScheduleStore(db).save({ items: [item('b', 'p2')] })
+    for (const op of ['set', 'go_on']) expect((await post({ ref: 'schedule:g1', options: { op } })).body.error, op).toBe('project_not_allowed')
+    // What it does to a whole list reaches its own rows only: the action leaves the others out.
+    expect((await post({ ref: 'schedule:g1', options: { op: 'remove' } })).status).toBe(200)
+  })
+
+  it('one that comes through the cloud is told of the projects that it has too, and may change a list that has others', async () => {
+    db.prepare("INSERT INTO projects (id, slug, name, path, db_path) VALUES ('p1', 'shop', 'Shop', '/tmp/shop', '/tmp/shop.db'), ('p2', 'blog', 'Blog', '/tmp/blog', '/tmp/blog.db'), ('p3', 'home', 'Home', '/tmp/home', '/tmp/home.db')").run()
+    const far = (body: Record<string, unknown>) => answerPhoneFromAfar({ db, call: () => fake }, 'far', 'p1', 'specrails_specs', { action: 'schedule', ...body }, ['p1', 'p2'])
+    expect((await far({ options: { view: 'mobile' } })).status).toBe(200)
+    expect(calls.at(-1)).toMatchObject({ deviceId: 'cloud:far', args: { filter: { project: ['p1', 'p2'] } } })
+    expect([(await far({ refs: ['spec:blog/2'], options: { op: 'now' } })).status, (await far({ refs: ['spec:home/2'], options: { op: 'now' } })).status]).toEqual([200, 403])
+    createScheduleStore(db).save({ groups: [{ ...GROUP, id: 'g1' }], items: [{ ...ITEM, id: 'a', groupId: 'g1', projectId: 'p3', what: { spec: 1 } }] })
+    expect((await far({ ref: 'schedule:g1', options: { op: 'set', spendUsd: 5 } })).status).toBe(200)
+  })
+
   it('hands a code page\'s source text over verbatim and redacts the rest', async () => {
     const source = 'const root = "/Users/someone/work/app"\nimport x from "/opt/lib/y"\n'
     reply = { content: [], structuredContent: { v: 2, ok: true, summary: 'src/a.ts lines 1–2 of 2', data: { path: 'src/a.ts', content: source, startLine: 1, fileHash: 'a'.repeat(64), summary: 'Reads /Users/someone/work/app' } } }
@@ -168,9 +201,9 @@ describe('/v1/mcp/:tool — the phone through the MCP v2 surface', () => {
   it('lists only what the phone decides; app settings, terminals and permanent deletes stay on Desktop', () => {
     expect(Object.keys(MOBILE_MCP_ACTIONS).sort()).toEqual(['specrails_inbox', 'specrails_insights', 'specrails_integrations', 'specrails_missions', 'specrails_overview', 'specrails_projects', 'specrails_providers', 'specrails_settings', 'specrails_specs', 'specrails_system'])
     // The cards and their Specs as the phone drives them (record: the Intent, building, delivering, chains); no purge.
-    expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['attach', 'create', 'delete', 'get', 'list', 'record', 'restore', 'search', 'trash', 'update'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_specs].sort()).toEqual(['attach', 'create', 'delete', 'get', 'list', 'record', 'restore', 'schedule', 'search', 'trash', 'update'])
     // Of Git, only the first commit of a repository that has none.
-    expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'git_initial_commit', 'mobile_tests', 'mobile_tests_status'])
+    expect([...MOBILE_MCP_ACTIONS.specrails_integrations].sort()).toEqual(['code_find', 'code_read', 'code_tree', 'git_initial_commit'])
     // The inbox as the phone handles it; never `act`, which re-dispatches past this list.
     expect([...MOBILE_MCP_ACTIONS.specrails_inbox].sort()).toEqual(['done', 'list', 'open', 'snooze'])
     expect([...MOBILE_MCP_ACTIONS.specrails_overview].sort()).toEqual(['app', 'project'])

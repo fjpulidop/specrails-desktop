@@ -176,20 +176,6 @@ export const fr: SceneTexts = {
     anything: 'Ceci est une démo, mes réponses sont donc écrites à l’avance. Le reste est réel : lancez la chaîne, regardez la Spec qui s’est arrêtée ou fusionnez la pull request, ici ou sur l’ordinateur.',
     talks: ['Pourquoi le panier se vide tout seul', 'Idées pour la page des commandes', 'Ce qui a changé dans la dernière version'],
   },
-  plugins: {
-    project: 'Boutique en ligne',
-    statuses: ['À faire', 'En cours', 'En revue', 'Terminé'],
-    fields: { reporter: 'Rapporteur', type: 'Type', story: 'Bug' },
-    epic: 'Paiement',
-    issues: [
-      { title: 'Les codes postaux avec un espace sont refusés', description: 'Les clients qui tapent un espace avant ou après leur code postal ne peuvent pas terminer la commande.' },
-      { title: 'L’e-mail de confirmation affiche un mauvais total', description: 'Quand une commande a une remise, l’e-mail indique toujours le prix sans elle.' },
-      { title: 'Afficher la date de livraison dans la liste des commandes', description: 'Le support ouvre chaque commande juste pour lire sa date.' },
-    ],
-    step: { name: 'Nettoyer le code postal avant de le vérifier', says: 'La vérification porte sur le texte tel qu’il a été saisi. Elle doit porter sur le code postal lui-même.' },
-    review: 'La vérification et ce qui est enregistré utilisent la même valeur nettoyée. Aucun constat ne bloque.',
-    anything: 'Ceci est une démo, mes réponses sont donc écrites à l’avance. Le reste est réel : essayez le tableau, les plugins et la connexion à Jira.',
-  },
   cloud: {
     office: 'Ordinateur du bureau', laptop: 'Portable d’Ana', phone: 'Téléphone d’Ana', profile: 'Boutique',
     price: 'Le prix du jour.',

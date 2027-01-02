@@ -375,5 +375,6 @@
   "order.where.notAccepting": "Não aceita pedidos deste computador. Ativa-se lá, em Definições > Perfis.",
   "order.where.noProject": "Não tem este projeto aberto.",
   "order.where.begun": "{{computer}} deixa de a construir assim que souber. O que não tinha entregado fica nele. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do branch do projeto.",
-  "order.where.begunHere": "Este computador deixa de a construir. O que não tinha entregado fica aqui, para que decida. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do branch do projeto."
+  "order.where.begunHere": "Este computador deixa de a construir. O que não tinha entregado fica aqui, para que decida. No computador que escolher, parte-se do que foi entregue ou, se não houve entrega, do branch do projeto.",
+  "order.why.no_access": "Esse computador não tem acesso ao repositório do projeto: inicie sessão no Git nele."
 }

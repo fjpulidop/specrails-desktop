@@ -40,7 +40,6 @@
     "analytics": "Statistiche di tutti i progetti",
     "companion": "Companion",
     "settings": "Impostazioni",
-    "plugins": "Plugin",
     "landmark": "Progetti e missioni",
     "resize": "Ridimensiona barra laterale",
     "sectionTools": "Area di lavoro",
@@ -49,9 +48,6 @@
     "showEverythingHint": "Mostra subito la Board, le Spec, i rail e Intent, anche prima di usarli",
     "showEverythingDone": "Ora è tutto visibile. Impostazioni ▸ Aspetto ▸ Interfaccia ripristina la vista adattiva.",
     "showEverythingFailed": "Impossibile mostrare tutto. Riprova."
-  },
-  "globalSurfaceModal": {
-    "pluginsDescription": "Plugins è aperto nella finestra Mission."
   },
   "rightSidebar": {
     "projectTitle": "Progetto",
@@ -103,10 +99,8 @@
       "dashboard": "Board",
       "analytics": "Statistiche",
       "code": "Codice",
-      "integrations": "Integrazioni",
       "settings": "Impostazioni del progetto",
-      "docs": "Docs",
-      "plugins": "Plugin"
+      "docs": "Docs"
     },
     "spec": "Spec #{{id}}",
     "specTitled": "#{{id}} · {{title}}",
@@ -114,7 +108,6 @@
     "missionTitled": "Missione · {{title}}",
     "inbox": "Da gestire",
     "overlays": {
-      "plugins": "Plugin",
       "docs": "Docs",
       "analytics": "Statistiche di tutti i progetti"
     },

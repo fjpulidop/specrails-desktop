@@ -35,7 +35,7 @@ function useMergedRef<T>(...refs: Array<React.Ref<T> | undefined>) {
   }, refs) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-type DialogSize = 'confirm' | 'form' | 'wide' | 'workspace' | 'fullscreen'
+type DialogSize = 'confirm' | 'form' | 'wide' | 'workspace'
 
 /** Width/height per size token. Below 640px every size fills the window minus a gutter. */
 export const DIALOG_SIZE_CLASS: Record<DialogSize, string> = {
@@ -43,7 +43,6 @@ export const DIALOG_SIZE_CLASS: Record<DialogSize, string> = {
   form: 'w-[calc(100%-32px)] max-w-lg',
   wide: 'w-[calc(100%-32px)] max-w-2xl',
   workspace: 'w-[92vw] max-w-5xl h-[82vh] max-sm:w-[calc(100vw-16px)] max-sm:h-[calc(100dvh-16px)]',
-  fullscreen: 'w-[96vw] max-w-none h-[92vh] max-sm:w-[calc(100vw-16px)] max-sm:h-[calc(100dvh-16px)]',
 }
 
 /** Shared panel chrome (surface, border, radius, shadow, entrance motion). */
@@ -312,7 +311,7 @@ const DialogContent = React.forwardRef<React.ElementRef<typeof DialogPrimitive.C
       [layer, closeButton, claimHeader, framed],
     )
 
-    const maxDvh = size === 'fullscreen' ? 92 : size === 'workspace' ? 88 : 85
+    const maxDvh = size === 'workspace' ? 88 : 85
     const { onPointerDownOutside, onInteractOutside, ...rest } = props
 
     return (

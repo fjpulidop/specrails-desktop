@@ -20,6 +20,8 @@ export interface ResumeOffer {
 export interface ActiveWork {
   missions: number
   runs: number
+  /** Specs left for an hour that begin soon. */
+  scheduled: number
   total: number
 }
 
@@ -86,7 +88,8 @@ export async function fetchActiveWork(signal?: AbortSignal): Promise<ActiveWork 
     const body = await res.json() as Partial<ActiveWork>
     const missions = Number(body.missions) || 0
     const runs = Number(body.runs) || 0
-    return { missions, runs, total: missions + runs }
+    const scheduled = Number(body.scheduled) || 0
+    return { missions, runs, scheduled, total: missions + runs + scheduled }
   } catch {
     return null
   }

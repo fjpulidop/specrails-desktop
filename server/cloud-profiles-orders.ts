@@ -5,19 +5,24 @@
 import fs from 'fs'
 import type { DbInstance } from './db'
 import { getProjectSettings } from './db'
-import { fetchOrigin, resolveIntegrationBranch } from './integration-branch'
 import { createInternalApi } from './internal-api'
+import { repositoryLack } from './launch-check'
 import { getProjectRepositories } from './project-repositories'
 import { acceptShownCommands, builderEngine } from './project-router-tickets-build'
 import type { ProjectRegistry } from './project-registry'
+import { createAnswerPeer } from './cloud-live-peer'
+import { MissionFrames } from './mobile/mission-frames'
+import { getMobileEventBus } from './mobile/mobile-event-bus'
 import { answerPhoneFromAfar, type MobileMcpCall } from './mobile/mobile-mcp'
+import { missionOf } from './mobile/mobile-ws'
 import { getDetectionSnapshot } from './provider-detection'
 import { isProviderUsable } from './provider-selection'
 import { getAdapter, hasAdapter } from './providers'
 import { railPlaces } from './rail-places'
+import { scheduleFromAfar } from './schedule-from-afar'
 import { defaultGitRunner } from './worktree-manager'
 import { getAgentConversation } from './modules/agents/runtime/agent-store'
-import type { OrderHost } from './modules/cloud-profiles/runtime/orders'
+import type { MissionWatcher, OrderHost } from './modules/cloud-profiles/runtime/orders'
 import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { chainEngineOf, loadChain } from './modules/harness/runtime/chain-service'
 import { commandsToAccept } from './modules/harness/runtime/launch-commands'
@@ -59,8 +64,18 @@ export function createOrderHost({ registry, db, port, version, envOf, mcpCall, g
   return {
     version: () => version,
     call: async (from, method, route, body) => createInternalApi({ port, caller: { kind: 'order', device: from } }).call(method, route, body),
-    phone: (device, projectId, tool, args) => answerPhoneFromAfar({ db, call: mcpCall }, device, projectId, tool, args),
+    phone: (device, projectId, tool, args, shared) => answerPhoneFromAfar({ db, call: mcpCall }, device, projectId, tool, args, shared),
+    schedule: scheduleFromAfar(port),
     slug: projectId => need(projectId).context.project.slug,
+    answerPeer: createAnswerPeer(),
+    followMissions(followers, tell) {
+      const frames = new MissionFrames<MissionWatcher>({
+        clock: Date.now, projectOf: mission => getAgentConversation(db, mission)?.pinned_project_id ?? null, followersOf: followers,
+        send: (watcher, frame) => tell(watcher, JSON.parse(frame) as Record<string, unknown>),
+      })
+      const forget = getMobileEventBus().onMessage(message => { const mission = missionOf(message); if (mission) frames.hear(mission, message) })
+      return { tellNow: () => frames.tellNow(), stop: () => { forget(); frames.stop() } }
+    },
     deliveryOf: (projectId, spec) => endOfJob(`${specJobs(projectId, spec)}deliver`),
     async preflight(projectId, item, engine) {
       const { context } = need(projectId), spent = context.dailyBudgetRejection?.()
@@ -71,11 +86,9 @@ export function createOrderHost({ registry, db, port, version, envOf, mcpCall, g
       const away = repositories.filter(({ path }) => !fs.existsSync(path))
       if (!repositories.length || away.length) return { code: 'repository', detail: away.map(({ name }) => name).join(', ') }
       // One after another, and all of them before anything begins: what is built here has to start from what the other computers have.
-      for (const { path, name, isPrimary, integrationBranch } of repositories) {
-        const fetched = await fetchOrigin(git, path)
-        if (!fetched.ok) return { code: 'fetch', detail: name }
-        const { branch } = await resolveIntegrationBranch(git, { repoDir: path, projectSetting: integrationBranch ?? (isPrimary ? getProjectSettings(context.db).integrationBranch : undefined) })
-        if ((await git.run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${branch}`], path)).code !== 0) return { code: 'base_branch', detail: `${name}: ${branch}` }
+      for (const repository of repositories) {
+        const lack = await repositoryLack(git, repository, getProjectSettings(context.db).integrationBranch)
+        if (lack) return { code: lack.code, detail: lack.branch ? `${lack.repository}: ${lack.branch}` : lack.repository ?? '' }
       }
       return null
     },

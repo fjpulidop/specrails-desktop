@@ -24,7 +24,8 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
 - The orders have their own calls, answered here and not by a tool: `GET /v1/orders/about?project=&item=` (what can be asked of a Spec,
   a chain or a mission, of whom, and what was asked), `POST /v1/orders`, `GET /v1/orders`, `GET /v1/orders/<id>` and
   `POST /v1/orders/<id>/cancel`. Each time one moves there is a frame `cloud.order`. What can be asked is announced in
-  `features.orders`, and a refusal is `{ error }` with one word. A `check` only looks: it has its answer by its id and is in no list.
+  `features.orders`, and a refusal is `{ error }` with one word. A `check` only looks: it has its answer by its id and in its
+  frame, and is in no list.
 - A call of a tool may name the computer that does it, with `on: <its id>` beside its arguments; without it, it is the one that has the thing.
   `GET /v1/orders/places?project=` gives the ones where a mission can be. A mission goes to one with `specrails_projects` `continue_mission` and `on`.
 - The notices only exist if `open` is given `worker`, the path of the script that shows them, next to the page. Then `State.notices` says whether they can be
@@ -38,6 +39,8 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
   The same thing always has the same `key`, and another failure of the same Spec has another. What had happened in a profile before this phone read it for the first time comes as
   `seen`; what waits there does not. When there are more, the oldest of what was seen is left out first. `seen(keys)`, with a JSON array of them, says that the person
   has seen those: what counts as seeing is for the app to decide. It never fails, the next state says it, and the other tabs know it with their next look.
+- `State.live` has the ids of the computers that there is a direct line with at this moment; without any, it is not there. It is only for the app to say it: what it asks for, and how, is the same.
+  With a mission of one of them on the screen (`watch_missions`), the frames of that mission come as with a paired Desktop.
 - `speak(language)`: the app is in another language since it opened the door. The computers are told, the examples change, and so does what is answered to a question without its own `lang`.
 - `signOut()`: `onState` says that it is out as soon as nothing is left here, and the promise ends later, when the server was told. It is
   `not_told` when it could not be: the phone still takes a place in the account, and the app tells the person to remove it on a computer. A
@@ -62,6 +65,8 @@ The script leaves `specrailsCloud = { contract, open(options) }` in the page. `o
 | What is new for the person, and what of it they have seen | [news.ts](news.ts), over [notice-rule.ts](../../../server/modules/cloud-profiles/domain/notice-rule.ts), shared with Desktop |
 | What can be asked about something, with what the person had in front, and of which computers | [about.ts](about.ts) |
 | Asking, following, taking back: what is checked, what leaves again, what is believed of an answer | [orders.ts](orders.ts), over [order-state.ts](../../../server/modules/cloud-profiles/domain/order-state.ts) and [asking.ts](../../../server/modules/cloud-profiles/domain/asking.ts), shared with Desktop |
+| The direct lines: with whom, when they are asked for again, whether they are still there | [live.ts](live.ts); the browser's end, [live-peer.ts](live-peer.ts); what goes over them is in [live-link.ts](../../../server/modules/cloud-profiles/domain/live-link.ts), shared with Desktop |
+| What is read over a line and not in the copy | [live-reads.ts](live-reads.ts) |
 | Notices: what is left for each computer, when it is made again, what the person is told of them, when they leave the screen | [notices.ts](notices.ts) (`step`); what is sealed, [notice-box.ts](../../../server/modules/cloud-profiles/domain/notice-box.ts), shared with Desktop |
 | What the browser does for the notices: worker, permission, subscription, what is on the screen, one tab at a time | [push.ts](push.ts) |
 | Which actions are answered, what is taken out of an answer | [answers.ts](answers.ts) (`READS`, `APART`, `OFFERS`) |
@@ -82,6 +87,8 @@ No tool changes anything from here.
   if, the first time that this phone may read the profiles, all have their first keys and none was given to it: one that knows phones changes them before. The person is asked for the letters
   once more, the ones of two that are in, and then it is the turn of that computer, updated and with them compared there too, to give the keys of a phone.
 - The letters of coming in are the ones that the computer shows while it lets this phone in, so only the page that saw it wait shows them. Opened later, it shows the ones of two that are in.
+- The agents of a project are the ones of the computers that have it open, which say them, first the ones of its missions. What an earlier Specrails
+  has is only guessed from the plans that it has read: it adds agents to a project and is never said of that computer (`Place.engines`).
 - What this browser kept opens first, all the profiles together, and only then is the app told anything: `first` is a profile that was never read here,
   and `preparing` one that a computer has to seal. `syncedAt` stays empty until the server has answered.
 - What an earlier key sealed is not opened: a removed computer has that key. The profile is `preparing` while the computers seal
@@ -130,6 +137,11 @@ No tool changes anything from here.
 - What was seen is remembered for a week after it is gone: a card goes away while its agent works and comes back the same, and so does a whole profile while its key changes.
 - That the turn of an agent was stopped or failed is known by its mission, which says it. Of one that waits for a limit or for the network, and of what an older Desktop writes, it is not: what the
   agent had said by then is in `news` as its answer, although no computer tells the phone of it.
+- **A line is only a faster way.** An order is kept here and sealed before it goes over one, and the same bytes are left in the mailbox if nobody says within 3 s that it arrived, or if the line is cut
+  before it ends. Of one that may have arrived it is never said that it was not done: the computer is asked. One about the same thing never goes ahead of another that is in the mailbox.
+- A line is asked for with the page on the screen, of up to three computers that were seen less than 10 minutes ago, accept this phone and share a project with it. One that does not work is tried
+  again later and later. In the background nothing is asked of it, so going to another app and back keeps it, and the computer closes it after 45 s of silence.
+- Whether a line is still there is asked every 10 s; every 2 s while somebody waits for something, or has a mission on the screen; and at once when the phone wakes up or the browser doubts it.
 - Signing out, being removed and entering with another account leave nothing, and it is said only once it is so.
 - Signing out erases first and tells the server afterwards, with a token that is only in memory by then. A server that asks to be left alone is told as
   soon as it attends, if that is 15 s at most (`LEAVING_MS`). Otherwise, or without a connection, it is not told, and the person is. A page that goes away meanwhile tells neither.
@@ -165,6 +177,7 @@ The words of the 8 languages are most of its size: about 450 KB compressed, of 5
 
 - [closed.test.ts](__tests__/closed.test.ts): every action of every tool of the server, with nothing leaving the page, and which writes do leave.
 - [orders.test.ts](__tests__/orders.test.ts), [about.test.ts](__tests__/about.test.ts): asking, with a server that lies, tabs, cuts, clocks and somebody else in the browser; what is offered in each state.
+- [live.test.ts](__tests__/live.test.ts), [live-door.test.ts](__tests__/live-door.test.ts): the direct lines, made up in [lines.ts](__tests__/lines.ts): cut at every moment, deaf, asleep, and with a computer that stops accepting the phone.
 - [notices.test.ts](__tests__/notices.test.ts): the notices, over a browser made up in [browser.ts](__tests__/browser.ts), opened as each computer would: what narrows and what widens, tabs, a
   server that loses them, lies or refuses, a browser that does not let go, one that only comes back to the front, clocks, somebody else. [interrupted.test.ts](__tests__/interrupted.test.ts): the page closed between any two steps.
 - [news.test.ts](__tests__/news.test.ts): what is new in each document, for how long, what counts as seen and what is remembered of it. [door.test.ts](__tests__/door.test.ts), [looks.test.ts](__tests__/looks.test.ts): when it looks, one that is left halfway, and when a notice leaves the screen.

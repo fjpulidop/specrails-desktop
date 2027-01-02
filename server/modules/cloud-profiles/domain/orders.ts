@@ -8,15 +8,18 @@
  * A `call` is apart: the person has their phone in front of that computer from afar. It carries the same call that the phone makes to a computer it is
  * connected to directly, and goes through the same door, with what that door lets a phone do (`runtime/phone-calls.ts`).
  *
+ * `connect` is the phone asking for a direct line with that computer, over which the rest goes without the mailbox (`live-link.ts`).
+ *
  * It runs in a browser too: nothing of Node here. Whoever has a synchronous SHA-256 puts it over the `seen…` texts; `seenHash`
  * is the same one for whoever has none.
  */
 import { z } from 'zod'
+import { LIVE_LIMITS } from './live-link'
 import { PICTURE_LIMITS } from './pictures'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
 
 export const ORDER_KINDS = ['check', 'spec.start', 'spec.stop', 'spec.answer', 'spec.deliver', 'spec.discard', 'chain.launch', 'chain.hold', 'mission.send', 'mission.card', 'mission.stop'] as const
-export type OrderKind = typeof ORDER_KINDS[number] | 'call'
+export type OrderKind = typeof ORDER_KINDS[number] | 'call' | 'connect'
 
 const MINUTE_MS = 60_000, HOUR_MS = 60 * MINUTE_MS
 export const ORDER_LIMITS = {
@@ -27,8 +30,10 @@ export const ORDER_LIMITS = {
   text: 20_000, commands: 500, findings: 200,
   /** In an hour, from one sender. What stops something is not counted, nor held back by it. */
   perHour: 60, launchesPerHour: 10,
-  /** Calls of a phone, which are counted apart: each thing the person does is one, or two. */
-  callsPerHour: 110,
+  /** Calls of a phone, which are counted apart: each thing the person does is one, or two. Over a direct line each takes an instant; the mailbox has its own measure, far below this. */
+  callsPerHour: 900,
+  /** A phone that cannot connect tries again less and less. */
+  connectsPerHour: 60,
   /** Whoever makes one waits in front of the screen: a computer that does not take it soon is not there. A little over the least that the server keeps one. */
   callLifeMs: 75_000,
   /** Of those, in a minute: more than anybody presses, and little enough not to bury what else is told here. */
@@ -40,8 +45,10 @@ export const isUrgent = (kind: OrderKind): boolean => kind === 'spec.stop' || ki
 /** It begins a build that was not under way there. */
 export const isLaunch = (kind: OrderKind): boolean => kind === 'spec.start' || kind === 'chain.launch'
 /** Nobody is told of it there, nor is it listed among what was asked: it only looks, or it is the person doing something on their phone, who sees how it goes. */
-export const isQuiet = (kind: OrderKind): boolean => kind === 'check' || kind === 'call'
-export const lifeOf = (kind: OrderKind): number => kind === 'call' ? ORDER_LIMITS.callLifeMs : isUrgent(kind) ? ORDER_LIMITS.stopLifeMs : ORDER_LIMITS.lifeMs
+export const isQuiet = (kind: OrderKind): boolean => kind === 'check' || isOfNow(kind)
+/** A phone waits for it in front of the screen: it waits behind nothing, and is of no use a while later. */
+export const isOfNow = (kind: OrderKind): boolean => kind === 'call' || kind === 'connect'
+export const lifeOf = (kind: OrderKind): number => isOfNow(kind) ? ORDER_LIMITS.callLifeMs : isUrgent(kind) ? ORDER_LIMITS.stopLifeMs : ORDER_LIMITS.lifeMs
 
 // ── What an order says ─────────────────────────────────────────────────────────────────────
 
@@ -85,6 +92,8 @@ export const Order = z.discriminatedUnion('kind', [
     /** What the phone calls the project in what it names (`spec:<slug>/3`): each device has a name of its own for it. */
     slug: z.string().min(1).max(200), picture: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/).optional(),
   }),
+  /** `offer`: where the phone is, and what it will prove that it is it with. */
+  z.strictObject({ ...all, kind: z.literal('connect'), item: z.literal('project'), offer: z.string().min(1).max(LIVE_LIMITS.sdp) }),
 ])
 export type Order = z.infer<typeof Order>
 export type OrderOf<K extends OrderKind> = Extract<Order, { kind: K }>
@@ -119,7 +128,7 @@ export const ORDER_REFUSALS = [
   /** Something it would run is not accepted on that computer. */
   'commands',
   /** What a start needs there: its agent installed and signed in, the repositories, the remote within reach, the branch it starts from. */
-  'agent', 'repository', 'fetch', 'base_branch',
+  'agent', 'repository', 'fetch', 'no_access', 'base_branch',
   /** A spending limit of that computer is used up. */
   'limit',
   /** A finding blocks that was not among the accepted ones. */
@@ -158,6 +167,10 @@ export const OrderReply = z.object({
   check: OrderCheck.optional(),
   /** What a `call` answered, compressed (`runtime/phone-calls.ts`). */
   answer: z.base64().max(64 * 1024).optional(),
+  /** What a `connect` is answered: where the computer is. */
+  sdp: z.string().max(LIVE_LIMITS.sdp).optional(),
+  /** And what the phone says first over the line. */
+  pass: z.string().max(64).optional(),
 })
 export type OrderReply = z.infer<typeof OrderReply>
 export const writeReply = (reply: OrderReply): Uint8Array => encoder.encode(JSON.stringify(OrderReply.parse(reply)))

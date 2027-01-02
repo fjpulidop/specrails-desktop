@@ -16,7 +16,7 @@
     "title": "Limiti di spesa",
     "description": "Imposta un limite di spesa giornaliero per questo progetto. I rail aspettano finché è esaurito.",
     "dailyLabel": "Limite giornaliero",
-    "dailyHelper": "La spesa è calcolata sulle ultime 24 ore. I rail aspettano finché il limite è esaurito.",
+    "dailyHelper": "La spesa è calcolata ogni giorno a partire da mezzanotte. I rail aspettano finché il limite è esaurito.",
     "invalidNumber": "Inserisci un numero positivo o lascia vuoto per disabilitare",
     "dailyCurrent": "Attualmente {{amount}} al giorno",
     "dailyNone": "Nessun limite giornaliero"
@@ -67,7 +67,9 @@
     },
     "dailyBudgetCurrent": "Attualmente {{amount}} al giorno",
     "dailyBudgetNone": "Nessun limite giornaliero",
-    "infoVersion": "Versione"
+    "infoVersion": "Versione",
+    "railsLabel": "Rail in contemporanea",
+    "railsHelper": "Quante Spec lavorano da sole nello stesso momento. Le altre aspettano un posto."
   },
   "webhooks": {
     "heading": "Webhook in uscita",
@@ -554,7 +556,7 @@
       },
       "failed": {
         "label": "Errori",
-        "hint": "Una Spec costruita da sola si è fermata"
+        "hint": "Una Spec costruita da sola si è fermata o non può proseguire senza di te"
       },
       "budget": {
         "label": "Limiti di spesa",
@@ -563,6 +565,10 @@
       "done": {
         "label": "Spec consegnate",
         "hint": "Una Spec è stata consegnata (solo quando non sei nell’app)"
+      },
+      "schedule": {
+        "label": "Spec programmate",
+        "hint": "Mezz’ora prima, solo se manca qualcosa, e un riepilogo al mattino"
       }
     },
     "sound": "Riproduci un suono",

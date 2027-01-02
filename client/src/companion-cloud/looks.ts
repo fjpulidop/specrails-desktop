@@ -31,10 +31,12 @@ export interface LooksDeps {
   /** The page was hidden, and somebody sees it again; or nobody sees it any more. */
   shown?(): void
   hidden?(): void
+  /** There is a network again, or another one. */
+  online?(): void
   around: Around
   now?: () => number
 }
-export function createLooks({ look, leaveOff, isWaiting, awaited = () => null, shown, hidden, around, now = Date.now }: LooksDeps) {
+export function createLooks({ look, leaveOff, isWaiting, awaited = () => null, shown, hidden, online, around, now = Date.now }: LooksDeps) {
   let running: Promise<void> | null = null, next: Promise<void> | null = null, hurried = false, stopped = false, wasHidden = around.isHidden()
   let usedAt = now(), endedAt = -Infinity, timer: ReturnType<typeof setTimeout> | undefined
 
@@ -63,7 +65,7 @@ export function createLooks({ look, leaveOff, isWaiting, awaited = () => null, s
     // Whoever tapped a notice may come with nothing but this. What was read before is old, also a moment ago, and nobody may ever answer what was being asked when the phone slept.
     if (isOther && !isHidden) { usedAt = now(); shown?.(); if (running) leaveOff?.(); void run() }
     else if (what === 'used') used()
-    else if (!isHidden) void run()
+    else if (!isHidden) { online?.(); void run() }
     // As soon as somebody sees the page.
     else endedAt = -Infinity
   })

@@ -13,7 +13,6 @@ import type { DesktopProject } from '../../hooks/useDesktop'
 import type { ToolStep, TurnStage } from './mission-world'
 import type { SpendingSeed } from './spending-world'
 import type { SessionScript } from './agent-session'
-import type { JiraSeed } from './jira-world'
 import type { CloudSeed } from './cloud-world'
 
 /** One step of a build: what the agent does, and what it leaves proven. */
@@ -94,8 +93,6 @@ export interface Scene {
   /** Repositories (owner/name) already on this computer, and where. */
   onDisk?: Record<string, string>
   spending?: SpendingSeed
-  /** The Jira site its projects can be connected to. */
-  jira?: JiraSeed
   /** A coding agent outside the app that works through its MCP server. */
   session?: SessionScript
   /** The page shows a phone beside the app, paired with it. */

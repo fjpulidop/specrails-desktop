@@ -2,9 +2,11 @@
 
 Durable markers for mission turns in flight, resume offers after a restart
 (quit, update, crash) and the "is anything running?" check behind "Install when
-nothing is running". A mission turn is never replayed without the person. A
-Spec built alone on a rail runs in a mission too, so its turns get the same
-markers.
+nothing is running", the question on quitting (`src-tauri/src/quit.rs`) and the
+updates of Core that nobody asks for. It counts the missions at work and the
+Specs that are built alone, also while these wait. A mission turn is never
+replayed without the person. A Spec built alone on a rail runs in a mission too,
+so its turns get the same markers.
 Feature guide:
 [agent policy and continuity](../../../docs/internals/agent-policy-and-continuity.md).
 

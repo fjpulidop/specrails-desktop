@@ -101,7 +101,6 @@ function systemCard(content: string): Record<string, unknown> | null {
   try { row = record(JSON.parse(content)) } catch { return null }
   switch (row.kind) {
     case 'usage-limit': return pickText(row, ['kind', 'provider', 'resumeAt', 'message', 'at'])
-    case 'mobile-tests': return { ...pickText(row, ['kind', 'runId', 'state', 'platforms', 'detail', 'at']), suites: list(row.suites).slice(0, 8).map((suite) => pickText(suite, ['label', 'platform', 'status', 'total', 'passed', 'failed', 'skipped', 'durationMs'])) }
     case 'session-summary': return { ...pick(row, ['kind', 'at']), summary: words(row.summary, 4_000) }
     case 'policy-denied': return pickText(row, ['kind', 'rule', 'reason', 'tool', 'at'])
     case 'mcp-action': return pickText(row, ['kind', 'client', 'tool', 'action', 'ok', 'summary', 'at'])
@@ -110,6 +109,8 @@ function systemCard(content: string): Record<string, unknown> | null {
     // Older histories: a mission continued on its own after a limit (or hit its daily cap); the supervisor healed delivery.
     case 'mission-auto-continue': return pickText(row, ['kind', 'status', 'reason', 'attempt', 'max', 'at'])
     case 'mission-healed': return pickText(row, ['kind', 'action', 'at'])
+    // The last wait of a Spec that is built with nobody present, and whether it is over (harness/runtime/rail-view.ts).
+    case 'rail-wait': return { ...pickText(row, ['kind', 'code', 'since', 'said']), ...(row.isOver === true ? { isOver: true } : {}) }
     case 'turn-work': return workCard(row)
     // How a turn that did not end by itself ended: the person stopped it, its provider failed…
     case 'turn-end': return pickText(row, ['kind', 'turnId', 'status', 'code', 'provider', 'detail', 'startedAt', 'endedAt'])

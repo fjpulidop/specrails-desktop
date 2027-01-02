@@ -25,7 +25,7 @@ vi.mock('../../context/UiModeContext', () => ({
   useUiMode: () => ({ uiMode: mode.uiMode, requestedMode: mode.uiMode, isPending: false, setUiMode: vi.fn(), toggleUiMode: vi.fn() }),
 }))
 
-const props = { onAddProject: vi.fn(), onOpenPlugins: vi.fn() }
+const props = { onAddProject: vi.fn() }
 
 function renderWith(state: InterfaceState) {
   const server = interfaceServer(state)
@@ -45,8 +45,7 @@ describe('ArcSidebar progressive disclosure', () => {
     renderWith(NEW_USER)
     await screen.findByTestId('show-everything')
     expect(screen.queryByTestId('ui-mode-switch')).not.toBeInTheDocument()
-    // What a CLI user already knows stays: missions, projects, plugins, search.
-    expect(screen.getByRole('button', { name: 'Plugins' })).toBeInTheDocument()
+    // What a CLI user already knows stays: missions, projects, search.
     expect(screen.getByRole('button', { name: 'Add project' })).toBeInTheDocument()
   })
 

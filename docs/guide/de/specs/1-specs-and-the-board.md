@@ -14,7 +14,7 @@ Jede Karte zeigt den Zustand ihrer Spec:
 | --- | --- |
 | **Intent** | Wartet auf dein Ja |
 | **Gespeichert** | Bereit zum Bauen |
-| **Wird gebaut** | Ein Agent baut sie, mit dir oder **Auf einem Rail** |
+| **Wird gebaut** | Ein Agent baut sie mit dir. Eine, die er allein baut, zeigt den Zustand ihres [Rails](../building/1-live-or-alone.md#rails-list), etwa **Arbeitet allein** |
 | **Gestoppt** | Allein gebaut, hat sie gestoppt; die Karte sagt, welche Regel sie gestoppt hat |
 | **Geliefert** | Ihr Pull Request ist offen |
 | **Geschlossen** | Ihre Arbeit ist drin: Der Pull Request wurde gemergt, oder du hast sie geschlossen |
@@ -30,7 +30,7 @@ Klicke auf eine Karte, um die Spec als Dokument zu lesen: Problem, Ergebnis und 
 
 ## Das Board ordnen
 
-Suche nach Titel, Nummer, Label oder Jira-Schlüssel, grenze die Liste mit **Filter** ein (Labels, Epic, Sprint, Jira-Status) und speichere die Anordnung mit **Ansichten**.
+Suche nach Titel, Nummer oder Label, grenze die Liste mit **Filter** ein und speichere die Anordnung mit **Ansichten**.
 
 Um mehrere Specs gleichzeitig zu bearbeiten, wähle sie mit `x`, Ctrl/Cmd-Klick oder Shift-Klick aus. Eine Leiste lässt dich sie labeln, priorisieren oder löschen.
 

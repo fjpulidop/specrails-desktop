@@ -23,11 +23,9 @@ let tmpDir: string
 let previousHome: string | undefined
 let app: express.Express
 let broadcast: ReturnType<typeof vi.fn>
-let onSpecEdited: ReturnType<typeof vi.fn>
 
 function createApp(): express.Express {
   broadcast = vi.fn()
-  onSpecEdited = vi.fn()
   const ctx = {
     project: { id: 'proj-1', slug: 'proj', name: 'Test', path: tmpDir, db_path: ':memory:', added_at: '', last_seen_at: '' },
     db: initDb(':memory:'),
@@ -35,7 +33,6 @@ function createApp(): express.Express {
     proposalManager: {} as any,
     specLauncherManager: {} as any,
     ticketWatcher: { notifyDesktopWrite: vi.fn(), start: vi.fn(), close: vi.fn() } as any,
-    jiraSyncManager: { onSpecEdited, onSpecMoved: vi.fn() } as any,
     broadcast,
   } as unknown as ProjectContext
   const registry = {
@@ -83,7 +80,7 @@ describe('POST /tickets/bulk', () => {
     expect((await bulk({ op: 'trash', ids: Array.from({ length: 201 }, (_, i) => i + 1) })).body.error).toBe('too_many')
   })
 
-  it('updates a selection in one write, skipping what it cannot change, and queues the Jira write-back', async () => {
+  it('updates a selection in one write, skipping what it cannot change', async () => {
     const ids = await seed([{ labels: ['core', 'ui'] }, { status: 'draft', priority: null }, { priority: 'high' }])
     const res = await bulk({ op: 'update', ids: [...ids, 99], patch: { priority: 'high', removeLabels: ['CORE'], addLabels: ['q4'] } })
     expect(res.status).toBe(200)
@@ -92,8 +89,6 @@ describe('POST /tickets/bulk', () => {
     expect((await ticket(ids[0])).labels).toEqual(['ui', 'q4'])
     expect(res.body.previous[String(ids[0])]).toEqual({ priority: 'medium', labels: ['core', 'ui'] })
     expect(broadcast.mock.calls.filter(([msg]) => msg.type === 'ticket_updated')).toHaveLength(3)
-    expect(onSpecEdited).toHaveBeenCalledWith(ids[0], { priority: 'high', labels: ['ui', 'q4'] }, {})
-    expect(onSpecEdited).toHaveBeenCalledWith(ids[2], { labels: ['q4'] }, { holdMs: 10_000 })
   })
 
   it('applies the per-spec rule: leaving draft needs a priority', async () => {

@@ -554,8 +554,6 @@ mod tests {
     fn window_opening_commands_are_async_so_windows_does_not_deadlock() {
         let surfaces = include_str!("surface_windows.rs");
         assert!(surfaces.contains("pub async fn surface_window_open(") && surfaces.contains("pub async fn surface_window_prewarm("));
-        let plugins = include_str!("plugin_windows.rs");
-        assert!(plugins.contains("pub async fn plugin_window_open("));
     }
     #[test]
     fn surface_navigation_stays_on_its_own_surface() {
@@ -650,7 +648,7 @@ mod tests {
         assert!(!permits_command("surface-project-settings-test", "check_app_update"));
         assert!(!permits_command("surface-project-settings-test", "restart_app"));
         assert!(permits_command("surface-app-settings-test", "check_app_update"));
-        for command in ["surface_window_open", "plugin_window_open", "browser_open", "mission_window_detach", "set_tray_labels", "set_host_language", "desktop_notify", "desktop_set_badge", "desktop_focus_state"] {
+        for command in ["surface_window_open", "browser_open", "mission_window_detach", "set_tray_labels", "set_host_language", "desktop_notify", "desktop_set_badge", "desktop_focus_state"] {
             assert!(!permits_command("surface-app-settings-test", command));
             assert!(!permits_command("surface-project-settings-test", command));
         }

@@ -4,9 +4,6 @@ import os from 'os'
 import path from 'path'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
-import { enqueueMany, getLinkByIssueId, getLinkByLocalId, insertLinkWithId, listLinks, listOutbox } from '../../../jira/jira-db'
-import { upsertIssuesIntoStore } from '../../../jira/jira-materializer'
-import type { JiraConnection, JiraIssue } from '../../../jira/types'
 import type { ProjectRepository } from '../../../project-repositories'
 import { loadProjectChecks, saveProjectChecks } from '../../agent-runtime/runtime/agent-runtime-settings'
 import { writeProjectCap } from '../../execution/adapters/budget-storage'
@@ -110,6 +107,22 @@ describe('what leaves', () => {
     expect(plain(a.files.read(none))).toEqual(first)
     expect(a.files.fingerprint()).toBe(before)
     for (const [local, content] of Object.entries(first)) expect(a.files.readOne(local, none)).toEqual(content)
+  })
+
+  it('has of a rail how it stands and what it asks for, and nothing of what this computer goes by to go on with it', () => {
+    const a = computer('ana'); workedIn(a)
+    const file = path.join(specRecordDir(a.projectHome, 1), 'supervisor.json'), asks = { why: 'signin', of: 'claude', said: 'API Error: 401', since: AT }
+    const told = { started: true, told: { budget: true }, harnessFailures: 1, waiting: 'signin', asks, log: [{ at: AT, code: 'waiting-signin', detail: 'API Error: 401' }] }
+    const kept = {
+      turnsSeen: 3, idleTurns: 1, lastContent: 'tree-1', launchedAt: AT, leftAt: AT, cut: { turns: 1, workedMs: 5 },
+      said: { about: 'continue', turns: 3, run: 'r', at: AT }, deliver: { of: 'git', why: 'network', said: 'Could not resolve host', since: AT, tries: 1, next: AT },
+    }
+    writeText(file, JSON.stringify({ ...told, ...kept }))
+    const document = spec(a, 1)
+    expect(document.rail).toEqual(told)
+    // Nor is any of it lost when the others say something of it.
+    a.files.write('spec/1', { ...document, rail: { ...document.rail, harnessFailures: 0 } } as unknown as Json)
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ ...told, ...kept, harnessFailures: 0 })
   })
 
   it('has nothing that is private or of this computer', () => {
@@ -541,13 +554,6 @@ describe('renaming', () => {
     workedIn(a)
     a.ticket(3, { prerequisites: [2], parent_epic_id: 2, description: 'After #2' }); a.ticket(5, { prerequisites: [2] }); softDeleteTicket(PERSON, a.tickets, 5, new Date(AT))
     writeText(path.join(a.projectHome, 'attachments', '2', 'x.png'), 'png')
-    insertLinkWithId(a.db, { localId: 2, jiraIssueId: '900', jiraKey: 'SHOP-9', jiraProjectId: '1', deployment: 'cloud' })
-    enqueueMany(a.db, [
-      { jiraIssueId: 'local:2', opType: 'create', idempotencyKey: 'spec:2:promote', payload: { localTicketId: 2 } },
-      { jiraIssueId: '900', opType: 'transition', idempotencyKey: `spec:2:${AT}:2:transition:todo`, payload: { localId: 2, jiraIssueId: '900', logicalState: 'todo' } },
-      { jiraIssueId: '900', opType: 'update', idempotencyKey: 'update:2:abc:2', payload: { jiraIssueId: '900', fields: { summary: 'x' } } },
-      { jiraIssueId: '901', opType: 'transition', idempotencyKey: `spec:12:${AT}:12:transition:todo`, payload: { localId: 12, jiraIssueId: '901' } },
-    ])
     a.db.prepare("INSERT INTO ai_invocations (id, project_id, surface, ticket_id, status, started_at) VALUES ('i1', 'project-ana', 'mission', 2, 'success', ?)").run(AT)
     a.desktopDb.exec('CREATE TABLE IF NOT EXISTS events_journal (seq INTEGER PRIMARY KEY, project_id TEXT, ref_kind TEXT, ref_id TEXT)')
     a.desktopDb.prepare("INSERT INTO events_journal (project_id, ref_kind, ref_id) VALUES ('project-ana', 'spec', '2'), ('another', 'spec', '2'), ('project-ana', 'chain', 'K1')").run()
@@ -570,11 +576,6 @@ describe('renaming', () => {
     expect(fs.readFileSync(path.join(specRecordDir(a.projectHome, 30), 'legacy-description.md'), 'utf8')).toBe('As it was\n')
     expect(readSpecChain(a.projectHome, 'K1')!.specs).toEqual([1, 30])
     expect(fs.existsSync(path.join(a.projectHome, 'attachments', '30', 'x.png'))).toBe(true)
-    expect(getLinkByIssueId(a.db, '900')!.localId).toBe(30)
-    expect(listOutbox(a.db).reverse().map(row => [row.jiraIssueId, row.idempotencyKey, JSON.parse(row.payload)])).toEqual([
-      ['local:30', 'spec:30:promote', { localTicketId: 30 }], ['900', `spec:30:${AT}:30:transition:todo`, { localId: 30, jiraIssueId: '900', logicalState: 'todo' }],
-      ['900', 'update:30:abc:2', { jiraIssueId: '900', fields: { summary: 'x' } }], ['901', `spec:12:${AT}:12:transition:todo`, { localId: 12, jiraIssueId: '901' }],
-    ])
     expect(a.db.prepare('SELECT ticket_id FROM ai_invocations').pluck().all()).toEqual([30])
     expect(a.desktopDb.prepare('SELECT ref_id FROM events_journal ORDER BY seq').pluck().all()).toEqual(['30', '2', 'K1'])
     expect(JSON.parse(a.desktopDb.prepare('SELECT value FROM desktop_settings WHERE key = ?').pluck().get(SAMPLE_SETTING_KEY) as string).specIds).toEqual([30, 3])
@@ -650,10 +651,8 @@ describe('renaming', () => {
 
   it('does nothing when somebody has begun, or the new number is used', () => {
     const a = computer('ana'); named(a)
-    enqueueMany(a.db, [{ jiraIssueId: 'local:3', opType: 'create', idempotencyKey: 'spec:3:promote', payload: { localTicketId: 3 } }])
-    a.db.prepare("UPDATE jira_outbox SET attempts = 1 WHERE jira_issue_id = 'local:3'").run()
     const before = plain(a.files.read(none))
-    expect([a.files.rename('spec/1', 'spec/30'), a.files.rename('spec/3', 'spec/30'), a.files.rename('spec/2', 'spec/3'), a.files.rename('spec/77', 'spec/30'), a.files.rename('chain/K1', 'chain/K2')]).toEqual([false, false, false, false, false])
+    expect([a.files.rename('spec/1', 'spec/30'), a.files.rename('spec/2', 'spec/3'), a.files.rename('spec/77', 'spec/30'), a.files.rename('chain/K1', 'chain/K2')]).toEqual([false, false, false, false])
     expect(plain(a.files.read(none))).toEqual(before)
     expect(a.stopped).toEqual([])
     expect(a.files.canRename('spec/4')).toBe(true)
@@ -672,58 +671,15 @@ describe('renaming', () => {
   })
 })
 
-describe('Jira', () => {
-  const connection = { projectId: 'project-bea', baseUrl: 'https://acme.atlassian.net', deployment: 'cloud', apiVersion: '3', authScheme: 'basic', accountEmail: null, jiraProjectKey: 'SHOP', jiraProjectId: '1', enabled: true, statusMap: null, highWaterMs: null, sprintFieldId: null, createdAt: AT, updatedAt: AT } as JiraConnection
-  const issue = (summary = 'From Jira'): JiraIssue => ({ id: '900', key: 'SHOP-9', fields: { summary, updated: LATER, status: { name: 'To Do', statusCategory: { key: 'new' } } } }) as unknown as JiraIssue
-  const keys = (on: Computer): Array<[number, string]> => Object.values(readStore(on.tickets).tickets).filter(ticket => ticket.jira_key).map(ticket => [ticket.id, ticket.jira_key!])
-  const linked = (a: Computer, id: number): void => { a.ticket(id, { jira_key: 'SHOP-9', source: 'jira', created_by: 'jira' }); insertLinkWithId(a.db, { localId: id, jiraIssueId: '900', jiraKey: 'SHOP-9', jiraProjectId: '1', deployment: 'cloud' }) }
-
-  it('an issue that another computer brings is not made a second time', () => {
+describe('a card that came from Jira', () => {
+  it('travels with what it said of its issue, also from a computer that is still connected', () => {
     const a = computer('ana'), b = computer('bea')
-    linked(a, 7)
-    b.files.write('spec/7', spec(a, 7) as unknown as Json)
-    expect(getLinkByLocalId(b.db, 7)).toMatchObject({ jiraIssueId: '900', jiraKey: 'SHOP-9', tombstoned: false })
-    expect(spec(b, 7)).toEqual(spec(a, 7))
-    upsertIssuesIntoStore(b.db, b.projectHome, connection, [issue('Renamed in Jira')])
-    expect(keys(b)).toEqual([[7, 'SHOP-9']])
-    expect(readStore(b.tickets).tickets[7]!.title).toBe('Renamed in Jira')
-  })
-
-  it('when both had made it the lower number stays, and one with a Spec is never lost', () => {
-    const a = computer('ana'), b = computer('bea'), c = computer('cai')
-    linked(a, 7); linked(b, 9); linked(c, 9); writeSpecRecord(c.projectHome, record(9))
-    const arriving = spec(a, 7) as unknown as Json
+    a.ticket(7, { jira_key: 'SHOP-9', jira_url: 'https://example.com/SHOP-9', source: 'jira', created_by: 'jira' } as unknown as Partial<Ticket>)
+    const sent = spec(a, 7) as unknown as { card: Record<string, unknown> }
+    const arriving = { ...sent, card: { ...sent.card, jira_link: { issueId: '900', projectId: '1', deployment: 'cloud' } } } as unknown as Json
     b.files.write('spec/7', arriving)
-    expect(keys(b)).toEqual([[7, 'SHOP-9']])
-    expect(listLinks(b.db)).toMatchObject([{ localId: 7 }])
-    expect(b.files.names()).toContain('spec/9')
-    c.files.write('spec/7', arriving)
-    expect(keys(c)).toEqual([[7, 'SHOP-9'], [9, 'SHOP-9']])
-    expect(getLinkByIssueId(c.db, '900')!.localId).toBe(9)
-    expect(c.files.readOne('spec/7', none)).toEqual(arriving)
-  })
-
-  it('a card somebody has written on, or that something names, is not taken for a copy of its issue', () => {
-    const arriving = (() => { const a = computer('ana'); linked(a, 7); return spec(a, 7) as unknown as Json })()
-    const more: Array<(on: Computer) => void> = [
-      on => on.ticket(9, { ...readStore(on.tickets).tickets[9], comments: [{ id: 'c1', author: 'user', body: 'Mine', created_at: AT }] } as unknown as Partial<Ticket>),
-      on => on.ticket(9, { ...readStore(on.tickets).tickets[9], attachments: [{ id: 'att-1', filename: 'a.png', storedName: 'a.png', mimeType: 'image/png', size: 3, addedAt: AT }] }),
-      on => on.ticket(12, { prerequisites: [9] }), on => on.ticket(12, { parent_epic_id: 9 }), on => writeSpecChain(on.projectHome, chain('K1', [9])),
-    ]
-    for (const [at, change] of more.entries()) {
-      const b = computer(`bea${at}`); linked(b, 9); change(b)
-      b.files.write('spec/7', arriving)
-      expect(keys(b), String(at)).toEqual([[7, 'SHOP-9'], [9, 'SHOP-9']])
-      expect(b.files.readOne('spec/7', none), String(at)).toEqual(arriving)
-    }
-  })
-
-  it('an issue the card is no longer of is let go', () => {
-    const a = computer('ana'); linked(a, 7)
-    const { jira_link: _link, ...card } = spec(a, 7).card
-    a.files.write('spec/7', { uid: '', card: { ...card, jira_key: null } })
-    expect(getLinkByLocalId(a.db, 7)!.tombstoned).toBe(true)
-    expect(spec(a, 7).card.jira_link).toBeUndefined()
+    expect(b.files.readOne('spec/7', none)).toEqual(arriving)
+    expect(readStore(b.tickets).tickets[7]).toMatchObject({ jira_key: 'SHOP-9', jira_url: 'https://example.com/SHOP-9' })
   })
 })
 
@@ -828,7 +784,7 @@ describe('the fingerprint', () => {
     const changes: Array<() => void> = [
       () => a.ticket(3, { title: 'Other' }), () => { softDeleteTicket(PERSON, a.tickets, 3) }, () => { writeSpecRecord(a.projectHome, record(2, { outcome: 'Faster' })) }, () => { writeSpecChain(a.projectHome, chain('K1', [1, 2], { state: 'running' })) },
       () => { writeText(path.join(specRecordDir(a.projectHome, 1), 'delivery.md'), 'Again\n') }, () => { writeText(path.join(specRecordDir(a.projectHome, 2), 'sketch.html'), PAGE.replace('Delete', 'Close')) }, () => { settingsOf(a).updateSettings({ allowSubagents: false }) }, () => { writeProjectCap(a.db, 'week', 40) }, () => { patchProjectOverride(a.db, { fontSize: 20 }) },
-      () => { writeProjectSpecRule(a.projectHome, 'keepTheBar', false) }, () => { a.repositories = a.repositories.map(repository => ({ ...repository, integrationBranch: 'next' })) }, () => { insertLinkWithId(a.db, { localId: 2, jiraIssueId: '1', jiraKey: 'S-1', jiraProjectId: '1', deployment: 'cloud' }) },
+      () => { writeProjectSpecRule(a.projectHome, 'keepTheBar', false) }, () => { a.repositories = a.repositories.map(repository => ({ ...repository, integrationBranch: 'next' })) },
     ]
     for (const [at, change] of changes.entries()) { change(); const print = a.files.fingerprint(); expect(seen.has(print), String(at)).toBe(false); expect(a.files.fingerprint()).toBe(print); seen.add(print) }
   })
@@ -904,5 +860,23 @@ describe('how a Spec goes on each computer', () => {
     a.said.length = 0
     a.files.write('spec/1', { ...(content as JsonObject), card: { ...(before.card as JsonObject), title: 'Other' } }); await ticks()
     expect(a.said.map(({ type }) => type)).toEqual(['ticket_updated', 'spec_record_updated'])
+  })
+})
+
+describe('an Intent that another computer was reading when it wrote it', () => {
+  it('is told to the windows as being read, and again when nobody can say that it still is', async () => {
+    const a = computer('a'), b = computer('b')
+    let isAtIt = true
+    b.who = () => ({ here: () => 'b', isHere: id => id === 'b', nameOf: id => id, isAtIt: spec => isAtIt && spec === 1 })
+    a.ticket(1); writeSpecRecord(a.projectHome, record(1, { state: 'intent', savedAt: undefined, reading: { state: 'reading', round: 1, startedAt: AT } }))
+    const document = spec(a, 1), stages = (): unknown[] => b.said.filter(({ type }) => type === 'spec_record_updated').map(({ summary }) => (summary as { intent: { stage: string } }).intent.stage)
+    const later = vi.spyOn(globalThis, 'setTimeout')
+    b.files.write('spec/1', document as unknown as Json); await ticks()
+    expect(stages()).toEqual(['checking'])
+    const [again, after] = later.mock.calls.find(([, ms]) => (ms ?? 0) > 5 * 60_000)!
+    later.mockRestore(); expect(after).toBe(7 * 60_000)
+    isAtIt = false; again(); await ticks()
+    expect(stages()[1]).not.toBe('checking')
+    expect(stages()).toHaveLength(2)
   })
 })

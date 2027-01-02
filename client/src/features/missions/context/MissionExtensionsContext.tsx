@@ -13,6 +13,8 @@
 //     the person (the mission list's attention dot), derived from the
 //     extension's own app-wide state so it is live without the mission open.
 //     When provided, the run strip no longer reports the extension's runs.
+//   - worksAlone: the conversations whose run needs nobody, so that an answer
+//     of theirs is not told as a reply.
 //
 // The value must be STABLE for the app's lifetime (useConversationMode is
 // called as a hook). Without a provider every slot is inert and missions
@@ -132,6 +134,12 @@ export interface MissionExtensions {
    * then leaves those runs to it.
    */
   useRunAttention?: (conversations: readonly MissionConversationRef[]) => ReadonlyMap<string, ReadonlySet<string>>
+  /** Whether what a conversation has under way works alone: its answers are for nobody, and are not told in the quiet hours. */
+  worksAlone?: (conversationId: string) => boolean
+  /** The extension's cards for the fenced blocks of an answer, by the tag of the block. Beside the ones of missions. */
+  fenceCards?: Readonly<Record<string, ComponentType<MissionFenceCardProps>>>
+  /** A quiet line over the message box: what writing there does to what the extension has under way. */
+  ComposerNote?: ComponentType<{ conversationId: string }>
 }
 
 const NONE: MissionExtensions = Object.freeze({})

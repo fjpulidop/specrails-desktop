@@ -11,7 +11,7 @@
  * them; this module only reads them).
  */
 
-export const ATTENTION_CATEGORIES = ['question', 'review', 'failed', 'budget', 'done'] as const
+export const ATTENTION_CATEGORIES = ['question', 'review', 'failed', 'budget', 'done', 'schedule'] as const
 export type AttentionCategory = (typeof ATTENTION_CATEGORIES)[number]
 
 export interface AttentionPrefs {
@@ -24,7 +24,7 @@ export interface AttentionPrefs {
 
 export const DEFAULT_ATTENTION_PREFS: AttentionPrefs = Object.freeze({
   enabled: true,
-  categories: Object.freeze({ question: true, review: true, failed: true, budget: true, done: true }),
+  categories: Object.freeze({ question: true, review: true, failed: true, budget: true, done: true, schedule: true }),
   sound: false,
   dockBadge: true,
   mutedProjects: Object.freeze([]) as unknown as string[],

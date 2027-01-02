@@ -35,6 +35,12 @@ describe('classifyMessage', () => {
     expect(classifyMessage({ ...end('stopped', 'stopped'), kind: 'policy-denied' })).toEqual([])
   })
 
+  it('tells a turn that failed from one that its rail runs again by itself, which needs nobody', () => {
+    const failed = { type: 'agent_error', conversationId: 'm1', error: 'API Error: 529', timestamp: 't' }
+    expect(classifyMessage(failed)[0]).toMatchObject({ refId: 'm1', status: 'failed', attention: 'failed', settled: true, detail: 'API Error: 529' })
+    expect(classifyMessage({ ...failed, waits: 'provider' })[0]).toMatchObject({ refId: 'm1', status: 'waiting', hold: 'provider', attention: null, settled: true })
+  })
+
   it('bounds untrusted text', () => {
     const long = 'x'.repeat(5000)
     const [row] = classifyMessage({ type: 'ticket_updated', projectId: 'p1', ticket: { id: 1, status: 'todo', title: long } })

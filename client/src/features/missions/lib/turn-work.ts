@@ -117,6 +117,7 @@ export function endWords({ code, provider: id }: Pick<TurnEnd, 'code' | 'provide
   switch (code) {
     case 'stopped': return t('turnEnd.stopped')
     case 'budget': return t('turnEnd.budget')
+    case 'plan_kept': return t('turnEnd.planKept')
     case 'specrails_failure': return t('turnEnd.specrailsFailure')
     case 'other_computer': return t('turnEnd.otherComputer')
     case 'other_mission': return t('turnEnd.otherMission')

@@ -35,6 +35,7 @@
   "issues": {
     "cli-missing": "CLI nicht erkannt",
     "signed-out": "Mit CLI anmelden und aktualisieren",
+    "sign-in-expired": "Die Anmeldung ist abgelaufen. Sie erneuert sich von selbst, sobald Claude auf diesem Computer arbeitet",
     "unsupported-auth": "Keine Abonnementquote für diese Anmeldung",
     "unsupported-cli": "CLI aktualisieren",
     "unsupported-platform": "Nutzung hier nicht unterstützt",

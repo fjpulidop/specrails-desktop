@@ -67,6 +67,4 @@ export interface BringBackPreview {
   /** What it was made on: bringing it back asks for it. */
   expect: string
   refused?: { code: string; detail: string }
-  /** What is changed in its Jira issue too. */
-  jira: SpecVersionField[]
 }

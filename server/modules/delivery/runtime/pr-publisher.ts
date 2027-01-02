@@ -19,7 +19,9 @@
 import { execFile } from 'child_process'
 import { gitInvocationEnv, isGitCommand } from '../../../util/git-invocation'
 import { assertGitAllowed } from '../../../git-guardrails'
+import { passingDeliveryFailure } from '../../../delivery-failure'
 import { treeKillSafe, windowsSpawnEnv } from '../../../util/win-spawn'
+import { isOnGithub } from './pr-repository'
 
 export interface ExecResult {
   code: number
@@ -30,7 +32,7 @@ export interface ExecResult {
 }
 
 /** `whileMoving`: how long it may take is not known (a push), so its time runs only while it says nothing. */
-export interface ExecOptions { whileMoving?: boolean }
+export interface ExecOptions { whileMoving?: boolean; /** Instead of the one that every command has. */ timeoutMs?: number }
 
 /** Injectable command executor (git / gh). Default shells out to the binary. */
 export interface Exec {
@@ -38,11 +40,13 @@ export interface Exec {
 }
 
 export const PR_COMMAND_TIMEOUT_MS = 120_000
+/** A repository may have a hook that runs its tests before each push: that takes longer than any network. */
+const PUSH_HOOK_TIMEOUT_MS = 20 * 60_000
 
 export function createBoundedExec(timeoutMs = PR_COMMAND_TIMEOUT_MS): Exec {
-  const boundedTimeoutMs = Math.max(1, Math.floor(timeoutMs))
   return {
-    run(cmd, args, cwd, { whileMoving = false } = {}) {
+    run(cmd, args, cwd, { whileMoving = false, timeoutMs: ofThis = timeoutMs } = {}) {
+      const boundedTimeoutMs = Math.max(1, Math.floor(ofThis))
       return new Promise<ExecResult>((resolve) => {
       // `windowsSpawnEnv()` backfills SystemRoot / ComSpec / USERPROFILE, which a
       // GUI-launched / pkg-stripped Windows sidecar can lack — without them the
@@ -68,11 +72,12 @@ export function createBoundedExec(timeoutMs = PR_COMMAND_TIMEOUT_MS): Exec {
       }, (err, stdout, stderr) => {
         clearTimeout(timer)
         const code = err && typeof (err as { code?: unknown }).code === 'number' ? (err as { code: number }).code : err ? 1 : 0
-        const errorText = err ? err.message : ''
+        // Cut by us: it was waiting for a network that does not answer, or for a password that nobody types.
+        const errorText = timedOut ? `${cmd} ${args[0] ?? ''} did not answer in ${Math.round(boundedTimeoutMs / 1000)} seconds` : err ? err.message : ''
         resolve({
           code,
           stdout: stdout?.toString() ?? '',
-          stderr: stderr?.toString() || errorText,
+          stderr: timedOut ? `${stderr?.toString() ?? ''}\n${errorText}`.trim() : stderr?.toString() || errorText,
           ...(timedOut ? { timedOut } : {}),
         })
       })
@@ -105,6 +110,8 @@ interface PrPublishResult {
   isDraft?: boolean
   /** Human/machine-readable reason for a degraded (pushed / local-only) outcome. */
   reason?: string
+  /** See `PushBranchResult`. */
+  isRefused?: true
 }
 
 interface PublishDraftPrInput {
@@ -140,7 +147,8 @@ interface PushBranchInput {
 
 type PushBranchResult =
   | { state: 'pushed'; branch: string }
-  | { state: 'local-only'; branch: string; reason: string }
+  /** `isRefused`: the remote is there and takes this branch. What stopped it is of the repository (a hook of its own, a file too big), and pushing the same again changes nothing. */
+  | { state: 'local-only'; branch: string; reason: string; isRefused?: true }
 
 /** Extract the first PR URL gh prints (e.g. https://github.com/o/r/pull/12). */
 export function parsePrUrl(stdout: string): string | undefined {
@@ -213,17 +221,18 @@ export async function pushBranch(exec: Exec, input: PushBranchInput): Promise<Pu
     : ['push', '-u', remote, branch]
   assertGitAllowed('git', pushArgs, { protectedBranch: baseBranch })
   let push = await exec.run('git', pushArgs, repoDir, { whileMoving: true })
+  let signedWith: string[] = []
   if (push.code !== 0 && !push.timedOut && isCredentialFailure(push)) {
-    const retry = await exec.run(
-      'git',
-      ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential', ...pushArgs],
-      repoDir,
-      { whileMoving: true },
-    )
-    if (retry.code === 0) push = retry
+    const withGh = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential']
+    const retry = await exec.run('git', [...withGh, ...pushArgs], repoDir, { whileMoving: true })
+    if (!isCredentialFailure(retry)) { push = retry; signedWith = withGh }
   }
-  if (push.code !== 0) return { state: 'local-only', branch, reason: reasonFrom(push) }
-  return { state: 'pushed', branch }
+  if (push.code === 0) return { state: 'pushed', branch }
+  // Who says it, git or a hook of the repository that runs before each push? Asked without the hook, and sending nothing, the remote answers.
+  const [, ...what] = pushArgs, isThere = (await exec.run('git', [...signedWith, 'push', '--dry-run', '--no-verify', ...what], repoDir)).code === 0
+  if (isThere && push.timedOut) push = await exec.run('git', [...signedWith, ...pushArgs], repoDir, { whileMoving: true, timeoutMs: PUSH_HOOK_TIMEOUT_MS })
+  if (push.code === 0) return { state: 'pushed', branch }
+  return { state: 'local-only', branch, ...(isThere ? { reason: refusalFrom(push), isRefused: true } : { reason: reasonFrom(push) }) }
 }
 
 export async function publishDraftPr(exec: Exec, input: PublishDraftPrInput): Promise<PrPublishResult> {
@@ -271,7 +280,7 @@ async function findMergedPr(exec: Exec, { repoDir, branch, baseBranch, commits }
 
 /** Failure (no gh, not signed in, no permission) → `pushed` with the reason, never throws. */
 async function openDraftPr(exec: Exec, input: PublishDraftPrInput): Promise<PrPublishResult> {
-  const { repoDir, branch, baseBranch } = input
+  const { repoDir, branch, baseBranch, remote = 'origin' } = input
   const pr = await exec.run(
     'gh',
     ['pr', 'create', '--draft', '--base', baseBranch, '--head', branch, '--title', input.title, '--body', input.body],
@@ -284,11 +293,10 @@ async function openDraftPr(exec: Exec, input: PublishDraftPrInput): Promise<PrPu
     // request. Resolve every ambiguous outcome by exact head/base identity.
     const existing = await findExactOpenPr(exec, { repoDir, branch, baseBranch })
     if (existing) return { state: 'pr-created', branch, ...existing }
-    return {
-      state: 'pushed',
-      branch,
-      reason: pr.code === 0 ? 'pr-created-no-url' : reasonFrom(pr),
-    }
+    const reason = pr.code === 0 ? 'pr-created-no-url' : reasonFrom(pr)
+    // `gh` asks for a session of a repository that is somewhere else too, where signing in opens nothing: its branch is all there is to deliver.
+    const isElsewhere = passingDeliveryFailure(reason) === 'signin' && !await isOnGithub(exec, repoDir, remote)
+    return { state: 'pushed', branch, reason: isElsewhere ? 'the repository is not on GitHub' : reason }
   }
   return { state: 'pr-created', branch, prUrl }
 }
@@ -300,10 +308,14 @@ const PASSING = /^(warning:|hint:|remote: *$|(remote: )?(enumerating|counting|co
 
 function reasonFrom(r: ExecResult): string {
   const lines = (r.stderr.trim() || r.stdout.trim()).split(/[\r\n]+/).map(line => line.trim()).filter(Boolean)
-  const telling = TELLING.map(kind => lines.find(line => kind.test(line))).find(Boolean) ?? lines.find(line => !PASSING.test(line))
+  // The server may greet first: the line that says that it passes is the one that counts.
+  const telling = lines.find(line => passingDeliveryFailure(line)) ?? TELLING.map(kind => lines.find(line => kind.test(line))).find(Boolean) ?? lines.find(line => !PASSING.test(line))
   if (r.timedOut) return `it was ended because it stopped advancing${telling ?? lines.at(-1) ? ` (${telling ?? lines.at(-1)})` : ''}`
   return telling ?? lines[0] ?? `exit ${r.code}`
 }
+/** What a hook of the repository or its server said, from its end: where a run of tests says what fails. */
+const refusalFrom = (r: ExecResult): string => r.timedOut ? `it did not advance in ${PUSH_HOOK_TIMEOUT_MS / 60_000} minutes (its own hook runs before each push).`
+  : `${r.stdout}\n${r.stderr}`.trim().split('\n').filter(line => !line.startsWith('error: failed to push some refs')).slice(-20).join('\n').slice(-1500) || reasonFrom(r)
 
 /**
  * True when a failed `git push` looks like an HTTPS credential/authentication
@@ -312,7 +324,7 @@ function reasonFrom(r: ExecResult): string {
  * canonical git strings, including the "'credential-<helper>' is not a git
  * command" case that happens when the configured helper binary isn't on PATH.
  */
-function isCredentialFailure(r: ExecResult): boolean {
+export function isCredentialFailure(r: ExecResult): boolean {
   const s = `${r.stderr}\n${r.stdout}`.toLowerCase()
   return (
     s.includes('could not read username') ||

@@ -176,6 +176,8 @@ export interface Computers {
 export interface ProjectComputers extends Computers {
   /** This computer has the turn of that Spec, as it last heard. It reads what is stored and nothing of the files: they ask it while they are being read. */
   hasTurn?(spec: number): boolean
+  /** Another one is at that Spec (`SpecOwnership.isAtIt`). */
+  isAtIt?(spec: number): boolean
   /** This computer is about to go: it tells what it did, and that nothing goes on. */
   isLeaving?(): boolean
   /** The cloud carries what is asked from one computer to another. Without it nothing is told of what can be asked. */

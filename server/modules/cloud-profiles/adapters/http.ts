@@ -4,6 +4,7 @@ import { callerOf, changeAuthor, type Caller } from '../../../caller'
 import { SpecRecordError } from '../../specs/domain/spec-record'
 import type { Buildable } from '../../specs/domain/spec-ownership'
 import type { CloudErrorCode, CloudView, ToldToCome } from '../domain/contract'
+import { kindOf, readAsk, type ScheduleAsk, type ScheduleSaid } from '../domain/schedule-there'
 import { CloudError, MoreComes, refusalOf } from '../runtime/refusal'
 import type { CloudProfiles } from '../runtime/service'
 
@@ -58,6 +59,14 @@ export function cloudRoute(router: Router, service: () => CloudProfiles | null) 
   }
 }
 
+/** The schedule of another computer. A refusal of its route comes as it is there; one of Cloud, or that nobody answered, as one more of them: with its `code`. */
+export async function scheduleOf(cloud: Pick<CloudProfiles, 'scheduleThere'>, to: string, ask: ScheduleAsk): Promise<ScheduleSaid> {
+  try {
+    const said = await cloud.scheduleThere(to, ask)
+    return 'no' in said ? { status: 409, answer: { code: said.no, error: said.why ?? said.no } } : said
+  } catch (error) { const { status, body } = answerFor(error); return { status, answer: { ...body, code: body.error } } }
+}
+
 export function registerCloudRoutes(router: Router, service: () => CloudProfiles | null): void {
   const route = cloudRoute(router, service), text = textOf
 
@@ -108,8 +117,19 @@ export function registerCloudRoutes(router: Router, service: () => CloudProfiles
   const maybe = (body: Record<string, unknown>, ...names: string[]): Record<string, string> => Object.fromEntries(names.flatMap(name => body[name] === undefined || body[name] === null ? [] : [[name, text(body[name], name)]]))
   route('post', '/missions/start', 'here', (cloud, body) => cloud.startThere({ to: text(body.to, 'to'), projectId: text(body.projectId, 'projectId'), text: text(body.text, 'text'), ...maybe(body, 'provider', 'model', 'effort') }))
   route('post', '/missions/:id/send-to', 'here', (cloud, body, id) => cloud.sendThere(id, { to: text(body.to, 'to'), projectId: text(body.projectId, 'projectId'), ...maybe(body, 'confirm') }))
+  // The schedule of another computer, as its own window asks it. Whoever may change the one here may change that one.
+  router.all(/^\/cloud\/computers\/([^/]+)\/schedule(\/.*)?$/, async (request: Request, response: Response) => {
+    const [to, path = ''] = [request.params[0], request.params[1]] as [string, string | undefined], cloud = service()
+    const ask = readAsk({ method: request.method, path: path === '/' ? '' : path, query: request.query, ...(isBody(request.body) ? { body: request.body } : {}) })
+    if (!ask) { response.status(404).json({ code: 'invalid', error: 'The schedule is not asked for that.' }); return }
+    if (!MAY[kindOf(ask) === 'read' ? 'anyone' : 'person'].includes(callerOf(request).kind)) { response.status(403).json({ error: 'person-only', detail: 'Only the person decides this.' }); return }
+    if (!cloud) { response.status(404).json({ error: 'disabled', detail: '' }); return }
+    const { status, answer, view } = await scheduleOf(cloud, to, ask)
+    response.status(status).json(status >= 400 ? answer : { answer, ...(view === undefined ? {} : { view }) })
+  })
   route('post', '/missions/:id/continue', 'person', (cloud, body, id) => cloud.continueMission(id, toldToCome(body.told)))
 }
+const isBody = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length > 0
 /** Whoever says nothing told the person nothing: what would be lost is then refused. */
 function told(value: unknown): string[] {
   if (value === undefined) return []

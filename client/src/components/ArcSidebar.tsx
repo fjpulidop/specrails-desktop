@@ -11,9 +11,10 @@ import { createPortal } from 'react-dom'
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Puzzle, Archive, ArchiveRestore } from 'lucide-react'
+import { ArrowDown, ArrowUp, FolderOpen, Plus, Settings, X, ChevronRight, ChevronDown, MessageSquare, MessagesSquare, LayoutGrid, Search, Home, Heart, Archive, ArchiveRestore } from 'lucide-react'
 import { cn } from '../lib/utils'
-import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent, type Modifier } from '@dnd-kit/core'
+import { DRAG_FRAME, SILENT_DRAG, verticalOnly } from '../lib/vertical-drag'
+import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useResizableSidebar } from '../hooks/useResizableSidebar'
@@ -29,6 +30,8 @@ import { orderAfterMove } from '../features/cloud-profiles/lib/profile-projects'
 import { useSidebarPin } from '../context/SidebarPinContext'
 import { useUiMode } from '../context/UiModeContext'
 import { useInterfaceLevel } from '../context/InterfaceLevelContext'
+import { ScheduleRow } from '../features/schedule/components/ScheduleRow'
+import { useSchedule } from '../features/schedule/hooks/useSchedule'
 import { hasHiddenConcepts } from '../lib/interface-level'
 import { useAgentChat } from '../features/missions/context/AgentChatContext'
 import { useStreamingConversationIds } from '../features/missions/hooks/useAgentLive'
@@ -447,18 +450,8 @@ function ConversationRow({
 
 interface ArcSidebarProps {
   onAddProject: () => void
-  onOpenPlugins: () => void
+  onOpenSchedule: () => void
 }
-
-/** The move is announced by name once it lands (moveProject); dnd-kit's generic lines would read ids. */
-const SILENT_DRAG = { announcements: { onDragStart: () => undefined, onDragMove: () => undefined, onDragOver: () => undefined, onDragEnd: () => undefined, onDragCancel: () => undefined } }
-
-/** The lifted frame: a 4 px margin of the card's own colour, a hairline, then the drop shadow
- *  (shadows, so the list underneath never moves). */
-const DRAG_FRAME = '0 0 0 4px var(--color-popover), 0 0 0 5px var(--color-border), 0 14px 32px -10px rgb(0 0 0 / 0.55)'
-
-/** Projects move up and down only. */
-const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 
 /**
  * A project (and its open missions) the person can drag up or down. While it
@@ -883,7 +876,7 @@ function GroupHeader({
 
 export function ArcSidebar({
   onAddProject,
-  onOpenPlugins,
+  onOpenSchedule,
 }: ArcSidebarProps) {
   const { t } = useTranslation('nav')
   const { t: tAgent } = useTranslation('agent')
@@ -892,8 +885,10 @@ export function ArcSidebar({
   const { projects, hidden: hiddenProjects } = useShownProjects()
   const navigate = useNavigate()
   const location = useLocation()
-  const onPluginsRoute = location.pathname.startsWith('/plugins')
-  const onGlobalRoute = onPluginsRoute || location.pathname.startsWith('/docs')
+  const onScheduleRoute = location.pathname.startsWith('/schedule')
+  const onGlobalRoute = onScheduleRoute || location.pathname.startsWith('/docs')
+  // A newcomer sees it with the first rail, or as soon as something has an hour.
+  const hasSchedule = useSchedule(({ view }) => !!view && view.groups.length + view.byHand.length > 0)
   const { leftMode, setLeftMode } = useSidebarPin()
   const { uiMode, requestedMode, toggleUiMode } = useUiMode()
   // Progressive disclosure: the Board switch appears once it is useful (or on screen).
@@ -1020,7 +1015,7 @@ export function ArcSidebar({
     })
   }
 
-  // Also leaves a global route (/plugins, /docs, /settings) so the thread is visible on the agent surface.
+  // Also leaves a global route (/docs, /settings) so the thread is visible on the agent surface.
   const handleSelectConversation = useOpenMission()
 
   const pendingMissionActionsRef = useRef(new Set<string>())
@@ -1079,7 +1074,7 @@ export function ArcSidebar({
   }
 
   // Selecting a project from the sidebar. When the user is on a GLOBAL route
-  // (/plugins, /docs) and taps a project, switching activeProjectId alone doesn't
+  // (/docs) and taps a project, switching activeProjectId alone doesn't
   // leave the global page — and tapping the ALREADY-active project is a no-op
   // (no state change → the route-memory effect never fires). So when on a global
   // route, navigate the active project back to its dashboard explicitly; a
@@ -1242,7 +1237,7 @@ export function ArcSidebar({
                     data-mode={mode}
                     aria-checked={checked}
                     tabIndex={checked ? 0 : -1}
-                    onClick={() => { if (!checked) toggleUiMode() }}
+                    onClick={() => { if (!checked) toggleUiMode(); if (onScheduleRoute) navigate('/') }}
                     onKeyDown={handleModeRadioKeyDown}
                     className={cn(
                       'flex h-7 min-w-0 items-center justify-center gap-1.5 rounded px-2 text-xs transition-colors',
@@ -1287,23 +1282,16 @@ export function ArcSidebar({
         </div>
       )}
 
-      {/* Plugins — a global tool, above the project list */}
-      <nav aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
-        {expanded && <div className={SECTION_LABEL} aria-hidden>{t('arcSidebar.sectionTools')}</div>}
-        <button
-          type="button"
-          onClick={onOpenPlugins}
-          className={rowClass(onPluginsRoute)}
-          aria-label={t('arcSidebar.plugins')}
-          aria-current={onPluginsRoute ? 'page' : undefined}
-          title={!expanded ? t('arcSidebar.plugins') : undefined}
-        >
-          {onPluginsRoute && <NavRailIndicator />}
-          <Puzzle className={cn('w-4 h-4 flex-shrink-0', onPluginsRoute && 'text-accent-primary')} />
-          {expanded && <span className="text-xs whitespace-nowrap">{t('arcSidebar.plugins')}</span>}
-        </button>
-      </nav>
-      <div className="border-t border-border" aria-hidden />
+      {/* Scheduled: global, above the project list */}
+      {(onScheduleRoute || hasSchedule || disclosure.isVisible('rails')) && (
+        <>
+          <nav aria-label={t('arcSidebar.sectionTools')} className="py-2 px-1.5">
+            {expanded && <div className={SECTION_LABEL} aria-hidden>{t('arcSidebar.sectionTools')}</div>}
+            <ScheduleRow active={onScheduleRoute} expanded={expanded} className={rowClass(onScheduleRoute)} indicator={<NavRailIndicator />} onOpen={onOpenSchedule} />
+          </nav>
+          <div className="border-t border-border" aria-hidden />
+        </>
+      )}
 
       {/* Projects list */}
       <nav data-tour="sidebar-projects" aria-label={t('arcSidebar.sectionProjects')} className="flex-1 overflow-y-auto py-2 px-1.5 space-y-0.5">

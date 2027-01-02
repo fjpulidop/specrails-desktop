@@ -8,7 +8,7 @@ import { typedMarks } from '../../../lib/marks'
  * dashboard). Guide links name the file, so they also work on GitHub:
  *
  *   - `5-the-loop-builder.md`           → same category, slug `the-loop-builder`
- *   - `../integrations/2-plugins.md#x`  → category `integrations`, slug `plugins`
+ *   - `../integrations/2-using-codex.md#x`  → category `integrations`, slug `using-codex`
  *
  * Returns null for external (`scheme:`) and pure-anchor (`#…`) hrefs.
  */

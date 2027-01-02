@@ -9,7 +9,7 @@ This page is a catalogue: one line per route. The routers are the source of
 truth: `server/*-router*.ts`, `server/project-router-*.ts`, the
 `adapters/http.ts` of each module under `server/modules/`,
 `server/modules/missions/runtime/agent-chat-router.ts`,
-`server/modules/code/runtime/code-explorer-router.ts`, `server/jira-router.ts`
+`server/modules/code/runtime/code-explorer-router.ts`
 and `server/mobile/*`. Mounts are in `server/index.ts`.
 
 Endpoints that take a provider accept `claude`, `codex`, `gemini` or `kimi`
@@ -78,12 +78,9 @@ The constant is `API_VERSION` in `server/api-version.ts`. `GET /api/health` and
 | `/api/diagnostics` | app token | Problem reports, crash notices, event-loop stalls |
 | `/api/mobile` | app token, loopback | Companion gateway admin |
 | `/api/mcp-admin` | app token, loopback | Settings ▸ MCP |
-| `/api/global-plugins` | app token | App-wide plugins |
 | `/api/agent` | app token | Missions (agent chat) and Core session hosts |
 | `/api` | app token | App-wide routes below |
 | `/api/projects/:projectId` | app token | Project-scoped routes below |
-| `/_specrails/headroom` | loopback | Relay to the Headroom plugin's proxy |
-| `/tapflow-window/:ticket` | single-use ticket, loopback | Opens a Tapflow device window |
 | `POST /hooks/events` | none | Old hook endpoint; answers `410 Gone` |
 
 Unknown `/api` and `/hooks` paths answer `404` JSON.
@@ -179,13 +176,13 @@ saved with the old `job.*` names are read as their `spec.*` equivalents.
 
 | Method | Path | What |
 |---|---|---|
-| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `intent` (its card, or a plan's, waits for their word), `start` (they agreed to have it built and it could not start), `delivery`, `chain`, `finished` (a plan that ended with something it delivered still to be merged, once for all of it), `abandoned` (nobody builds it any more: its computer left the account), `limit`, `jira`, `mission` |
+| GET | `/inbox` | What waits for the person across projects. Kinds: `stopped`, `amendment`, `intent` (its card, or a plan's, waits for their word), `start` (they agreed to have it built and it could not start), `delivery`, `chain`, `finished` (a plan that ended with something it delivered still to be merged, once for all of it), `abandoned` (nobody builds it any more: its computer left the account), `engine` (the Specs built alone wait for the person to sign in to an engine, or to git, or for one that keeps failing: one item for all that wait for the same, whose `title` is the id of the engine), `limit`, `jira`, `mission` |
 | GET | `/execution-slots` | Core execution slots: classes, holders, queue |
 | POST | `/execution-slots/release` | `{ mode: 'stale' }` or `{ mode: 'force', class, slot, pid }`, with `confirmed: true` |
 | GET | `/continuity/resume-offers` | Mission turns a previous server process left interrupted |
 | POST | `/continuity/resume-offers/settle` | The person resumed or dismissed them |
 | POST | `/continuity/shutdown-intent` | `{ trigger: 'update' }` just before an update restart |
-| GET | `/continuity/active-work` | Work in flight (used before installing an update) |
+| GET | `/continuity/active-work` | Work in flight (used before installing an update): `{ missions, runs, total }`. `runs` are the Specs built alone, also while they wait or are in line |
 
 ### Diagnostics (`/api/diagnostics`)
 
@@ -282,17 +279,6 @@ agent or an order.
 | POST | `/missions/:id/send-to` | Another computer goes on with the mission. Body `{ to, projectId, confirm? }`. As above; `asks: { confirm, effect }` when that computer asks first, and the same call with that `confirm` is the yes |
 | GET | `/missions/:id/continue` | What going on here with that mission would bring besides it: `{ comes: [{ spec, title, chain?: { id, name } }] }`, the Specs that the other computer is building in it, each with its chain when the whole of it comes. Needs no connection |
 | POST | `/missions/:id/continue` | Go on here with a mission that another computer has; already here, nothing to do. Body `{ told?: [{ spec, chain?: "K1" }] }`: what the person was told that comes with it. When something else does, nothing more is taken: `409 more_comes`, with all of it in `comes` (as in the row above) and the name of the computer that has it in `details`. Without `told`, whatever comes is something else. Another one got there first: `409 mission-elsewhere` with its name in `details` |
-
-### Plugins (`/api/global-plugins`)
-
-| Method | Path | What |
-|---|---|---|
-| GET | `/` | App-wide plugins and their state |
-| GET | `/headroom`, `/headroom/diagnostics` | Headroom state |
-| POST | `/headroom/install` / `activate` / `deactivate` / `uninstall` / `port` | Manage Headroom |
-| GET | `/tapflow` | Tapflow state |
-| POST | `/tapflow/install` / `activate` / `deactivate` / `uninstall` | Manage Tapflow |
-| POST | `/tapflow/device-window`, `/tapflow/device-window/release` | Open or release a device window |
 
 ### Missions (`/api/agent`)
 
@@ -392,14 +378,14 @@ not there, and the same can be done later.
 | POST | `/tickets/:id/record/discard` / `restore` / `close` | Discard (a build under way stops first), restore, close the Spec |
 | PUT | `/tickets/:id/record/rules/:rule` | One rule of this Spec (for a rail) |
 | GET | `/tickets/:id/history?limit=&after=` | What changed in the Spec, newest first: `changes`, `total`, `older` (not kept any more), `unexplained` (how it is now is of no change listed), `next` |
-| GET | `/tickets/:id/history/:change?asNew=1` | What it said then (`version`), next to `now`, and what bringing it back would do: `way` (`card`, `intent`, `amendments`, `new`), `after`, `changes`, `stays`, `jira`, `expect`, and `refused` when it cannot be done |
+| GET | `/tickets/:id/history/:change?asNew=1` | What it said then (`version`), next to `now`, and what bringing it back would do: `way` (`card`, `intent`, `amendments`, `new`), `after`, `changes`, `stays`, `expect`, and `refused` when it cannot be done |
 | POST | `/tickets/:id/history/:change/bring-back` | `{ expect, asNew? }`, with the `expect` of the preview: `409 changed-since` when the Spec is not that one any more; also `being-built`, `nothing-to-bring-back`, `404 unknown-version` |
 | POST | `/tickets/:id/history/:change/forget` | Erase what it said then, for good. Only the person at a computer (`person-only`) |
 | DELETE | `/tickets/:id/history` | Erase the whole history, in the same way |
 | GET | `/spec-rules` | The project's default rules |
 | PUT | `/spec-rules/:rule` | Change a default rule |
 | POST | `/tickets/:id/build/start` | Start building: `{ mode: 'live' \| 'alone', conversationId? }`. In a new mission when the one asked for, or the Spec's own, is on another computer, archived or deleted: with the same provider, model and effort when that provider can be used here. The answer's `record.conversationId` is the mission that builds it; the session of another one that built it before is closed |
-| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then, why?, again? }` when a yes of theirs waits for the reading, else `null`. `why` (`network`, `quota`, `provider`, `signin`): what reads the Intent is away, and `again` when it is tried next, by itself. `seeAt`: `{ local, network }`, only while it waits for their word to be delivered: the addresses that the apps of its mission announce, or else the last ones its agent wrote that answer. `noCommits`: `[{ id, name, hasFiles }]`, only before it is built: the repositories it would be built in where nobody has committed anything, so nothing can branch from them. `notKnown`: `["lastVerification", "candidateHash", "undelivered"]` when another computer has its work: `gaps` are then those its record tells, and one with `notKnown: true` for the rest, which only that computer knows. `lapsed`: `{ then, at, why, reason?, code?, details? }`, a yes that waited and did not go ahead; `had`: the Intent as they had it when they gave it; `record.stop.code` (`signin`, `notStarted`, `silent`, `failed`): why its agent could not work, when that is what stopped it |
+| GET | `/tickets/:id/build/state` | What stands between the Spec and a delivery. `undoable: true` while what the person said last can be taken back; `kept`: `{ then, why?, again? }` when a yes of theirs waits for the reading, else `null`. `why` (`network`, `quota`, `provider`, `signin`): what reads the Intent is away, and `again` when it is tried next, by itself. `seeAt`: `{ local, network }`, only while it waits for their word to be delivered: the addresses that the apps of its mission announce, or else the last ones its agent wrote that answer. `noCommits`: `[{ id, name, hasFiles }]`, only before it is built: the repositories it would be built in where nobody has committed anything, so nothing can branch from them. `notKnown`: `["lastVerification", "candidateHash", "undelivered"]` when another computer has its work: `gaps` are then those its record tells, and one with `notKnown: true` for the rest, which only that computer knows. `lapsed`: `{ then, at, why, reason?, code?, details? }`, a yes that waited and did not go ahead; `had`: the Intent as they had it when they gave it; `record.stop.code` (`signin`, `notStarted`, `silent`, `failed`): why its agent could not work, when that is what stopped it. Of one built alone: `standing`, `wait` (`{ since, next?, said? }`: when it tries again, unless only the person can end it, and what was said), `goesBack: true` when it goes back to its rail by itself once the person says nothing more, and `supervisor` (its log, with the hours the computer slept) |
 | POST | `/tickets/:id/build/decisions` | The agent records what it decided: `{ decisions: [{ text, reason, criteria?, outsideSpec?, replaces?, beforePublishing? }], words? }`, or one. `replaces`: the earlier decisions it takes the place of; one of the person's needs `words`, what they wrote, copied (409 otherwise). `beforePublishing`: something only the person can give stays empty until they fill it in. Answers `{ decisions }` (`{ decision }` for one); one that is written already is not written twice |
 | PUT | `/tickets/:id/build/decisions/:decision/filled-in` | `{ filledIn }`: the person says that what a decision left empty is filled in, or that it is not yet. Not for an agent |
 | POST | `/tickets/:id/build/amendments` | The agent asks to amend a criterion, or several at once (`amendments`: all of them or none). With `words`, what the person wrote asking for it, copied: it is theirs, and it applies at once |
@@ -407,7 +393,8 @@ not there, and the same can be done later.
 | POST | `/tickets/:id/build/verify` | Verify on the host through Core |
 | POST | `/tickets/:id/build/review` | Run the next independent review |
 | POST | `/tickets/:id/build/review-ahead` | The agent has just written the work and is about to try it: its full review starts meanwhile, with the `proofs`, `decisions` and `left` it knows by then. Answers at once 202 `{ reading, refused }`. `reading: false` when the full review is not the one that comes next, or nothing is written yet. 409 `invalid-state` while it is being delivered |
-| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, and `left` (`[{ id, reason }]`, the remarks of the review that stay as they are, and why), with what was not sent before: a proof that does not pass is kept, and runs with the next delivery unless its criterion changed. A criterion added or changed while all this runs stops it at `proofs`. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied: a yes counts for the work they had in front when they wrote it, so what its agent did after last telling them anything is asked again. `remarks` in the answer is what the review left that does not block (`why: 'remarks'`: it stops there once, for what takes a minute to be put right); `toFillIn`, what only the person can give and is still empty; `stillOpen`, what the reviewer says of a finding that is still open once it was put right; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at; `later`, what the person left for after this Spec, when it was built with them |
+| POST | `/tickets/:id/build/deliver` | Proofs, verification, review, then commit, push and a draft pull request. Takes `proofs` and `decisions` in the same forms, and `left` (`[{ id, reason }]`, the remarks of the review that stay as they are, and why), with what was not sent before: a proof that does not pass is kept, and runs with the next delivery unless its criterion changed. A criterion added or changed while all this runs stops it at `proofs`. Of a mission: `personSaidYes` with `words`, what the person wrote after being asked, copied: a yes counts for the work they had in front when they wrote it, so what its agent did after last telling them anything is asked again. `remarks` in the answer is what the review left that does not block (`why: 'remarks'`: it stops there once, for what takes a minute to be put right); `toFillIn`, what only the person can give and is still empty; `stillOpen`, what the reviewer says of a finding that is still open once it was put right; `refused`, the proofs that did not pass; `planLeft`, the steps of its plan the agent never said it was at; `later`, what the person left for after this Spec, when it was built with them. `409 not-now` when it lacks something that passes (the network, git, the engine of its reviewer): what is done is kept, and one built alone goes out later by itself |
+| POST | `/tickets/:id/build/retry` | The person says that what it waits for is back, whatever that is: every Spec that waits for the same tries again within 15 seconds. Answers `{ retrying }`, the id of the engine or `git`; `409 invalid-state` when it waits for nothing. Not for an agent |
 | POST | `/tickets/:id/build/stop` | End a rail without a delivery, with its reason |
 | POST | `/tickets/:id/build/stop-by-person` | The person stops what is being built, live or alone: its agent is interrupted, what it did stays in the checkout. Not for an agent |
 | POST | `/tickets/:id/build/take-back` | Take back a delivery. 409 `foreign-pull-request` when a pull request of its record is of no repository of the project |
@@ -416,9 +403,9 @@ not there, and the same can be done later.
 | POST | `/tickets/:id/build/resolve` | The person asks its agent to put right what holds the merge back |
 | GET | `/conversations/:conversationId/spec` | The Spec a mission defines or builds, the other Intents it is defining (`beside`) and the plan that went from it to another mission (`plan`); `null` when it has none |
 | GET | `/conversations/:conversationId/agreements` | What the person can be saying yes to in it: `{ yes: [{ spec \| chain, title }], undo? }`, `undo` being what they agreed to last |
-| GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
+| GET | `/spec-rails` | Specs being built alone, the rail capacity and any limit reached. Each has its standing, what it waits for while it is at rest (`wait`, as in `build/state`), the step of its plan (`step`), since when its agent works (`workingSince`), and time and spend on the computer that has it; `total` adds what the person's other computers did |
 | GET | `/spec-rails/archived` | What is over on the rails, the newest first: chains and Specs built alone (`kind`), `completed` or `cancelled`, with when, how many of their Specs were completed and those Specs. A cancelled chain is listed only here |
-| GET | `/spec-chains` | Chains of Specs |
+| GET | `/spec-chains` | Chains of Specs. Each Spec has its `standing` and its `wait`, as in `/spec-rails` |
 | GET/PUT/DELETE | `/spec-chains/:chainId` | Read, change, remove a chain |
 | POST | `/spec-chains` | Create a chain |
 | POST | `/spec-chains/:chainId/auto-check` | Settle and save every Intent of the plan, one after another (answers 202 and goes on; `chain.autoCheck` has its progress) |
@@ -515,28 +502,6 @@ repository has no commit a build could start from.
 | POST | `/missions/:chatId/resources/worktree-scan` | Scan its checkouts again |
 | GET | `/agent-actions` | Agent actions audit (JSONL/CSV export) |
 
-### Plugins and Jira
-
-| Method | Path | What |
-|---|---|---|
-| GET | `/plugins` | Project plugins |
-| GET | `/plugins/:name/preview-install` | What installing would do |
-| POST | `/plugins/:name/install` / `activate` / `deactivate` / `update` | Manage a plugin |
-| DELETE | `/plugins/:name` | Uninstall |
-| GET | `/plugins/:name/health` | Health |
-| POST | `/plugins/_prerequisites/:prereq/install`, `/plugins/_marketplace/disable` | Prerequisites, marketplace |
-| GET/PATCH/DELETE | `/jira/connection` | Jira connection |
-| POST | `/jira/test`, `/jira/discover-projects`, `/jira/discover-statuses`, `/jira/connect` | Set up the connection |
-| GET | `/jira/statuses` | Status mapping |
-| POST | `/jira/sync`, `/jira/resume` | Sync now, resume after an error |
-| GET `/jira/outbox`; POST `/jira/outbox/:id/retry` | | Pending writes to Jira |
-| POST | `/jira/specs` | Link or create issues |
-| POST | `/jira/specs/:localId/move-to-status` / `discard` | Move a linked issue |
-| GET | `/jira/specs/:localId/details`, `/jira/links` | Issue details and links |
-
-Jira routes answer `404` when `SPECRAILS_JIRA_SECTION=false`. A linked issue
-follows its Spec: its status moves when the Spec moves.
-
 ## WebSocket
 
 | Path | What |
@@ -558,8 +523,6 @@ plus a few broadcast directly):
 | Missions | `agent_stream`, `agent_message`, `agent_message_withdrawn`, `agent_done`, `agent_error`, `agent_tool`, `agent_tool_result`, `agent_title`, `agent_live`, `agent_favorite`, `agent_message_updated`, `agent_context_usage`, `agent_usage`, `agent_limit_continue`, `agent_network_wait`, `agent_plan_reminder`, `agent_conversation_created`, `agent_conversation_changed` (another computer continued it, or this one did), `agent_queued`, `agent_dequeued`, `agent_queue_cleared`, `agent_queue_edited`, `agent_queue_removed`, `agent_steered`, `agent_input_started`, `agent_input_receipt`, `agent_system_row`, `agent_session_renewal`, `agent_session_notice`, `agent_subagent`, `agent_resident_state`, `agent_sessions_host` |
 | Project | `project.agent_instructions_changed`, `background_process.started`, `background_process.exited`, `background_process.updated` |
 | Code explorer | `file.summary_updated`, `file.summary_failed`, `file.summary_skipped`, `file.story_updated` |
-| Plugins | `plugin.installed`, `plugin.uninstalled`, `plugin.health_changed`, `plugin.install_progress`, `plugin.prereq_install_progress`, `plugin.prereq_installed`, `plugin.headroom_progress`, `plugin.tapflow_status` |
-| Jira | `jira.synced`, `jira.sync_error`, `jira.auth_expired`, `jira.outbox_changed`, `jira.degraded` |
 | Companion | `mobile.device_paired`, `mobile.device_revoked`, `mobile.device_updated`, `mobile.gateway_state`, `mobile.pair_code` |
 | MCP | `mcp.state`, `mcp.activity` |
 

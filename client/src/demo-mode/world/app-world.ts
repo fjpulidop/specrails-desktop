@@ -23,7 +23,7 @@ const SETTINGS: Values = {
 }
 /** Somebody who has used the app for a while: everything shows, and no first-steps hint is left. */
 const INTERFACE: InterfaceState = { level: 'full', levelSource: 'app', baseline: 'existing', effective: 'full', concepts: { board: true, specs: true, rails: true }, revealed: [], hintsSeen: ['mission', 'spec', 'rail'] }
-const ATTENTION: AttentionPrefs = { ...DEFAULT_ATTENTION_PREFS, categories: { question: true, review: true, failed: true, budget: true, done: true }, mutedProjects: [] }
+const ATTENTION: AttentionPrefs = { ...DEFAULT_ATTENTION_PREFS, categories: { question: true, review: true, failed: true, budget: true, done: true, schedule: true }, mutedProjects: [] }
 /** The tools its MCP server offers, and what they weigh for a model that reads them. */
 const MCP_TOOLS = 11, MCP_TOKENS = 4_300
 

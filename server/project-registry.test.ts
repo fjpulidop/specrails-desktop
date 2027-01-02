@@ -427,7 +427,6 @@ describe('ProjectRegistry', () => {
       expect(ctx.db).toBeDefined()
       expect(ctx.fileSummaryManager).toBeDefined()
       expect(ctx.ticketWatcher).toBeDefined()
-      expect(ctx.jiraSyncManager).toBeDefined()
       // Nothing of the old run world is held any more: registering installs nothing of it.
       for (const removed of ['setupManager', 'queueManager', 'chatManager', 'proposalManager', 'specLauncherManager']) {
         expect(ctx).not.toHaveProperty(removed)
@@ -464,7 +463,7 @@ describe('ProjectRegistry', () => {
       const shutdown = vi.fn(() => {
         expect(lease.isCurrent()).toBe(false)
       })
-      ;(ctx.jiraSyncManager as unknown as { stop: () => void }).stop = shutdown
+      ;(ctx.fileSummaryManager as unknown as { dispose: () => void }).dispose = shutdown
 
       registry.removeProject('p1')
 
@@ -497,27 +496,16 @@ describe('ProjectRegistry', () => {
       const ctx = registry.getContext('p1')!
       const order: string[] = []
       const close = ctx.db.close.bind(ctx.db)
-      vi.spyOn(ctx.jiraSyncManager, 'stop').mockImplementation(() => { order.push('jira') })
       vi.spyOn(ctx.fileSummaryManager, 'dispose').mockImplementation(() => { order.push('summaries') })
       vi.spyOn(ctx.db, 'close').mockImplementation(() => { order.push('db'); return close() })
       registry.removeProject('p1')
-      expect(order).toEqual(['jira', 'summaries', 'db'])
+      expect(order).toEqual(['summaries', 'db'])
     })
   })
 
   // ─── shutdown (process-level) ────────────────────────────────────────────────
 
   describe('shutdown', () => {
-    it('stops the Jira sync and the summary managers of every loaded project', () => {
-      registry.addProject({ id: 'p1', slug: 's1', name: 'N1', path: '/p1' })
-      registry.addProject({ id: 'p2', slug: 's2', name: 'N2', path: '/p2' })
-      const spies = registry.listContexts().flatMap((ctx) => [
-        vi.spyOn(ctx.jiraSyncManager, 'stop').mockImplementation(() => {}),
-        vi.spyOn(ctx.fileSummaryManager, 'dispose').mockImplementation(() => {}),
-      ])
-      registry.shutdown()
-      for (const spy of spies) expect(spy).toHaveBeenCalled()
-    })
 
     it('is safe with no projects loaded', () => {
       expect(() => registry.shutdown()).not.toThrow()

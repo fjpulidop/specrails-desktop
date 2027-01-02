@@ -5,8 +5,9 @@ import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-li
 let wsHandlers: Map<string, (msg: unknown) => void>
 vi.mock('../../../../hooks/useSharedWebSocket', () => ({ useSharedWebSocket: () => ({ registerHandler: (id: string, fn: (msg: unknown) => void) => { wsHandlers.set(id, fn) }, unregisterHandler: (id: string) => { wsHandlers.delete(id) }, connectionStatus: 'connected' }) }))
 let streaming = false
+let messages: Array<{ role: string; content: string }> = []
 let elsewhere: { computerId: string; name: string; workingSince?: string } | undefined
-vi.mock('../../../missions/context/AgentChatContext', () => ({ useAgentChat: () => ({ active: { id: 'conv-1', ...(elsewhere ? { elsewhere } : {}) } }) }))
+vi.mock('../../../missions/context/AgentChatContext', () => ({ useAgentChat: () => ({ active: { id: 'conv-1', ...(elsewhere ? { elsewhere } : {}) }, messages }) }))
 vi.mock('../../../missions/hooks/useAgentLive', () => ({ useIsStreaming: () => streaming }))
 vi.mock('../spec-panel/SpecPanel', () => ({ SpecPanel: () => null }))
 vi.mock('../spec-chain/PlanPanel', () => ({ PlanPanel: () => null }))
@@ -38,7 +39,7 @@ const say = (msg: unknown): void => { for (const handler of [...wsHandlers.value
 const changed = (): void => say({ type: 'spec_record_updated', projectId: 'p1', ticketId: current!.record.id, summary: current!.summary })
 
 beforeEach(() => {
-  wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []; planGone = undefined; beside = []
+  wsHandlers = new Map(); current = null; streaming = false; elsewhere = undefined; chains = []; planGone = undefined; beside = []; messages = []
   specStandingStore.reset(); specSummariesStore.reset(); specChainsStore.reset(); cloudStore.reset(); agreementStore.reset(); movedSpecs.reset()
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input)
@@ -309,6 +310,10 @@ describe('the Spec of a conversation in its run strip', () => {
     // Launched: it says how far the chain is, and asks for the person when a Spec stops.
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ state: 'running', standing: 'working', done: 1, current: 8 }) }))
     await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'running', state: 'working', working: true, meta: '1/2 finished', autoOpenToken: null }))
+    // The one it is at waits: nothing of it works, and the strip says for what.
+    act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ state: 'running', standing: 'working', done: 1, current: 8, members: [member(7, 'closed'), { ...member(8, 'building'), standing: 'paused-signin' }] }) }))
+    await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'paused', state: 'paused', working: false, autoOpenToken: null }))
+    expect(render(<>{hook.result.current[0]!.headline}</>).container).toHaveTextContent('Customers in and out · Paused: sign-in needed')
     act(() => say({ type: 'spec_chain_updated', projectId: 'p1', chainId: 'K1', chain: plan({ state: 'running', standing: 'stopped', done: 1, current: 8 }) }))
     await waitFor(() => expect(hook.result.current[0]).toMatchObject({ tone: 'decision', state: 'blocked', autoOpenToken: 'chain:K1:stopped:8' }))
     // Finished: how it ended is said where it was defined, and what waits.
@@ -459,6 +464,30 @@ describe('the Spec of a conversation in its run strip', () => {
     expect(hook.result.current[0]).toMatchObject({ tone: 'decision', autoOpenToken: 'chain:K1:stopped:7' })
   })
 
+  it('says the step its agent is on, as its plan moves, until the proofs are there and no step is left', async () => {
+    streaming = true
+    const planned = (...statuses: string[]) => [{ role: 'system', content: JSON.stringify({ kind: 'mission-plan', steps: statuses.map((status, index) => ({ content: `Step ${index}`, status })) }) }]
+    const usage = (number?: number) => ({ workedMs: 65_000, spentUsd: null, turns: 1, turnLive: true, held: 'no' as const, ...(number ? { step: { number, of: 3, text: 'Write it' } } : {}) })
+    const shows = (proven: number, number?: number): void => { const { record } = current!; current = standingOf(record, { usage: usage(number), summary: { ...current!.summary, criteria: { ...current!.summary.criteria, total: 2, proven } } }) }
+    messages = planned('in_progress', 'pending', 'pending')
+    const hook = await runsOf(specRecord({ state: 'building', mode: 'live' }), { usage: usage(1) }), meta = (): string => text(hook.result.current[0]!.meta)
+    await waitFor(() => expect(meta()).toBe('step 1 of 3 · 1m 5s'))
+    // No frame says that it moved: its plan does.
+    shows(0, 2); messages = planned('completed', 'in_progress', 'pending'); hook.rerender()
+    await waitFor(() => expect(meta()).toBe('step 2 of 3 · 1m 5s'))
+    const reads = vi.mocked(fetch).mock.calls.length
+    messages = [...messages, { role: 'assistant', content: 'Half of it is written.' }]; hook.rerender()
+    await act(async () => { await Promise.resolve() })
+    expect(vi.mocked(fetch).mock.calls).toHaveLength(reads)
+    for (const [proven, number, said] of [[1, 2, 'step 2 of 3'], [0, 3, 'step 3 of 3'], [2, 3, '2/2 shown'], [0, undefined, '0/2 shown']] as const) {
+      shows(proven, number); act(changed)
+      await waitFor(() => expect(meta()).toBe(`${said} · 1m 5s`))
+    }
+    // Delivered, it says what was shown.
+    current = standingOf({ ...current!.record, state: 'delivered' }, { usage: usage(2) }); act(changed)
+    await waitFor(() => expect(meta()).toBe('0/2 shown'))
+  })
+
   it('runs while it is built and asks for a decision the moment something waits for the person', async () => {
     const hook = await runsOf(specRecord({ state: 'building', mode: 'live' }), { gaps: [{ kind: 'verification', text: '' }], workspace: { repositories: [{ id: 'app', name: 'App', path: '/wt', branch: 'spec/7-export' }] }, usage: { workedMs: 65_000, spentUsd: null, turns: 1, turnLive: false, held: 'no' } })
     await waitFor(() => expect(text(hook.result.current[0]!.meta)).toBe('0/2 shown · 1m 5s'))
@@ -487,6 +516,20 @@ describe('the Spec of a conversation in its run strip', () => {
       act(() => { vi.advanceTimersByTime(3_000) })
       expect(container.textContent).toBe('0/2 shown · 8s')
     } finally { vi.useRealTimers() }
+  })
+
+  it.each(['paused-provider', 'paused-signin', 'paused-engine', 'paused-limit'] as const)('is paused while its rail waits, whatever it waits for: %s', async (standing) => {
+    const hook = await runsOf(specRecord({ state: 'building', mode: 'alone' }), { standing })
+    await waitFor(() => expect(hook.result.current[0]!.tone).toBe('paused'))
+    // Nothing of it waits for the person in the mission: the inbox tells them once for all that wait for the same.
+    expect(hook.result.current[0]).toMatchObject({ state: 'paused', working: false, autoOpenToken: null })
+  })
+
+  it('until it is read how its rail stands, one built alone is on a rail, not built with them', async () => {
+    const answer = vi.mocked(fetch).getMockImplementation()!
+    vi.mocked(fetch).mockImplementation((input, init) => String(input).endsWith('/build/state') ? new Promise(() => {}) : answer(input, init))
+    const { result } = await runsOf(specRecord({ state: 'building', mode: 'alone' }))
+    expect(says(result.current[0])).toBe('On a rail')
   })
 
   it('speaks through its rail’s standing when it is built alone, and is a decision again when it stops', async () => {

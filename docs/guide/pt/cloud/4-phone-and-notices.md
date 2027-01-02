@@ -21,6 +21,8 @@ O telemóvel também pode pedir coisas a um computador, se o permitir nesse comp
 
 Enquanto estiver ligado um computador que aceite pedidos deste telemóvel, também pode escrever ou editar uma Spec, começar uma missão e escolher [em que computador](2-several-computers.md#continue-here) continua. Deixar entrar ou retirar um computador e eliminar a conta faz-se num computador. Também pode [emparelhar o telemóvel com um](../integrations/4-mobile-companion.md) e trabalhar diretamente com ele.
 
+Enquanto a app está aberta e um desses computadores está ligado, os dois encontram-se pela nuvem e depois falam diretamente, por uma ligação cifrada. O que pedes é respondido logo, vês o agente enquanto escreve e a app diz **Ao vivo**. Se as vossas redes não o permitirem, ou se a ligação cair, tudo continua pela nuvem, um pouco mais devagar. Para se encontrarem, cada um pergunta a um servidor público da Cloudflare que endereço de internet tem: nada teu passa por esse servidor.
+
 ## Ativar as notificações {#notices}
 
 Na app, vá a **Definições ▸ Nuvem ▸ Notificações** e escolha **Ativar as notificações**. O telemóvel pede-lhe que as permita.
@@ -54,6 +56,7 @@ No ecrã onde as ativa:
 - **Estão desligadas nesse computador.** Lá, **Enviar notificações a este telemóvel** tem de estar ligado, em **Definições ▸ Perfis**.
 - **Alguns projetos não enviam nenhuma**: os de **Local** e os que desligou em **Definições ▸ Notificações** nesse computador.
 - **É de antes.** Não avisam do que já estava à espera quando as ativou, do que aconteceu há mais de seis horas nem do que espera há mais de um dia.
+- **Tem a app à sua frente.** É ela que lhe diz o que há de novo. Logo depois de guardar o telemóvel, uma notificação pode demorar pouco mais de um minuto.
 - **Respondeu antes.** Aquilo a que se pode responder no computador espera um minuto antes de chegar ao telemóvel.
 - **Uma pergunta que o agente faz por palavras suas**, sem opções para escolher, só avisa se lhe tinha escrito a partir deste telemóvel.
 - **Não abre a app há algum tempo.** Ao fim de cerca de seis semanas, deixam de chegar. O ecrã diz até que dia chegam.

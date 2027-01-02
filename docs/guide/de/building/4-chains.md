@@ -27,6 +27,7 @@ Eine Kette behält ihre Reihenfolge. Startest du ihre erste Spec für sich, live
 
 - **Eine Spec stoppt**: Die dahinter warten; eine Kette überspringt nie eine. Nimm sie wieder auf oder starte sie erneut; sobald sie geliefert ist, geht die Kette von selbst weiter. Verwirfst du sie, wird ihre Arbeit auf einem eigenen Branch beiseitegelegt; die Kette macht dort weiter, wo sie war.
 - **Braucht deine Antwort**: Die nächste Spec ist noch ein Intent, weil du zum Plan Ja gesagt hast, bevor du beantwortet hast, was sie fragt. Antworte auf ihrer Karte, und die Kette geht weiter.
+- **Eine Spec wartet** auf etwas, das zurückkommt, etwa die Verbindung: Die Kette zeigt **Pausiert** und [den Grund](1-live-or-alone.md#waits) und macht dann von selbst mit ihr weiter.
 - **Anhalten** verhindert, dass neue Specs beginnen. Die, die schon arbeitet, macht weiter. **Erneut starten** setzt die Kette fort.
 - Schreibst du in das Gespräch der Spec, die gerade gebaut wird, geht sie wie immer live weiter; die Kette wartet auf sie.
 

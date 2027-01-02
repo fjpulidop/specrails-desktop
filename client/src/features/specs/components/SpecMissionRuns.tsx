@@ -37,6 +37,7 @@ import { formatElapsed } from '../../../lib/format-duration'
 import { parseTimestampMs } from '../../../lib/relative-time'
 import { useAgentChat } from '../../missions/context/AgentChatContext'
 import { useIsStreaming } from '../../missions/hooks/useAgentLive'
+import { latestPlan } from '../../missions/lib/mission-plan-row'
 import type { MissionConversationMode, MissionConversationRef, MissionConversationSlotProps, MissionExtensions, MissionLiveRun, MissionLiveRunTone } from '../../missions/context/MissionExtensionsContext'
 import type { RunState } from '../../../components/ui/run-state/run-state'
 import { MissionElsewhereMark } from '../../cloud-profiles/components/MissionElsewhere'
@@ -55,12 +56,13 @@ import { isToBeRead, isWaiting, pressedOn, type Agreement, type Pressed } from '
 import { firstUnanswered, unanswered } from '../lib/intent-card'
 import { agreeLabel, lapsedInShort, lapsedOn } from '../lib/lapsed-yes'
 import { specSummariesStore } from '../lib/spec-summaries-store'
-import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainRunState, goesOnIn, personTasks, planStage, specRunState, summaryNeedsPerson, type IntentStage, type LapsedYes, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
+import { abandonedNeedsPerson, abandonedTasks, chainNeedsPerson, chainPause, chainRunState, goesOnIn, personTasks, planStage, railRunState, specRunState, summaryNeedsPerson, type IntentStage, type LapsedYes, type PersonTask, type SpecChain, type SpecRecord, type SpecStanding, type SpecState, type SpecSummary } from '../lib/spec-record'
 import { changedWords, stageWords, STAGE_STATE } from './intent-card/CardState'
 import { WentOn } from './intent-card/WentOn'
 import { PlanPanel } from './spec-chain/PlanPanel'
 import { SpecPanel } from './spec-panel/SpecPanel'
 import { standingLabel, stateLabel, type SpecT } from './spec-panel/spec-words'
+import { worksAlone } from '../lib/works-alone'
 
 const specRunKey = (specId: number): string => `spec:${specId}`
 const planRunKey = (chainId: string): string => `chain:${chainId}`
@@ -96,21 +98,21 @@ const stoppedBy = (records: Iterable<SpecRecord>): string | null => { for (const
  */
 function planRun(t: SpecT, chain: SpecChain, projectId: string, conversationId: string, agreement: Agreement | null, asks: { count: number; first: string | null }, there: { mark: string; seen: string | null; left: boolean } | null, asksThere: boolean, failed: string | undefined): MissionLiveRun {
   const draft = chain.state === 'draft', view = draft ? chain.intent : undefined, stage = view && planStage(view), lapsed = draft ? lapsedOn(agreement, chain) : null, stop = stoppedAt(agreement, lapsed, stage, asks.first)
-  const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks'
+  const waits = !asksThere && chainNeedsPerson(chain), moves = chain.standing === 'working' || chain.standing === 'checks', pause = chainPause(chain)
   // Nobody goes on with it.
   const abandoned = !!there?.left && moves
   const walk = chain.autoCheck?.state === 'running' ? chain.autoCheck : undefined, starting = draft ? chain.starting : undefined
   // How it stands is said by the card too: beside the title of the open panel there is only what they pressed.
   const stands = !view || !stage || walk ? '' : stage === 'asks' && asks.count ? t('card.state.asks', { count: asks.count }) : stageWords(t, { ...view, stage }, null)
-  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : starting ? 'launching' : moves ? 'running' : chain.standing === 'held' ? 'paused' : 'info'
+  const tone: MissionLiveRunTone = waits || abandoned ? 'decision' : there ? 'info' : starting ? 'launching' : pause || chain.standing === 'held' ? 'paused' : moves ? 'running' : 'info'
   return {
     key: planRunKey(chain.id),
     label: t('chain.label'),
     title: chain.name,
     tone,
-    state: starting ? 'working' : stage ? (walk ? 'working' : STAGE_STATE[stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : chainRunState(chain.standing),
-    working: chain.standing === 'working' && (!there || there.seen === null),
-    headline: <span data-testid="spec-plan-headline">{starting ? `${chain.name} · ${t('standing.starting')}` : draft ? [t('chain.strip.headline', { count: chain.total }), stands].filter(Boolean).join(' · ') : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(`chain.standing.${chain.standing}`)}`}</span>,
+    state: starting ? 'working' : stage ? (walk ? 'working' : STAGE_STATE[stage]) : abandoned ? 'blocked' : there && there.seen !== null && moves ? 'queued' : pause ? 'paused' : chainRunState(chain.standing),
+    working: chain.standing === 'working' && !pause && (!there || there.seen === null),
+    headline: <span data-testid="spec-plan-headline">{starting ? `${chain.name} · ${t('standing.starting')}` : draft ? [t('chain.strip.headline', { count: chain.total }), stands].filter(Boolean).join(' · ') : `${chain.name} · ${abandoned ? t('strip.task.abandoned') : there && moves ? there.mark : t(pause ? `standing.${pause}` : `chain.standing.${chain.standing}`)}`}</span>,
     meta: starting ? undefined : walk ? t('chain.autoCheck.running', { position: Math.min(walk.done + 1, walk.total), total: walk.total })
       : view && stage ? pressed(t, pressedOn(agreement, chain.kept), lapsed, stage, true) || undefined
         : draft ? t('chain.strip.ready') : [t('chain.progress', { done: chain.done, total: chain.total }), ...(isUnmerged(chain) ? [t('chain.strip.unmerged')] : [])].join(' · '),
@@ -139,7 +141,7 @@ function headline(t: SpecT, summary: SpecSummary, standing: SpecStanding | null,
   if (startingOf(summary)) return t('standing.starting')
   if (tasks[0]) return t(`strip.task.${tasks[0].kind}`)
   if (summary.state === 'intent') return summary.intent && summary.criteria.total ? stageWords(t, summary.intent, standing?.record ?? null) : t('strip.intentEmpty')
-  if (summary.state === 'building' || summary.state === 'delivered') return standing?.standing ? standingLabel(t, standing.standing) : summary.state === 'building' ? t('strip.building') : stateLabel(t, 'delivered')
+  if (summary.state === 'building' || summary.state === 'delivered') return standing?.standing ? standingLabel(t, standing.standing) : summary.state === 'building' ? t(summary.mode === 'alone' ? 'board.onRail' : 'strip.building') : stateLabel(t, 'delivered')
   return stateLabel(t, summary.state)
 }
 
@@ -152,7 +154,9 @@ function Worked({ usage, isSeen }: { usage: NonNullable<SpecStanding['usage']>; 
 function meta(t: SpecT, summary: SpecSummary, standing: SpecStanding | null, agreement: Agreement | null, isSeen: boolean): ReactNode {
   if (summary.state === 'intent') return pressed(t, pressedOn(agreement, standing?.kept), lapsedOn(agreement, standing ?? {}), summary.intent?.stage)
   if (summary.state === 'saved') return ''
-  const shown = t('criteria.progress', { proven: summary.criteria.proven, total: summary.criteria.total })
+  const { proven, total } = summary.criteria, step = isSeen && summary.state === 'building' ? standing?.usage?.step : undefined
+  // The proofs come almost all at once, near the end: until then, and while steps are left, its plan says how far it is.
+  const shown = step && (proven === 0 || step.number < step.of) ? t('strip.step', { number: step.number, of: step.of }) : t('criteria.progress', { proven, total })
   return standing?.usage && summary.state === 'building' ? <>{shown} · <Worked usage={standing.usage} isSeen={isSeen} /></> : shown
 }
 
@@ -174,11 +178,19 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
   const waitsThere = useSpecTurnElsewhere(plan?.standing === 'stopped' ? projectId : null, plan?.current ?? 0)
   // What waited on a computer that is not in the account any more waits here.
   const hasLeft = useHasLeft()
-  const { active } = useAgentChat()
+  const { active, messages } = useAgentChat()
   const streaming = useIsStreaming() && active?.id === conversationId
   // What there is only once its agent has ended, as where to see what it built, is read then.
   const wasStreaming = useRef(streaming)
   useEffect(() => { if (wasStreaming.current && !streaming) void refresh(); wasStreaming.current = streaming }, [streaming, refresh])
+  // The step its agent is on is no change of the Spec, and nobody tells it: it is read again as the plan of the conversation moves.
+  const planAt = useMemo(() => latestPlan(active?.id === conversationId ? messages : [])?.steps.map(({ status }) => status).join(' '), [active?.id, conversationId, messages])
+  const builds = spec?.state === 'building', planWas = useRef({ conversationId, planAt })
+  useEffect(() => {
+    const was = planWas.current
+    planWas.current = { conversationId, planAt }
+    if (builds && was.conversationId === conversationId && was.planAt !== planAt) void refresh()
+  }, [builds, conversationId, planAt, refresh])
   // Another computer has the mission: it is only read here.
   const place = active?.id === conversationId ? active?.elsewhere : undefined
   return useMemo((): readonly MissionLiveRun[] => {
@@ -226,7 +238,7 @@ export function useSpecLiveRuns({ conversationId, projectId }: MissionConversati
     // Half built, and nobody goes on with it.
     const abandoned = left && building && !summaryNeedsPerson(summary)
     const watching = !left && summary.state === 'delivered' && known?.standing !== undefined && known.standing !== 'delivered'
-    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : starting ? 'launching' : building || watching ? (known?.standing === 'paused-quota' || known?.standing === 'paused-network' ? 'paused' : 'running') : 'info'
+    const tone: MissionLiveRunTone = tasks.length || abandoned ? 'decision' : built ? 'info' : starting ? 'launching' : building || watching ? (known?.standing && railRunState(known.standing) === 'paused' ? 'paused' : 'running') : 'info'
     const state: RunState = tasks[0] ? TASK_STATE[tasks[0].kind] : abandoned ? 'blocked' : starting ? 'working'
       : seen !== null && (building || watching) ? 'queued' : place && !built ? specRunState(summary.state) : stageState(summary) ?? specRunState(summary.state, left ? undefined : known?.standing)
     const working = (building || watching) && seen === null && ((streaming && !built && !away) || known?.usage?.turnLive === true || known?.delivering === true)
@@ -303,4 +315,5 @@ export const SPEC_MISSION_EXTENSIONS: MissionExtensions = Object.freeze({
   useLiveRuns: useSpecLiveRuns,
   useConversationMode: useSpecConversationMode,
   useRunAttention: useSpecRunAttention,
+  worksAlone,
 })

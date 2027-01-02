@@ -176,20 +176,6 @@ export const zh: SceneTexts = {
     anything: '这是演示，我的回答都是事先写好的。其他部分都是真的：启动链，看看停下来的 Spec，或者合并拉取请求，在这里或电脑上都可以。',
     talks: ['购物车为什么会自己清空', '订单页面的一些想法', '上个版本有哪些变化'],
   },
-  plugins: {
-    project: '网上商店',
-    statuses: ['待办', '进行中', '评审中', '完成'],
-    fields: { reporter: '报告人', type: '类型', story: '缺陷' },
-    epic: '结账',
-    issues: [
-      { title: '带空格的邮政编码被拒绝', description: '客户在邮政编码前后输入空格时，无法完成订单。' },
-      { title: '确认邮件显示的总额不对', description: '订单有折扣时，邮件里仍是未打折的价格。' },
-      { title: '在订单列表中显示送达日期', description: '客服打开每个订单，只是为了看日期。' },
-    ],
-    step: { name: '检查前先清理邮政编码', says: '现在检查的是输入的原文，应该检查邮政编码本身。' },
-    review: '检查和保存使用同一个清理后的值。没有阻塞性的发现。',
-    anything: '这是演示，我的回答都是事先写好的。其他部分都是真实的：试试看板、插件以及与 Jira 的连接。',
-  },
   cloud: {
     office: '办公室的电脑', laptop: 'Ana 的笔记本电脑', phone: 'Ana 的手机', profile: '网店',
     price: '按今天的价格。',

@@ -9,20 +9,15 @@ import { untrusted, neutralize } from '../core/untrusted'
 import { shortHash } from '../core/canonical'
 import { asRecord } from '../core/text'
 import { apiCall, McpApiError } from '../../tools/types'
-import { backgroundTool, flowBackgroundException } from '../../tools/background'
 import { getProjectRepositories } from '../../../project-repositories'
 import { GIT_DIAGNOSTIC_ACTIONS, isGitDiagnosticAction } from '../../../git-diagnostics'
 import { WEBHOOK_EVENTS, type ProjectRow } from '../../../desktop-db'
 
 /**
- * `specrails_integrations`: Jira, plugins (and the app-global Headroom
- * proxy), Code Explorer reads, read-only git/GitHub, webhooks, the app's own
- * tests and the mobile gateway status. Thin over the existing routes
- * (`jira-router.ts`, `plugins-router.ts`, `global-plugins-router.ts`,
- * `code-explorer-router.ts`, `project-router-git.ts`,
- * `desktop-router-webhooks.ts`, `mobile-admin-router.ts`): the server owns
- * validation, secrets, sync and every WebSocket event. Secrets (Jira token,
- * webhook secret) are write-only: accepted in `values`, never echoed.
+ * `specrails_integrations`: Code Explorer reads, read-only git/GitHub, webhooks and the phone gateway. Thin over
+ * the existing routes (`code-explorer-router.ts`, `project-router-git.ts`, `desktop-router-webhooks.ts`,
+ * `mobile-admin-router.ts`): the server owns validation, secrets and every WebSocket event. The webhook secret is
+ * write-only: accepted in `values`, never echoed.
  */
 
 type Row = Record<string, unknown>
@@ -30,132 +25,16 @@ const asArray = (value: unknown): unknown[] => Array.isArray(value) ? value : []
 const str = (value: unknown): string | undefined => typeof value === 'string' && value.trim() ? value.trim() : undefined
 const num = (value: unknown): number | undefined => typeof value === 'number' && Number.isFinite(value) ? value : undefined
 const enc = encodeURIComponent
-const SECRET_KEYS = new Set(['token', 'secret', 'password'])
 
 const valuesOf = (args: Row): Row => asRecord(args.values)
 const opOf = (args: Row, fallback: string): string => str(optionsOf(args).op) ?? fallback
 /** Body fields from `values`, only the listed keys, never undefined. */
 const pick = (source: Row, keys: readonly string[]): Row => Object.fromEntries(keys.filter((key) => source[key] !== undefined).map((key) => [key, source[key]]))
 const hostOf = (url: unknown): string => { try { return new URL(String(url)).host } catch { return String(url ?? '') } }
-/** A user-facing copy of `values` with secrets reduced to a flag (previews, summaries). */
-const redacted = (values: Row): Row => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, SECRET_KEYS.has(key) ? Boolean(value) : value]))
-
-const projectBase = (ctx: V2CallContext, args: Row): { row: ProjectRow; base: string } => {
-  const row = ctx.v2.project(args)
-  return { row, base: `/projects/${enc(row.id)}` }
-}
-
-/** `id` as a bare id or a ref of one of `kinds` (ref wins). */
-function idOf(args: Row, kinds: readonly string[], field: 'id' | 'ref' = 'id'): string | undefined {
-  for (const value of [args[field], args.ref, args.id]) {
-    const parsed = parseRef(value)
-    if (parsed && kinds.includes(parsed.kind)) return parsed.id
-  }
-  return str(args[field]) ?? str(args.id)
-}
 
 function writeMeta(summary: string, extra: ResultMeta = {}): ResultMeta {
   return { summary, ...extra }
 }
-
-// ── Jira ────────────────────────────────────────────────────────────────────
-
-const JIRA_CREDENTIALS = ['baseUrl', 'accountEmail', 'token'] as const
-const JIRA_CONNECT = [...JIRA_CREDENTIALS, 'jiraProjectKey', 'statusMap', 'discardStatus'] as const
-const JIRA_UPDATE = ['enabled', 'statusMap', 'discardStatus'] as const
-
-interface JiraState { connected: boolean; connection: Row; outbox: Row }
-
-async function jiraState(ctx: V2CallContext, base: string): Promise<JiraState> {
-  const out = asRecord(await apiCall(ctx, 'GET', `${base}/jira/connection`))
-  return { connected: out.connected === true, connection: asRecord(out.connection), outbox: asRecord(out.outbox) }
-}
-
-const jiraVersion = (state: JiraState) => shortHash({ c: state.connected, k: state.connection.jiraProjectKey, e: state.connection.enabled, u: state.connection.updatedAt })
-
-/** Spec id of a Jira-backed spec: `spec:<project>/<id>` ref or a bare local id. */
-function specIdOf(args: Row): number {
-  const raw = idOf(args, ['spec'])
-  const id = Number(raw)
-  if (!Number.isSafeInteger(id) || id <= 0) throw new V2ToolError('invalid_input', 'Pass the spec as ref (spec:<project>/<id>) or its local numeric id.')
-  return id
-}
-
-function jiraConnectionView(state: JiraState): Row {
-  const c = state.connection
-  return state.connected
-    ? { connected: true, host: hostOf(c.baseUrl), baseUrl: c.baseUrl, deployment: c.deployment, key: c.jiraProjectKey, enabled: c.enabled, hasToken: c.hasToken, accountEmail: c.accountEmail, statusMap: c.statusMap, discardStatus: c.discardStatus, lastSyncAt: c.highWaterMs ? new Date(Number(c.highWaterMs)).toISOString() : null, outbox: state.outbox }
-    : { connected: false }
-}
-
-// ── Plugins and Headroom ────────────────────────────────────────────────────
-
-const HEADROOM = 'headroom'
-const isHeadroom = (id: unknown) => typeof id === 'string' && id.trim().toLowerCase() === HEADROOM
-/** Tapflow (iOS Simulator / Android emulator streaming): app-global like Headroom. */
-const TAPFLOW = 'tapflow'
-const isTapflow = (id: unknown) => typeof id === 'string' && id.trim().toLowerCase() === TAPFLOW
-const pluginName = (args: Row) => idOf(args, ['plugin']) ?? ''
-const providerQuery = (args: Row) => {
-  const provider = str(optionsOf(args).provider)
-  return { provider, query: provider ? `?provider=${enc(provider)}` : '', body: provider ? { provider } : undefined }
-}
-const headroomProvider = (ctx: V2CallContext, args: Row): string => {
-  const provider = str(optionsOf(args).provider)
-  if (provider !== 'claude' && provider !== 'codex') throw new V2ToolError('invalid_input', ctx.v2.t('integrations.error.headroom_provider'))
-  return provider
-}
-
-function pluginItem(raw: unknown): Row {
-  const p = asRecord(raw)
-  // A global plugin may report a structured status (Tapflow: { phase, version, issue }).
-  const structured = p.status && typeof p.status === 'object' ? asRecord(p.status) : null
-  const status = structured ? (structured.phase ?? (structured.installed ? 'installed' : 'available')) : p.status ?? (p.installed ? 'installed' : 'available')
-  return { ref: formatRef('plugin', String(p.name ?? p.id ?? '')), name: p.name ?? p.id, title: p.displayName ?? p.title ?? p.name, status, version: p.version ?? p.installedVersion ?? structured?.version ?? null, health: p.health ?? structured?.issue ?? null, drift: p.drift ?? p.updateAvailable ?? null }
-}
-
-async function pluginRow(ctx: V2CallContext, args: Row): Promise<Row> {
-  if (isHeadroom(pluginName(args))) return asRecord(await apiCall(ctx, 'GET', '/global-plugins/headroom'))
-  if (isTapflow(pluginName(args))) return asRecord(asRecord(await apiCall(ctx, 'GET', '/global-plugins/tapflow')).status)
-  const { base } = projectBase(ctx, args)
-  const list = asArray(asRecord(await apiCall(ctx, 'GET', `${base}/plugins${providerQuery(args).query}`)).plugins)
-  const found = list.map(asRecord).find((p) => p.name === pluginName(args))
-  if (!found) throw new V2ToolError('not_found', `No plugin "${pluginName(args)}". List them with plugins_list.`)
-  return found
-}
-
-async function pluginOp(ctx: V2CallContext, args: Row, op: 'install' | 'uninstall' | 'activate' | 'deactivate' | 'update'): Promise<unknown> {
-  const prerequisite = op === 'install' ? str(optionsOf(args).prerequisite) : null
-  if (prerequisite) {
-    // A plugin's missing prerequisite (its verify names it), installed like the plugin card's "Install uv".
-    const { base } = projectBase(ctx, args)
-    const out = await apiCall(ctx, 'POST', `${base}/plugins/_prerequisites/${enc(prerequisite)}/install`, {})
-    return result(out, writeMeta(ctx.v2.t('integrations.summary.plugins_done', { id: prerequisite, op }), {}))
-  }
-  const id = pluginName(args)
-  let out: unknown
-  if (isHeadroom(id)) {
-    if (op === 'activate' || op === 'deactivate') out = await apiCall(ctx, 'POST', `/global-plugins/headroom/${op}`, { provider: headroomProvider(ctx, args) })
-    else if (op === 'update') {
-      const port = num(optionsOf(args).port)
-      if (port === undefined) throw new V2ToolError('invalid_input', 'Headroom update takes options.port (the relay port).')
-      out = await apiCall(ctx, 'POST', '/global-plugins/headroom/port', { port })
-    } else out = await apiCall(ctx, 'POST', `/global-plugins/headroom/${op}`, {})
-  } else if (isTapflow(id)) {
-    if (op === 'update') throw new V2ToolError('invalid_input', 'Tapflow is pinned to the version Specrails supports; there is nothing to update.')
-    // Install opens Tapflow's interactive setup in a Specrails terminal: the person answers it there.
-    out = await apiCall(ctx, 'POST', `/global-plugins/tapflow/${op}`, {})
-  } else {
-    const { base } = projectBase(ctx, args)
-    const { query, body } = providerQuery(args)
-    out = op === 'uninstall'
-      ? await apiCall(ctx, 'DELETE', `${base}/plugins/${enc(id)}${query}`)
-      : await apiCall(ctx, 'POST', `${base}/plugins/${enc(id)}/${op}`, body)
-  }
-  return result(out, writeMeta(ctx.v2.t('integrations.summary.plugins_done', { id, op }), { refs: { plugin: formatRef('plugin', id) } }))
-}
-
-// ── Code Explorer ───────────────────────────────────────────────────────────
 
 /** Repository members from the live project context (it carries the memberships), else the row. */
 function repositoriesOf(ctx: V2CallContext, row: ProjectRow) {
@@ -383,306 +262,20 @@ async function mobilePreview(ctx: V2CallContext, args: Row): Promise<PreviewInpu
  * like its dev servers (the background tool's own rule).
  * Never from arguments: the conversation comes from the capability.
  */
-function buildsOwnSpec(ctx: V2CallContext, args: Row): boolean {
-  if (!ctx.firstPartyAgent || !ctx.originConversationId) return false
-  try { return flowBackgroundException(ctx, { action: 'mobile_tests', projectId: projectBase(ctx, args).row.id }) } catch { return false }
-}
-
 export const integrationsTool = defineTool({
   name: 'specrails_integrations',
   title: 'Integrations',
-  description: 'jira_* sync, plugins_* (incl. Headroom), code_* exploration, git_* (info, status, switch branch: git_checkout, initial commit), webhooks, the app\'s own tests (mobile_tests), the phone gateway (mobile).',
+  description: 'code_* exploration, git_* (info, status, switch branch: git_checkout, initial commit), webhooks, the phone gateway (mobile).',
   owner: 'WP10',
   fields: {
     ...WRITE_FIELDS,
     repository: z.string().describe('Repository name or id (multi-repo projects)'),
     query: z.string(),
     path: z.string(),
-    id: z.string().describe('Plugin, webhook, device or Jira outbox id'),
+    id: z.string().describe('Webhook or device id'),
     values: F.object(),
   },
   actions: {
-    // ── Jira (per project) ──
-    jira_connection: {
-      tier: 'read',
-      doc: 'The project\'s Jira connection (token never returned), sync state and outbox counts. view:detail adds the connected project\'s statuses.',
-      handler: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        const state = await jiraState(ctx, base)
-        const data = jiraConnectionView(state)
-        if (state.connected && ctx.v2.view === 'detail') data.statuses = asRecord(await apiCall(ctx, 'GET', `${base}/jira/statuses`).catch(() => ({}))).statuses ?? null
-        const mode = state.connection.enabled === false ? ctx.v2.t('integrations.word.paused') : ctx.v2.t('integrations.word.enabled')
-        return result(data, {
-          summary: state.connected
-            ? ctx.v2.t('integrations.summary.jira_connected', { project: row.name, key: String(state.connection.jiraProjectKey), host: hostOf(state.connection.baseUrl), mode })
-            : ctx.v2.t('integrations.summary.jira_disconnected', { project: row.name }),
-          refs: { project: formatRef('project', row.slug) },
-        })
-      },
-    },
-    jira_test: {
-      tier: 'read', required: ['values'],
-      doc: 'Checks credentials without saving. values: baseUrl, accountEmail (Cloud), token (secret; never returned).',
-      handler: async (ctx, args) => {
-        const { base } = projectBase(ctx, args)
-        const values = valuesOf(args)
-        const host = hostOf(values.baseUrl)
-        try {
-          const out = asRecord(await apiCall(ctx, 'POST', `${base}/jira/test`, pick(values, JIRA_CREDENTIALS)))
-          return result({ ok: true, ...pick(out, ['deployment', 'apiVersion', 'authScheme', 'user', 'displayName', 'serverTitle']) }, { summary: ctx.v2.t('integrations.summary.jira_test_ok', { host }) })
-        } catch (err) {
-          if (err instanceof McpApiError && (err.status === 400 || err.status === 401)) {
-            const reason = String(asRecord(err.data).error ?? err.status)
-            return result({ ok: false, status: err.status, reason }, { summary: ctx.v2.t('integrations.summary.jira_test_failed', { host, reason }) })
-          }
-          throw err
-        }
-      },
-    },
-    jira_discover: {
-      tier: 'read',
-      doc: 'options.kind: projects (default; values: credentials, query) or statuses (values: credentials + projectKey; without values, the connected project\'s statuses).',
-      handler: async (ctx, args) => {
-        const { base } = projectBase(ctx, args)
-        const values = valuesOf(args)
-        const kind = str(optionsOf(args).kind) === 'statuses' ? 'statuses' : 'projects'
-        const out = asRecord(kind === 'statuses' && !values.token
-          ? await apiCall(ctx, 'GET', `${base}/jira/statuses`)
-          : await apiCall(ctx, 'POST', `${base}/jira/${kind === 'statuses' ? 'discover-statuses' : 'discover-projects'}`, {
-            ...pick(values, JIRA_CREDENTIALS),
-            ...(kind === 'projects' ? { query: str(args.query) ?? values.query } : { projectKey: values.projectKey }),
-          }))
-        const items = asArray(out[kind] ?? out.items ?? out.results)
-        const page = pageOf(items, { cursor: args.cursor, limit: args.limit, key: `jira:${kind}`, defaultLimit: 50 })
-        return result({ kind, items: page.items }, { summary: ctx.v2.t('integrations.summary.jira_discover', { count: items.length, kind }), page: page.page, untrusted: untrusted('/data/items/*/name', '/data/items/*/description') })
-      },
-    },
-    jira_connect: {
-      tier: 'write', confirm: 'external', required: ['values'],
-      doc: 'With values.token: connect (baseUrl, accountEmail, token, jiraProjectKey, statusMap?, discardStatus?) and start the first sync. Without a token: update the saved connection (enabled, statusMap, discardStatus; enabled:false hands the backlog back to Specrails).',
-      preview: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        const state = await jiraState(ctx, base)
-        const values = valuesOf(args)
-        const effect = values.token
-          ? ctx.v2.t('integrations.confirm.jira_connect', { project: row.name, key: String(values.jiraProjectKey ?? '?'), host: hostOf(values.baseUrl) })
-          : ctx.v2.t('integrations.confirm.jira_update', { project: row.name, changes: Object.keys(pick(values, JIRA_UPDATE)).join(', ') || '—' })
-        return { effect, version: jiraVersion(state) }
-      },
-      handler: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        const values = valuesOf(args)
-        if (values.token) {
-          const out = await apiCall(ctx, 'POST', `${base}/jira/connect`, pick(values, JIRA_CONNECT))
-          return result(redacted(asRecord(out)), writeMeta(ctx.v2.t('integrations.summary.jira_connect', { project: row.name })))
-        }
-        const state = await jiraState(ctx, base)
-        if (!state.connected) throw new V2ToolError('invalid_input', ctx.v2.t('integrations.error.not_connected', { project: row.name }))
-        const out = await apiCall(ctx, 'PATCH', `${base}/jira/connection`, pick(values, JIRA_UPDATE))
-        return result(out, writeMeta(ctx.v2.t('integrations.summary.jira_update', { project: row.name })))
-      },
-    },
-    jira_disconnect: {
-      tier: 'destructive', confirm: 'irreversible',
-      doc: 'Removes the connection and its token; the local backlog becomes writable again.',
-      preview: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        const state = await jiraState(ctx, base)
-        if (!state.connected) throw new V2ToolError('invalid_input', ctx.v2.t('integrations.error.not_connected', { project: row.name }))
-        return { effect: ctx.v2.t('integrations.confirm.jira_disconnect', { project: row.name, key: String(state.connection.jiraProjectKey) }), version: jiraVersion(state) }
-      },
-      handler: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        const out = await apiCall(ctx, 'DELETE', `${base}/jira/connection`)
-        return result(out, writeMeta(ctx.v2.t('integrations.summary.jira_disconnect_done', { project: row.name })))
-      },
-    },
-    jira_sync: {
-      tier: 'write',
-      doc: 'Full re-fetch of the board (imports every issue as a spec). options.resume:true instead drains the outbox parked after a 401 (after jira_connect with a fresh token).',
-      handler: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        const resume = optionsOf(args).resume === true
-        const out = await apiCall(ctx, 'POST', `${base}/jira/${resume ? 'resume' : 'sync'}`)
-        return result(out ?? { ok: true }, writeMeta(ctx.v2.t(resume ? 'integrations.summary.jira_resume' : 'integrations.summary.jira_sync', { project: row.name })))
-      },
-    },
-    jira_outbox: {
-      tier: 'read',
-      doc: 'Write-back operations to Jira. options.state: pending|inflight|done|dead (default all).',
-      handler: async (ctx, args) => {
-        const { base } = projectBase(ctx, args)
-        const state = str(optionsOf(args).state)
-        const out = asRecord(await apiCall(ctx, 'GET', `${base}/jira/outbox${qs({ state })}`))
-        const ops = asArray(out.ops).map(asRecord).map((op) => ({ id: op.id, kind: op.opType, state: op.state, attempts: op.attempts ?? null, lastError: op.lastError ?? null, updatedAt: op.updatedAt ?? null }))
-        const page = pageOf(ops, { cursor: args.cursor, limit: args.limit, key: `jira:outbox:${state ?? ''}` })
-        const counts = asRecord(out.counts)
-        return result({ items: page.items, counts }, {
-          summary: ctx.v2.t('integrations.summary.jira_outbox', { count: ops.length, dead: Number(counts.dead ?? 0) }), page: page.page, untrusted: untrusted('/data/items/*/lastError'),
-        })
-      },
-    },
-    jira_retry: {
-      tier: 'write', confirm: 'external', required: ['id'],
-      doc: 'Re-queues a failed (dead) outbox operation by its id from jira_outbox.',
-      preview: async (ctx, args) => {
-        const { base } = projectBase(ctx, args)
-        const ops = asArray(asRecord(await apiCall(ctx, 'GET', `${base}/jira/outbox`)).ops).map(asRecord)
-        const op = ops.find((row) => String(row.id) === String(args.id))
-        if (!op) throw new V2ToolError('not_found', `No outbox operation ${String(args.id)}.`)
-        return { effect: ctx.v2.t('integrations.confirm.jira_retry', { id: String(op.id), kind: String(op.opType) }), version: shortHash({ id: op.id, state: op.state, attempts: op.attempts }) }
-      },
-      handler: async (ctx, args) => {
-        const { base } = projectBase(ctx, args)
-        const out = await apiCall(ctx, 'POST', `${base}/jira/outbox/${enc(String(args.id))}/retry`)
-        return result(out, writeMeta(ctx.v2.t('integrations.summary.jira_retry', { id: String(args.id) })))
-      },
-    },
-    jira_create_spec: {
-      tier: 'write', confirm: 'external', required: ['values'],
-      doc: 'Creates a real Jira issue and its local spec. values: title, description, labels, priority, issueType (default Task).',
-      preview: async (ctx, args) => {
-        if (!str(valuesOf(args).title)) throw new V2ToolError('invalid_input', 'jira_create_spec needs values.title.')
-        const { row, base } = projectBase(ctx, args)
-        const state = await jiraState(ctx, base)
-        if (!state.connected) throw new V2ToolError('invalid_input', ctx.v2.t('integrations.error.not_connected', { project: row.name }))
-        return { effect: ctx.v2.t('integrations.confirm.jira_create_spec', { title: neutralize(String(valuesOf(args).title)), key: String(state.connection.jiraProjectKey) }), version: jiraVersion(state) }
-      },
-      handler: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        if (!str(valuesOf(args).title)) throw new V2ToolError('invalid_input', 'jira_create_spec needs values.title.')
-        const out = asRecord(await apiCall(ctx, 'POST', `${base}/jira/specs`, pick(valuesOf(args), ['title', 'description', 'labels', 'priority', 'issueType'])))
-        const ref = formatRef('spec', Number(out.localId), row.slug)
-        return result({ ref, jiraKey: out.jiraKey }, writeMeta(ctx.v2.t('integrations.summary.jira_create_spec', { key: String(out.jiraKey), ref }), { refs: { spec: ref } }))
-      },
-    },
-    jira_transition: {
-      tier: 'write', confirm: 'external',
-      doc: 'Moves a Jira-backed spec\'s issue: options.status (a raw Jira status name), or options.discard:true (the configured discard status; options.comment adds a reason).',
-      preview: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        const id = specIdOf(args)
-        const state = await jiraState(ctx, base)
-        const status = optionsOf(args).discard === true ? String(state.connection.discardStatus ?? 'discard') : String(optionsOf(args).status ?? '?')
-        return { effect: ctx.v2.t('integrations.confirm.jira_transition', { ref: formatRef('spec', id, row.slug), status }), refs: [formatRef('spec', id, row.slug)], version: jiraVersion(state) }
-      },
-      handler: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        const id = specIdOf(args)
-        const options = optionsOf(args)
-        const out = options.discard === true
-          ? await apiCall(ctx, 'POST', `${base}/jira/specs/${id}/discard`, { comment: str(options.comment) })
-          : await (async () => {
-            const status = str(options.status)
-            if (!status) throw new V2ToolError('invalid_input', 'Pass options.status (a Jira status name) or options.discard:true.')
-            return apiCall(ctx, 'POST', `${base}/jira/specs/${id}/move-to-status`, { status })
-          })()
-        const ref = formatRef('spec', id, row.slug)
-        return result(out ?? { ok: true }, writeMeta(ctx.v2.t('integrations.summary.jira_transition', { ref }), { refs: { spec: ref } }))
-      },
-    },
-    jira_links: {
-      tier: 'read',
-      doc: 'The spec↔issue map. With ref/id (a spec): that issue\'s Jira fields and development panel.',
-      handler: async (ctx, args) => {
-        const { row, base } = projectBase(ctx, args)
-        if (args.ref !== undefined || args.id !== undefined) {
-          const id = specIdOf(args)
-          const ref = formatRef('spec', id, row.slug)
-          const details = asRecord(await apiCall(ctx, 'GET', `${base}/jira/specs/${id}/details`))
-          return result({ ref, ...details }, {
-            summary: ctx.v2.t('integrations.summary.jira_details', { ref, key: String(details.key ?? details.jiraKey ?? '?') }), refs: { spec: ref },
-            untrusted: untrusted('/data/summary', '/data/description', '/data/comments', '/data/fields', '/data/development'),
-          })
-        }
-        const links = asArray(asRecord(await apiCall(ctx, 'GET', `${base}/jira/links`)).links).map(asRecord)
-          .map((link) => ({ spec: formatRef('spec', Number(link.localId), row.slug), jiraKey: link.jiraKey, state: link.state, status: link.statusName ?? link.status ?? null, tombstoned: link.tombstoned === true }))
-        const page = pageOf(links, { cursor: args.cursor, limit: args.limit, key: 'jira:links' })
-        return result({ items: page.items }, { summary: ctx.v2.t('integrations.summary.jira_links', { count: links.length }), page: page.page })
-      },
-    },
-    // ── Plugins (per project) + Headroom (app-global, id "headroom") ──
-    plugins_list: {
-      tier: 'read',
-      doc: 'Project plugins (status, version, drift) plus the app-global Headroom proxy. options.provider picks the AI provider registry.',
-      handler: async (ctx, args) => {
-        const global = asArray(asRecord(await apiCall(ctx, 'GET', '/global-plugins').catch(() => ({}))).plugins).map(pluginItem)
-        let project: Row[] = []
-        try {
-          const { base } = projectBase(ctx, args)
-          project = asArray(asRecord(await apiCall(ctx, 'GET', `${base}/plugins${providerQuery(args).query}`)).plugins).map(pluginItem)
-        } catch (err) {
-          if (!(err instanceof V2ToolError && err.code === 'ambiguous') || args.project !== undefined) throw err
-        }
-        const items: Row[] = [...global.map((item) => ({ ...item, scope: 'app' })), ...project.map((item) => ({ ...item, scope: 'project' }))]
-        const installed = items.filter((item) => !['available', 'not_installed', 'uninstalled'].includes(String(item.status))).length
-        const page = pageOf(items, { cursor: args.cursor, limit: args.limit, key: 'plugins' })
-        return result({ items: page.items }, { summary: ctx.v2.t('integrations.summary.plugins_list', { installed, count: items.length }), page: page.page })
-      },
-    },
-    plugins_preview: {
-      tier: 'read', required: ['id'],
-      doc: 'Dry-run install: the config diff and requirements (Headroom: its status).',
-      handler: async (ctx, args) => {
-        const id = pluginName(args)
-        const out = isHeadroom(id) ? await apiCall(ctx, 'GET', '/global-plugins/headroom')
-          : isTapflow(id) ? await apiCall(ctx, 'GET', '/global-plugins/tapflow')
-          : await apiCall(ctx, 'GET', `${projectBase(ctx, args).base}/plugins/${enc(id)}/preview-install${providerQuery(args).query}`)
-        return result(out, { summary: ctx.v2.t('integrations.summary.plugins_preview', { id }), refs: { plugin: formatRef('plugin', id) } })
-      },
-    },
-    plugins_install: { tier: 'write', doc: 'Runs the installer + verify (long; plugin.install_progress events); options.prerequisite (e.g. uv) installs a prerequisite a plugin\'s verify reported missing instead. Headroom downloads the proxy. Tapflow opens its interactive setup in a Specrails terminal (the person answers it there; macOS on Apple Silicon only).', handler: (ctx, args) => pluginOp(ctx, args, 'install') },
-    plugins_uninstall: {
-      tier: 'destructive', confirm: 'irreversible', required: ['id'],
-      doc: 'Reverts contributors and removes owned MCP servers, installed files and state.',
-      preview: async (ctx, args) => {
-        const plugin = await pluginRow(ctx, args)
-        return { effect: ctx.v2.t('integrations.confirm.plugins_uninstall', { id: pluginName(args) }), refs: [formatRef('plugin', pluginName(args))], version: shortHash({ s: plugin.status ?? plugin.installed, v: plugin.version ?? plugin.installedVersion }) }
-      },
-      handler: (ctx, args) => pluginOp(ctx, args, 'uninstall'),
-    },
-    plugins_activate: { tier: 'write', required: ['id'], doc: 'Turns an installed plugin back on (Headroom: options.provider claude|codex; Tapflow starts its device service, then mission agents get its MCP).', handler: (ctx, args) => pluginOp(ctx, args, 'activate') },
-    mobile_tests: {
-      tier: 'write',
-      tierException: (ctx, args) => buildsOwnSpec(ctx, args),
-      doc: 'Runs the app\'s own tests and linters: XCTest on an iOS simulator, Gradle unit and instrumented (emulator) tests, flutter test, Jest. A mission agent runs them in the checkout of the Spec it builds, anyone else in the project. options.platforms ["ios"] | ["android"] | both (default: the app\'s), options.scope unit | lint | device (default: all; unit needs no device). Returns runId: read it with mobile_tests_status.',
-      handler: async (ctx, args) => {
-        const { row } = projectBase(ctx, args)
-        const options = optionsOf(args)
-        const platforms = asArray(options.platforms).filter((platform): platform is 'ios' | 'android' => platform === 'ios' || platform === 'android')
-        const scope = options.scope === 'unit' || options.scope === 'lint' || options.scope === 'device' ? options.scope : null
-        const out = asRecord(await backgroundTool().handler(ctx, { action: 'mobile_tests', projectId: row.id, ...(platforms.length ? { platforms } : {}), ...(scope ? { filter: { scope } } : {}) }))
-        return result({ runId: out.runId, project: row.slug }, writeMeta(ctx.v2.t('integrations.summary.mobile_tests_started'), {}))
-      },
-    },
-    mobile_tests_status: {
-      tier: 'read',
-      doc: 'A run of the app\'s tests (options.runId from mobile_tests): state running | passed | failed | error, and per suite its counts, duration and failures (test, message, file:line).',
-      handler: async (ctx, args) => {
-        const { row } = projectBase(ctx, args)
-        const runId = str(optionsOf(args).runId)
-        if (!runId) throw new V2ToolError('invalid_input', 'options.runId is required (from mobile_tests).')
-        const { hint: _hint, ...out } = asRecord(await backgroundTool().handler(ctx, { action: 'mobile_status', projectId: row.id, runId }))
-        const suites = asArray(out.suites).map(asRecord)
-        const failed = suites.reduce((sum, suite) => sum + Number(suite.failed ?? 0), 0)
-        const total = suites.reduce((sum, suite) => sum + Number(suite.total ?? 0), 0)
-        return result(out, { summary: ctx.v2.t('integrations.summary.mobile_tests_status', { state: String(out.state), failed, total }), untrusted: untrusted('/data/suites', '/data/summary', '/data/detail') })
-      },
-    },
-    plugins_deactivate: { tier: 'write', required: ['id'], doc: 'Turns a plugin off without uninstalling (Headroom: options.provider).', handler: (ctx, args) => pluginOp(ctx, args, 'deactivate') },
-    plugins_update: { tier: 'write', required: ['id'], doc: 'Applies manifest drift (Headroom: options.port changes the relay port).', handler: (ctx, args) => pluginOp(ctx, args, 'update') },
-    plugins_health: {
-      tier: 'read',
-      doc: 'On-demand verify of one installed plugin (id), or Headroom diagnostics (id: headroom).',
-      handler: async (ctx, args) => {
-        const id = pluginName(args) || HEADROOM
-        const out = asRecord(isHeadroom(id) ? await apiCall(ctx, 'GET', '/global-plugins/headroom/diagnostics')
-          : isTapflow(id) ? asRecord(await apiCall(ctx, 'GET', '/global-plugins/tapflow')).status
-          : await apiCall(ctx, 'GET', `${projectBase(ctx, args).base}/plugins/${enc(id)}/health${providerQuery(args).query}`))
-        const status = String(out.status ?? out.health ?? (out.ok === false ? 'failing' : 'ok'))
-        return result(out, { summary: ctx.v2.t('integrations.summary.plugins_health', { id, status }), refs: { plugin: formatRef('plugin', id) }, untrusted: untrusted('/data/stderr', '/data/stdout', '/data/log') })
-      },
-    },
     // ── Code Explorer (read; summary regeneration is costly) ──
     code_tree: {
       tier: 'read',

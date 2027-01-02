@@ -170,7 +170,7 @@ export function DocView({
 }) {
   // Stale-while-revalidate: keep the previous doc on screen until the new
   // fetch resolves so navigation between docs doesn't flicker.
-  const { t } = useTranslation('integrations')
+  const { t } = useTranslation('docs')
   const [doc, setDoc] = useState<DocContent | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -221,7 +221,7 @@ export function DocView({
   // Full-pane spinner only on the very first load (no previous content).
   if (!doc && error === null) {
     return (
-      <div className="flex items-center justify-center h-full" role="status" aria-label={t('docs.loading')}>
+      <div className="flex items-center justify-center h-full" role="status" aria-label={t('loading')}>
         <RailTrack running className="w-16 shrink-0" />
       </div>
     )
@@ -230,10 +230,10 @@ export function DocView({
   if (error !== null && !doc) {
     return (
       <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
-        <p role="alert" className="text-sm text-destructive">{t('docs.loadError')}</p>
+        <p role="alert" className="text-sm text-destructive">{t('loadError')}</p>
         {error && (
           <details className="max-w-md text-xs text-muted-foreground">
-            <summary className="cursor-pointer">{t('docs.errorDetails')}</summary>
+            <summary className="cursor-pointer">{t('errorDetails')}</summary>
             <p className="mt-1 font-mono break-words">{error}</p>
           </details>
         )}

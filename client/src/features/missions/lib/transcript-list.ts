@@ -28,24 +28,35 @@ export interface TranscriptItem {
  * server/modules/missions/runtime/agent-spec-framing.ts. `mission-plan`: the agent's plan of work, which has its own
  * place in the composer (MissionPlanPill).
  */
-const SILENT_KINDS = new Set(['spec-framing.committed', 'mission-plan'])
-const silent = new WeakMap<AgentMessage, boolean>()
+const SILENT_KINDS = new Set<unknown>(['spec-framing.committed', 'mission-plan'])
+const kinds = new WeakMap<AgentMessage, unknown>()
 
-function isSilent(row: AgentMessage): boolean {
-  if (row.role !== 'system' || !row.content.startsWith('{')) return false
-  const known = silent.get(row)
-  if (known !== undefined) return known
-  let isRecord = false
-  try {
-    const { kind } = JSON.parse(row.content) as { kind?: unknown }
-    isRecord = typeof kind === 'string' && SILENT_KINDS.has(kind)
-  } catch { /* it is not a record */ }
-  silent.set(row, isRecord)
-  return isRecord
+/** What a system row is. */
+function kindOf(row: AgentMessage): unknown {
+  if (row.role !== 'system' || !row.content.startsWith('{')) return undefined
+  if (!kinds.has(row)) {
+    let kind: unknown
+    try { kind = (JSON.parse(row.content) as { kind?: unknown }).kind } catch { /* it is not a record */ }
+    kinds.set(row, kind)
+  }
+  return kinds.get(row)
 }
 
-/** It has something to read: what somebody said, or a card. Not a record, nor the lines of what the agent did or how it ended. */
-export const isToRead = (row: AgentMessage): boolean => !isSilent(row) && !turnRowOf(row)
+const isSilent = (row: AgentMessage): boolean => SILENT_KINDS.has(kindOf(row))
+/** The line of what a Spec that is built alone waits for. */
+const isWait = (row: AgentMessage): boolean => kindOf(row) === 'rail-wait'
+
+/**
+ * A `user` row that Specrails wrote itself, not the person: its first reference is `{ kind: 'system-briefing', id: <turn key> }`
+ * (server: agent-chat-manager). The key of the turn, or null for a message that the person wrote.
+ */
+export function automaticTurnKey({ role, context_refs }: { role: string } & Pick<AgentMessage, 'context_refs'>): string | null {
+  const first = role === 'user' ? (context_refs ?? [])[0] as { kind?: unknown; id?: unknown } | undefined : undefined
+  return first?.kind === 'system-briefing' && typeof first.id === 'string' && first.id ? first.id : null
+}
+
+/** It has something to read: what somebody said, or a card. Not a record, nor the lines of what the agent did, how it ended or what it waits for. */
+export const isToRead = (row: AgentMessage): boolean => !isSilent(row) && !isWait(row) && !turnRowOf(row)
 
 /** The last thing to read of a conversation, which is what can be answered. */
 export function lastToRead(rows: readonly AgentMessage[]): AgentMessage | null {
@@ -84,6 +95,13 @@ export function transcriptItems(conversationId: string, rows: readonly AgentMess
     while (place > 0 && parseTimestampMs(drawn[place - 1].created_at) > at) place--
     drawn.splice(place, 0, row)
     pieces.add(row)
+  }
+  // What Specrails asked again and again while the agent could not answer is asked once: the last time.
+  let next: AgentMessage | undefined
+  for (let i = drawn.length - 1; i >= 0; i--) {
+    if (isWait(drawn[i])) continue
+    if (next && automaticTurnKey(next) && automaticTurnKey(drawn[i])) drawn.splice(i, 1)
+    else next = drawn[i]
   }
 
   const isLive = (row: AgentMessage): boolean => LANES.some((lane) => live[lane] !== null && live[lane].id === row.core_turn_id)

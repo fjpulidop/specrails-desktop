@@ -21,7 +21,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function Standard({ size }: { size?: 'confirm' | 'form' | 'wide' | 'workspace' | 'fullscreen' }) {
+function Standard({ size }: { size?: 'confirm' | 'form' | 'wide' | 'workspace' }) {
   return (
     <Dialog open>
       <DialogContent size={size}>

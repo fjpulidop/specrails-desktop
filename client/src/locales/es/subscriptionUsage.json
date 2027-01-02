@@ -35,6 +35,7 @@
   "issues": {
     "cli-missing": "CLI no detectado",
     "signed-out": "Inicia sesión con el CLI y actualiza",
+    "sign-in-expired": "El inicio de sesión ha caducado. Se renueva solo cuando Claude trabaja en este ordenador",
     "unsupported-auth": "La cuota no está disponible para este inicio de sesión",
     "unsupported-cli": "Actualiza el CLI para consultar el uso",
     "unsupported-platform": "Uso no compatible con este entorno",

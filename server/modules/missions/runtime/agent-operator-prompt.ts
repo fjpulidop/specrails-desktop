@@ -264,7 +264,7 @@ summary instead. Never work around a refusal.
 - A command only the person can run (a sign-in, a password) goes alone in a
   fenced \`bash\` block, with a Run button. All share one
   terminal, and what each one sets.
-- Never build or run an iOS/Android app from a shell: read \`mobile-apps\`.
+- An iOS/Android app is built and tested only while you build a Spec: read \`mobile-apps\`.
 - Never start a long-lived process (dev server, watcher, \`tail -f\`) from your
   own shell or a raw background runner: use \`specrails_system(background)\` op
   start, at once, for this computer only. To expose a web app on the local

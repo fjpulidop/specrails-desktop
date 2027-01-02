@@ -16,12 +16,12 @@ function makeTicket(overrides: Partial<LocalTicket> = {}): LocalTicket {
 const card = (id: number) => screen.queryByTestId(`spec-compare-card-${id}`)
 
 describe('SpecComparePicker', () => {
-  it('lists every non-cancelled spec, regardless of status (Jira-friendly)', () => {
+  it('lists every non-cancelled spec, regardless of status', () => {
     const tickets = [
       makeTicket({ id: 1, status: 'draft' }),
       makeTicket({ id: 2, status: 'todo' }),
-      makeTicket({ id: 3, status: 'in_progress', source: 'jira', jira_key: 'P-3' }),
-      makeTicket({ id: 4, status: 'done', source: 'jira', jira_key: 'P-4' }),
+      makeTicket({ id: 3, status: 'in_progress' }),
+      makeTicket({ id: 4, status: 'done' }),
       makeTicket({ id: 5, status: 'cancelled' }),
     ]
     render(<SpecComparePicker tickets={tickets} excludeIds={[]} onSelect={vi.fn()} />)
@@ -38,7 +38,7 @@ describe('SpecComparePicker', () => {
   it('excludes ids already shown in either panel', () => {
     const tickets = [
       makeTicket({ id: 1, status: 'todo' }),
-      makeTicket({ id: 2, status: 'in_progress', source: 'jira', jira_key: 'P-2' }),
+      makeTicket({ id: 2, status: 'in_progress' }),
     ]
     render(<SpecComparePicker tickets={tickets} excludeIds={[1]} onSelect={vi.fn()} />)
     expect(card(1)).toBeNull()
@@ -48,7 +48,7 @@ describe('SpecComparePicker', () => {
   it('filters by search across title and description', () => {
     const tickets = [
       makeTicket({ id: 1, status: 'todo', title: 'Add login', description: 'oauth' }),
-      makeTicket({ id: 2, status: 'done', source: 'jira', jira_key: 'P-2', title: 'Fix billing', description: 'stripe webhook' }),
+      makeTicket({ id: 2, status: 'done', title: 'Fix billing', description: 'stripe webhook' }),
     ]
     render(<SpecComparePicker tickets={tickets} excludeIds={[]} onSelect={vi.fn()} />)
 
@@ -61,7 +61,7 @@ describe('SpecComparePicker', () => {
     const onSelect = vi.fn()
     render(
       <SpecComparePicker
-        tickets={[makeTicket({ id: 7, status: 'done', source: 'jira', jira_key: 'P-7' })]}
+        tickets={[makeTicket({ id: 7, status: 'done' })]}
         excludeIds={[]}
         onSelect={onSelect}
       />,

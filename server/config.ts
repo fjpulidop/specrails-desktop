@@ -2,7 +2,7 @@ import path from 'path'
 import { execBounded } from './util/bounded-exec'
 
 // Windows has no `which`; it's `where`. The lone holdout that hardcoded `which`
-// here made gh/jira tracker detection always report unavailable on Windows.
+// here made gh tracker detection always report unavailable on Windows.
 const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
 
 interface IssueTrackerInfo {
@@ -18,8 +18,7 @@ interface ProjectConfig {
   }
   issueTracker: {
     github: IssueTrackerInfo
-    jira: IssueTrackerInfo
-    active: 'github' | 'jira' | null
+    active: 'github' | null
     labelFilter: string
   }
 }
@@ -47,31 +46,23 @@ async function detectGithub(): Promise<IssueTrackerInfo> {
   return { available: true, authenticated }
 }
 
-async function detectJira(): Promise<IssueTrackerInfo> {
-  const jiraPath = await runCommand(`${WHICH_CMD} jira`)
-  if (!jiraPath) return { available: false, authenticated: false }
-
-  // jira CLI availability means it is configured (auth is implicit via jira config)
-  return { available: true, authenticated: true }
-}
-
-// H19: `which gh` + `gh auth status` (a network round-trip, 0.3-2s) + `which
-// jira` are project-independent but ran synchronously on every getConfig()
+// H19: `which gh` + `gh auth status` (a network round-trip, 0.3-2s)
+// are project-independent but ran synchronously on every getConfig()
 // call — once per project in the startup loadAll() and again on each
 // GET /config | GET /issues — blocking the single event loop app-wide.
 // Memoize with a short TTL (same pattern as setup-prerequisites.ts) so startup
 // probes once and hot request paths reuse the cached result; auth/install
 // changes surface after at most TTL.
 // The probes are now async; concurrent callers share one in-flight probe.
-let _trackerCache: { at: number; value: Promise<{ github: IssueTrackerInfo; jira: IssueTrackerInfo }> } | null = null
+let _trackerCache: { at: number; value: Promise<{ github: IssueTrackerInfo }> } | null = null
 const TRACKER_CACHE_TTL_MS = 60_000
 
-function detectTrackers(): Promise<{ github: IssueTrackerInfo; jira: IssueTrackerInfo }> {
+function detectTrackers(): Promise<{ github: IssueTrackerInfo }> {
   const now = Date.now()
   if (_trackerCache && now - _trackerCache.at < TRACKER_CACHE_TTL_MS) {
     return _trackerCache.value
   }
-  const value = Promise.all([detectGithub(), detectJira()]).then(([github, jira]) => ({ github, jira }))
+  const value = detectGithub().then((github) => ({ github }))
   _trackerCache = { at: now, value }
   return value
 }
@@ -97,12 +88,12 @@ async function getGitRepoName(projectRoot?: string): Promise<string | null> {
   return null
 }
 
-function loadPersistedConfig(db: any): { active: string | null; labelFilter: string } {
+function loadPersistedConfig(db: any): { active: 'github' | null; labelFilter: string } {
   try {
     const activeRow = db.prepare(`SELECT value FROM queue_state WHERE key = 'config.active_tracker'`).get() as { value: string } | undefined
     const labelRow = db.prepare(`SELECT value FROM queue_state WHERE key = 'config.label_filter'`).get() as { value: string } | undefined
     return {
-      active: (activeRow?.value as 'github' | 'jira' | null) ?? null,
+      active: activeRow?.value === 'github' ? 'github' : null,
       labelFilter: labelRow?.value ?? '',
     }
   } catch {
@@ -110,22 +101,18 @@ function loadPersistedConfig(db: any): { active: string | null; labelFilter: str
   }
 }
 
-/** Project name, GitHub repository and issue trackers of the project at `projectRoot`. */
+/** Project name, GitHub repository and issue tracker of the project at `projectRoot`. */
 export async function getConfig(
   projectRoot: string,
   db?: any,
   projectName?: string,
 ): Promise<ProjectConfig> {
-  const [{ github, jira }, repo] = await Promise.all([detectTrackers(), getGitRepoName(projectRoot)])
+  const [{ github }, repo] = await Promise.all([detectTrackers(), getGitRepoName(projectRoot)])
 
   const persisted = db ? loadPersistedConfig(db) : { active: null, labelFilter: '' }
 
   // Auto-detect active tracker if not persisted
-  let active = persisted.active as 'github' | 'jira' | null
-  if (!active) {
-    if (github.authenticated) active = 'github'
-    else if (jira.authenticated) active = 'jira'
-  }
+  const active = persisted.active ?? (github.authenticated ? 'github' : null)
 
   return {
     project: {
@@ -134,7 +121,6 @@ export async function getConfig(
     },
     issueTracker: {
       github,
-      jira,
       active,
       labelFilter: persisted.labelFilter,
     },

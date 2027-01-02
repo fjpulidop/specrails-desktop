@@ -45,6 +45,8 @@ export interface SyncDeps {
   computerName: (deviceId: string) => string
   /** It has not been seen for a while (`GONE_AFTER_MS`). */
   isGone: (deviceId: string) => boolean
+  /** It wrote something then, by the clock of the server, and may still be doing what it says there (`AT_IT_MS`). */
+  isAtIt: (deviceId: string, wroteAt: number) => boolean
   /** It is not in the account any more. */
   hasLeft: (deviceId: string) => boolean
   /** What the cloud has of a profile is here, and nothing that follows from it has been published yet. */

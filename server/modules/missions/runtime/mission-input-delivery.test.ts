@@ -37,7 +37,7 @@ import { getAdapter } from '../../../providers/registry'
 import { _resetAgentCapabilitiesForTest, revokeAgentCapability } from '../../../mcp/agent-capability'
 import { SessionRequestError, type InitializeResult, type SessionEvent, type SessionEventEnvelope, type SessionHostClient } from '../../agent-sessions'
 import { SessionHostRegistry } from '../../agent-sessions/runtime/session-host-registry'
-import { createAgentConversation, findAgentSystemMessages } from '../../agents/runtime/agent-store'
+import { createAgentConversation, findAgentSystemMessages, listAgentMessages } from '../../agents/runtime/agent-store'
 import { AgentChatManager, MISSION_HEALED_KIND } from './agent-chat-manager'
 import { MISSION_NETWORK_WAIT_KIND, listNetworkWaits, writeNetworkWait } from './mission-network-wait'
 import { projectMissionState } from '../../../mcp/v2/projectors/mission-state'
@@ -116,7 +116,9 @@ class FakeCoreHost implements SessionHostClient {
             { type: 'input.state', inputId: input.inputId, state: 'started' },
             { type: 'session.phase', phase: 'turn' },
             { type: 'turn.started', turnId, origin: 'user', inputIds: [input.inputId] },
-            { type: 'turn.completed', turnId, status: 'failed', text: failed.text, error: failed.text, ...(failed.failure ? { failure: failed.failure } : {}), usage },
+            // Claude Code says why it could not answer as if the agent said it, and then fails with it.
+            ...(failed.text ? [{ type: 'turn.output', turnId, channel: 'text', delta: failed.text }] : []),
+            { type: 'turn.completed', turnId, status: failed.text ? 'failed' : 'completed', text: failed.text, ...(failed.text ? { error: failed.text } : {}), ...(failed.failure ? { failure: failed.failure } : {}), usage },
             { type: 'input.state', inputId: input.inputId, state: 'completed', turnId },
             { type: 'session.phase', phase: 'idle' },
           ] as Body[]))
@@ -543,6 +545,84 @@ describe('mission input delivery', () => {
       expect(manager.keepAwakeMissions()).toEqual({ working: [] })
     })
   })
+  describe('a turn that failed', () => {
+    const SIGNED_OUT = 'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error","message":"OAuth token has expired. Please run /login"}}'
+    const LIMIT = "You've hit your weekly limit"
+    const ended = async (conversationId: string) => {
+      await waitFor(() => (db.prepare('SELECT COUNT(*) AS n FROM agent_invocations WHERE failed_with IS NOT NULL').get() as { n: number }).n === 1)
+      await waitFor(() => !manager.isBusy(conversationId))
+      return db.prepare('SELECT status, failed_why AS why, failed_with AS said FROM agent_invocations').get()
+    }
+    const heard = (...types: string[]) => broadcasts.filter((message) => types.includes(String(message.type)))
+    const kinds = (conversationId: string) => findAgentSystemMessages(db, conversationId, () => true).map((message) => (JSON.parse(message.content) as { kind: string }).kind)
+
+    beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
+
+    it('says why once: what its engine says as if the agent said it is no message of the agent', async () => {
+      const conversation = createAgentConversation(db, { provider: 'claude', model: 'haiku' })
+      host.failWith = { text: SIGNED_OUT }
+      await manager.sendMessage(conversation.id, 'build it')
+      expect(await ended(conversation.id)).toEqual({ status: 'failed', why: 'signin', said: SIGNED_OUT })
+      expect(listAgentMessages(db, conversation.id).filter(({ role }) => role === 'assistant')).toEqual([])
+      expect(heard('agent_stream', 'agent_message')).toEqual([])
+      expect(kinds(conversation.id)).toEqual(['turn-end'])
+      expect(heard('agent_error')).toEqual([expect.objectContaining({ error: 'Failed to authenticate. API Error: 401 OAuth token has expired. Please run /login', stored: true })])
+    })
+
+    describe('of a Spec that is built with nobody there', () => {
+      let conversationId: string
+      const ask = () => manager.startAutomaticTurn(conversationId, 'Go on.', { turnKey: 'rail:shop:7:continue:1:', label: 'Specrails' })
+      beforeEach(() => {
+        conversationId = createAgentConversation(db, { provider: 'claude', model: 'haiku' }).id
+        flow = { flowId: 'f1', cwd: '/wt/f1', branch: 'feat/x', coreSessionId: 'flow:f1', systemPrompt: FLOW_SYSTEM_PROMPT, policy: FLOW_SESSION_BOUNDARY, alone: true }
+        manager.setFlowTurnContext({ forConversation: () => flow, isAlone: () => true })
+      })
+
+      it.each([
+        ['its engine without a session', SIGNED_OUT, 'signin'],
+        ['a usage limit', LIMIT, 'quota'],
+        ['a service that cannot be reached', "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)", 'network'],
+      ])('for %s is counted with its cause, and leaves nothing in the conversation: it is tried again', async (_what, text, why) => {
+        host.failWith = { text }
+        await ask()
+        expect(await ended(conversationId)).toEqual({ status: 'failed', why, said: text })
+        expect(listAgentMessages(db, conversationId).map(({ role }) => role)).toEqual(['user'])
+        expect(heard('agent_stream', 'agent_message', 'agent_system_row')).toEqual([])
+        expect(heard('agent_error')).toEqual([expect.objectContaining({ waits: why })])
+      })
+
+      it('for words that nobody knows is told, with them, and nobody is told to wait', async () => {
+        host.failWith = { text: 'The model is gone' }
+        await ask()
+        expect(await ended(conversationId)).toEqual({ status: 'failed', why: null, said: 'The model is gone' })
+        expect(listAgentMessages(db, conversationId).filter(({ role }) => role === 'assistant')).toEqual([])
+        expect(kinds(conversationId)).toEqual(['turn-end'])
+        expect(heard('agent_error')[0]).not.toHaveProperty('waits')
+      })
+
+      it('because it said nothing is counted as a failure without a cause that passes', async () => {
+        host.failWith = { text: '' }
+        await ask()
+        expect(await ended(conversationId)).toEqual({ status: 'failed', why: null, said: 'The agent returned no output.' })
+        expect(kinds(conversationId)).toEqual(['turn-end'])
+      })
+
+      it('of the ones that the agent begins by itself is counted with its cause too', async () => {
+        await ask()
+        await waitFor(() => done().length === 1 && !manager.isBusy(conversationId))
+        host.emit('flow:f1', [
+          { type: 'turn.started', turnId: 'cli-1', origin: 'subagent', inputIds: [], trigger: { subagentIds: ['sa-1'] } },
+          { type: 'turn.output', turnId: 'cli-1', channel: 'text', delta: 'I look at what came back.' },
+          { type: 'turn.completed', turnId: 'cli-1', status: 'failed', text: LIMIT, error: LIMIT, usage },
+        ] as Body[])
+        await waitFor(() => heard('agent_turn_done').length === 1)
+        expect(db.prepare("SELECT status, failed_why AS why, failed_with AS said FROM agent_invocations WHERE origin = 'subagent'").get()).toEqual({ status: 'failed', why: 'quota', said: LIMIT })
+        // What it had said before is kept, and is all that it said.
+        expect(listAgentMessages(db, conversationId).filter(({ role }) => role === 'assistant').map(({ content }) => content)).toEqual(['reply t1', 'I look at what came back.'])
+      })
+    })
+  })
+
   describe('waiting for the provider\'s network', () => {
     // 2026-12-13: the Mac lost its network for 8 minutes; Claude Code gave up with these words.
     const UNREACHABLE = "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)"

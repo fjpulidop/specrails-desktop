@@ -31,7 +31,7 @@ Many modules follow the same small shape: `domain.ts` (pure), `application.ts`
 |---|---|---|
 | Server composition | [startup](../../server/index.ts), [project registry](../../server/project-registry.ts), [project routes](../../server/project-router.ts), [app routes](../../server/desktop-router.ts) | Own project lifetime, route order and wiring |
 | Providers | [contract](../../server/providers/types.ts), [registry](../../server/providers/registry.ts), [runtime](../../server/providers/runtime.ts) | Provider strategies already model their differences |
-| Integrations | [Jira](../../server/jira/), [plugins](../../server/plugins/), [Companion gateway](../../server/mobile/), [MCP](../../server/mcp/) | Cohesive subsystems with public contracts |
+| Integrations | [Companion gateway](../../server/mobile/), [MCP](../../server/mcp/) | Cohesive subsystems with public contracts |
 | Platform adapters | [Core compatibility](../../server/core-compat.ts), [shell resources](../../server/terminal-shell-integration.ts), [MCP configuration](../../server/agent-mcp-config.ts) | Resource lookup depends on source, npm or sidecar locations |
 | Local engine | [runner](../../local-runner/src/runner.ts), [HTTP client](../../local-runner/src/openai-client.ts), [tools](../../local-runner/src/tools.ts), [sessions](../../local-runner/src/sessions.ts) | Already split and contract-tested |
 | MCP bridge | [entry](../../mcp-bridge/src/index.ts), [bridge](../../mcp-bridge/src/bridge.ts), [HTTP transport](../../mcp-bridge/src/http-transport.ts) | Already separates wiring, protocol and transport |
@@ -52,7 +52,7 @@ Many modules follow the same small shape: `domain.ts` (pure), `application.ts`
 - **Dependency inversion:** domain and application files have fixed import
   allowlists; adapters are wired at composition.
 
-Keep durable outboxes (Jira), atomic file writes (Spec records) and
+Keep atomic file writes (Spec records) and
 transactions: replacing them with in-memory events would break recovery.
 
 ## Enforcement

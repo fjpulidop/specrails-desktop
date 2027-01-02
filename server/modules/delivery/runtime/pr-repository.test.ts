@@ -4,7 +4,7 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultExec, type Exec } from './pr-publisher'
-import { pullRequestRepositories, repositoryOfPullRequest } from './pr-repository'
+import { isOnGithub, pullRequestRepositories, repositoryOfPullRequest } from './pr-repository'
 
 const PR = 'https://github.com/acme/app/pull/28'
 interface Remotes { [name: string]: string }
@@ -17,6 +17,7 @@ function computer(folders: Record<string, Remotes | null>, { chosen = '', hosts 
       const said = (stdout: string | undefined) => stdout === undefined ? { code: 1, stdout: '', stderr: 'no' } : { code: 0, stdout, stderr: '' }
       const remotes = folders[folder]
       if (command === 'git' && !remotes) return said(undefined)
+      if (command === 'git' && args[1] === 'get-url') return said(remotes![args[2]!])
       if (command === 'git' && args[0] === 'remote') return said(Object.entries(remotes!).flatMap(([name, url]) => [`${name}\t${url} (fetch)`, `${name}\t${url} (push)`]).join('\n') + '\n')
       if (command === 'git' && args[0] === 'config') return said(chosen || undefined)
       if (command === 'ssh') return said(`user git\nhostname ${hosts[args[1]!] ?? args[1]}\nport 22\n`)
@@ -123,6 +124,14 @@ describe('whose a pull request is', () => {
     expect(await ofProject([], PR)).toBe(false)
     expect(await pullRequestRepositories({ run: vi.fn(async () => { throw new Error('spawn failed') }) })(['/repo'], PR)).toBe(false)
   })
+})
+
+describe('whether its pull requests are opened on GitHub', () => {
+  const at = (origin: string) => isOnGithub(computer({ '/repo': { origin } }, { hosts: { work: 'github.com', other: 'git.example' } }).exec, '/repo', 'origin')
+
+  it.each(['https://github.com/acme/app.git', 'git@github.com:acme/app.git', 'ssh://git@ssh.github.com:443/acme/app.git', 'git@work:acme/app.git', 'https://github.example/acme/app', 'https://acme.ghe.com/acme/app.git'])('they are: %s', async origin => { expect(await at(origin)).toBe(true) })
+  it.each(['/srv/git/app.git', '../github/app.git', 'file:///srv/github/app.git', 'C:\\github\\app', 'https://git.example/github/app.git', 'git@git.example:acme/app.git', 'git@other:acme/app.git'])('they are not: %s', async origin => { expect(await at(origin)).toBe(false) })
+  it('it is not said of one whose address cannot be read', async () => { expect(await isOnGithub(computer({ '/repo': {} }).exec, '/repo', 'origin')).toBe(true) })
 })
 
 describe('with real repositories', () => {

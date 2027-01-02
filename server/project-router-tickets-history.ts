@@ -5,10 +5,8 @@
 import type { Request, Response } from 'express'
 import { changeAuthor } from './caller'
 import { projectHomeDir } from './install-config-path'
-import { getLinkByLocalId } from './jira/jira-db'
 import { ownershipOf } from './modules/cloud-profiles/runtime/binding'
-import { bringBack, bringBackPreview, type BringBackPreview } from './modules/harness/runtime/bring-back-service'
-import type { DefinitionField } from './modules/specs/domain/spec-history'
+import { bringBack, bringBackPreview } from './modules/harness/runtime/bring-back-service'
 import { SpecRecordError } from './modules/specs/domain/spec-record'
 import type { SpecHistory } from './modules/specs/runtime/spec-history'
 import { specHistoryOf } from './modules/specs/runtime/spec-history-binding'
@@ -28,15 +26,6 @@ export function registerTicketHistoryRoutes(deps: ProjectRoutesDeps): void {
     const history = specHistoryOf(ticketPath(req))
     if (!history) throw new Error('The project has no history open')
     return history
-  }
-  /** What of a change is written to the Jira issue of the card, as when the person edits it: the text of an Intent never was. */
-  const forJira = (way: BringBackPreview['way'], changes: readonly DefinitionField[]): DefinitionField[] => {
-    const told: DefinitionField[] = way === 'card' ? ['title', 'description', 'priority', 'labels'] : way === 'intent' ? ['priority', 'labels'] : []
-    return changes.filter(field => told.includes(field))
-  }
-  const isLinked = (req: Request, id: number): boolean => {
-    const { jiraSyncManager, db } = ctx(req), link = jiraSyncManager?.isActive() ? getLinkByLocalId(db, id) : null
-    return !!link && !link.tombstoned
   }
   /** Taking something out of a history cannot be undone: only the person at a computer does it. */
   const refusedToThem = (req: Request, res: Response): boolean => {
@@ -65,7 +54,7 @@ export function registerTicketHistoryRoutes(deps: ProjectRoutesDeps): void {
     if (id === null) return
     try {
       const preview = bringBackPreview(envOf(req), historyOf(req), Number(id), String(req.params.change), req.query.asNew === '1')
-      res.json({ ...preview, jira: isLinked(req, Number(id)) ? forJira(preview.way, preview.changes) : [] })
+      res.json(preview)
     } catch (error) { specFailure(res, error, 'read a version of') }
   })
   // POST /:projectId/tickets/:id/history/:change/bring-back { expect, asNew? }: the person has it back. `expect`: the mark of the
@@ -76,17 +65,13 @@ export function registerTicketHistoryRoutes(deps: ProjectRoutesDeps): void {
     const { expect, asNew } = (req.body ?? {}) as { expect?: unknown; asNew?: unknown }
     if (typeof expect !== 'string' || !expect) { res.status(400).json({ error: 'expect is the mark of the preview' }); return }
     try {
-      const context = ctx(req), linked = isLinked(req, Number(id))
+      const context = ctx(req)
       const { way, ticket, record, revision, changes } = bringBack(changeAuthor(req), envOf(req), historyOf(req), Number(id), String(req.params.change), expect, asNew === true)
       const timestamp = new Date().toISOString(), card = ticket as unknown as LocalTicket
       if (way === 'new') { context.ticketWatcher.notifyDesktopWrite(revision); context.broadcast({ type: 'ticket_created', ticket: card, projectId: context.project.id, timestamp } satisfies TicketCreatedMessage) }
       if (record) announceSpec(context, envOf(req), { record, ticket, revision, cardChanged: way !== 'new' })
       else { context.ticketWatcher.notifyDesktopWrite(revision); context.broadcast({ type: 'ticket_updated', ticket: card, projectId: context.project.id, timestamp } satisfies TicketUpdatedMessage) }
-      const sent = linked ? forJira(way, changes) : []
-      try {
-        if (sent.length) context.jiraSyncManager?.onSpecEdited(ticket.id, Object.fromEntries(sent.map(field => [field, ticket[field as 'title' | 'description' | 'priority' | 'labels']])))
-      } catch (error) { console.error('[project-router] jira write-back enqueue failed:', error) }
-      res.status(way === 'new' ? 201 : 200).json({ way, id: ticket.id, changes, jira: sent })
+      res.status(way === 'new' ? 201 : 200).json({ way, id: ticket.id, changes })
     } catch (error) { specFailure(res, error, 'bring back a version of') }
   })
   // POST /:projectId/tickets/:id/history/:change/forget: what it said then is taken out, here and on the computers that hear of it.

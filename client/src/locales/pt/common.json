@@ -126,7 +126,8 @@
       "glossaryMission": "as missões",
       "glossarySpec": "as Specs",
       "glossaryRail": "os rails",
-      "interfaceLevel": "o que aparece, e quando"
+      "interfaceLevel": "o que aparece, e quando",
+      "scheduledRails": "as Specs agendadas"
     }
   },
   "errors": {

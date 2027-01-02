@@ -11,7 +11,7 @@
  */
 
 /** Entity kinds a row may name. Matches the MCP ref kinds of the same name. */
-export const JOURNAL_REF_KINDS = ['run', 'delivery', 'chain', 'intent', 'spec', 'mission', 'project', 'blueprint', 'milestone', 'clone', 'step', 'order'] as const
+export const JOURNAL_REF_KINDS = ['run', 'delivery', 'chain', 'intent', 'spec', 'mission', 'project', 'blueprint', 'milestone', 'clone', 'step', 'order', 'schedule'] as const
 export type JournalRefKind = (typeof JOURNAL_REF_KINDS)[number]
 
 /** Why the person is the next actor. Null on a row = nobody needs to act. */
@@ -229,8 +229,11 @@ function classify(type: string, msg: Record<string, unknown>, base: Base): Journ
     }
     case 'agent_error': {
       const id = str(msg.conversationId)
+      if (!id) return []
+      // The turn of a rail that waits: nobody asked for it, and it runs again by itself.
+      if (typeof msg.waits === 'string') return [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'waiting', hold: msg.waits, settled: true })]
       // Its row in the conversation has told it already.
-      return id && !msg.stored ? [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error), data: whyOf(msg) })] : []
+      return msg.stored ? [] : [draft({ ...base, projectId: null }, { refKind: 'mission', refId: id, kind: 'mission.turn', status: 'failed', settled: true, attention: 'failed', detail: clip(msg.error), data: whyOf(msg) })]
     }
     case 'agent_network_wait': {
       // A mission waiting for its provider's network: it continues by itself, or (manual, paused) the person decides.

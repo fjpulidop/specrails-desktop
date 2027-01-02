@@ -11,7 +11,7 @@
     "discarded": "Descartada"
   },
   "standing": {
-    "queued": "Esperando para empezar",
+    "queued": "Esperando plaza",
     "starting": "Empezando",
     "working": "Trabajando sola",
     "delivering": "Entregando",
@@ -21,13 +21,19 @@
     "paused-limit": "En pausa: límite de gasto",
     "watching-ci": "Vigilando las comprobaciones",
     "delivered": "Entregada",
-    "stopped": "Parada"
+    "stopped": "Parada",
+    "paused-provider": "En pausa: el servicio no responde",
+    "paused-signin": "En pausa: falta iniciar sesión",
+    "paused-engine": "En pausa: el agente falla",
+    "nextTry": "Próximo intento: {{time}}",
+    "paused-hour": "Te espera"
   },
   "mode": {
     "live": "Contigo",
     "alone": "En un rail",
     "goLive": "Trabajar con él en vivo",
     "goAlone": "Que siga solo…",
+    "goesBack": "Si nadie escribe durante media hora, el agente sigue solo.",
     "explain": {
       "live": "El agente te pregunta antes de enmendar un criterio, de arreglar algo ajeno a la Spec y de entregar.",
       "alone": "El agente decide, anota cada decisión y entrega él solo. Escribe en la conversación para intervenir."
@@ -50,6 +56,7 @@
     "intentEmpty": "Definiendo el Intent",
     "wentOn": "Sigue en otra misión",
     "building": "Construyéndola contigo",
+    "step": "paso {{number}} de {{of}}",
     "task": {
       "amendment": "El agente pide enmendar un criterio",
       "deliver": "Lista para entregar: espera tu visto bueno",
@@ -517,7 +524,8 @@
       "notStarted": "Su agente ni siquiera arrancaba: el programa de tu proveedor de IA no funciona en este ordenador. Comprueba que está instalado y que se abre, y lanza de nuevo la Spec.",
       "silent": "Su agente terminaba una y otra vez sin decir ni hacer nada. Su trabajo está donde estaba: lanza de nuevo la Spec o retómala en vivo.",
       "failed": "Su agente fallaba una y otra vez antes de hacer nada. Esto es lo que decía: «{{reason}}»"
-    }
+    },
+    "said": "Su último turno falló: {{said}}"
   },
   "stopBuild": {
     "action": "Dejar de construirla…",
@@ -546,7 +554,17 @@
     "waiting-network": "Esperando a que vuelva la conexión.",
     "waiting-limit": "Esperando a que se renueve o se suba un límite de gasto.",
     "waiting-ci": "Esperando las comprobaciones de la pull request.",
-    "waiting-queue": "Esperando plaza: otros rails están trabajando."
+    "waiting-queue": "Esperando plaza: otros rails están trabajando.",
+    "waiting-provider": "Esperando a que el servicio del proveedor vuelva a funcionar.",
+    "waiting-signin": "Esperando a que inicies sesión.",
+    "waiting-engine": "El agente no arranca o falla una y otra vez.",
+    "resumed": "Se acabó la espera: el agente vuelve a trabajar.",
+    "rejoined": "Nadie escribió en media hora: devolvió la Spec a su rail.",
+    "slept": "Este ordenador estuvo en reposo de {{from}} a {{to}}.",
+    "closed": "Specrails estuvo cerrado de {{from}} a {{to}}.",
+    "waiting-delivery": "Su trabajo está terminado, pero no se pudo entregar: {{said}}",
+    "waiting-hour": "Ha pasado la hora límite: te espera.",
+    "planKept": "Su lista deja libre una parte del plan: sigue cuando se renueve."
   },
   "tasks": {
     "heading": "Te toca a ti",
@@ -967,7 +985,8 @@
     "via": {
       "mcp": "por MCP",
       "companion": "desde tu móvil",
-      "order": "pedido desde otro ordenador"
+      "order": "pedido desde otro ordenador",
+      "schedule": "a la hora programada"
     },
     "look": "Ver esta versión",
     "title": "Versión del {{when}}",
@@ -982,7 +1001,6 @@
       "new": "Con esta versión se hace un Intent nuevo, y esta Spec se queda como está."
     },
     "stays": "Lo que no vuelve: {{fields}}.",
-    "jira": "También cambia su ticket de Jira: {{fields}}.",
     "bringBack": "Recuperarla",
     "makeNew": "Hacer un Intent nuevo",
     "newInstead": "Mejor hacer un Intent nuevo con ella",

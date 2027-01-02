@@ -19,7 +19,6 @@ export const stopOwnedBackgroundProcess = (): never => startBackgroundProcess()
 export const onceItSpeaks = (): never => startBackgroundProcess()
 export const missionCheckout = (): null => null
 export const withAppUrls = <Row>(rows: Row): Row => rows
-export const mobileTests = () => null
 export const getTerminalManager = () => ({ listForProject: () => [] })
 /** Read-only Git, which the phone does not ask for. */
 export const GIT_DIAGNOSTIC_ACTIONS: readonly string[] = []

@@ -12,13 +12,12 @@ import { describe, expect, it } from 'vitest'
  * listed file fails it once its native select is gone (prune it from the list).
  */
 const ALLOWLIST: readonly string[] = [
-  // Wave 3: code, analytics, background processes, plugins
+  // Wave 3: code, analytics, background processes
   'features/code/pages/CodePage.tsx',
   'features/code/components/code-explorer/CodeSearch.tsx',
   'features/code/components/code-explorer/CodeActivity.tsx',
   'features/analytics/components/InvocationsTable.tsx',
   'features/background/components/BackgroundProcessLogsModal.tsx',
-  'features/plugins/pages/PluginsPage.tsx',
   // Project settings navigation
   'features/settings/pages/SettingsPage.tsx',
 ]

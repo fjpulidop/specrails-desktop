@@ -81,8 +81,6 @@
         "projectTitle": "项目",
         "projectPlaceholder": "选择项目…",
         "noProjects": "没有其他项目。",
-        "loading": "加载中…",
-        "loadFailed": "无法加载选项。",
         "statusSelectedTitle": "将所选内容移至",
         "labelSelectedTitle": "为所选内容添加标签",
         "labelPlaceholder": "选择标签…",
@@ -441,6 +439,8 @@
       "missions_other": "{{count}} 个任务轮次",
       "runs_one": "{{count}} 个正在构建的 Spec",
       "runs_other": "{{count}} 个正在构建的 Spec",
+      "scheduled_one": "{{count}} 个已安排的 Spec",
+      "scheduled_other": "{{count}} 个已安排的 Spec",
       "something": "正在进行的工作"
     },
     "chip": {
@@ -483,5 +483,9 @@
       "missionReplied": "{{title}} 已回复",
       "untitledMission": "你的任务"
     }
+  },
+  "quit": {
+    "desc": "现在退出会停止 {{what}}。",
+    "goOn": "再次打开 Specrails 后，Spec 会继续。"
   }
 }

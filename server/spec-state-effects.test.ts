@@ -12,21 +12,20 @@ describe('what follows a Spec when it moves', () => {
   it('has the person\'s other computers told at once, in the project it belongs to', () => {
     const shared = new FakeOwnership(), asked: string[] = []
     bindProjectOwnership(projectId => { asked.push(projectId); return shared })
-    specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, null)({ id: 7, from: 'saved', to: 'building', at: 't', record: record({ state: 'building' }) })
+    specStateEffects({ project: { id: 'p1' } }, null)({ id: 7, from: 'saved', to: 'building', at: 't', record: record({ state: 'building' }) })
     expect([asked, shared.asked]).toEqual([['p1'], ['publish']])
   })
 
-  it('tells its Jira issue and the webhooks, with the move named by its own instant', () => {
-    const onSpecMoved = vi.fn(), deliver = vi.fn()
-    const follow = specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved } }, { deliver })
+  it('tells the webhooks', () => {
+    const deliver = vi.fn()
+    const follow = specStateEffects({ project: { id: 'p1' } }, { deliver })
     follow({ id: 7, from: 'building', to: 'stopped', at: '2026-12-19T10:00:00.000Z', record: record({ stop: { rule: 'budget', reason: 'Its limit ran out.', at: '2026-12-19T10:00:00.000Z' } }) })
-    expect(onSpecMoved).toHaveBeenCalledWith(7, 'stopped', 'spec:7:2026-12-19T10:00:00.000Z', { prUrl: null, from: 'building' })
     expect(deliver).toHaveBeenCalledWith('p1', 'spec.stopped', { specId: 7, title: 'Export customers', from: 'building', to: 'stopped', mode: 'alone', stop: { rule: 'budget', reason: 'Its limit ran out.' } })
   })
 
   it('stops the processes its build left running once it is over, and only then', async () => {
     const stop = vi.fn(async () => ({ stopped: 1, unresolved: [] }))
-    const follow = specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, null, stop)
+    const follow = specStateEffects({ project: { id: 'p1' } }, null, stop)
     follow({ id: 7, from: 'building', to: 'stopped', at: 't', record: record() })
     follow({ id: 7, from: 'delivered', to: 'closed', at: 't', record: record({ state: 'closed' }) })
     follow({ id: 8, from: 'saved', to: 'discarded', at: 't', record: record({ id: 8, state: 'discarded' }) })
@@ -39,12 +38,12 @@ describe('what follows a Spec when it moves', () => {
       .toEqual(['spec.started', 'spec.delivered', 'spec.stopped', 'spec.closed', 'spec.discarded'])
     expect([to('intent', 'saved'), to('saved', 'discarded'), to('saved', 'intent')]).toEqual([null, null, null])
     const deliver = vi.fn()
-    specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, { deliver })({ id: 7, from: 'discarded', to: 'saved', at: 't', record: record({ state: 'saved' }) })
+    specStateEffects({ project: { id: 'p1' } }, { deliver })({ id: 7, from: 'discarded', to: 'saved', at: 't', record: record({ state: 'saved' }) })
     expect(deliver).not.toHaveBeenCalled()
   })
 
   it('tells a webhook that heard of its start when the person takes that back', () => {
-    const deliver = vi.fn(), follow = specStateEffects({ project: { id: 'p1' }, jiraSyncManager: { onSpecMoved: vi.fn() } }, { deliver })
+    const deliver = vi.fn(), follow = specStateEffects({ project: { id: 'p1' } }, { deliver })
     follow({ id: 7, from: 'building', to: 'intent', at: 't', record: record({ state: 'intent', mode: undefined }) })
     expect(deliver).toHaveBeenCalledWith('p1', 'spec.stopped', { specId: 7, title: 'Export customers', from: 'building', to: 'intent', stop: { rule: 'person', reason: 'The person took back its start.' } })
   })

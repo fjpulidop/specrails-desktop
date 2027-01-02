@@ -1,4 +1,6 @@
 import { translator } from '../core/lang'
+import { createScheduleStore } from '../../../modules/schedule/adapters/store'
+import { world } from '../../../modules/schedule/__fixtures__/world'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.fn()
@@ -7,13 +9,16 @@ vi.mock('../core/loopback', () => ({ api: (...args: unknown[]) => api(...args) }
 import { specRecordActions } from './spec-records'
 import { V2ToolError } from '../core/envelope'
 import type { V2CallContext } from '../core/registry'
+import { matchesPointer } from '../__fixtures__/untrusted-pointer'
 import type { ProjectRow } from '../../../desktop-db'
+import { initDesktopDb } from '../../../desktop-db'
 
 // `specrails_specs(record)`: reading a card's Spec, and the person's changes to it.
 
 const row = { id: 'p1', slug: 'proj', name: 'Proj' } as unknown as ProjectRow
 const action = specRecordActions(() => ({ row, id: 7, ref: 'spec:proj/7' as never })).record
-const ctx = ({ v2, ...over }: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row, state: (input: object) => input, ...(v2 as object | undefined) }, ...over }) as unknown as V2CallContext
+const desktopDb = initDesktopDb(':memory:')
+const ctx = ({ v2, ...over }: Record<string, unknown> = {}) => ({ v2: { t: (key: string) => key, project: () => row, state: (input: object) => input, ...(v2 as object | undefined) }, desktopDb, ...over }) as unknown as V2CallContext
 const body = { record: { id: 7, state: 'intent' }, persisted: true, summary: { criteria: { total: 2 } }, rules: { keepTheBar: true }, changed: [] }
 
 beforeEach(() => { api.mockReset(); api.mockResolvedValue(body) })
@@ -26,6 +31,7 @@ describe('specrails_specs(record)', () => {
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'state' } })).toBe('read')
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'deliver' } })).toBe('ai-spawn')
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'take_back' } })).toBe('destructive')
+    expect(action.tier({ ref: 'spec:proj/7', options: { op: 'retry' } })).toBe('ai-spawn')
     expect(action.tier({ options: { op: 'rails' } })).toBe('read')
     expect(action.tier({ ref: 'spec:proj/7', options: { op: 'discard' } })).toBe('write')
   })
@@ -92,6 +98,7 @@ describe('specrails_specs(record)', () => {
     expect(await call({ op: 'review' })).toEqual(['POST', '/projects/p1/tickets/7/build/review', { waitMs: undefined }])
     expect(await call({ op: 'take_back', reason: 'Wrong branch.' })).toEqual(['POST', '/projects/p1/tickets/7/build/take-back', { reason: 'Wrong branch.' }])
     expect(await call({ op: 'stop' })).toEqual(['POST', '/projects/p1/tickets/7/build/stop-by-person', {}])
+    expect(await call({ op: 'retry' })).toEqual(['POST', '/projects/p1/tickets/7/build/retry', {}])
     expect(await call({ op: 'state' })).toEqual(['GET', '/projects/p1/tickets/7/build/state', undefined])
     expect(await call({ op: 'discard' })).toEqual(['POST', '/projects/p1/tickets/7/record/discard', {}])
     expect(await call({ op: 'restore' })).toEqual(['POST', '/projects/p1/tickets/7/record/restore', {}])
@@ -129,6 +136,17 @@ describe('specrails_specs(record)', () => {
     expect(await after({ op: 'dismiss', mark: 'M1' }, now('saved'))).toBe('specs.summary.record_changed')
   })
 
+  it('says which list a Spec or a chain left when it is launched before its hour', async () => {
+    const w = world({ now: new Date().toISOString() }), startsAt = new Date(Date.now() + 3_600_000).toISOString(), endsAt = new Date(Date.now() + 7_200_000).toISOString()
+    w.projects.add('p1'); w.has(7, { projectId: 'p1' })
+    const { groupId } = await w.schedule.act({ do: 'add', items: [7].map(spec => ({ projectId: 'p1', what: { spec } })), by: 'app', startsAt, endsAt, timeZone: 'Europe/Madrid', spendUsd: null })
+    const { groups, items } = w.store.read()
+    createScheduleStore(desktopDb).save({ groups, items })
+    api.mockImplementation(async () => body)
+    expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'start', mode: 'alone' } })).toMatchObject({ data: { leftSchedule: { ref: `schedule:${groupId}`, startsAt: groups[0]!.startsAt } } })
+    createScheduleStore(desktopDb).save({ items: items.map(item => ({ ...item, state: 'left' as const })) })
+    expect(((await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'start', mode: 'alone' } })) as { data: object }).data).not.toHaveProperty('leftSchedule')
+  })
   it('shows what a launch would run that was written elsewhere, and accepts what the person was shown', async () => {
     const waits = [{ hash: 'h1', kind: 'proof', spec: 7, criterionId: 'C1', repositoryId: 'r', command: 'npm', args: ['run', 'e2e'], cwd: 'web' }, { hash: 'h2', kind: 'verification', repositoryId: 'r', command: 'make', args: ['check'], env: ['DB'], from: { computer: 'Studio' } }]
     api.mockImplementation(async (_ctx, _method, path: string) => path.endsWith('/commands') ? { commands: waits } : path.endsWith('/accept') ? { commands: [waits[1]] } : body)
@@ -169,7 +187,7 @@ describe('specrails_specs(record)', () => {
     for (const caller of [ctx(), ctx({ firstPartyAgent: true })]) {
       const listed = await action.handler(caller, { options: { op: 'rails' } }) as { data: Record<string, unknown> }
       expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rails')
-      expect(listed.data).toEqual({ rails: [{ id: 7, title: 'Export', standing: 'stopped', stop: { rule: 'budget', reason: 'Out of time.' }, ref: 'spec:proj/7' }], capacity: 2 })
+      expect(listed.data).toEqual({ rails: [{ id: 7, title: 'Export', standing: 'stopped', stop: { rule: 'budget', reason: 'Out of time.' }, ref: 'spec:proj/7', status: 'needs_you' }], capacity: 2 })
     }
   })
 
@@ -179,6 +197,59 @@ describe('specrails_specs(record)', () => {
     const listed = await action.handler(ctx({ firstPartyAgent: true }), { options: { op: 'archived_rails' } }) as { data: Record<string, unknown> }
     expect(api).toHaveBeenLastCalledWith(expect.anything(), 'GET', '/projects/p1/spec-rails/archived')
     expect(listed.data).toMatchObject({ archived: [{ id: 'K1', outcome: 'completed', members: [{ ref: 'spec:proj/7' }] }] })
+  })
+
+  describe('of a Spec whose rail is at rest', () => {
+    const wait = { since: '2026-12-22T01:00:00Z', next: new Date(Date.now() + 900_000).toISOString(), said: 'API Error: 529 Overloaded' }
+    const signin = { since: '2026-12-22T01:00:00Z', said: 'API Error: 401' }
+    const retry = (ref: string) => ({ id: 'retry', labelKey: 'core.offer.retry', call: { tool: 'specrails_specs', args: { action: 'record', ref, options: { op: 'retry' } } } })
+    const marked = (envelope: { untrusted?: string[] }, field: string): boolean => (envelope.untrusted ?? []).some(pattern => matchesPointer(pattern, field))
+    it('says in the list of the rails which wait, for what and until when, and which only wait for the person', async () => {
+      api.mockResolvedValue({ rails: [{ id: 7, standing: 'paused-provider', wait }, { id: 8, standing: 'paused-signin', wait: signin }, { id: 9, standing: 'working' }, { id: 10, standing: 'paused-limit' }], capacity: 2 })
+      const listed = await action.handler(ctx(), { options: { op: 'rails' } }) as { data: { rails: Array<Record<string, unknown>> }; untrusted?: string[] }
+      expect(listed.data.rails.map(({ status, hold }) => [status, hold])).toEqual([
+        ['blocked', { kind: 'provider', since: wait.since, resumeAt: wait.next, reason: 'core.hold.provider' }], ['needs_you', { kind: 'signin', since: signin.since, reason: 'core.hold.signin' }],
+        ['running', undefined], ['blocked', { kind: 'limit', since: null, reason: 'core.hold.limit' }]])
+      expect(marked(listed, '/data/rails/0/wait/said')).toBe(true)
+    })
+    it('says it in its state, with what can be done about it', async () => {
+      api.mockResolvedValue({ record: { id: 7, state: 'building' }, summary: { id: 7, state: 'building', mode: 'alone' }, standing: 'paused-signin', wait: signin })
+      const asked = await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'state' } }) as { state: Record<string, unknown>; untrusted?: string[] }
+      expect(asked.state).toMatchObject({ status: 'needs_you', hold: { kind: 'signin', since: signin.since }, recommended: 'retry' })
+      expect((asked.state.offers as unknown[])[0]).toEqual(retry('spec:proj/7'))
+      expect(marked(asked, '/data/wait/said')).toBe(true)
+    })
+    it('says it too where the Spec is only read, from the rails of its project, and goes without when they do not answer', async () => {
+      const building = { record: { id: 7, state: 'building' }, summary: { id: 7, state: 'building', mode: 'alone' } }
+      const answers = (rails: () => object) => api.mockImplementation(async (_ctx: unknown, _method: string, path: string) => path.endsWith('/spec-rails') ? rails() : building)
+      const read = async () => await action.handler(ctx(), { ref: 'spec:proj/7' }) as { data: { summary: Record<string, unknown> }; state: Record<string, unknown>; untrusted?: string[] }
+      answers(() => ({ rails: [{ id: 7, standing: 'paused-provider', wait }] }))
+      const waits = await read()
+      expect(waits.data.summary).toMatchObject({ standing: 'paused-provider', wait })
+      expect(waits.state).toMatchObject({ status: 'blocked', hold: { kind: 'provider', resumeAt: wait.next }, offers: [retry('spec:proj/7'), { id: 'state' }, { id: 'open' }] })
+      expect(marked(waits, '/data/summary/wait/said')).toBe(true)
+      answers(() => { throw new V2ToolError('provider_unavailable', 'no answer') })
+      expect((await read()).state).toMatchObject({ status: 'running', offers: [{ id: 'state' }, { id: 'open' }] })
+      // Built with the person there it is on no rail: nothing more is asked for.
+      building.summary.mode = 'live'
+      api.mockClear()
+      await read()
+      expect(api.mock.calls.map(([, , path]) => path)).toEqual(['/projects/p1/tickets/7/record'])
+    })
+    it('says it of the chain it is in, which waits for the same', async () => {
+      const chain = { id: 'K1', standing: 'working', current: 7, members: [{ id: 7, state: 'building', standing: 'paused-network', wait }, { id: 9, state: 'saved', waitsFor: 7 }] }
+      api.mockResolvedValue({ chains: [chain, { ...chain, id: 'K2', members: [{ id: 7, state: 'building', standing: 'working' }] }] })
+      const listed = await action.handler(ctx(), { options: { op: 'chains' } }) as { data: { chains: Array<{ members: unknown[]; state?: unknown }> }; untrusted?: string[] }
+      expect(listed.data.chains[0]!.members).toEqual([{ ...chain.members[0], ref: 'spec:proj/7', status: 'blocked', hold: { kind: 'network', since: wait.since, resumeAt: wait.next, reason: 'core.hold.network' } }, { ...chain.members[1], ref: 'spec:proj/9' }])
+      expect(listed.data.chains[0]!.state).toMatchObject({ status: 'blocked', hold: { kind: 'network' }, offers: [retry('spec:proj/7')] })
+      expect(listed.data.chains[1]).not.toHaveProperty('state')
+      expect(marked(listed, '/data/chains/0/members/0/wait/said')).toBe(true)
+    })
+    it('tries again what it waits for when the person says so, and says that it does', async () => {
+      api.mockResolvedValue({ retrying: 'claude' })
+      expect(await action.handler(ctx(), { ref: 'spec:proj/7', options: { op: 'retry' } })).toMatchObject({ data: { ref: 'spec:proj/7', retrying: 'claude' }, summary: 'specs.summary.retrying', refs: { spec: 'spec:proj/7' } })
+      expect(action.confirm({ ref: 'spec:proj/7', options: { op: 'retry' } })).toBeNull()
+    })
   })
 
   it('says which spending limit holds the rails while one is used up', async () => {
@@ -383,7 +454,7 @@ describe('specrails_specs(record)', () => {
     }
     await expect(action.handler(agent, { options: { op: 'rule', rule: 'budget' } })).rejects.toMatchObject({ code: 'unauthorized' })
     expect(api).not.toHaveBeenCalled()
-    for (const op of ['start', 'verify', 'deliver', 'review', 'stop', 'take_back']) await expect(action.handler(agent, { ref: 'spec:proj/7', options: { op } })).rejects.toMatchObject({ code: 'unauthorized' })
+    for (const op of ['start', 'verify', 'deliver', 'review', 'stop', 'take_back', 'retry']) await expect(action.handler(agent, { ref: 'spec:proj/7', options: { op } })).rejects.toMatchObject({ code: 'unauthorized' })
     expect(api).not.toHaveBeenCalled()
     await action.handler(agent, { ref: 'spec:proj/7' })
     await action.handler(agent, { ref: 'spec:proj/7', options: { op: 'state' } })

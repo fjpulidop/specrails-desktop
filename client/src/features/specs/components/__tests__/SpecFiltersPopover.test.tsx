@@ -26,19 +26,9 @@ type Props = Parameters<typeof SpecFiltersPopover>[0]
 
 function setup(over: Partial<Props> = {}) {
   const props = {
-    tickets: [ticket(1), ticket(2, { labels: ['api'], jira_epic_key: 'E-1', jira_epic_name: 'Auth epic', jira_sprint_id: 's1', jira_sprint_name: 'Sprint 1', jira_status: 'Code Review' })],
-    jiraStatusTickets: [ticket(2, { jira_status: 'Code Review' })],
+    tickets: [ticket(1), ticket(2, { labels: ['api'] })],
     labels: new Set<string>(),
     onLabelsChange: vi.fn(),
-    epic: null,
-    onEpicChange: vi.fn(),
-    sprint: null,
-    onSprintChange: vi.fn(),
-    jiraStatus: null,
-    onJiraStatusChange: vi.fn(),
-    showEpic: false,
-    showSprint: false,
-    showJiraStatus: false,
     onClearAll: vi.fn(),
     compact: false,
     ...over,
@@ -48,17 +38,17 @@ function setup(over: Partial<Props> = {}) {
 }
 
 describe('countActiveSpecFilters', () => {
-  it('counts each label plus each single-select dimension', () => {
-    expect(countActiveSpecFilters({ labels: new Set(['a', 'b']), epic: 'E', sprint: null, jiraStatus: 'X' })).toBe(4)
-    expect(countActiveSpecFilters({ labels: new Set(), epic: null, sprint: null, jiraStatus: null })).toBe(0)
+  it('counts each label', () => {
+    expect(countActiveSpecFilters({ labels: new Set(['a', 'b']) })).toBe(2)
+    expect(countActiveSpecFilters({ labels: new Set() })).toBe(0)
   })
 })
 
 describe('SpecFiltersPopover', () => {
   it('shows the active count on the trigger and in its accessible name', () => {
-    setup({ labels: new Set(['auth', 'api']), epic: 'E-1' })
-    expect(screen.getByTestId('specs-filters-count')).toHaveTextContent('3')
-    expect(screen.getByTestId('specs-filters-trigger')).toHaveAccessibleName('Filters, 3 active')
+    setup({ labels: new Set(['auth', 'api']) })
+    expect(screen.getByTestId('specs-filters-count')).toHaveTextContent('2')
+    expect(screen.getByTestId('specs-filters-trigger')).toHaveAccessibleName('Filters, 2 active')
     expect(screen.getByTestId('specs-filters-trigger')).toHaveAttribute('aria-haspopup', 'dialog')
   })
 
@@ -76,26 +66,6 @@ describe('SpecFiltersPopover', () => {
     expect(screen.getByTestId('specs-filters-trigger')).toHaveAttribute('aria-expanded', 'true')
     fireEvent.click(screen.getByRole('option', { name: /auth/ }))
     expect(props.onLabelsChange).toHaveBeenCalledWith(new Set(['auth']))
-  })
-
-  it('renders the epic, sprint and Jira sections only when their flags are set', () => {
-    setup()
-    fireEvent.click(screen.getByTestId('specs-filters-trigger'))
-    expect(screen.getByTestId('spec-filters-section-labels')).toBeInTheDocument()
-    expect(screen.queryByTestId('spec-filters-section-epic')).toBeNull()
-    expect(screen.queryByTestId('spec-filters-section-sprint')).toBeNull()
-    expect(screen.queryByTestId('spec-filters-section-jira-status')).toBeNull()
-  })
-
-  it('renders every Jira section when flagged, with a per-section Clear when active', () => {
-    const props = setup({ showEpic: true, showSprint: true, showJiraStatus: true, sprint: 's1' })
-    fireEvent.click(screen.getByTestId('specs-filters-trigger'))
-    expect(screen.getByTestId('spec-filters-section-epic')).toBeInTheDocument()
-    expect(screen.getByTestId('spec-filters-section-sprint')).toBeInTheDocument()
-    expect(screen.getByTestId('spec-filters-section-jira-status')).toBeInTheDocument()
-    expect(screen.queryByTestId('spec-filters-section-clear-epic')).toBeNull()
-    fireEvent.click(screen.getByTestId('spec-filters-section-clear-sprint'))
-    expect(props.onSprintChange).toHaveBeenCalledWith(null)
   })
 
   it('Escape closes the panel and returns focus to the trigger', () => {

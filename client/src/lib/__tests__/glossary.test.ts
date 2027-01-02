@@ -1,7 +1,7 @@
 /**
  * Glossary guard (reaudit-8 #1). One name per object, per locale:
  *   Spanish: Tablero (not Dashboard/Panel), Trabajos (not Jobs), Spec (not ticket), ejecución (not run).
- *   English: "Spec" (never "ticket") for the unit of work; Jira issues keep "ticket" (the jira namespace).
+ *   English: "Spec" (never "ticket") for the unit of work.
  * The guard scans every translated value, ignoring `{{placeholders}}`, markup tags and the search-alias
  * lists (`*Keywords`, `verbs`), which intentionally carry the old terms so muscle memory keeps matching.
  * Exceptions live in the explicit allowlists below, each with the reason.
@@ -47,17 +47,12 @@ function pages(lang: string, dir = path.join(GUIDE, lang), out: string[] = []): 
   }
   return out
 }
-/** Prose only: code spans, heading anchors, link targets, URLs, tags and Jira tickets are exempt. */
-const prose = (line: string) => line.replace(/`[^`\n]*`|\{#[^}]*\}|\]\([^)]*\)|https?:\/\/\S+|<[^>\n]+>|\{\{[^}]*\}\}|\b[Tt]icket(s)? (de )?Jira|\bJira[- ](ticket|issue)s?/g, '')
-
-/** Jira issues are genuinely "tickets" in every language: the whole jira namespace, the Jira-key sort mode and what a Spec's history says of its Jira ticket. */
-const JIRA_TICKET = (r: { id: string; ns: string }) => r.ns === 'jira' || r.id === 'specs:sortControl.modes.jiraKey' || r.id === 'specPanel:history.jira'
+/** Prose only: code spans, heading anchors, link targets, URLs, tags are exempt. */
+const prose = (line: string) => line.replace(/`[^`\n]*`|\{#[^}]*\}|\]\([^)]*\)|https?:\/\/\S+|<[^>\n]+>|\{\{[^}]*\}\}/g, '')
 
 describe('glossary: Spanish', () => {
   it('uses Tablero / Trabajos / spec / ejecución, never Dashboard, job, ticket or run', () => {
-    const outsideJira = offenders('es', /\b(dashboard|jobs?|tickets?|runs?)\b/i, JIRA_TICKET)
-    const insideJira = offenders('es', /\b(dashboard|jobs?|runs?)\b/i, (r) => !JIRA_TICKET(r))
-    expect([...outsideJira, ...insideJira]).toEqual([])
+    expect(offenders('es', /\b(dashboard|jobs?|tickets?|runs?)\b/i, () => false)).toEqual([])
   })
 
   it('does not name the board "Panel" in the navigation labels', () => {
@@ -75,8 +70,8 @@ describe('glossary: Spanish', () => {
 })
 
 describe('glossary: English', () => {
-  it('says spec, not ticket, outside Jira', () => {
-    expect(offenders('en', /\btickets?\b/i, JIRA_TICKET)).toEqual([])
+  it('says spec, not ticket', () => {
+    expect(offenders('en', /\btickets?\b/i, () => false)).toEqual([])
   })
 })
 
@@ -104,8 +99,8 @@ describe('glossary: one word per concept (reaudit-9 #9)', () => {
   })
 
   for (const lang of ['en', 'es', 'fr', 'de', 'it', 'pt', 'zh', 'ja']) {
-    it(`${lang}: "ticket" appears only for Jira issues, in every translated value`, () => {
-      expect(offenders(lang, /\bticket|工单|チケット/i, (r) => JIRA_TICKET(r) || /jira/i.test(r.id + r.text))).toEqual([])
+    it(`${lang}: "ticket" appears in no translated value`, () => {
+      expect(offenders(lang, /\bticket|工单|チケット/i, () => false)).toEqual([])
     })
   }
 
@@ -185,11 +180,6 @@ describe('glossary: the product as it is now (Specs, live or alone)', () => {
   it('Portuguese addresses the person formally', () => {
     expect(offenders('pt', /\b(tu|teu|tua|teus|tuas|queres|podes|tens)\b(?!\/)/i, () => false)).toEqual([])
   })
-
-  it('Spanish names the Jira issue a "ticket de Jira" in the discard setting', () => {
-    const jira = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'es/jira.json'), 'utf8'))
-    expect(jira.discard.configLabel).toMatch(/ticket de Jira/)
-  })
 })
 
 describe('glossary: other locales keep the spec noun where they translated it', () => {
@@ -209,8 +199,8 @@ describe('glossary: a thing has one name, wherever it is told', () => {
 
   /** What several places tell with a key of their own: menus, headings, the palette, Settings. */
   const NAMES = [
-    'About', 'Agent environment', 'All-projects analytics', 'Analytics', 'App-wide daily limit', 'Board', 'Browser capture', 'Check for updates', 'Constraints', 'Docs', 'Epic', 'Integration branch', 'Integrations',
-    'Labels', 'New Spec', 'Open inbox', 'Out of scope', 'Outcome', 'Plugins', 'Problem', 'Project rules', 'Project settings', 'Recently deleted',
+    'About', 'Agent environment', 'All-projects analytics', 'Analytics', 'App-wide daily limit', 'Board', 'Browser capture', 'Check for updates', 'Constraints', 'Docs', 'Integration branch',
+    'Labels', 'New Spec', 'Open inbox', 'Out of scope', 'Outcome', 'Problem', 'Project rules', 'Project settings', 'Recently deleted',
     'Replay tour', 'Repositories', 'Restore', 'Retry', 'Settings', 'Spend limits', 'Sub-agents', 'Subscription usage', 'Try again', 'Verification commands',
   ]
   it.each(LANGS.slice(1))('%s: what has one name in English has one name', lang => {
@@ -269,7 +259,7 @@ describe('glossary: guide pages', () => {
     expect(bad).toEqual([])
   })
 
-  it('the English pages say spec, not ticket, outside Jira', () => {
+  it('the English pages say spec, not ticket', () => {
     const bad: string[] = []
     for (const file of pages('en')) {
       fs.readFileSync(file, 'utf8').split('\n').forEach((line, i) => {

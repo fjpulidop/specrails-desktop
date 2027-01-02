@@ -20,7 +20,7 @@ const WS_CLOSED = 3
 
 // WebRTC DataChannels carry an SCTP per-message size cap (werift advertises a
 // modest maxMessageSize; oversized sends throw). A large rpc_result — e.g. a
-// JIRA-backed project's full ticket list — easily exceeds it, and the throw was
+// large project's full ticket list — easily exceeds it, and the throw was
 // swallowed silently, so the companion just timed out and rendered "0 tickets".
 // We split any oversized frame into ordered `__chunk` envelopes and reassemble
 // them on the far side. The channel is ordered+reliable, so chunks arrive in

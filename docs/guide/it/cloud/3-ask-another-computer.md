@@ -18,17 +18,27 @@ Vale in un solo senso. Se vuoi che ciascuno possa chiedere all’altro, attivalo
 
 Lì una Spec viene sempre costruita [da sola, su un rail](../building/1-live-or-alone.md), con le sue regole. La segui da qui.
 
+## Programmare lì {#schedule-there}
+
+Se un progetto è in Specrails Cloud, le sue Spec possono partire su un altro dei tuoi computer. Sceglilo in alto a destra in [Programmate](../building/7-scheduled.md) per vedere che cosa ha e cambiarlo da qui, oppure in **Dove** quando programmi o lanci.
+
+- Deve essere acceso, con Specrails aperto e aggiornato, avere il progetto e [accettare ciò che chiedi da questo](#accept-orders). Se non risponde, nulla resta in attesa: riprovi.
+- L’ora, gli agenti e il piano sono quelli di quel computer.
+- Quello che vedi è com’era all’ultima lettura. **Aggiorna** lo legge di nuovo.
+- Una Spec che aveva un’ora su questo computer la perde quando gliene dai una là.
+
 ## Cosa puoi chiedere {#what-you-can-ask}
 
 - **Per una Spec**: costruirla, fermarla, accettare o rifiutare la modifica di un criterio, consegnarla o scartarla. Da un computer la scarti una volta ferma; dal telefono anche mentre è in costruzione, e allora viene prima fermata.
 - **Per una catena**: lanciarla o metterla in pausa.
 - **Per una missione**: scrivere al suo agente, rispondere a ciò che chiede o interromperlo.
+- **Per ciò che è programmato**: [dargli un’ora, cambiarlo o lanciarlo subito](#schedule-there).
 
 Lo chiedi dal pannello della Spec, dalla scheda della catena o dalla missione. Se la Spec, la catena o la domanda non è più come l’hai vista, l’altro computer non fa nulla e te lo dice.
 
 ## Cosa non puoi chiedere
 
-Non c’è altro oltre a questo elenco. Nessuna richiesta può unire, cambiare un’impostazione, una regola o un limite, né inviare un comando. Ma le impostazioni, le regole e i limiti di un progetto di un profilo sono gli stessi su tutti i tuoi computer: se ne cambi uno qui, cambia anche lì. Quando un agente chiede prima di fare qualcosa fuori da Specrails, gli rispondi sul computer dove sta lavorando.
+Non c’è altro oltre a questo elenco. Nessuna richiesta può unire, inviare un comando, né cambiare le regole o i limiti di spesa di quel computer. Delle sue impostazioni, solo due: restare sveglio mentre lavora e quante Spec costruisce insieme. Ma le impostazioni, le regole e i limiti di un progetto di un profilo sono gli stessi su tutti i tuoi computer: se ne cambi uno qui, cambia anche lì. Quando un agente chiede prima di fare qualcosa fuori da Specrails, gli rispondi sul computer dove sta lavorando. Dal [tuo telefono](4-phone-and-notices.md), con quel computer acceso, puoi anche unire e cambiare le impostazioni, le regole e i limiti dei tuoi progetti.
 
 ## Quando quel computer non risponde {#no-answer}
 

@@ -3,6 +3,9 @@
  * with the number it will always have, so sending it again after losing the answer is sending the same one. What becomes of it is
  * said by that computer, sealed; the server only knows whether it was taken. By the same rules as Desktop (`order-state.ts`).
  *
+ * With a direct line to that computer (`live.ts`) it goes over it, the same one, and how it ends comes back the same way. If the line is cut before that, it is left in
+ * the mailbox as it was: that computer knows it by its number and says what became of it, without doing it again. What may have got there is never said not to have been done.
+ *
  * The browser keeps nothing of what an order is about (`keep.ts`). Titles are looked up when they are shown, and what a computer
  * said in its own words is read again from its sealed answer when the page opens.
  */
@@ -11,12 +14,13 @@ import { saysOf, type WhyNotAsked } from '../../../server/modules/cloud-profiles
 import { ORDER_BYTES, PICTURE_BYTES, openReply, sealOrder } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { LEAST_MS, afterHearing, asOfHere, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change, type OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
 import { PICTURE_LIMITS } from '../../../server/modules/cloud-profiles/domain/pictures'
-import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isQuiet, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply, type OrderSays } from '../../../server/modules/cloud-profiles/domain/orders'
+import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isOfNow, isQuiet, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply, type OrderSays } from '../../../server/modules/cloud-profiles/domain/orders'
 import { CloudRefusal, CloudUnreachable, isToWait, isUnanswered } from '../../../server/modules/cloud-profiles/ports'
 import { isItem, keyOf, type About, type Before, type Can, type Thing } from './about'
 import type { Reply } from './answers'
 import type { Cloud, HeardOrder } from './cloud'
 import type { KeptOrder, Keep } from './keep'
+import type { Answered, Live } from './live'
 import type { Session } from './session'
 import { base64Of, bytesOf } from './unseal'
 
@@ -73,17 +77,22 @@ export interface OrdersDeps {
   sendPictures: (to: string, pictures: ReadonlyArray<{ name: string; content: Uint8Array }>) => Promise<SentPicture[]>
   /** Something is awaited since a moment ago: the next look may be sooner. */
   soon: () => void
+  /** The direct lines, where there are. */
+  live?: () => Pick<Live, 'isOpen' | 'order'> | null
   now: () => number
 }
 interface SentPicture { id: string; name: string }
-interface Ended { state: OrderState; reply: OrderReply | null }
+/** `isDirect`: it was said over a direct line, and not by a look at the mailbox. */
+interface Ended { state: OrderState; reply: OrderReply | null; isDirect?: boolean }
 /** What nobody took is taken back a moment before it would lapse: the server keeps it no longer either. */
 const CALL_WAITS_MS = ORDER_LIMITS.callLifeMs - 5_000
 /** What somebody took ends when it ends: an answer that takes longer than this is not coming. */
 const CALL_ENDS_MS = 10 * MINUTE_MS
 /** Somebody is in front of the screen until it comes. */
 const CALL_MS = 1_500
-export function createOrders({ sendPictures, keep, cloud, session, about, isReady, isOffline, tell, look, soon, now }: OrdersDeps) {
+/** One that another tab sent over its line is of that tab, unless nothing has been known of it for this long. */
+const OTHERS_MS = 20_000
+export function createOrders({ sendPictures, keep, cloud, session, about, isReady, isOffline, tell, look, soon, live = () => null, now }: OrdersDeps) {
   /** The last thing that its computer said of each one, by its number. Null: the server has it no more, or says that there will be none. */
   let said = new Map<string, { n: number; reply: OrderReply | null }>()
   /** What was offered to the person, and how the document was: of the ones that left from this page since it opened. */
@@ -97,6 +106,8 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
   const leaving = new Map<string, Promise<boolean>>()
   /** Whoever made a call waits for how it ends. */
   const waited = new Map<string, (how: Ended) => void>()
+  /** The ones that went over a line of this page, and where: nothing of them is asked to the server while it is open. */
+  const direct = new Map<string, string>()
 
   const isOpen = ({ state }: Pick<KeptOrder, 'state'>): boolean => OPEN.includes(state)
   /** Somebody may still say something of it that is not known. */
@@ -121,7 +132,8 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
         const mark = JSON.stringify([order.state, order.code, order.replies, !!wordsOf(order)])
         if (known.get(order.id) === mark) continue
         known.set(order.id, mark)
-        if (!isFirst && !isQuiet(order.kind)) tell(shown(order))
+        // What a computer says that it has is waited for on the screen; a call has its own answer.
+        if (!isFirst && !isOfNow(order.kind)) tell(shown(order))
       }
     })
   }
@@ -130,18 +142,22 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
   async function become(device: string, id: string, by: (order: KeptOrder) => Change | null, isUnsure = false): Promise<KeptOrder | undefined> {
     const moved: { change?: Change } = {}
     const after = await keep.changeOrder(device, id, order => {
-      const { body: _sealed, code, isUnsure: _wasUnsure, ...rest } = order, change = by(order)
-      if (!change) return null
+      const { body, code, isUnsure: _wasUnsure, isDirect, ...rest } = order, asked = by(order)
+      if (!asked) return null
+      // Nobody but its computer can say that it was not done.
+      const change: Change = order.isTried && asked.replies === undefined && !isOpen(asked) && asked.state !== 'unknown' ? { state: 'unknown', reply: null } : asked
       moved.change = change
       const { state, reply, replies = order.replies } = change, why = reply === undefined ? code : reply?.code
-      return { ...rest, state, replies, changedAt: now(), ...(why ? { code: why } : {}), ...(isUnsure ? { isUnsure: true as const } : {}) }
+      // Until it is known how it ended, it may still have to be left in the mailbox.
+      const stays = isDirect && OPEN.includes(state) ? { isDirect, ...(body ? { body } : {}) } : {}
+      return { ...rest, ...stays, state, replies, changedAt: now(), ...(why ? { code: why } : {}), ...(isUnsure ? { isUnsure: true as const } : {}) }
     })
     if (after && moved.change && session.identity()?.device === device) {
       const { reply } = moved.change
       if (reply !== undefined) said.set(id, { n: after.replies, reply })
       if (hasEnded(after) && !isQuiet(after.kind)) answeredAt = now()
     }
-    if (after && !isOpen(after)) { waited.get(id)?.({ state: after.state, reply: wordsOf(after) }); waited.delete(id) }
+    if (after && !isOpen(after)) { waited.get(id)?.({ state: after.state, reply: wordsOf(after), isDirect: direct.has(id) }); waited.delete(id); direct.delete(id) }
     return after
   }
 
@@ -153,20 +169,53 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     leaving.set(order.id, going)
     return going
   }
-  async function deliver(device: string, { id, to, kind, body, expiresAt }: KeptOrder): Promise<boolean> {
-    const left = expiresAt - now()
+  async function deliver(device: string, order: KeptOrder): Promise<boolean> {
+    if (await deliverOver(device, order)) return true
+    const { id, to, kind, body, expiresAt } = order, { isTried } = (await keep.orders(device)).find(one => one.id === id) ?? order
+    // That computer looks at its time by itself. One that it may have is left there even if it is late: it is how it is asked what it did.
+    const left = isTried ? Math.max(expiresAt - now(), LEAST_MS) : expiresAt - now()
     if (left < LEAST_MS) { await become(device, id, ({ state }) => state === 'sending' ? notSent('expired') : null); return true }
     if (session.identity()?.device !== device) return false
     let state: HeardOrder['state']
     try { state = await cloud.sendOrder(session.credentials(), { id, to, urgent: isUrgent(kind), body: body!, expiresInMs: Math.min(left, ORDER_LIMITS.longestLifeMs) }) } catch (error) {
       if (isUnanswered(error) && !isToWait(error)) return false
-      throw error
+      if (!isTried) throw error
+      // Nothing is known of it, which is not that it was not done. It is asked again while it is in time.
+      if (!isToWait(error)) await become(device, id, ({ replies }) => ({ state: 'unknown', reply: null, replies }))
+      return !isToWait(error)
     }
     // Taken back meanwhile, or taken: what the mailbox says of it comes with the next look.
     const kept = await become(device, id, order => order.state === 'sending' ? { state: state === 'cancelled' ? 'cancelled' : 'waiting' } : null)
     // The server had said no to another tab, and the person was told that nothing was asked.
     if (!kept && session.identity()?.device === device) await cloud.cancelOrder(session.credentials(), id)
     return true
+  }
+
+  /** Over the line, if there is one. False: it has to go through the mailbox, also when it may have got there. */
+  async function deliverOver(device: string, { id, to, kind, project, item, seq, body, expiresAt, isTried }: KeptOrder): Promise<boolean> {
+    const line = live()
+    if (!line?.isOpen(to) || kind === 'connect' || !body || isTried || expiresAt <= now() || session.identity()?.device !== device) return false
+    // Of two about the same thing that computer takes the last one that was asked: this one does not go past one that is still in the mailbox.
+    if ((await keep.orders(device)).some(one => one.to === to && one.project === project && one.item === item && one.seq < seq && !isQuiet(one.kind) && !one.isDirect && (one.state === 'sending' || one.state === 'waiting'))) return false
+    // It is written first: whatever happens from here on, it may be there.
+    const tried = await keep.changeOrder(device, id, order => order.state === 'sending' ? { ...order, isTried: true, isDirect: true } : null)
+    if (tried?.state !== 'sending' || !tried.isDirect) return false
+    direct.set(id, to)
+    if (await line.order(to, id, body)) { await become(device, id, order => order.state === 'sending' ? { state: 'running' } : null); return true }
+    return relayed(device, id)
+  }
+  /** It is for the mailbox from now on. True: it ended meanwhile, and there is nothing to leave. */
+  async function relayed(device: string, id: string): Promise<boolean> {
+    direct.delete(id)
+    const order = await keep.changeOrder(device, id, ({ isDirect, ...order }) => isDirect && isOpen(order) ? { ...order, state: 'sending' } : null)
+    return !order || !isOpen(order)
+  }
+  /** What went over a line that is not there any more is left in the mailbox, as it was. */
+  async function relay(device: string): Promise<void> {
+    for (const { id, to, isDirect, state, changedAt } of await keep.orders(device)) {
+      if (!isDirect || !isOpen({ state }) || leaving.has(id)) continue
+      if (direct.has(id) ? !live()?.isOpen(to) : Math.abs(now() - changedAt) > OTHERS_MS) await relayed(device, id)
+    }
   }
 
   const beforeOf = async ({ project: { row }, item }: Thing): Promise<Before[]> => (await rows()).filter(order => order.project === row.id && order.item === item && !isQuiet(order.kind)).map(order => ({ kind: order.kind, ...offered.get(order.id), isOpen: isOpen(order), isDone: order.state === 'done' }))
@@ -243,9 +292,15 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     return after(order.id)
   }
   /** Sends what the person does and waits for its answer. Of what nobody took it says that it was cancelled, and then it was not done. */
-  async function call({ to, project, ...says }: { to: string; project: Thing['project'] } & Omit<OrderSays & { kind: 'call' }, 'kind'>): Promise<Ended> {
+  const call = ({ to, project, ...says }: { to: string; project: Thing['project'] } & Omit<OrderSays & { kind: 'call' }, 'kind'>): Promise<Ended> => ask(to, { kind: 'call', ...says } as OrderSays, project)
+  /** Asks a computer for a direct line. Null: it was not there, or it said no. */
+  async function connect(to: string, project: Thing['project'], offer: string): Promise<Answered | null> {
+    const { reply } = await ask(to, { kind: 'connect', item: 'project', offer }, project)
+    return reply?.state === 'done' && reply.sdp && reply.pass ? { sdp: reply.sdp, pass: reply.pass } : null
+  }
+  async function ask(to: string, says: OrderSays, project: Thing['project']): Promise<Ended> {
     if (isOffline() || session.carries() !== 'now') { look(); throw new No(0, 'offline') }
-    const { device, order } = await inTurn(() => seal(to, { kind: 'call', ...says } as OrderSays, project)), { id } = order
+    const { device, order } = await inTurn(() => seal(to, says, project)), { id } = order
     let late: ReturnType<typeof setTimeout> | undefined
     const ends = new Promise<Ended>(resolve => { waited.set(id, resolve) })
     try {
@@ -284,6 +339,8 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     if (before.state === 'sending') {
       // It does not leave any more. One that may have got there without this page knowing is looked for, and taken back if it is there (`hear`).
       await leaving.get(id)?.catch(() => undefined)
+      // It went over the line meanwhile, and nobody can take it back from there.
+      if (direct.has(id)) return after(id)
       await become(device, id, ({ state }) => state === 'sending' ? { state: 'cancelled', reply: null } : null, true)
     }
     try { await takeBack(device, id) } catch (error) {
@@ -302,6 +359,7 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
   // ── What becomes of them ─────────────────────────────────────────────────────────────────
 
   async function flush(device: string): Promise<void> {
+    await relay(device)
     for (const { id } of (await keep.orders(device)).filter(({ state }) => state === 'sending').reverse()) {
       // As it is when its turn comes: it may have been taken back while the ones before it left.
       const order = (await keep.orders(device)).find(order => order.id === id)
@@ -356,7 +414,8 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     if (!device) return
     if (session.carries() !== 'now') return lapse()
     await flush(device)
-    const mine = await keep.orders(device)
+    // What is on its way over a line is said over it.
+    const mine = (await keep.orders(device)).filter(({ isDirect }) => !isDirect)
     if (mine.some(order => isAwaited(order) || isUnheard(order))) {
       for (let after: number | undefined; ;) {
         const page = await cloud.orders(session.credentials(), since, after), from = after ?? since
@@ -396,7 +455,24 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
   }
 
   return {
-    attend, lapse, news, call,
+    attend, lapse, news, call, connect,
+    /** Its computer says something of one over the line. */
+    async said(from: string, id: string, body: string): Promise<void> {
+      const device = session.identity()?.device
+      if (!device) return
+      await hear(device, { id, to: from, state: 'answered', reply: body })
+      await news()
+    },
+    /** A line was cut: what had gone over it is looked for through the mailbox, now. */
+    async cut(from: string): Promise<void> {
+      // Also when there is another one before this is looked at.
+      for (const [id, to] of direct) if (to === from) direct.set(id, '')
+      const device = session.identity()?.device
+      if (!device || session.carries() !== 'now') return
+      await flush(device)
+      last = await rows()
+      soon()
+    },
     /** What the app asks of all this, by its call. */
     async answer(asked: string, query: URLSearchParams, body: unknown): Promise<Reply> {
       try { return { status: 200, json: await route(asked, query, body) } } catch (error) {
@@ -408,12 +484,12 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
     /** How long until the next look, at most. Null: nobody waits for one, or the last one failed. */
     pace(): number | null {
       if (!isHeard) return null
-      if (waited.size) return CALL_MS
+      if ([...waited.keys()].some(id => !direct.has(id))) return CALL_MS
       if (Math.abs(now() - answeredAt) < ARRIVES_MS) return CLOSELY_MS
-      return last.some(({ state }) => state === 'waiting' || state === 'running') ? AWAITED_MS : null
+      return last.some(({ id, state }) => (state === 'waiting' || state === 'running') && !direct.has(id)) ? AWAITED_MS : null
     },
     /** This phone is somebody else, or nobody. */
-    forget(): void { for (const end of waited.values()) end({ state: 'unknown', reply: null }); waited.clear(); said = new Map(); offered = new Map(); told = null; since = 0; isHeard = false; answeredAt = -Infinity; last = [] },
+    forget(): void { for (const end of waited.values()) end({ state: 'unknown', reply: null }); waited.clear(); direct.clear(); said = new Map(); offered = new Map(); told = null; since = 0; isHeard = false; answeredAt = -Infinity; last = [] },
   }
 }
 export type Orders = ReturnType<typeof createOrders>

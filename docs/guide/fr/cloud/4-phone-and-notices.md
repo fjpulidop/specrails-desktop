@@ -21,6 +21,8 @@ Le téléphone peut aussi demander quelque chose à un ordinateur, si vous l'aut
 
 Tant qu'un ordinateur qui accepte les demandes de ce téléphone est allumé, vous pouvez aussi écrire ou modifier une Spec, commencer une mission et choisir [sur quel ordinateur](2-several-computers.md#continue-here) elle continue. Laisser entrer ou retirer un ordinateur et supprimer le compte se fait sur un ordinateur. Vous pouvez aussi [appairer le téléphone avec l'un d'eux](../integrations/4-mobile-companion.md) et travailler directement avec lui.
 
+Tant que l'app est ouverte et qu'un de ces ordinateurs est allumé, les deux se trouvent par le cloud, puis se parlent directement, par une connexion chiffrée. Ce que tu demandes reçoit une réponse aussitôt, tu vois l'agent écrire et l'app indique **En direct**. Si vos réseaux ne le permettent pas, ou si la connexion se coupe, tout continue par le cloud, un peu plus lentement. Pour se trouver, chacun demande à un serveur public de Cloudflare quelle est son adresse internet : rien de toi ne passe par ce serveur.
+
 ## Activer les notifications {#notices}
 
 Dans l'app, allez dans **Paramètres ▸ Cloud ▸ Notifications** et choisissez **Activer les notifications**. Votre téléphone vous demande de les autoriser.
@@ -54,6 +56,7 @@ Sur l'écran où vous les activez :
 - **Elles sont désactivées là-bas.** Sur cet ordinateur-là, **Envoyer des notifications à ce téléphone** doit être activé, dans **Paramètres ▸ Profils**.
 - **Certains projets n'en envoient aucune** : ceux de **Local**, et ceux que vous avez désactivés dans **Paramètres ▸ Notifications** sur cet ordinateur-là.
 - **Cela date d'avant.** Vous n'êtes pas prévenu de ce qui attendait déjà quand vous les avez activées, de ce qui s'est passé il y a plus de six heures, ni de ce qui attend depuis plus d'un jour.
+- **Vous avez l'app sous les yeux.** C'est elle qui vous dit ce qu'il y a de nouveau. Juste après avoir rangé le téléphone, une notification peut mettre un peu plus d'une minute.
 - **Vous avez répondu avant.** Ce à quoi on peut répondre sur l'ordinateur attend une minute avant d'arriver au téléphone.
 - **Une question que l'agent pose avec ses mots**, sans options à choisir, n'est signalée que si vous lui aviez écrit depuis ce téléphone.
 - **Vous n'avez pas ouvert l'app depuis longtemps.** Au bout de six semaines environ, elles s'arrêtent. L'écran indique jusqu'à quel jour elles arrivent.

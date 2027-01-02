@@ -1,6 +1,6 @@
 // Those of the engines are the words that their installed programs hold.
 import { describe, expect, it } from 'vitest'
-import { passingFailure } from './turn-failure'
+import { passingFailure, turnFailed } from './turn-failure'
 
 describe('why a turn failed', () => {
   it.each([
@@ -18,7 +18,13 @@ describe('why a turn failed', () => {
     ['Session expired. Please run /login to sign in again.', 'signin'],
     ['Your access token could not be refreshed because your refresh token has expired. Please log out and sign in again.', 'signin'],
     ['Your authentication session could not be refreshed automatically. Please log out and sign in again.', 'signin'],
+    // A session that is there and cannot be read or renewed. Core hides the word after `token:`, whatever it is.
+    ["Failed to refresh OAuth token: can't save to the Keychain. If locked, run `security unlock-keychain`. If sandboxed, use `claude setup-token`. Otherwise, retry, then `claude auth login`", 'signin'],
+    ["Failed to refresh OAuth token: [REDACTED]'t save to the Keychain. If locked, run `security unlock-keychain`.", 'signin'],
+    ["Nothing was sent: can't read the Mac keychain. Run security unlock-keychain in another terminal, then send again.", 'signin'],
+    ['Failed to refresh OAuth token: [REDACTED] Claude Code process is refreshing it or exited mid-refresh. This is usually transient; retry in a minute.', 'provider'],
     // What does not pass, or nobody recognises.
+    ['Failed to refresh OAuth token: the disk that holds the Claude Code config directory is full.', null],
     ['A tool call produced no provider activity before the tool inactivity limit', null],
     ['Prompt is too long', null],
     ['Something nobody has written down', null],
@@ -28,6 +34,12 @@ describe('why a turn failed', () => {
   it('is its engine when Core refused before any turn began, whatever was said', () => {
     for (const code of ['driver_unavailable', 'host_degraded', 'protocol_mismatch', 'journal_locked', 'flow_sessions_unavailable', 'not_started']) expect(passingFailure({ error: 'x', code })).toBe('engine')
     expect(passingFailure({ error: 'x', code: 'session_not_found' })).toBeNull()
+  })
+
+  it('is kept with what was said, in one line of 200 characters', () => {
+    expect(turnFailed({ error: '  Login expired\n\n · Please run /login  ' })).toEqual({ why: 'signin', said: 'Login expired · Please run /login' })
+    expect(turnFailed({ error: 'x'.repeat(500) }, 'engine')).toEqual({ why: 'engine', said: 'x'.repeat(200) })
+    expect(turnFailed({})).toEqual({ why: null, said: '' })
   })
 
   it.each([

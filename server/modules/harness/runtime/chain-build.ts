@@ -12,8 +12,8 @@
 import fs from 'fs'
 import path from 'path'
 import { isAppClosing } from '../../../process-admission'
-import { adoptChain, chainStep, finishChain, holdAgain, holdForClosedPullRequest, holdForStart, mayTakeBackInChain, noteAsking, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
-import type { SpecRecord } from '../../specs/domain/spec-record'
+import { adoptChain, chainStep, finishChain, holdAgain, holdForClosedPullRequest, holdForStart, mayTakeBackInChain, noteAsking, SpecChainError, type ChainEngine, type ChainStep, type SpecChain } from '../../specs/domain/spec-chain'
+import { SpecRecordError, type SpecRecord } from '../../specs/domain/spec-record'
 import { unanswered } from '../../specs/domain/intent-card'
 import { OwnershipError } from '../../specs/domain/spec-ownership'
 import { deliveryTitle } from '../../specs/domain/spec-delivery'
@@ -104,6 +104,8 @@ export async function startChainMember(env: BuildEnv, chain: SpecChain, listed: 
 
 export interface ChainPorts {
   projects(): Array<{ projectId: string; env: BuildEnv }>
+  /** Whether the next one of this chain may begin: the list it was launched by may have something against it. */
+  mayStart?(projectId: string, chainId: string): boolean
   /** Starts the build of this Spec of the chain. */
   start(projectId: string, env: BuildEnv, chain: SpecChain, record: SpecRecord): Promise<SpecChange>
   /** A Spec changed because the chain started it. */
@@ -113,10 +115,15 @@ export interface ChainPorts {
   now(): Date
 }
 
+/** The Spec of each chain whose start failed for something that may pass, and when it is tried again. Forgotten with the app, which only means one round more. */
+const tries = new Map<string, { of: string; failed: number; next: number }>()
+const START_AGAIN_AFTER = [1, 5, 15].map(minutes => minutes * 60_000)
+
 /**
  * One pass over every launched chain: starts the Spec whose turn it is, or finishes the
  * chain when none is left. A Spec that cannot be started holds the chain, with the reason:
- * launching it again tries once more. A chain another computer builds is that one's to move.
+ * launching it again tries once more. What failed for something that may pass is tried three times
+ * more first. A chain another computer builds is that one's to move.
  */
 export async function superviseChains(ports: ChainPorts): Promise<Array<{ projectId: string; chainId: string; step: ChainStep }>> {
   const done: Array<{ projectId: string; chainId: string; step: ChainStep }> = []
@@ -145,12 +152,20 @@ export async function superviseChains(ports: ChainPorts): Promise<Array<{ projec
         ports.moved(projectId, saveChain(env, change(current)))
       }
       // The person is starting it by itself, or launched the chain twice: the next pass finds it being built.
-      if (step.kind === 'start' && takingTurn(env, { spec: step.id })) continue
+      if (step.kind === 'start' && (takingTurn(env, { spec: step.id }) || ports.mayStart?.(projectId, listed.id) === false)) continue
       if (step.kind === 'start') {
+        // Held and launched again by the person since, it is another start: it waits for nothing.
+        const key = `${env.projectHome}:${listed.id}`, of = `${step.id} ${listed.updatedAt}`, last = tries.get(key), tried = last?.of === of ? last : undefined
+        if (tried && ports.now().getTime() < tried.next) continue
         const record = entries.find(entry => entry.record.id === step.id)!.record
-        try { ports.changed(projectId, await ports.start(projectId, env, listed, record)) }
+        try { ports.changed(projectId, await ports.start(projectId, env, listed, record)); tries.delete(key) }
         // Without a connection, or while the cloud asks to be left alone, its turn cannot be asked for: nothing for the person to settle, the next pass tries again. So it is when closing cut it.
-        catch (error) { if (!isAppClosing() && !(error instanceof OwnershipError && error.code.startsWith('cloud-'))) write(current => holdForStart(current, at, { spec: record.id, ...whyNotStarted(error) })) }
+        catch (error) {
+          const failed = (tried?.failed ?? 0) + 1, wait = START_AGAIN_AFTER[failed - 1]
+          if (isAppClosing() || (error instanceof OwnershipError && error.code.startsWith('cloud-'))) { /* tried in the next pass */ }
+          else if (!(error instanceof SpecRecordError || error instanceof SpecChainError) && wait) tries.set(key, { of, failed, next: ports.now().getTime() + wait })
+          else { tries.delete(key); write(current => holdForStart(current, at, { spec: record.id, ...whyNotStarted(error) })) }
+        }
       } else if (step.kind === 'done') {
         write(current => finishChain(current, at))
       } else if (step.kind === 'wait') {

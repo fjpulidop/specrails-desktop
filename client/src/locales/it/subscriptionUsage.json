@@ -35,6 +35,7 @@
   "issues": {
     "cli-missing": "CLI non rilevato",
     "signed-out": "Accedi con il CLI e aggiorna",
+    "sign-in-expired": "L’accesso è scaduto. Si rinnova da solo quando Claude lavora su questo computer",
     "unsupported-auth": "Quota non disponibile per questo accesso",
     "unsupported-cli": "Aggiorna il CLI",
     "unsupported-platform": "Utilizzo non supportato in questo ambiente",

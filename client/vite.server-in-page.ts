@@ -21,7 +21,6 @@ const SERVER = {
   'modules/terminals/runtime/mission-checkout': 'machine', 'modules/terminals/runtime/app-urls': 'machine', 'modules/terminals/runtime/terminal-manager': 'machine',
   'util/win-spawn': 'machine',
   'feature-flags': 'features',
-  'modules/tapflow/index': 'machine', 'modules/tapflow': 'machine',
 }
 
 export const DEMO_PAGE: PageServer = {

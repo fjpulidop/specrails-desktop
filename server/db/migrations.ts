@@ -2530,6 +2530,12 @@ const MIGRATIONS: Migration[] = [
     `)
   },
 
+  // Migration 112 (versions follow array position):
+  // the connection to Jira (it holds a credential) and the runs of mobile apps are no longer part of Specrails. They are
+  // emptied, not dropped: an earlier Desktop opened on the same data reads them. A card that came from an issue stays.
+  (db) => {
+    for (const table of ['jira_clarification_threads', 'jira_outbox', 'jira_links', 'jira_connection', 'mobile_test_runs', 'mobile_flow_results', 'mobile_test_suite_runs']) db.exec(`DELETE FROM ${table}`)
+  },
 ]
 
 export function applyMigrations(db: DbInstance): void {

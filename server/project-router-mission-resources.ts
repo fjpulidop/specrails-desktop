@@ -52,8 +52,6 @@ function measureMission(c: ProjectContext, chatId: string, table: ProcessSample[
   const roots: MissionResourceRoot[] = []
   for (const pid of new Set(getAgentChatManager()?.getProcessPids(chatId, table) ?? [])) roots.push({ id: `agent-session:${pid}`, kind: 'agent-session', label: 'Agent session', pid })
   for (const p of listBackgroundProcesses({ projectId: c.project.id, chatId })) {
-    // Work Specrails runs and reports itself (the app's own tests) has a process only while a step of it runs.
-    if (p.observed && !p.pid) continue
     roots.push({ id: `background-process:${p.processId}`, kind: 'background-process', label: p.command, pid: p.pid })
   }
   const worktreePath = checkoutOf(chatId)

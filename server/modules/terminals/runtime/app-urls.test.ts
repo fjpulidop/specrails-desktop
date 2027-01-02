@@ -67,9 +67,9 @@ describe('where what was built can be seen', () => {
     urls[process.processId] ? { ...process, appUrls: { local: urls[process.processId]!.filter((url) => url.includes('localhost')), network: urls[process.processId]!.filter((url) => !url.includes('localhost')) } } : process
   const never = async (): Promise<boolean> => { throw new Error('nothing to ask') }
 
-  it('is what its running apps announce, the last one started first, and never what Specrails runs itself', async () => {
-    const resolve = announcing({ web: ['http://localhost:5173/', 'http://192.168.1.20:5173/'], docs: ['http://localhost:4000/guide'], checks: ['http://localhost:9999/'] })
-    const running = [proc({ processId: 'docs', startedAt: 5 }), proc({ processId: 'web', startedAt: 2 }), proc({ processId: 'checks', startedAt: 9, observed: true }), proc({ processId: 'quiet', startedAt: 7 })]
+  it('is what its running apps announce, the last one started first', async () => {
+    const resolve = announcing({ web: ['http://localhost:5173/', 'http://192.168.1.20:5173/'], docs: ['http://localhost:4000/guide'] })
+    const running = [proc({ processId: 'docs', startedAt: 5 }), proc({ processId: 'web', startedAt: 2 }), proc({ processId: 'quiet', startedAt: 7 })]
     expect(await whereToSee(running, ['It is at http://localhost:1234'], resolve, never)).toEqual({ local: ['http://localhost:4000/guide', 'http://localhost:5173/'], network: ['http://192.168.1.20:5173/'] })
   })
 

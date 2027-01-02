@@ -13,8 +13,12 @@
  * One that had begun and not finished when Specrails closed is never carried out again: nobody knows how far it got.
  *
  * A `call` of a phone waits behind nothing, as the ones of a phone that is connected directly: what it says of what it saw is looked at by whoever answers it.
+ *
+ * An order comes through the mailbox or over a direct line (`live-links.ts`), and the same one may come both ways: a phone whose line was cut leaves it in the
+ * mailbox too. It is one order, by its id: it goes through the same steps once, and how it ends is told everywhere it came from. Over the line the server has
+ * nothing to give (10): nobody but its sender can take it back, and a phone that did not hear does not say that it was not done.
  */
-import { ORDER_LIMITS, isLaunch, isQuiet, isUrgent, readOrder, writeReply, type Order, type OrderKind, type OrderRefusalCode, type OrderReply } from '../domain/orders'
+import { ORDER_LIMITS, isLaunch, isOfNow, isQuiet, isUrgent, readOrder, writeReply, type Order, type OrderKind, type OrderRefusalCode, type OrderReply } from '../domain/orders'
 import { ORDER_BYTES, openOrder, sealReply } from '../domain/encryption'
 import { CloudRefusal, type CloudApi, type DeviceKeys } from '../ports'
 import type { OrderLedger, OrderRow } from './order-ledger'
@@ -58,6 +62,8 @@ function sayable(reply: OrderReply): OrderReply {
 const isSettledThere = (error: unknown): boolean => error instanceof CloudRefusal && (error.status === 404 || error.status === 409)
 
 interface Came { id: string; from: string; body: string | null }
+/** A direct line that an order came over. False: it is closed, and nobody heard. */
+export interface OrderLine { tell(id: string, body: string, final: boolean): boolean }
 export type OrderRunner = ReturnType<typeof createOrderRunner>
 export function createOrderRunner(deps: OrderRunnerDeps) {
   const { api, keys, ledger, now } = deps
@@ -67,6 +73,9 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
   const inHand = new Map<string, Promise<void>>(), unopened = new Set<string>()
   /** The ones asked for whose beginning is not written: the server does not give again what it gave, even when nobody heard that it did. */
   const asked = new Map<string, Came>()
+  /** Where each one in hand came from, besides the mailbox. `isMailed`: the server has it; `isTold`: and how it ended. One that nobody knows here came through the mailbox. */
+  const ways = new Map<string, { lines: Set<OrderLine>; isMailed: boolean; isTold?: boolean }>()
+  const isMailed = (id: string): boolean => ways.get(id)?.isMailed ?? true
   /** Something could not be asked of the server: it is looked at again, with news or without. */
   let owed = false, stopped = false
   /** Specrails closes, or this computer has signed out, and may be somebody else's by now: nothing more is begun nor written for who it was. */
@@ -80,7 +89,7 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     if (order.expiresAt <= at) return refused('expired')
     const last = ledger.lastTaken(sender.id, order.project, order.item)
     // What a phone does goes one after another as the person does it, and each answer is waited for: two at once are of two different screens.
-    if (order.kind !== 'call' && order.seq <= last) return { ...refused('out_of_order'), seq: last }
+    if (!isOfNow(order.kind) && order.seq <= last) return { ...refused('out_of_order'), seq: last }
     const since = ledger.acceptedSince(sender.id)
     // It may have waited a while since it was opened: whoever was removed meanwhile asks for nothing.
     if (since === null || order.at < since || !keys.compared(sender.id)) return refused('not_accepted')
@@ -88,9 +97,9 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
   }
   /** What stops something has a measure of its own: however much was asked before, the person can always stop it. */
   function areTooMany(id: string, kind: OrderKind, peer: string, at: number): boolean {
-    const isStop = isUrgent(kind), sort = (of: OrderKind | null): string => of === 'call' ? 'call' : of !== null && isUrgent(of) ? 'stop' : 'other', came = ledger.cameBeside(id, peer, at - (isStop ? MINUTE_MS : HOUR_MS)).filter(other => sort(other.kind) === sort(kind))
+    const isStop = isUrgent(kind), sort = (of: OrderKind | null): string => of !== null && isOfNow(of) ? of : of !== null && isUrgent(of) ? 'stop' : 'other', came = ledger.cameBeside(id, peer, at - (isStop ? MINUTE_MS : HOUR_MS)).filter(other => sort(other.kind) === sort(kind))
     const total = (of: 'all' | 'taken', some = came): number => some.reduce((sum, other) => sum + other[of], 0)
-    return total('all') >= (isStop ? ORDER_LIMITS.stopsPerMinute : kind === 'call' ? ORDER_LIMITS.callsPerHour : ORDER_LIMITS.perHour) || (isLaunch(kind) && total('taken', came.filter(other => other.kind !== null && isLaunch(other.kind))) >= ORDER_LIMITS.launchesPerHour)
+    return total('all') >= (isStop ? ORDER_LIMITS.stopsPerMinute : kind === 'call' ? ORDER_LIMITS.callsPerHour : kind === 'connect' ? ORDER_LIMITS.connectsPerHour : ORDER_LIMITS.perHour) || (isLaunch(kind) && total('taken', came.filter(other => other.kind !== null && isLaunch(other.kind))) >= ORDER_LIMITS.launchesPerHour)
   }
   const isWrong = (looked: Looked): looked is Extract<Looked, { why: string }> => 'why' in looked
 
@@ -105,6 +114,10 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     ledger.change('in', id, { replies: n }, row.changedAt)
     try {
       const body = Buffer.from(await sealReply(writeReply(reply), own, to, { accountId: own.accountId, orderId: id }, n)).toString('base64')
+      for (const line of ways.get(id)?.lines ?? []) line.tell(id, body, final)
+      // Who did not hear it over the line leaves the same order in the mailbox, and it is said there then.
+      if (!isMailed(id)) { if (final && !stopped) ledger.change('in', id, { answered: true }, row.changedAt); return }
+      if (final && ways.has(id)) ways.get(id)!.isTold = true
       await api.answerOrder(id, body, final)
     } catch (error) {
       if (!isSettledThere(error)) { if (final) owed = true; return }
@@ -147,7 +160,7 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     if (!ledger.find('in', id)) ledger.add(asRow(id, sender, order, { state: 'waiting', reply: null, taken: false, title: looked!.title! }))
     asked.set(id, came)
     let taken = false
-    try { taken = await api.takeOrder(id) } catch (error) { if (!isSettledThere(error)) return }
+    try { taken = !isMailed(id) || await api.takeOrder(id) } catch (error) { if (!isSettledThere(error)) return }
     if (isOver(here)) return
     if (!taken) { ledger.change('in', id, { state: 'cancelled', answered: true }, now()); asked.delete(id); return deps.changed() }
     // Looking at what it needs and asking for it take their time: what this computer decides is looked at again, and from here to the line that says that it begins nothing else happens.
@@ -164,10 +177,23 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
     await end(id, reply)
   }
 
-  const attendTo = (id: string, work: Promise<void>): void => { inHand.set(id, work.finally(() => inHand.delete(id))) }
-  async function receive(came: Came): Promise<void> {
+  const attendTo = (id: string, work: Promise<void>): void => {
+    inHand.set(id, work.finally(() => {
+      const way = ways.get(id), row = way?.isMailed && !way.isTold ? ledger.find('in', id) : undefined
+      inHand.delete(id); ways.delete(id)
+      // It was left in the mailbox too just when it had been told over the line: whoever left it there did not hear.
+      if (way?.lines.size && row?.reply && row.state !== 'running' && !stopped) attendTo(id, say(id, row.reply, true))
+    }))
+  }
+  async function receive(came: Came, line?: OrderLine): Promise<void> {
     const { id, from, body } = came
     const own = keys.self()
+    // Before anything else: one that is in hand already is told everywhere it has come from.
+    if (own && keys.compared(from) && (line || ways.has(id))) {
+      const way = ways.get(id) ?? { lines: new Set(), isMailed: inHand.has(id) || asked.has(id) }
+      if (line) way.lines.add(line); else way.isMailed = true
+      ways.set(id, way)
+    }
     if (inHand.has(id) || !own) return
     const sender = keys.compared(from)
     let content: Uint8Array | null = null
@@ -178,13 +204,14 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
       if (unopened.size >= UNOPENED_KEPT) unopened.clear()
       unopened.add(id)
       asked.delete(id)
+      if (!isMailed(id)) { ways.delete(id); return }
       // Nothing can be told to somebody nobody here knows, except that.
       await api.answerOrder(id, null, true).catch(error => { if (!isSettledThere(error)) owed = true })
       return
     }
     // It was carried out, or refused, and its answer was lost: the same one goes again.
-    if (known && known.state !== 'waiting') { if (known.reply && known.state !== 'running') attendTo(id, say(id, known.reply, true)); return }
-    const order = readOrder(content), lane = !order || order.kind === 'call' ? id : `${order.project}/${order.item}${isUrgent(order.kind) ? ' stop' : ''}`
+    if (known && known.state !== 'waiting') { if (known.reply && known.state !== 'running') attendTo(id, say(id, known.reply, true)); else if (!inHand.has(id)) ways.delete(id); return }
+    const order = readOrder(content), lane = !order || isOfNow(order.kind) ? id : `${order.project}/${order.item}${isUrgent(order.kind) ? ' stop' : ''}`
     const work = async (): Promise<void> => {
       try { if (!isOver(own.id)) await (order ? carryOut(came, order, sender, own.id) : refuse(id, sender, null, refused('bad_order'))) }
       catch (error) { if (!stopped) console.error('[cloud-profiles] an order could not be attended to:', error) }
@@ -198,6 +225,10 @@ export function createOrderRunner(deps: OrderRunnerDeps) {
   return {
     /** What waits for this computer, in the order it was sent. Nobody waits for it to be carried out. */
     async receive(waiting: readonly Came[]): Promise<void> { for (const one of [...asked.values(), ...waiting]) await receive(one) },
+    /** One that came over a direct line. */
+    receiveOver: (line: OrderLine, came: Came): Promise<void> => receive(came, line),
+    /** It is in hand, or how it ended is written down. */
+    knows: (id: string): boolean => inHand.has(id) || !!ledger.find('in', id),
     /** What ended and could not be told. */
     async answerOwed(): Promise<void> {
       if (!keys.self()) return

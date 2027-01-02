@@ -9,7 +9,6 @@ import { replayTour } from '../lib/onboarding-events'
 
 vi.mock('../SurfaceWindowContent', () => ({ SurfaceWindowContent: () => <div data-testid="surface-content" />, SpareSurfaceWindowContent: () => <div data-testid="spare-surface" />, preloadSurfaceWindowContent: async () => {} }))
 
-vi.mock('../features/plugins/pages/PluginsPage', () => ({ default: () => <div data-testid="plugins-window-surface" /> }))
 
 vi.mock('sonner', () => ({
   toast: {
@@ -140,27 +139,6 @@ it('the spare surface window mounts the surface shell and waits, without the app
   } finally { window.history.replaceState({}, '', '/') }
 })
 
-it('boots Plugins in an independent window without the main mission workspace', async () => {
-  window.history.replaceState({}, '', '/?pluginsWindow=1')
-  try {
-    render(<App />)
-    expect(await screen.findByTestId('plugins-window-surface')).toBeInTheDocument()
-    expect(screen.queryByTestId('project-layout')).not.toBeInTheDocument()
-  } finally { window.history.replaceState({}, '', '/') }
-})
-
-it.each([['Plugins', 'plugins-modal']])('opens %s inside a mission modal by default', async (label, modal) => {
-  global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
-  localStorage.setItem('specrails-desktop:uiMode', 'agent')
-  const popup = vi.spyOn(window, 'open').mockReturnValue(null)
-  try {
-    render(<App />)
-    fireEvent.click(await screen.findByRole('button', { name: label }))
-    expect(await screen.findByTestId(modal)).toBeInTheDocument()
-    expect(popup).not.toHaveBeenCalled()
-  } finally { popup.mockRestore(); localStorage.removeItem('specrails-desktop:uiMode') }
-})
-
 it('opens the app settings modal on the section a feature page requests', async () => {
   global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
   render(<App />)
@@ -195,27 +173,27 @@ it('a Learn more hint opens the guide over the current screen at the hinted sect
   await waitFor(() => expect(screen.queryByTestId('docs-modal')).not.toBeInTheDocument())
 })
 
-it('Plugins over a mission: standard header with a visible close, focus returns to the sidebar trigger, toasts stay bottom-right', async () => {
+it('the docs over a mission: standard header with a visible close, focus returns to the sidebar trigger, toasts stay bottom-right', async () => {
   global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
   localStorage.setItem('specrails-desktop:uiMode', 'agent')
   const popup = vi.spyOn(window, 'open').mockReturnValue(null)
   try {
     render(<App />)
     expect(await screen.findByTestId('toaster')).toHaveAttribute('data-position', 'bottom-right')
-    const trigger = await screen.findByRole('button', { name: 'Plugins' })
+    const trigger = await screen.findByRole('button', { name: 'Docs' })
     trigger.focus()
     fireEvent.click(trigger)
-    const modal = await screen.findByTestId('plugins-modal')
-    expect(modal).toHaveAttribute('data-dialog-size', 'fullscreen')
+    const modal = await screen.findByTestId('docs-modal')
+    expect(modal).toHaveAttribute('data-dialog-size', 'workspace')
     // The visible heading is the dialog's accessible name.
-    expect(screen.getByRole('dialog', { name: 'Plugins' })).toBe(modal)
+    expect(screen.getByRole('dialog', { name: 'Documentation' })).toBe(modal)
     // Toasts stay bottom-right while a modal is open (they stay clickable over it).
     expect(screen.getByTestId('toaster')).toHaveAttribute('data-position', 'bottom-right')
     const closes = within(modal).getAllByRole('button', { name: 'Close' })
     expect(closes).toHaveLength(1)
     fireEvent.click(closes[0])
-    await waitFor(() => expect(screen.queryByTestId('plugins-modal')).not.toBeInTheDocument())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Plugins' })).toHaveFocus())
+    await waitFor(() => expect(screen.queryByTestId('docs-modal')).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Docs' })).toHaveFocus())
   } finally { popup.mockRestore(); localStorage.removeItem('specrails-desktop:uiMode') }
 })
 
@@ -226,18 +204,18 @@ describe('full-page modals are places (Back / Forward)', () => {
     })
   }
 
-  it('Back closes the Plugins modal opened over a mission and Forward reopens it, without leaving Mission mode', async () => {
+  it('Back closes the docs modal opened over a mission and Forward reopens it, without leaving Mission mode', async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ projects: [] }) })
     localStorage.setItem('specrails-desktop:uiMode', 'agent')
     try {
       render(<App />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Plugins' }))
-      expect(await screen.findByTestId('plugins-modal')).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('button', { name: 'Docs' }))
+      expect(await screen.findByTestId('docs-modal')).toBeInTheDocument()
       pressHistory('BracketLeft')
-      await waitFor(() => expect(screen.queryByTestId('plugins-modal')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByTestId('docs-modal')).not.toBeInTheDocument())
       expect(localStorage.getItem('specrails-desktop:uiMode')).toBe('agent')
       pressHistory('BracketRight')
-      expect(await screen.findByTestId('plugins-modal')).toBeInTheDocument()
+      expect(await screen.findByTestId('docs-modal')).toBeInTheDocument()
       expect(localStorage.getItem('specrails-desktop:uiMode')).toBe('agent')
     } finally { localStorage.removeItem('specrails-desktop:uiMode') }
   })
@@ -247,13 +225,13 @@ describe('full-page modals are places (Back / Forward)', () => {
     localStorage.setItem('specrails-desktop:uiMode', 'agent')
     try {
       render(<App />)
-      fireEvent.click(await screen.findByRole('button', { name: 'Plugins' }))
-      const modal = await screen.findByTestId('plugins-modal')
+      fireEvent.click(await screen.findByRole('button', { name: 'Docs' }))
+      const modal = await screen.findByTestId('docs-modal')
       fireEvent.click(within(modal).getByRole('button', { name: 'Close' }))
-      await waitFor(() => expect(screen.queryByTestId('plugins-modal')).not.toBeInTheDocument())
+      await waitFor(() => expect(screen.queryByTestId('docs-modal')).not.toBeInTheDocument())
       // Back from the plain mission now has no stop: the modal does not come back.
       pressHistory('BracketLeft')
-      expect(screen.queryByTestId('plugins-modal')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('docs-modal')).not.toBeInTheDocument()
     } finally { localStorage.removeItem('specrails-desktop:uiMode') }
   })
 })

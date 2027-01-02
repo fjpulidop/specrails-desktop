@@ -1,14 +1,13 @@
 import type { DbInstance } from '../../../db'
 import type { CapStatus } from '../../execution'
-import { getLinkByIssueId, listOutbox } from '../../../jira/jira-db'
-import { inboxItemId, oneLine, toIso, type InboxItem } from '../domain'
+import { inboxItemId, type InboxItem } from '../domain'
 import type { ProjectInboxSource } from '../ports'
+import { listAdapters } from '../../../providers'
 import { missionCardItems } from './mission-source'
+import { withSchedule, type ScheduledWork } from './schedule-source'
 import { specInboxItems, waitingOnLimit, type SpecInboxHandle } from './spec-source'
 import type { LimitWaiting } from '../domain'
 
-/** Dead Jira operations listed per project (newest first). */
-const MAX_DEAD_JIRA_OPS = 20
 
 interface InboxProjectHandle {
   project: { id: string; name: string }
@@ -30,6 +29,8 @@ interface InboxProjectHandle {
    * absent: only this project's Specs are counted.
    */
   appWaiting?: () => LimitWaiting
+  /** What is scheduled, read once for every project of the request. */
+  scheduled?: ScheduledWork
 }
 
 /** "2 Specs on rails and 1 chain wait for it." (null when nothing waits). */
@@ -39,25 +40,6 @@ function waitingLine(waiting: LimitWaiting | undefined): string | null {
   const chains = waiting.chains ? `${waiting.chains} ${waiting.chains === 1 ? 'chain' : 'chains'}` : ''
   const both = [rails, chains].filter(Boolean)
   return `${both.join(' and ')} ${both.length > 1 || waiting.rails > 1 || (!waiting.rails && waiting.chains > 1) ? 'wait' : 'waits'} for it.`
-}
-
-function jiraItems(handle: InboxProjectHandle, nowIso: string): InboxItem[] {
-  return listOutbox(handle.db, { state: 'dead', limit: MAX_DEAD_JIRA_OPS }).map((op) => {
-    const key = getLinkByIssueId(handle.db, op.jiraIssueId)?.jiraKey ?? op.jiraIssueId
-    return {
-      id: inboxItemId(handle.project.id, 'jira', String(op.id)),
-      projectId: handle.project.id,
-      projectName: handle.project.name,
-      kind: 'jira' as const,
-      title: `${key} · ${op.opType}`,
-      detail: oneLine(op.deadReason ?? op.lastError),
-      at: toIso(op.updatedAt, nowIso),
-      version: `dead:${op.attempts}:${op.updatedAt}`,
-      action: 'retry-jira' as const,
-      subjectId: String(op.id),
-      conversationId: null,
-    }
-  })
 }
 
 /**
@@ -103,7 +85,6 @@ export function createProjectInboxSource(handle: InboxProjectHandle, now: () => 
         const specs = handle.specs
         guard('specs', () => specInboxItems({ project: handle.project, ...specs }, nowIso))
       }
-      guard('jira', () => jiraItems(handle, nowIso))
       guard('limits', () => limitItems(handle, nowIso))
       if (handle.missionCards) {
         const missionCards = handle.missionCards
@@ -112,7 +93,9 @@ export function createProjectInboxSource(handle: InboxProjectHandle, now: () => 
         const desktopDb = handle.desktopDb
         guard('missions', () => missionCardItems({ project: handle.project, db: desktopDb }, nowMs))
       }
-      return items
+      const { scheduled } = handle
+      if (!scheduled) return items
+      try { return withSchedule(items, scheduled, handle.project, provider => listAdapters().find(({ id }) => id === provider)?.displayName ?? provider) } catch (err) { console.warn(`[inbox] ${handle.project.id} schedule unavailable:`, err instanceof Error ? err.message : err); return items }
     },
   }
 }

@@ -36,8 +36,6 @@ vi.mock('../../hooks/useDesktop', () => ({
 
 const defaultProps = {
   onAddProject: vi.fn(),
-  onOpenLoops: vi.fn(),
-  onOpenPlugins: vi.fn(),
 }
 
 function LocationProbe() {
@@ -159,13 +157,13 @@ describe('ArcSidebar', () => {
     expect(mockSetActiveProjectId).toHaveBeenCalledWith('proj-2')
   })
 
-  it('leaves Plugins route when active project is clicked in board mode', () => {
+  it('leaves a global route when active project is clicked in board mode', () => {
     render(
       <>
         <ArcSidebar {...defaultProps} />
         <LocationProbe />
       </>,
-      { route: '/plugins' },
+      { route: '/docs' },
     )
 
     fireEvent.click(screen.getByText('Project Alpha'))

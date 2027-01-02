@@ -21,8 +21,7 @@
     "mcp": "MCP & Runner",
     "git": "Git",
     "other": "Sonstiges",
-    "server": "Specrails-Server",
-    "tapflow": "Tapflow & Simulatoren"
+    "server": "Specrails-Server"
   },
   "items": {
     "server": "Specrails-Server",
@@ -62,21 +61,5 @@
     "cleanUp": "Aufräumen",
     "cleanUpHint": "Entfernen, was beendete Prozesse hinterlassen haben"
   },
-  "cpuShareHint": "Vom ganzen Mac ({{cores}} Kerne): 100 % heißt alle Kerne ausgelastet.",
-  "memoryNotice": {
-    "swapped": "{{size}} im Swap",
-    "inRamHint": "Speicher im RAM. Speicher, den ein Simulator komprimiert oder ausgelagert hat, wird separat angezeigt.",
-    "runaway": "{{process}} in diesem Gerät belegt {{size}} (davon {{swapped}} im Swap): sehr wahrscheinlich ein Speicherleck im Simulator. Das Herunterfahren des Geräts gibt ihn frei.",
-    "shutDown": "Herunterfahren",
-    "shutDownLabel": "{{device}} herunterfahren",
-    "done": "{{device}} wird heruntergefahren. Es startet beim nächsten Test der App erneut.",
-    "failed": "Das Gerät konnte nicht heruntergefahren werden. Versuche es erneut oder schließe es im Simulator."
-  },
-  "devices": {
-    "title": "Laufende Geräte",
-    "description": "Simulatoren und Emulatoren, die Tapflow ausführt, egal wer sie gestartet hat.",
-    "shutDownList_one": "{{count}} Gerät läuft: herunterfahren",
-    "shutDownList_other": "{{count}} Geräte laufen: herunterfahren",
-    "failed": "Hat nicht geklappt. Versuche es erneut."
-  }
+  "cpuShareHint": "Vom ganzen Mac ({{cores}} Kerne): 100 % heißt alle Kerne ausgelastet."
 }

@@ -107,7 +107,7 @@ export function CardGesture({ root, primary, others, primaryLabel, ways, otherwi
   // Whatever else is said of the gesture, what goes with it is said too.
   const goesWith = !off && !sent && !waits && recommended ? t('card.agree.recommended', { count: recommended }) : ''
   /** The limits of building it alone, so they stand right before it. */
-  const limits = onLimits && !off && !offToBuild && <button type="button" onClick={onLimits} data-testid="spec-intent-limits" className={QUIET}>{t('card.limits')}</button>
+  const limits = onLimits && !off && !offToBuild && <button type="button" onClick={onLimits} data-testid="spec-intent-limits" className={QUIET}>{t('schedule:launch.limits')}</button>
   /** What is said before pressing: in the foot, or right above it when it would leave no room for the card. */
   const before = (careful.length > 0 || ways) && (
     <div ref={above} className="flex min-w-0 flex-col gap-2">

@@ -17,6 +17,7 @@ import type { AttentionCenter } from '../../../lib/attention/attention-center'
 import { missionOnScreen, publishMissionScreen, type MissionScreen } from '../../../lib/attention/mission-screen'
 import { useAgentChat } from '../context/AgentChatContext'
 import { PRIMARY_PANE, useMissionSplitViews } from '../context/MissionSplitViewsContext'
+import { useMissionExtensions } from '../context/MissionExtensionsContext'
 import { useMissionWindows } from '../context/MissionWindowsContext'
 import { useOpenMission } from './useOpenMission'
 
@@ -62,6 +63,9 @@ export function useMissionReplyNotifications({ pathname, center = appAttention }
   const lookupRef = useRef({ conversations: agentChat.conversations, projects, openMission, openChat: agentChat.open, focusWindow: windows.focus })
   lookupRef.current = { conversations: agentChat.conversations, projects, openMission, openChat: agentChat.open, focusWindow: windows.focus }
 
+  const { worksAlone } = useMissionExtensions(), aloneRef = useRef(worksAlone)
+  aloneRef.current = worksAlone
+
   const { registerHandler, unregisterHandler } = useSharedWebSocket()
   useEffect(() => {
     registerHandler('mission-reply-attention', (raw) => {
@@ -79,6 +83,7 @@ export function useMissionReplyNotifications({ pathname, center = appAttention }
       void center.dispatch({
         key: `mission:${conversationId}:${occurrence}`,
         category: 'question',
+        alone: aloneRef.current?.(conversationId) ?? false,
         projectId,
         title,
         copy: { kind: 'reply', project: projectName, message: title },

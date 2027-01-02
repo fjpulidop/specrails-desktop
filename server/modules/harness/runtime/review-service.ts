@@ -172,7 +172,7 @@ interface ReviewAnswer { parsed: NonNullable<ReturnType<typeof parseReview>>; us
 /** Runs the reviewer on what is prepared, twice at most. Writes nothing in the Spec. */
 async function readReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, round, cwd, material }: PreparedReview, signal?: AbortSignal): Promise<ReviewAnswer> {
   const { record } = material
-  const client = await deps.host.acquire(deps.scope).catch(error => { throw new HarnessFailure(`The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`, error) })
+  const client = await deps.host.acquire(deps.scope).catch(error => { const said = `The agent session host is not available: ${error instanceof Error ? error.message : String(error)}`; throw new HarnessFailure(said, error, { of: deps.reviewer.driver, why: 'engine', said }) })
   const driver = (client.initialize?.drivers ?? []).find((item: DriverDescriptor) => item.id === deps.reviewer.driver)
   let failure: unknown
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -187,7 +187,7 @@ async function readReview(env: BuildEnv, id: number, deps: ReviewDeps, { kind, r
       // A name of its own each time: Core never opens one again, and a round whose review failed or was cut is reviewed again.
       const answer = await runAgentOnce(deps.host, { scope: deps.scope, sessionId: `review:${id}:${round}:${randomUUID()}`, driver: deps.reviewer.driver, model: deps.reviewer.model, ...(deps.reviewer.effort ? { effort: deps.reviewer.effort } : {}),
         cwd, systemPrompt: reviewSystemPrompt(kind), prompt: reviewUserPrompt(material), policy: readOnlyPolicy(driver), metadata: { surface: 'review', specId: id, round },
-        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(signal ? { signal, onCut: cut => spent(cut, false) } : {}) })
+        ...(deps.onOps ? { onOps: deps.onOps } : {}), ...(signal ? { signal } : {}), onUnanswered: cut => spent(cut, false) })
       const parsed = parseReview(answer.text, material)
       spent(answer, parsed !== undefined)
       if (!parsed) { failure = new Error('The reviewer did not answer in the form it was asked for.'); continue }

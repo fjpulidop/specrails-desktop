@@ -126,7 +126,8 @@
       "glossaryMission": "ミッション",
       "glossarySpec": "Spec",
       "glossaryRail": "レール",
-      "interfaceLevel": "いつ何が表示されるか"
+      "interfaceLevel": "いつ何が表示されるか",
+      "scheduledRails": "予約した Spec"
     }
   },
   "errors": {

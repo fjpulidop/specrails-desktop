@@ -49,6 +49,7 @@ Delivering commits only the work (none of Specrails' own files), pushes the Spec
 
 - The agent makes up nothing that people will read about the real world. An address, a phone number, a price or a legal text that nobody gave stays empty; the pull request says so at the top, and so does the line beside the **Merge** button. Tell the agent what it is, or write it in yourself and press **It is filled in**.
 - A repository with no remote is delivered on its local branch, and the Spec says which.
+- In a repository that is not on GitHub the branch is pushed, and that is the delivery: there is no pull request.
 - Delivering again after more work adds commits to the same pull request. History is never rewritten.
 - When you have seen it and want something else, say so in the conversation. It goes into the Spec first, as a criterion in your words, and is then built, shown to be met and delivered to the same pull request.
 - Work done after a live delivery shows **Deliver again** on the Spec. Each delivery opens one more review round that looks at what was put right, so a fixed finding closes instead of going out as open.

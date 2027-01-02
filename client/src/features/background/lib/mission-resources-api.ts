@@ -1,6 +1,5 @@
 import { API_ORIGIN } from '../../../lib/origin'
 import { requestJson } from '../../../lib/api-response'
-import type { RunawayProcess } from './app-resources-api'
 
 type MissionResourceKind = 'agent-session' | 'background-process' | 'mission-activity'
 
@@ -14,9 +13,7 @@ interface MissionResourceEntry {
   /** Memory in RAM. */
   memoryBytes: number
   /** Memory compressed or swapped out (absent when none). */
-  swappedBytes?: number
   /** One process of the tree holding far more memory than it should (a leak). */
-  runaway?: RunawayProcess
   processCount: number
 }
 
@@ -33,7 +30,7 @@ export interface MissionResourcesSnapshot {
   sampledAt: number
   supported: boolean
   entries: MissionResourceEntry[]
-  totals: { cpuPercent: number; memoryBytes: number; swappedBytes?: number; processCount: number }
+  totals: { cpuPercent: number; memoryBytes: number; processCount: number }
   /** Oldest first. Absent from servers that predate history recording. */
   history?: ResourceSample[]
   worktree: { path: string; disk: WorktreeDiskState } | null

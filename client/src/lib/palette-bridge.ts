@@ -5,7 +5,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react'
  *
  * The palette (mounted once, in the app shell) must not re-implement what a
  * button does. A surface that is on screen registers the SAME callbacks its
- * buttons call (Jira-backed moves, the board's selection, ...) and
+ * buttons call (a card's moves, the board's selection, ...) and
  * unregisters on unmount. A surface that is not mounted is simply absent, so
  * the actions that need it are not offered.
  *
@@ -32,8 +32,8 @@ export interface PaletteStatusOption {
 /** The board dashboard: its specs and the status move over them. */
 export interface PaletteBoardSurface {
   specs: () => PaletteSpec[]
-  /** Where a spec can be moved (what it allows, or the Jira board's workflow statuses). */
-  statusOptions: (ticketId: number) => Promise<PaletteStatusOption[]>
+  /** Where a spec can be moved (what it allows). */
+  statusOptions: (ticketId: number) => PaletteStatusOption[]
   moveStatus: (ticketId: number, optionId: string) => void
 }
 
@@ -55,8 +55,8 @@ export interface PaletteSelectionSurface {
   count: () => number
   selectAllInColumn: () => void
   clear: () => void
-  /** Status targets for the selection: ids are `local:<status>` or `jira:<workflow status>`. */
-  statusOptions: () => Promise<PaletteStatusOption[]>
+  /** Status targets for the selection: ids are `local:<status>`. */
+  statusOptions: () => PaletteStatusOption[]
   moveStatus: (optionId: string) => void
   priorityOptions: () => { id: string; label: string }[]
   setPriority: (priority: string) => void

@@ -21,6 +21,8 @@ El móvil también puede pedirle cosas a un ordenador, si lo permites en ese ord
 
 Mientras esté encendido un ordenador que acepte órdenes de este móvil, también puedes escribir o editar una Spec, empezar una misión y elegir [en qué ordenador](2-several-computers.md#continue-here) sigue. Dejar entrar o quitar un ordenador y borrar la cuenta se hace en un ordenador. También puedes [emparejar el móvil con uno](../integrations/4-mobile-companion.md) y trabajar con él directamente.
 
+Mientras la app está abierta y uno de esos ordenadores está encendido, los dos se encuentran a través de la nube y luego hablan directamente, por una conexión cifrada. Lo que pides se responde al momento, ves al agente mientras escribe y la app dice **En directo**. Si vuestras redes no lo permiten, o la conexión se corta, todo sigue por la nube, un poco más lento. Para encontrarse, cada uno pregunta a un servidor público de Cloudflare qué dirección de internet tiene: nada tuyo pasa por ese servidor.
+
 ## Activa los avisos {#notices}
 
 En la app, ve a **Ajustes ▸ Nube ▸ Avisos** y elige **Activar los avisos**. El móvil te pide que los permitas.
@@ -54,6 +56,7 @@ En la pantalla donde los activas:
 - **Están desactivados allí.** En ese ordenador, **Enviar avisos a este móvil** tiene que estar activado, en **Ajustes ▸ Perfiles**.
 - **Algunos proyectos no envían ninguno**: los de **Local** y los que has desactivado en **Ajustes ▸ Notificaciones** en ese ordenador.
 - **Es de antes.** No se avisa de lo que ya te esperaba al activarlos, de lo que pasó hace más de seis horas ni de lo que lleva más de un día esperando.
+- **Tienes la app delante.** Es ella la que te dice lo nuevo. Justo después de guardar el móvil, un aviso puede tardar algo más de un minuto.
 - **Has contestado antes.** Lo que se puede contestar en el ordenador espera un minuto antes de llegar al móvil.
 - **Una pregunta que el agente hace con sus palabras**, sin opciones para elegir, solo avisa si le habías escrito desde este móvil.
 - **Llevas tiempo sin abrir la app.** Pasadas unas seis semanas, dejan de llegar. La pantalla dice hasta qué día llegan.

@@ -107,27 +107,8 @@ turns pinned to it; app-wide limits count everything.
 When a limit is reached, rails are held (the supervisor does not continue
 them) and the inbox shows a `limit` item. A Spec's own `budget` rule is
 separate: a rail is warned when most of it is used and stopped when it runs
-out. Routes: `/api/budget`, `/api/projects/:id/budget` and their `/caps`.
-
-## Jira status mapping
-
-In the project's Jira connection, map **To Do**, **In Progress**, **On
-Review**, **Done** and **Cancelled** to your Jira statuses. Automatic uses
-Jira's status categories. The API takes status names or IDs, never transition
-IDs. A linked issue follows its Spec:
-
-| Spec moves to | Jira |
-|---|---|
-| saved | To Do |
-| building | In Progress |
-| delivered | On Review (with the pull request link) |
-| closed | Done, with a comment |
-| discarded | Cancelled (the configured discard status), else To Do |
-
-Writes go through a per-issue outbox. A failed write can be retried after
-fixing the mapping; a transition replaced by a newer one is kept as
-`superseded` and never reverts newer work. Jira still decides which
-transitions the account may apply.
+out, but for a turn that the person asked for, which goes on until it ends.
+Routes: `/api/budget`, `/api/projects/:id/budget` and their `/caps`.
 
 ## CLI
 
@@ -227,8 +208,6 @@ All are on unless set as shown.
 | `SPECRAILS_AGENT_POLICY_HOOK=false` | No in-turn Claude policy hook; see [agent policy and continuity](agent-policy-and-continuity.md) |
 | `SPECRAILS_AGENT_CHAT=false` | No missions |
 | `SPECRAILS_EXTERNAL_MCP=false` | Missions load no external MCP servers |
-| `SPECRAILS_JIRA_SECTION=false` | No Jira (routes answer `404`, no sync) |
-| `SPECRAILS_PLUGINS_SECTION=false` | No plugins |
 | `SPECRAILS_CODE_EXPLORER=false` | No code explorer |
 | `SPECRAILS_BROWSER_CAPTURE=false` | No embedded browser capture |
 | `SPECRAILS_TERMINAL_PANEL=false` | No terminal panel |
@@ -294,7 +273,7 @@ Tool homes such as `~/.claude` and `~/.codex` stay shared.
   execution-slots/        # Core's slot store
   browser-tool/           # The headless browser tool launcher
   projects/<slug>/
-    jobs.sqlite           # Project database: AI calls, settings, Jira, audit
+    jobs.sqlite           # Project database: AI calls, settings, audit
     specs/<id>/           # spec.json, spec.md, supervisor.json, verifications
     spec-rules.json       # Default Spec rules (when changed)
     spec-reviewer.json    # Reviewer choice (optional)

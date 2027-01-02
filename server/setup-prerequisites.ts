@@ -3,6 +3,7 @@ import crossSpawn from 'cross-spawn'
 import fs from 'fs'
 import path from 'path'
 import { listAdapters } from './providers'
+import type { ProviderAdapter } from './providers/types'
 import { treeKillSafe, windowsSpawnEnv } from './util/win-spawn'
 
 const WHICH_CMD = process.platform === 'win32' ? 'where' : 'which'
@@ -119,11 +120,10 @@ export interface SetupPrerequisitesStatus {
   missingRequired: SetupPrerequisite[]
 }
 
-const MIN_VERSIONS: Record<'node' | 'npm' | 'git' | 'uv', string> = {
+const MIN_VERSIONS: Record<'node' | 'npm' | 'git', string> = {
   node: '20.19.0',
   npm: '9.0.0',
   git: '2.20.0',
-  uv: '0.1.0',
 }
 
 interface CommandLookup {
@@ -219,8 +219,8 @@ function brokenSymlinkHint(label: string, command: string, resolvedPath: string 
 // branch below must never claim it. gh is SYSTEM-FIRST (the user's own gh
 // carries their auth/hosts config); the bundled copy is pure fallback, probed
 // only when no system gh resolves. See probeGhPrerequisite.
-type BundledToolKey = 'node' | 'npm' | 'npx' | 'git' | 'gh' | 'uv'
-const BUNDLED_TOOL_KEYS: ReadonlySet<string> = new Set(['node', 'npm', 'npx', 'git', 'uv'])
+type BundledToolKey = 'node' | 'npm' | 'npx' | 'git' | 'gh'
+const BUNDLED_TOOL_KEYS: ReadonlySet<string> = new Set(['node', 'npm', 'npx', 'git'])
 
 function isBundledTool(key: string): key is BundledToolKey {
   return BUNDLED_TOOL_KEYS.has(key)
@@ -238,7 +238,6 @@ function getBundledToolCandidates(runtimesBase: string, tool: BundledToolKey): s
       npx:  [path.join(runtimesBase, 'node', 'npx.cmd')],
       git:  [path.join(runtimesBase, 'git', 'cmd', 'git.exe'), path.join(runtimesBase, 'git', 'bin', 'git.exe')],
       gh:   [path.join(runtimesBase, 'gh', 'bin', 'gh.exe')],
-      uv:   [path.join(runtimesBase, 'uv', 'uv.exe'), path.join(runtimesBase, 'uv', 'bin', 'uv.exe')],
     }
     return map[tool]
   }
@@ -248,7 +247,6 @@ function getBundledToolCandidates(runtimesBase: string, tool: BundledToolKey): s
     npx:  [path.join(runtimesBase, 'node', 'bin', 'npx')],
     git:  [path.join(runtimesBase, 'git', 'bin', 'git')],
     gh:   [path.join(runtimesBase, 'gh', 'bin', 'gh')],
-    uv:   [path.join(runtimesBase, 'uv', 'bin', 'uv'), path.join(runtimesBase, 'uv', 'uv')],
   }
   return map[tool]
 }
@@ -299,12 +297,6 @@ async function probeBundledNpmLike(runtimesBase: string, tool: 'npm' | 'npx'): P
   return { probe: await runProbe(nodeExe, [cliJs, '--version']), resolvedPath: cliJs }
 }
 
-interface PrerequisiteOptions {
-  /** Optional: include `uv` (used by plugins like Serena). When false the
-   *  `missingRequired` is not affected by uv's absence. */
-  includeUv?: boolean
-}
-
 // Probing spawns ~16 child processes (a locate and a `--version` per tool and
 // provider CLI, `gh auth token`); some CLIs take over a second each. They run
 // in parallel and asynchronously, and their result is served
@@ -315,54 +307,48 @@ interface PrerequisiteOptions {
 // `refresh` (the person's "Recheck") waits for a new probe.
 const STATUS_FRESH_MS = 10 * 60_000
 
-interface PrerequisiteRequest extends PrerequisiteOptions {
+interface PrerequisiteRequest {
   /** Probe again now and wait for the result (an explicit recheck). */
   refresh?: boolean
 }
 
-const _statusCache = new Map<string, { at: number; value: SetupPrerequisitesStatus }>()
-const _statusInFlight = new Map<string, Promise<SetupPrerequisitesStatus>>()
+let _statusCached: { at: number; value: SetupPrerequisitesStatus } | null = null
+let _statusInFlight: Promise<SetupPrerequisitesStatus> | null = null
 /** Bumped by a reset: a probe started before it does not write its result. */
 let _statusGeneration = 0
 
-function statusKey(options: PrerequisiteOptions): string {
-  return options.includeUv ? 'uv' : 'base'
-}
-
-function revalidate(key: string, options: PrerequisiteOptions): Promise<SetupPrerequisitesStatus> {
-  const running = _statusInFlight.get(key)
-  if (running) return running
+function revalidate(): Promise<SetupPrerequisitesStatus> {
+  if (_statusInFlight) return _statusInFlight
   const generation = _statusGeneration
-  const probe = computeSetupPrerequisitesStatus(options)
+  const probe = computeSetupPrerequisitesStatus()
     .then((value) => {
-      if (generation === _statusGeneration) _statusCache.set(key, { at: Date.now(), value })
+      if (generation === _statusGeneration) _statusCached = { at: Date.now(), value }
       return value
     })
     .finally(() => {
-      if (_statusInFlight.get(key) === probe) _statusInFlight.delete(key)
+      if (_statusInFlight === probe) _statusInFlight = null
     })
-  _statusInFlight.set(key, probe)
+  _statusInFlight = probe
   return probe
 }
 
 export async function getSetupPrerequisitesStatus(options: PrerequisiteRequest = {}): Promise<SetupPrerequisitesStatus> {
-  const key = statusKey(options)
-  const cached = _statusCache.get(key)
+  const cached = _statusCached
   if (cached && !options.refresh) {
-    if (!cached.value.ok || Date.now() - cached.at >= STATUS_FRESH_MS) void revalidate(key, options).catch(() => { /* the next read retries */ })
+    if (!cached.value.ok || Date.now() - cached.at >= STATUS_FRESH_MS) void revalidate().catch(() => { /* the next read retries */ })
     return cached.value
   }
-  return revalidate(key, options)
+  return revalidate()
 }
 
 /** Test-only: forget every probed status (and ignore probes still running). */
 export function __resetSetupPrerequisitesCacheForTest(): void {
   _statusGeneration++
-  _statusCache.clear()
-  _statusInFlight.clear()
+  _statusCached = null
+  _statusInFlight = null
 }
 
-async function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}): Promise<SetupPrerequisitesStatus> {
+async function computeSetupPrerequisitesStatus(): Promise<SetupPrerequisitesStatus> {
   const isDesktop = process.env.SPECRAILS_IS_DESKTOP === '1'
   const runtimesBase = process.env.SPECRAILS_BUNDLED_RUNTIMES_PATH ?? ''
 
@@ -452,24 +438,7 @@ async function computeSetupPrerequisitesStatus(options: PrerequisiteOptions = {}
       required: false,
       minVersion: adapter.minCliVersion ?? undefined,
       installUrl: providerInstallUrl(adapter.id),
-      installHint: providerInstallHint(adapter.id, process.platform),
-    })
-  }
-
-  if (options.includeUv) {
-    definitions.push({
-      key: 'uv',
-      kind: 'tool',
-      label: 'uv',
-      command: 'uv',
-      required: false,
-      minVersion: MIN_VERSIONS.uv,
-      installUrl: 'https://docs.astral.sh/uv/getting-started/installation/',
-      installHint: process.platform === 'win32'
-        ? 'Install uv via winget (`winget install astral-sh.uv`) or PowerShell installer, then restart Specrails.'
-        : process.platform === 'darwin'
-          ? 'Install uv via Homebrew (`brew install uv`) or the curl installer, then restart Specrails.'
-          : 'Install uv via the curl installer (`curl -LsSf https://astral.sh/uv/install.sh | sh`), then restart Specrails.',
+      installHint: providerInstallHint(adapter, process.platform),
     })
   }
 
@@ -702,22 +671,22 @@ function providerInstallUrl(id: string): string {
   }
 }
 
-function providerInstallHint(id: string, platform: NodeJS.Platform): string {
+function providerInstallHint({ id, signInCommand: signIn }: ProviderAdapter, platform: NodeJS.Platform): string {
   switch (id) {
     case 'claude':
-      return 'Install Claude Code from https://claude.com/download, run `claude login`, then restart Specrails.'
+      return `Install Claude Code from https://claude.com/download, run \`${signIn}\`, then restart Specrails.`
     case 'codex':
       return platform === 'darwin'
-        ? 'Install Codex CLI via `brew install codex` (or follow https://developers.openai.com/codex), authenticate with `codex login`, then restart Specrails.'
+        ? `Install Codex CLI via \`brew install codex\` (or follow https://developers.openai.com/codex), authenticate with \`${signIn}\`, then restart Specrails.`
         : platform === 'win32'
-          ? 'Install Codex CLI from https://developers.openai.com/codex, authenticate with `codex login`, then restart Specrails.'
-          : 'Install Codex CLI from https://developers.openai.com/codex (or `npm i -g @openai/codex`), authenticate with `codex login`, then restart Specrails.'
+          ? `Install Codex CLI from https://developers.openai.com/codex, authenticate with \`${signIn}\`, then restart Specrails.`
+          : `Install Codex CLI from https://developers.openai.com/codex (or \`npm i -g @openai/codex\`), authenticate with \`${signIn}\`, then restart Specrails.`
     case 'gemini':
       return 'Install Gemini CLI via `npm i -g @google/gemini-cli` (or see https://github.com/google-gemini/gemini-cli), set GEMINI_API_KEY, then restart Specrails.'
     case 'kimi':
       return platform === 'win32'
-        ? 'Install Kimi Code from https://www.kimi.com/code/docs/en/, run `kimi login`, then restart Specrails so Windows refreshes PATH.'
-        : 'Install Kimi Code from https://www.kimi.com/code/docs/en/, run `kimi login`, then restart Specrails.'
+        ? `Install Kimi Code from https://www.kimi.com/code/docs/en/, run \`${signIn}\`, then restart Specrails so Windows refreshes PATH.`
+        : `Install Kimi Code from https://www.kimi.com/code/docs/en/, run \`${signIn}\`, then restart Specrails.`
     default:
       return `Install the ${id} CLI and restart Specrails.`
   }

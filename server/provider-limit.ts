@@ -34,7 +34,7 @@ const PATTERNS: Array<{ kind: ProviderLimitKind; re: RegExp }> = [
   { kind: 'rate_limit', re: /\berror type rate_limit\b/i },
   { kind: 'rate_limit', re: /\bHTTP 429\b|\b429 Too Many Requests\b|\brate[ _-]?limit(?:ed|s)? (?:exceeded|reached|hit)\b|\brate_limit_error\b/i },
   // codex / openai
-  { kind: 'quota', re: /\binsufficient_quota\b|\byou(?:'|’)?ve reached your (?:usage )?limit\b|\busage limit (?:reached|exceeded)\b/i },
+  { kind: 'quota', re: /\binsufficient_quota\b|\busage limit (?:reached|exceeded)\b/i },
   // gemini / google
   { kind: 'quota', re: /\bRESOURCE_EXHAUSTED\b|\bquota (?:exceeded|exhausted)\b/i },
 ]

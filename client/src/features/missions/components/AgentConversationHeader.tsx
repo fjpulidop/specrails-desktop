@@ -15,7 +15,7 @@ import { useDesktop } from '../../../hooks/useDesktop'
 import { cn } from '../../../lib/utils'
 import type { AgentConversation, AgentMessage } from '../lib/agent-api'
 import { endWords, turnRowOf, workText, type Translate } from '../lib/turn-work'
-import { automaticTurnKey } from './AgentAutomaticTurn'
+import { automaticTurnKey } from '../lib/transcript-list'
 
 import { notifyError } from '../../../lib/notify-error'
 import { MissionTabControls, useMissionPaneTabbed } from './MissionTabControls'

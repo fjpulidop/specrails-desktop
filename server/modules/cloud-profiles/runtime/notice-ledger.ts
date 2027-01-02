@@ -4,7 +4,7 @@
  */
 import type { DbInstance } from '../../../db'
 import type { NoticeEnd } from '../domain/contract'
-import type { Fact } from '../domain/notice-rule'
+import { timeOf, type Fact } from '../domain/notice-rule'
 
 /** Migration body, appended to the list in `server/desktop-db.ts`. */
 export const NOTICES_SCHEMA = `
@@ -70,15 +70,15 @@ export interface NoticePhone {
    */
   last: { n: number; told: string; how: NoticeEnd; at: string; test: string | null; wasTest: boolean } | null
 }
-export interface Waiting { phone: string; profile: string; name: string; fact: string; kind: Fact['kind']; until: number; tries: number; nextAt: number }
+export interface Waiting { phone: string; profile: string; name: string; fact: string; kind: Fact['kind']; until: number; tries: number; nextAt: number; /** When this computer found it. */ since: number }
 
 interface PhoneRow { phone_id: string; sends: number; is_on: number; n: number; tested: string | null; last_n: number | null; last_day: string | null; last_how: string | null; last_at: string | null; last_test: string | null; last_was_test: number }
 const asPhone = (row: PhoneRow): NoticePhone => ({
   id: row.phone_id, sends: row.sends === 1, onSince: row.is_on || null, n: row.n, tested: row.tested,
   last: row.last_how === null ? null : { n: row.last_n!, told: row.last_day!, how: row.last_how as NoticeEnd, at: row.last_at!, test: row.last_test, wasTest: row.last_was_test === 1 },
 })
-interface WaitingRow { phone_id: string; profile_id: string; name: string; fact: string; kind: string; until: number; tries: number; next_at: number }
-const asWaiting = (row: WaitingRow): Waiting => ({ phone: row.phone_id, profile: row.profile_id, name: row.name, fact: row.fact, kind: row.kind as Fact['kind'], until: row.until, tries: row.tries, nextAt: row.next_at })
+interface WaitingRow { phone_id: string; profile_id: string; name: string; fact: string; kind: string; until: number; tries: number; next_at: number; since: number }
+const asWaiting = (row: WaitingRow): Waiting => ({ phone: row.phone_id, profile: row.profile_id, name: row.name, fact: row.fact, kind: row.kind as Fact['kind'], until: row.until, tries: row.tries, nextAt: row.next_at, since: row.since })
 const ONE = 'phone_id = ? AND profile_id = ? AND name = ? AND fact = ?'
 
 export function createNoticeLedger(db: DbInstance) {
@@ -111,7 +111,10 @@ export function createNoticeLedger(db: DbInstance) {
     },
     note(profileId: string, name: string, fact: string, now: number): void { db.prepare('INSERT OR IGNORE INTO cloud_notice_facts (profile_id, name, fact, at) VALUES (?, ?, ?, ?)').run(profileId, name, fact, now) },
     /** How the last turn of the agent of a mission ended here. What its sub-agents cost is noted there too, and is no turn. */
-    lastTurn: (mission: string): string | undefined => (db.prepare("SELECT status FROM agent_invocations WHERE conversation_id = ? AND surface IN ('agent-chat', 'flow') AND id NOT LIKE 'core-subagent:%' ORDER BY rowid DESC LIMIT 1").get(mission) as { status: string } | undefined)?.status,
+    lastTurn(mission: string): { status: string; endedAt: number | null } | undefined {
+      const turn = db.prepare("SELECT status, finished_at FROM agent_invocations WHERE conversation_id = ? AND surface IN ('agent-chat', 'flow') AND id NOT LIKE 'core-subagent:%' ORDER BY rowid DESC LIMIT 1").get(mission) as { status: string; finished_at: string | null } | undefined
+      return turn && { status: turn.status, endedAt: turn.finished_at ? timeOf(turn.finished_at) || null : null }
+    },
 
     phone,
     phones: (): NoticePhone[] => (db.prepare('SELECT * FROM cloud_notice_phones ORDER BY phone_id').all() as PhoneRow[]).map(asPhone),
@@ -123,9 +126,9 @@ export function createNoticeLedger(db: DbInstance) {
     /** Only of a phone that is known: after another person signs in, an answer that was on its way says nothing of anybody. */
     setLast: (id: string, { n, told, how, at, test, wasTest }: NonNullable<NoticePhone['last']>): void => { db.prepare('UPDATE cloud_notice_phones SET last_n = ?, last_day = ?, last_how = ?, last_at = ?, last_test = ?, last_was_test = ? WHERE phone_id = ?').run(n, told, how, at, test, Number(wasTest), id) },
 
-    queue: ({ phone: id, profile, name, fact, kind, until, nextAt }: Omit<Waiting, 'tries'>): void => { db.prepare('INSERT OR IGNORE INTO cloud_notice_queue (phone_id, profile_id, name, fact, kind, until, next_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, profile, name, fact, kind, until, nextAt) },
+    queue: ({ phone: id, profile, name, fact, kind, until, nextAt }: Omit<Waiting, 'tries' | 'since'>): void => { db.prepare('INSERT OR IGNORE INTO cloud_notice_queue (phone_id, profile_id, name, fact, kind, until, next_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, profile, name, fact, kind, until, nextAt) },
     /** In the order they were found. */
-    waiting: (id: string): Waiting[] => (db.prepare('SELECT * FROM cloud_notice_queue WHERE phone_id = ? ORDER BY rowid').all(id) as WaitingRow[]).map(asWaiting),
+    waiting: (id: string): Waiting[] => (db.prepare('SELECT q.*, f.at AS since FROM cloud_notice_queue q JOIN cloud_notice_facts f USING (profile_id, name, fact) WHERE q.phone_id = ? ORDER BY q.rowid').all(id) as WaitingRow[]).map(asWaiting),
     /** The phones that something waits for. */
     waitedFor: (): string[] => (db.prepare('SELECT DISTINCT phone_id FROM cloud_notice_queue ORDER BY phone_id').all() as Array<{ phone_id: string }>).map(({ phone_id }) => phone_id),
     tryAgain: ({ phone: id, profile, name, fact }: Waiting, tries: number, nextAt: number): void => { db.prepare(`UPDATE cloud_notice_queue SET tries = ?, next_at = ? WHERE ${ONE}`).run(tries, nextAt, id, profile, name, fact) },

@@ -18,17 +18,27 @@ It goes one way. For each to ask the other, do this on both. You turn it off in 
 
 There it is always built [alone, on a rail](../building/1-live-or-alone.md), with the rules of the Spec. You follow it from here.
 
+## Schedule there {#schedule-there}
+
+If a project is in Specrails Cloud, its Specs can start on another of your computers. Choose it at the top right of [Scheduled](../building/7-scheduled.md) to see what it has and change it from here, or in **Where** when you schedule or launch.
+
+- It has to be on, with Specrails open and up to date, have the project and [accept what you ask from this one](#accept-orders). If it does not answer, nothing stays waiting for it: you try again.
+- The time, the agents and the plan are those of that computer.
+- What you see of it is how it was the last time it was read. **Refresh** reads it again.
+- A Spec that had a time on this computer loses it when you give it one there.
+
 ## What you can ask {#what-you-can-ask}
 
 - **Of a Spec**: build it, stop it, accept or reject a change to a criterion, deliver it or discard it. From a computer you discard it once it has stopped; from the phone, also while it is being built, and then it stops first.
 - **Of a chain**: launch it or hold it.
 - **Of a mission**: write to its agent, answer what it asks or interrupt it.
+- **Of what is scheduled**: [give it a time, change it or launch it now](#schedule-there).
 
 You ask where you see it: in the panel of the Spec, on the card of the chain or in the mission. If the Spec, the chain or the question is no longer as you saw it, the other computer does nothing and you are told.
 
 ## What you cannot ask
 
-This list is all there is. No request can merge, change a setting, a rule or a limit, or send a command. But the settings, rules and limits of a project in a profile are the same on all your computers: change one here and it changes there. When an agent asks before doing something outside Specrails, you answer it on the computer that has it.
+This list is all there is. No request can merge, send a command, or change the rules or spending limits of that computer. Of its settings, only two: staying awake while it works, and how many Specs it builds at once. But the settings, rules and limits of a project in a profile are the same on all your computers: change one here and it changes there. When an agent asks before doing something outside Specrails, you answer it on the computer that has it. From [your phone](4-phone-and-notices.md), with that computer on, you can also merge and change the settings, rules and limits of your projects.
 
 ## When that computer does not answer {#no-answer}
 

@@ -49,6 +49,7 @@ Beim Liefern wird nur die Arbeit committet (keine der eigenen Dateien von Specra
 
 - Der Agent erfindet nichts über die wirkliche Welt, was jemand lesen wird. Eine Adresse, eine Telefonnummer, ein Preis oder ein Rechtstext, den niemand angegeben hat, bleibt leer; der Pull Request sagt es ganz oben, und es steht auch neben dem Knopf **Mergen**. Sag dem Agenten, was dort stehen soll, oder trage es selbst ein und drücke **Ist eingetragen**.
 - Ein Repository ohne Remote wird auf seinem lokalen Branch geliefert, und die Spec sagt, auf welchem.
+- Bei einem Repository, das nicht auf GitHub liegt, wird der Branch gepusht, und das ist die Lieferung: Einen Pull Request gibt es nicht.
 - Erneut zu liefern nach weiterer Arbeit fügt demselben Pull Request Commits hinzu. Der Verlauf wird nie umgeschrieben.
 - Hast du es gesehen und willst noch etwas, sag es im Gespräch. Es kommt zuerst mit deinen Worten als Kriterium in die Spec und wird dann gebaut, nachgewiesen und im selben Pull Request geliefert.
 - Wird nach einer Live-Lieferung weitergearbeitet, zeigt die Spec **Erneut liefern**. Jede Lieferung öffnet eine weitere Review-Runde, die das Korrigierte ansieht: Ein behobener Befund wird geschlossen, statt offen hinauszugehen.

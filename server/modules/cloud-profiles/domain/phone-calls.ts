@@ -14,7 +14,7 @@ const inside = (args: Args, field: string): Args => isObject(args[field]) ? args
  * project (its limits, its processes), nor what the screens ask for every few seconds: each call takes some.
  */
 export const CARRIED: Readonly<Record<string, readonly string[]>> = {
-  specrails_specs: ['record', 'create', 'update', 'delete', 'restore', 'attach'],
+  specrails_specs: ['record', 'create', 'update', 'delete', 'restore', 'attach', 'schedule'],
   specrails_missions: ['create', 'send', 'abort', 'card_decide', 'queue_edit', 'queue_remove', 'queue_steer', 'update', 'archive', 'unarchive', 'delete', 'restore', 'branch', 'attach', 'ask', 'cost'],
   specrails_settings: ['get', 'set'],
   specrails_integrations: ['code_tree', 'code_find', 'code_read', 'git_initial_commit'],
@@ -28,8 +28,14 @@ export const isCarried = (tool: string, args: Args): boolean => Object.hasOwn(CA
 
 const READS: ReadonlySet<string> = new Set(['get', 'cost', 'models', 'code_tree', 'code_find', 'code_read'])
 const RECORD_READS: ReadonlySet<unknown> = new Set([undefined, '', 'state', 'sketch', 'summaries', 'rails', 'archived_rails', 'chains', 'merge_state'])
-/** Nothing changes there: nothing has to reach the cloud before it is answered. */
-export const isCallRead = (args: Args): boolean => args.action === 'record' ? RECORD_READS.has(inside(args, 'options').op) : READS.has(String(args.action))
+/** What starts by itself on that computer, of every project that the two have: it is asked once, and not once for each. */
+export const isOfSchedule = (tool: string, args: Args): boolean => (tool === 'specrails_specs' && args.action === 'schedule') || isOfPlanCard(args)
+/** What its agent proposed to leave for an hour: it may have Specs of any of them. Until they say yes, it is only what the card shows. */
+const isOfPlanCard = ({ action, cardId }: Args): boolean => action === 'card_decide' && /:schedule-plan:/.test(String(cardId))
+/** A file that is left for the next message of a mission: until that one goes, only its computer has to know of it. */
+const isForNextMessage = (args: Args): boolean => args.action === 'attach' && itemOfCall(args).startsWith('mission/')
+/** Nothing changes there that others have to see: nothing has to reach the cloud before it is answered. What has an hour is known only there, until it begins. */
+export const isCallRead = (args: Args): boolean => isForNextMessage(args) || (args.action === 'schedule' ? !['now', 'go_on'].includes(String(inside(args, 'options').op)) : isOfPlanCard(args) ? args.decision === 'approve' && !args.confirm : args.action === 'record' ? RECORD_READS.has(inside(args, 'options').op) : READS.has(String(args.action)))
 
 /** What the answer changes things of, for the order that takes it: a Spec, a chain, a mission, or only the project. */
 export function itemOfCall(args: Args): string {
@@ -61,6 +67,10 @@ export function renamed<Value>(value: Value, from: ProjectNames, to: ProjectName
   const walk = (one: unknown): unknown => typeof one === 'string' ? text(one) : Array.isArray(one) ? one.map(walk) : isObject(one) ? Object.fromEntries(Object.entries(one).map(([name, inner]) => [name, walk(inner)])) : one
   return walk(value) as Value
 }
+
+/** The same with all the projects that the two have, each one by its id alone: it is the only name that none of them shares with another. */
+export const renamedAll = <Value>(value: Value, pairs: ReadonlyArray<readonly [from: ProjectNames, to: ProjectNames]>): Value => pairs.reduce((said, [from, to]) => renamed(said, from, to), value)
+export const byItsId = (id: string): ProjectNames => ({ id, slug: id })
 
 /** What comes back. `after`: how the Spec stands then, which only its computer knows whole (a yes that waits, whether it can be taken back). */
 export interface CallAnswer { status: number; json: unknown; after?: unknown }

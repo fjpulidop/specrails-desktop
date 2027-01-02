@@ -10,10 +10,4 @@ describe('BackgroundProcessChip', () => {
     render(<BackgroundProcessChip process={base} accentVariant="accent-primary" onKill={vi.fn()} onOpen={vi.fn()} />)
     expect(screen.getByRole('button', { name: /Stop npm run dev/i })).toBeInTheDocument()
   })
-
-  it('[spec:mobile-device-testing/mission-processes] shows a mobile test without Stop: Specrails runs it elsewhere', () => {
-    render(<BackgroundProcessChip process={{ ...base, pid: 0, observed: true, command: 'Test in Mobile Device · iOS · checkout' }} accentVariant="accent-primary" onKill={vi.fn()} onOpen={vi.fn()} />)
-    expect(screen.getByText(/Test in Mobile Device/)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Stop/i })).not.toBeInTheDocument()
-  })
 })

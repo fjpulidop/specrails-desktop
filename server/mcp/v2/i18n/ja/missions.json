@@ -65,6 +65,7 @@
   "end.limit": "{{provider}} の利用上限に到達",
   "end.refused": "{{provider}} がこのメッセージへの回答を拒否しました",
   "end.no_answer": "回答なしで終了しました",
+  "end.plan_kept": "プランの一部を残すために停止しました。",
   "end.provider_inactivity": "プロバイダーの応答が長時間なかったため、ターンを終了しました。続けるにはメッセージをもう一度送信してください。",
   "end.tool_inactivity": "ツールがプロバイダーの応答なしに長時間実行されたため、ターンを終了しました。続けるにはメッセージをもう一度送信するか、ステップを分けるようエージェントに依頼してください。",
   "end.policy_unenforceable": "{{provider}} はサブエージェントを無効にできません。プロジェクト設定で「サブエージェントを許可」を有効にするか、このミッションでは別のプロバイダーを使ってください。",
@@ -157,5 +158,7 @@
   "summary.session_renewal_none": "{{mission}} に更新するものはありません。",
   "summary.files": "「{{query}}」に一致するファイルが {{count}} 件あります。",
   "word.named": "ミッション「{{title}}」",
-  "word.untitled": "このミッション"
+  "word.untitled": "このミッション",
+  "offer.schedule_approve": "予約する",
+  "choice.schedule_approve": "その時刻に予約します。承認する前に、何が始まるかを確認できます。"
 }

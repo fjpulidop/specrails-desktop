@@ -43,13 +43,12 @@ describe('spec search', () => {
     expect(specMatchesQuery(ticket({ title: 'Level 42 boss' }), '42')).toBe(true)
   })
 
-  it('matches the Jira key and labels', () => {
-    expect(specMatchesQuery(ticket({ jira_key: 'PROJ-7' }), normalizeSpecQuery('proj-7'))).toBe(true)
+  it('matches the labels', () => {
     expect(specMatchesQuery(ticket(), 'gameplay')).toBe(true)
   })
 
-  it('never throws on null labels or Jira key', () => {
-    const t = ticket({ labels: null as unknown as string[], jira_key: null as unknown as string })
+  it('never throws on null labels', () => {
+    const t = ticket({ labels: null as unknown as string[] })
     expect(specMatchesQuery(t, 'anything')).toBe(false)
   })
 })

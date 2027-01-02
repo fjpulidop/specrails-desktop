@@ -49,6 +49,7 @@ La consegna fa il commit solo del lavoro (nessuno dei file propri di Specrails),
 
 - L’agente non inventa nulla sul mondo reale in ciò che qualcuno leggerà. Un indirizzo, un numero di telefono, un prezzo o un testo legale che nessuno ha dato resta vuoto; la pull request lo dice in cima, e si legge anche accanto al pulsante **Unisci**. Di’ all’agente che cos’è, oppure scrivilo tu e premi **È già inserito**.
 - Un repository senza remoto viene consegnato sul suo branch locale, e la Spec dice quale.
+- In un repository che non è su GitHub si fa il push del branch, ed è quella la consegna: non c’è nessuna pull request.
 - Consegnare di nuovo dopo altro lavoro aggiunge commit alla stessa pull request. La cronologia non viene mai riscritta.
 - Quando l’hai visto e vuoi qualcos’altro, dillo nella conversazione. Entra prima nella Spec, come un criterio con le tue parole, e poi viene costruito, verificato e consegnato nella stessa pull request.
 - Se si lavora dopo una consegna dal vivo, la Spec mostra **Consegna di nuovo**. Ogni consegna apre un altro giro di revisione che guarda ciò che è stato corretto, così un rilievo risolto si chiude invece di uscire aperto.

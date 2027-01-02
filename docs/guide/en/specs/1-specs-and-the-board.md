@@ -14,7 +14,7 @@ Each card shows the state of its Spec:
 | --- | --- |
 | **Intent** | Waits for your yes |
 | **Saved** | Ready to build |
-| **Being built** | An agent builds it, with you or **On a rail** |
+| **Being built** | An agent builds it with you. One it builds alone shows the state of its [rail](../building/1-live-or-alone.md#rails-list), such as **Working alone** |
 | **Stopped** | Built alone, it stopped; the card says which rule stopped it |
 | **Delivered** | Its pull request is open |
 | **Closed** | Its work is in: the pull request was merged, or you closed it |
@@ -30,7 +30,7 @@ Click a card to read the Spec as a document: the problem, outcome and criteria, 
 
 ## Organize the board
 
-Search by title, number, label or Jira key, narrow the list with **Filters** (labels, epic, sprint, Jira status) and save the arrangement with **Views**.
+Search by title, number or label, narrow the list with **Filters** and save the arrangement with **Views**.
 
 To act on several Specs at once, select them with `x`, Ctrl/Cmd-click or Shift-click. A bar lets you label, prioritize or delete them.
 

@@ -1,5 +1,6 @@
 import type { DbInstance } from '../../../db'
 import type { AgentInvocationStatus } from '../../../desktop-db'
+import type { TurnFailed } from '../../../turn-failure'
 import type { ContextUsage, SessionPhase, SubagentView, TokenCounts, ToolActivity } from '../../agent-sessions'
 import { parseContextUsageSnapshot, type ContextUsageSnapshot } from '../../agents/runtime/conversation-context-usage'
 
@@ -164,9 +165,9 @@ export function isCoreTurnBilled(db: DbInstance, conversationId: string, turnId:
   return !!db.prepare('SELECT 1 FROM agent_invocations WHERE id = ?').get(coreTurnInvocationId(conversationId, turnId, coreSessionId))
 }
 
-/** How a counted turn ended for the person: one that Core completed can have said nothing. False: it is not counted. */
-export function settleCoreTurn(db: DbInstance, conversationId: string, turnId: string, coreSessionId: string, status: AgentInvocationStatus): boolean {
-  return db.prepare('UPDATE agent_invocations SET status = ? WHERE id = ?').run(status, coreTurnInvocationId(conversationId, turnId, coreSessionId)).changes > 0
+/** How a counted turn ended for the person, and why it failed: one that Core completed can have said nothing. False: it is not counted. */
+export function settleCoreTurn(db: DbInstance, conversationId: string, turnId: string, coreSessionId: string, status: AgentInvocationStatus, failed: TurnFailed | null = null): boolean {
+  return db.prepare('UPDATE agent_invocations SET status = ?, failed_why = ?, failed_with = ? WHERE id = ?').run(status, failed?.why ?? null, failed?.said ?? null, coreTurnInvocationId(conversationId, turnId, coreSessionId)).changes > 0
 }
 
 /**

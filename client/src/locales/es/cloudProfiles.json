@@ -481,7 +481,7 @@
   },
   "orders": {
     "title": "Órdenes de tus ordenadores y móviles",
-    "body": "Un ordenador o móvil al que se lo permitas aquí puede hacer trabajar a este ordenador: construir y parar Specs, contestar a lo que piden, entregarlas, lanzar cadenas y escribir en misiones. Al principio no acepta órdenes de ninguno.",
+    "body": "Un ordenador o móvil al que se lo permitas aquí puede hacer trabajar a este ordenador: construir, programar y parar Specs, contestar a lo que piden, entregarlas, lanzar cadenas y escribir en misiones. Al principio no acepta órdenes de ninguno.",
     "notYet": "La nube todavía no lleva órdenes entre ordenadores. Hasta entonces, cada ordenador solo hace lo que le pides en él.",
     "nobody": "No hay ningún otro ordenador ni móvil en tu cuenta.",
     "accept": "Aceptar órdenes de {{computer}}",
@@ -489,9 +489,10 @@
     "off": "Este ordenador no hace nada de lo que pidas desde allí.",
     "needsLetters": "Antes, compara las letras de los dos.",
     "acceptTitle": "¿Aceptar órdenes de {{computer}}?",
-    "acceptBody": "Quien use {{computer}} podrá construir, parar, contestar, entregar y descartar Specs en este ordenador, lanzar y pausar sus cadenas y escribir a los agentes de sus misiones. El trabajo lo hacen los agentes de este ordenador y cuenta en su gasto.",
+    "acceptBody": "Quien use {{computer}} podrá construir, programar, parar, contestar, entregar y descartar Specs en este ordenador, lanzar y pausar sus cadenas y escribir a los agentes de sus misiones. El trabajo lo hacen los agentes de este ordenador y cuenta en su gasto.",
     "acceptCommands": "Al lanzar desde allí, aquí se aceptan también los comandos del proyecto que ya habías aceptado allí.",
-    "acceptNever": "Ninguna orden puede fusionar ni cambiar un ajuste, una regla o un límite. Los de los proyectos de tus perfiles son los mismos en todos tus ordenadores, con esto o sin esto.",
+    "acceptNever": "Ninguna orden puede fusionar ni cambiar las reglas o los límites de gasto de este ordenador. De sus ajustes, solo dos: que no se duerma mientras trabaja y cuántas Specs construye a la vez. Los de los proyectos de tus perfiles son los mismos en todos tus ordenadores, con esto o sin esto.",
+    "acceptPhoneToo": "Desde el móvil también puedes fusionar y cambiar los ajustes, las reglas y los límites de tus proyectos, como con Companion conectado directamente.",
     "acceptConfirm": "Aceptar sus órdenes",
     "history": {
       "title": "Órdenes enviadas y recibidas",
@@ -561,7 +562,8 @@
       "only_there": "Eso afecta a algo fuera de Specrails, así que solo se contesta en el ordenador que lo tiene.",
       "built_alone": "Está construyendo una Spec sin nadie delante. Tienes que parar la Spec.",
       "limit": "Se ha agotado un límite de gasto de ese ordenador.",
-      "other": "Allí se ha rechazado."
+      "other": "Allí se ha rechazado.",
+      "no_access": "Ese ordenador no tiene acceso al repositorio del proyecto: inicia sesión en Git allí."
     },
     "byOrder": "Enviado desde {{computer}}",
     "there": {
@@ -588,6 +590,7 @@
       "older": "No ha dicho si acepta órdenes. Puede que tenga una versión anterior de Specrails.",
       "notAccepting": "No acepta órdenes de este ordenador. Se activa allí, en Ajustes > Perfiles.",
       "noProject": "No tiene abierto este proyecto.",
+      "noProjects": "No tiene abierto ninguno de los proyectos de este ordenador.",
       "asking": "Preguntando a {{computer}} qué tiene…",
       "noAnswer": "{{computer}} no ha contestado. Si la lanzas, empieza cuando vuelva ese ordenador, si es en la próxima hora.",
       "gone": "El ordenador que habías elegido ya no está. Elige dónde construirla.",

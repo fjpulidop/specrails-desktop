@@ -33,9 +33,9 @@
   "hold.provider_limit": "La limite d'utilisation du fournisseur est atteinte.",
   "hold.provider_limit_until": "La limite d'utilisation du fournisseur est atteinte ; il accepte de nouveau les requêtes : {{at}}.",
   "hold.question": "La mission vous pose une question.",
-  "hold.quota": "En attente du quota du fournisseur.",
-  "hold.capacity": "En attente de capacité libre sur cette machine.",
-  "hold.network": "En attente du réseau du fournisseur.",
+  "hold.quota": "En attente de la réinitialisation de la limite d’utilisation du fournisseur.",
+  "hold.capacity": "En attente d’une place : d’autres rails travaillent.",
+  "hold.network": "En attente du retour de la connexion.",
   "hold.chain": "La chaîne attend.",
   "offer.chain.launch": "Lancer la chaîne",
   "offer.chain.merge": "Fusionner le plan",
@@ -105,7 +105,7 @@
   "hold.chain.held": "Specrails a retenu la chaîne : {{reason}}",
   "hold.chain.stopped": "La Spec #{{spec}} de la chaîne s’est arrêtée ; les suivantes attendent.",
   "hold.chain.person": "Vous avez retenu la chaîne ; aucune autre Spec ne démarre.",
-  "hold.limit": "Une limite de dépense est atteinte ; les Specs construites seules et les chaînes attendent.",
+  "hold.limit": "En attente de la réinitialisation ou du relèvement d’une limite de dépense.",
   "hold.input": "Votre message attend le tour en cours.",
   "offer.spec.open": "Ouvrir la Spec",
   "offer.spec.build_alone": "La construire seule",
@@ -181,5 +181,10 @@
   "start.built-elsewhere": "Elle est en construction sur {{computer}}. Ouvrez-la pour continuer ici.",
   "start.delivered-elsewhere": "Elle a été livrée depuis {{computer}}. Fusionnez-la ou modifiez-la là-bas, ou ouvrez-la pour continuer ici.",
   "start.mission-elsewhere": "La mission est maintenant sur {{computer}}. Ouvrez-la pour continuer ici.",
-  "start.earlier-work-elsewhere": "Le travail de la Spec #{{number}} n’est pas encore sur cet ordinateur. Fusionnez sa pull request et réessayez."
+  "start.earlier-work-elsewhere": "Le travail de la Spec #{{number}} n’est pas encore sur cet ordinateur. Fusionnez sa pull request et réessayez.",
+  "hold.provider": "En attente du rétablissement du service du fournisseur.",
+  "hold.signin": "En attente : connectez-vous à votre compte.",
+  "hold.engine": "L’agent ne démarre pas ou échoue à chaque fois.",
+  "offer.retry": "Réessayer",
+  "choice.retry": "Réessaie maintenant au lieu d’attendre."
 }

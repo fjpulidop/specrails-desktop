@@ -9,9 +9,8 @@
 //   2. the workspace is marked as the place the project's data lives,
 //   3. the project's own state moves from `<repo>/.specrails/` (and each
 //      provider's `agent-memory/`) into the workspace,
-//   4. the MCP server keys Specrails' own plugins wrote into the repository's
-//      `.mcp.json` are removed, key by key (they are written to the workspace
-//      from then on).
+//   4. the server the Serena plugin wrote into the repository's `.mcp.json` is
+//      taken out of it (that plugin is no longer part of Specrails).
 //
 // Nothing else in the repository is touched. What an older Specrails installed
 // there (agents, commands, skills, rules, the `.specrails/` version marker)
@@ -26,8 +25,7 @@ import { listAdapters } from './providers'
 import { resolveHome } from './artifact-registry'
 import { ensureWorkspace, workspacePathFor } from './workspace-manager'
 import { isWorkspacePopulated, markWorkspace } from './workspace-resolution'
-import { PluginManager } from './plugin-manager'
-import { BUNDLED_PLUGINS } from './plugins'
+import { removeSerenaServer } from './retired-plugins'
 
 export function isLegacyMigrationEnabled(): boolean {
   const v = (process.env.SPECRAILS_LEGACY_MIGRATION ?? '').toLowerCase()
@@ -71,7 +69,7 @@ interface MigrationResult {
 
 interface MigrationIO {
   /** Mcp key removal seam (defaults to PluginManager.removeMcpServers). */
-  removeMcpKeys?: (repoPath: string, keys: string[]) => Promise<void>
+  removeMcpKeys?: (repoPath: string) => unknown
 }
 
 /** True when the project still keeps its data inside the repository an older Specrails installed into. */
@@ -177,13 +175,11 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
     for (const m of planStateMoves(project.path, workspace)) {
       journal.entries.push({ action: 'move', src: m.src, dest: m.dest, reason: m.reason, executed: false })
     }
-    // Surgical .mcp.json cleanup: only bundled-plugin-owned keys.
-    const ownedKeys = BUNDLED_PLUGINS.flatMap((p) => p.manifest.owns.mcpServers ?? [])
-    if (ownedKeys.length > 0 && fs.existsSync(path.join(project.path, '.mcp.json'))) {
+    if (fs.existsSync(path.join(project.path, '.mcp.json'))) {
       journal.entries.push({
         action: 'mcp-key-remove',
         src: path.join(project.path, '.mcp.json'),
-        reason: `plugin-owned mcp keys (${ownedKeys.join(', ')})`,
+        reason: 'the server of the Serena plugin',
         executed: false,
       })
     }
@@ -205,10 +201,7 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
     }
   }
 
-  const removeMcpKeys = io?.removeMcpKeys
-    ?? (async (repoPath: string, keys: string[]) => {
-      await PluginManager.removeMcpServers(repoPath, keys, 'claude')
-    })
+  const removeMcpKeys = io?.removeMcpKeys ?? ((repoPath: string) => { removeSerenaServer(path.join(repoPath, '.mcp.json')) })
 
   // 3 + 4. Execute.
   for (const entry of journal.entries) {
@@ -223,8 +216,7 @@ export async function migrateProject(project: MigrationProject, io?: MigrationIO
       if (entry.action === 'move' && entry.dest) {
         if (fs.existsSync(entry.src)) moveOverwriting(entry.src, entry.dest)
       } else if (entry.action === 'mcp-key-remove') {
-        const ownedKeys = BUNDLED_PLUGINS.flatMap((p) => p.manifest.owns.mcpServers ?? [])
-        await removeMcpKeys(project.path, ownedKeys)
+        await removeMcpKeys(project.path)
       }
       entry.executed = true
       writeJournal(journalPath, journal)

@@ -14,7 +14,6 @@
     "retry": "再試行"
   },
   "kinds": {
-    "jira": "Jira 同期に失敗",
     "capReached": "作業を一時停止中",
     "stopped": "Spec が停止",
     "amendment": "基準の変更が求められています",
@@ -29,19 +28,22 @@
     "chainStopped": "停止した Spec を待つチェーン",
     "chainHeld": "保留中のチェーン",
     "finished": "プランが完了しました",
-    "abandoned": "どのコンピューターも実装していません"
+    "abandoned": "どのコンピューターも実装していません",
+    "engineSignin": "サインインが必要",
+    "engineFails": "エージェントの失敗が続いています",
+    "engineGit": "Git の操作が必要"
   },
   "actions": {
     "open": "開く",
-    "retry": "再試行",
     "raiseCap": "上限を引き上げる",
     "openMission": "ミッションを開く",
     "openIntent": "Intent を開く",
     "openPlan": "プランを開く",
     "openSpec": "Spec を開く",
-    "openChain": "チェーンを開く"
+    "openChain": "チェーンを開く",
+    "retry": "再試行"
   },
-  "working": "処理中…",
+  "trying": "再試行中…",
   "rowLabel": "{{action}}：{{title}}",
   "abandoned": "実装していた {{computer}} は、もうあなたのコンピューターではありません。ここで続けられます。",
   "lapsed": {
@@ -68,8 +70,6 @@
     "title": "{{label}}（{{shortcut}}）"
   },
   "toast": {
-    "retried": "Jira の更新を再試行しています",
-    "retryFailed": "Jira の更新を再試行できませんでした",
     "done": "完了にしました",
     "snoozed": "{{when}} まで後回しにしました",
     "undo": "元に戻す",
@@ -108,5 +108,15 @@
   },
   "missionCard": {
     "networkWait": "接続が切れました · 対応が必要"
-  }
+  },
+  "engine": {
+    "signIn": "このコンピューターのターミナルで {{command}} を実行し、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
+    "signInTo": "このコンピューターで {{engine}} にサインインし、「再試行」をクリックしてください。待機中の Spec はすべて続きから再開します。",
+    "lastTry": "前回の試行：{{time}}"
+  },
+  "waitsForThis_one": "{{count}} 件の Spec がこの対応を待っています",
+  "waitsForThis_other": "{{count}} 件の Spec がこの対応を待っています",
+  "scheduleHeld": "途中で止まり、あなたを待っています",
+  "behind_one": "チェーンの後続 {{count}} 件が待機中",
+  "behind_other": "チェーンの後続 {{count}} 件が待機中"
 }

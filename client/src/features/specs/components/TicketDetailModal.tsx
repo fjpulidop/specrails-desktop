@@ -5,15 +5,13 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { formatDistanceToNow } from 'date-fns'
 import { useTranslation } from 'react-i18next'
-import { X, Pencil, Trash2, Save, Plus, XCircle, ArrowRight, Columns2, ExternalLink, MoreHorizontal } from 'lucide-react'
-import { openExternalUrl } from '../../../lib/tauri-shell'
+import { X, Pencil, Trash2, Save, Plus, XCircle, Columns2, MoreHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 import { getDateFnsLocale } from '../../../lib/i18n'
 import { Button } from '../../../components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../../../components/ui/dropdown-menu'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../components/ui/select'
 import { DIALOG_SCRIM_CLASS, DialogLayerProvider } from '../../../components/ui/dialog'
-import { ConfirmDialog } from '../../../components/ui/confirm-dialog'
 import { DIALOG_LAYER_CLASS } from '../../../lib/layers'
 import { cn } from '../../../lib/utils'
 import { AttachmentsSection } from './AttachmentsSection'
@@ -23,11 +21,6 @@ import { SpecPanel } from './spec-panel/SpecPanel'
 import { useSpecBuiltElsewhere } from '../hooks/useBuiltElsewhere'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
 import { useTicketDetailModal } from '../context/TicketDetailModalContext'
-import { useJiraConnection } from '../../integrations/hooks/useJiraConnection'
-import { jiraApi } from '../../integrations/lib/jira-api'
-import { moveJiraSpecToStatus } from '../lib/ticket-status-moves'
-import { DiscardSpecDialog } from '../../integrations/components/jira/DiscardSpecDialog'
-import { JiraSpecDetailsPanel } from '../../integrations/components/jira/JiraSpecDetailsPanel'
 import { useWebViewModal } from '../../browser/context/WebViewModalContext'
 import { useDesktop } from '../../../hooks/useDesktop'
 import type { SpecIntent } from '../lib/spec-intent'
@@ -50,13 +43,6 @@ const PRIORITY_OPTIONS: { value: TicketPriority; labelKey: string; className: st
   { value: 'medium', labelKey: 'priority.medium', className: 'text-accent-highlight' },
   { value: 'low', labelKey: 'priority.low', className: 'text-muted-foreground' },
 ]
-
-/** Browser URL of a spec's parent Jira epic, derived from the issue's jira_url. */
-function epicUrl(ticket: LocalTicket): string | null {
-  if (!ticket.jira_epic_key) return null
-  if (ticket.jira_url) return ticket.jira_url.replace(/\/browse\/[^/]+$/, `/browse/${ticket.jira_epic_key}`)
-  return null
-}
 
 const SOURCE_LABEL_KEYS: Record<string, string> = {
   manual: 'source.manual',
@@ -110,7 +96,6 @@ export function TicketDetailModal({
   embedded = false,
 }: TicketDetailModalProps) {
   const { t } = useTranslation('tickets')
-  const { t: tj } = useTranslation('jira')
   const { activeProjectId } = useDesktop()
   // A card from before Specs had criteria has no record until its Intent is first changed.
   const hasSpecRecord = useSpecSummaries(activeProjectId).has(ticket.id)
@@ -158,48 +143,12 @@ export function TicketDetailModal({
   const [labelInput, setLabelInput] = useState('')
   const [showLabelInput, setShowLabelInput] = useState(false)
 
-  // Confirmation dialog
-  const [showDiscard, setShowDiscard] = useState(false)
-  const [showJiraSaveConfirm, setShowJiraSaveConfirm] = useState(false)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
-
-  // In a Jira-synced project, a Jira-backed spec is "moved to" the configured
-  // discard status instead of being deleted. Otherwise the button stays Delete.
-  const jira = useJiraConnection()
-  const canDiscard =
-    jira.connected && !!jira.discardStatus && ticket.source === 'jira' && !!ticket.jira_key
-  // Saving a Jira-backed spec writes the edits back to the Jira issue — require
-  // an explicit confirmation so Save never silently mutates the Jira ticket.
-  const isJiraBacked = jira.connected && ticket.source === 'jira' && !!ticket.jira_key
 
   // Attachments (synced from ticket prop)
   const [attachments, setAttachments] = useState<Attachment[]>(ticket.attachments ?? [])
   useEffect(() => { setAttachments(ticket.attachments ?? []) }, [ticket.attachments, ticket.id])
-
-  // ── Status selector (manual transitions from the detail view) ──────────────
-  const [statusMoving, setStatusMoving] = useState(false)
-  // Jira-backed specs: lazily fetch the board's REAL workflow statuses once.
-  const [jiraStatuses, setJiraStatuses] = useState<{ name: string }[] | null>(null)
-  useEffect(() => {
-    if (!isJiraBacked) return
-    let alive = true
-    jiraApi.listStatuses()
-      .then((r) => { if (alive) setJiraStatuses(r.statuses) })
-      .catch(() => { if (alive) setJiraStatuses([]) })
-    return () => { alive = false }
-  }, [isJiraBacked, ticket.id])
-  const jiraStatusValue = ticket.jira_status ?? ''
-
-  const handleJiraStatusMove = async (next: string): Promise<void> => {
-    if (!next || next === jiraStatusValue) return
-    setStatusMoving(true)
-    try {
-      await moveJiraSpecToStatus(ticket.id, next, tj)
-    } finally {
-      setStatusMoving(false)
-    }
-  }
 
   const descTextareaRef = useRef<HTMLTextAreaElement>(null)
   const labelInputRef = useRef<HTMLInputElement>(null)
@@ -593,66 +542,6 @@ export function TicketDetailModal({
 
             {/* Sidebar */}
             <div className="sm:w-56 sm:border-l border-t sm:border-t-0 border-border/30 px-4 py-4 space-y-4 bg-muted/5">
-              {/* Go to Jira ticket — only when the spec is Jira-backed */}
-              {ticket.jira_url && ticket.jira_key && (
-                <button
-                  type="button"
-                  onClick={() => { void openExternalUrl(ticket.jira_url!) }}
-                  data-testid="jira-go-to-ticket"
-                  className="w-full inline-flex items-center justify-center gap-1.5 h-7 rounded border border-accent-info/50 bg-accent-info/10 px-2 text-label text-accent-info hover:bg-accent-info/20 transition-colors"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                  {tj('detail.goToTicket', { key: ticket.jira_key })}
-                </button>
-              )}
-              {/* Parent Jira epic — only when the issue has one */}
-              {ticket.jira_epic_key && (
-                <div data-testid="jira-epic">
-                  <span className="text-label text-muted-foreground block mb-1.5">
-                    {tj('detail.epic')}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => { const u = epicUrl(ticket); if (u) void openExternalUrl(u) }}
-                    title={ticket.jira_epic_name ?? ticket.jira_epic_key}
-                    className="w-full inline-flex items-center gap-1.5 rounded border border-accent-highlight/40 bg-accent-highlight/5 px-2 py-1.5 text-left text-xs hover:bg-accent-highlight/10 transition-colors"
-                  >
-                    <span className="font-mono text-accent-highlight shrink-0">{ticket.jira_epic_key}</span>
-                    {ticket.jira_epic_name && <span className="truncate text-foreground">{ticket.jira_epic_name}</span>}
-                  </button>
-                </div>
-              )}
-              {/* A Jira spec moves through the board's REAL workflow statuses (the transition
-                  rides the outbox). Any other only follows its state, which the heading says. */}
-              {isJiraBacked && (
-                <div>
-                  <span className="text-label text-muted-foreground block mb-1.5">
-                    {t('fields.status')}
-                  </span>
-                  <Select
-                    value={jiraStatusValue || undefined}
-                    disabled={readOnly || statusMoving || jiraStatuses === null}
-                    onValueChange={(v) => { void handleJiraStatusMove(v) }}
-                  >
-                    <SelectTrigger
-                      className="h-7 w-full text-xs"
-                      aria-label={t('fields.status')}
-                      data-testid="ticket-jira-status-select"
-                    >
-                      <SelectValue placeholder={t('states.loading', { ns: 'common' })} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {jiraStatusValue && !(jiraStatuses ?? []).some((s) => s.name === jiraStatusValue) && (
-                        <SelectItem value={jiraStatusValue} className="text-xs">{jiraStatusValue}</SelectItem>
-                      )}
-                      {(jiraStatuses ?? []).map((s) => (
-                        <SelectItem key={s.name} value={s.name} className="text-xs">{s.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-
               {/* Priority selector */}
               <div>
                 <span className="text-label text-muted-foreground block mb-1.5">
@@ -761,11 +650,6 @@ export function TicketDetailModal({
                 onOpenTicket={(id) => onOpenTicket?.(id)}
               />
 
-              {/* Jira details + Development (read-only) — only for Jira-backed specs */}
-              {ticket.source === 'jira' && ticket.jira_key && (
-                <JiraSpecDetailsPanel localId={ticket.id} />
-              )}
-
               {/* Continue Editing lives in the modal header — see top of component. */}
 
               {/* Metadata */}
@@ -793,18 +677,6 @@ export function TicketDetailModal({
         {/* Footer: destructive action + provenance on the left, Save on the right. */}
         <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-3 border-t border-border/40">
           <div className="flex min-w-0 items-center gap-3 text-xs text-muted-foreground">
-            {canDiscard ? (
-              <Button
-                variant="ghost"
-                className="text-accent-info hover:bg-accent-info/10"
-                disabled={readOnly}
-                onClick={() => setShowDiscard(true)}
-                data-testid="jira-move-to-button"
-              >
-                <ArrowRight className="w-3.5 h-3.5 mr-1" />
-                {tj('discard.moveButton', { status: jira.discardStatus })}
-              </Button>
-            ) : (
               <Button
                 variant="ghost"
                 className="text-destructive hover:text-destructive hover:bg-destructive/10"
@@ -814,7 +686,6 @@ export function TicketDetailModal({
                 <Trash2 className="w-3.5 h-3.5 mr-1" />
                 {t('common:actions.delete')}
               </Button>
-            )}
             <span>{t('meta.createdAgo', { time: formatRelTime(ticket.created_at) })}</span>
             <span>{t('meta.updatedAgo', { time: formatRelTime(ticket.updated_at) })}</span>
             {sourceLabelKey(ticket) && (
@@ -823,7 +694,7 @@ export function TicketDetailModal({
           </div>
           {isDirty && !readOnly && (
             <Button
-              onClick={() => { if (isJiraBacked) setShowJiraSaveConfirm(true); else void handleSave() }}
+              onClick={() => { void handleSave() }}
               disabled={saving || !title.trim()}
             >
               <Save className="w-3.5 h-3.5 mr-1" />
@@ -835,35 +706,6 @@ export function TicketDetailModal({
     </>
   )
 
-  const dialogs = (
-    <>
-      {/* Jira "Move to <status>" — replaces delete for Jira-backed specs */}
-      {canDiscard && jira.discardStatus && (
-        <DiscardSpecDialog
-          open={showDiscard}
-          onOpenChange={setShowDiscard}
-          ticket={{ id: ticket.id, title: ticket.title, jira_key: ticket.jira_key }}
-          discardStatus={jira.discardStatus}
-          onDiscarded={onClose}
-        />
-      )}
-
-      {/* Save confirmation — Save on a Jira-backed spec writes back to the issue */}
-      <ConfirmDialog
-        open={showJiraSaveConfirm}
-        onOpenChange={setShowJiraSaveConfirm}
-        tone="default"
-        title={tj('detail.saveTitle')}
-        description={tj('detail.saveBody', { key: ticket.jira_key ?? `#${ticket.id}` })}
-        confirmLabel={tj('detail.saveConfirm')}
-        confirmDisabled={saving}
-        onConfirm={() => { setShowJiraSaveConfirm(false); void handleSave() }}
-        testId="jira-save-confirm"
-        confirmTestId="jira-save-confirm-btn"
-      />
-    </>
-  )
-
   if (embedded) {
     // Embedded in the split view: the shell is the dialog, each pane a region.
     return (
@@ -871,7 +713,6 @@ export function TicketDetailModal({
         <div ref={panelRef} role="region" aria-labelledby={titleId} className={panelClassName} style={panelInlineStyle}>
           {panelContent}
         </div>
-        {dialogs}
       </>
     )
   }
@@ -908,7 +749,6 @@ export function TicketDetailModal({
           >
             <DialogLayerProvider layer="entity">
               {panelContent}
-              {dialogs}
             </DialogLayerProvider>
           </DialogPrimitive.Content>
         </div>

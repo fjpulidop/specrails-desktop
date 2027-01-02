@@ -49,6 +49,7 @@ Entregar hace commit solo del trabajo (ninguno de los archivos propios de Specra
 
 - El agente no inventa nada del mundo real que alguien vaya a leer. Una dirección, un número de contacto, un precio o un texto legal que nadie ha dado se queda vacío; la pull request lo dice al principio, y también se lee junto al botón **Fusionar**. Dile al agente qué es, o escríbelo tú y pulsa **Ya está puesto**.
 - Un repositorio sin remoto se entrega en su rama local, y la Spec dice en cuál.
+- En un repositorio que no está en GitHub se sube la rama, y esa es la entrega: no hay pull request.
 - Volver a entregar después de más trabajo añade commits a la misma pull request. El historial nunca se reescribe.
 - Cuando lo hayas visto y quieras otra cosa, dilo en la conversación. Entra primero en la Spec, como un criterio con tus palabras, y después se construye, se comprueba y se entrega en la misma pull request.
 - Si se trabaja después de una entrega en vivo, la Spec muestra **Entregar de nuevo**. Cada entrega abre una ronda más de revisión que mira lo corregido, así un hallazgo arreglado se cierra en vez de salir como abierto.

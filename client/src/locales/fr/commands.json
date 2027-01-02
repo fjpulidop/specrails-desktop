@@ -81,8 +81,6 @@
         "projectTitle": "Projets",
         "projectPlaceholder": "Choisissez un projet…",
         "noProjects": "Aucun autre projet.",
-        "loading": "Chargement…",
-        "loadFailed": "Impossible de charger les options.",
         "statusSelectedTitle": "Déplacer la sélection vers",
         "labelSelectedTitle": "Ajouter une étiquette à la sélection",
         "labelPlaceholder": "Choisir une étiquette…",
@@ -441,6 +439,8 @@
       "missions_other": "{{count}} tours de mission",
       "runs_one": "{{count}} Spec en construction",
       "runs_other": "{{count}} Specs en construction",
+      "scheduled_one": "{{count}} Spec programmée",
+      "scheduled_other": "{{count}} Specs programmées",
       "something": "le travail en cours"
     },
     "chip": {
@@ -483,5 +483,9 @@
       "missionReplied": "{{title}} a répondu",
       "untitledMission": "Votre mission"
     }
+  },
+  "quit": {
+    "desc": "Quitter maintenant arrête {{what}}.",
+    "goOn": "Les Specs reprennent quand vous rouvrez Specrails."
   }
 }

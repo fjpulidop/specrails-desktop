@@ -103,7 +103,11 @@ export function registerSpecChainRoutes(deps: ProjectRoutesDeps): void {
       const rules = input.rules && typeof input.rules === 'object' && !Array.isArray(input.rules) ? input.rules as Record<string, unknown> : undefined
       const env = envOf(req), id = chainId(req)
       loadChain(env, id)
-      const launched = await withTurn(env, { chain: id }, () => launchChainByPerson(changeAuthor(req), env, id, { ...(rules ? { rules } : {}), ...(input.engine !== undefined ? { engine: input.engine } : {}) }))
+      const author = changeAuthor(req), launched = await withTurn(env, { chain: id }, () => {
+        const { state } = loadChain(env, id)
+        if (author.via === 'schedule' && (state === 'running' || state === 'done')) throw new SpecRecordError('invalid-state', `The chain is ${state}.`)
+        return launchChainByPerson(author, env, id, { ...(rules ? { rules } : {}), ...(input.engine !== undefined ? { engine: input.engine } : {}) })
+      })
       for (const change of launched.changes) announceSpec(req, change)
       announce(req, launched.chain)
       res.json({ chain: chainView(env, launched.chain) })

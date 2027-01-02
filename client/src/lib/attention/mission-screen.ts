@@ -7,7 +7,7 @@
 import { isMainFocused, type WindowFocus } from './window-focus'
 
 /** Routes that cover the Mission-mode centre (the mission is not visible behind them). */
-const CENTRE_ROUTES = ['/loops', '/plugins', '/docs', '/settings']
+const CENTRE_ROUTES = ['/loops', '/docs', '/settings']
 
 export interface MissionScreen {
   uiMode: 'kanban' | 'agent'

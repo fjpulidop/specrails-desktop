@@ -21,6 +21,7 @@ export const HELP_TOPICS = {
   updates: { category: 'settings', slug: 'updates', anchor: 'updates' },
   dailyBudget: { category: 'insights', slug: 'spend-and-limits', anchor: 'daily-budget' },
   specsBoard: { category: 'specs', slug: 'specs-and-the-board', anchor: 'specs-backlog' },
+  scheduledRails: { category: 'building', slug: 'scheduled', anchor: 'schedule' },
   recentlyDeleted: { category: 'specs', slug: 'specs-and-the-board', anchor: 'recently-deleted' },
   accessibility: { category: 'settings', slug: 'accessibility', anchor: 'accessibility' },
   inbox: { category: 'getting-started', slug: 'the-inbox', anchor: 'inbox' },

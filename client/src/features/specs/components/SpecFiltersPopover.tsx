@@ -6,26 +6,12 @@ import { cn } from '../../../lib/utils'
 import { toolbarButtonClass, ToolbarCountBadge } from '../../../components/ui/board-toolbar'
 import type { LocalTicket } from '../../../types'
 import { SpecLabelFilterOptions } from './SpecLabelFilterOptions'
-import { SpecEpicFilterOptions } from './SpecEpicFilterOptions'
-import { SpecSprintFilterOptions } from './SpecSprintFilterOptions'
-import { SpecJiraStatusFilterOptions } from './SpecJiraStatusFilterOptions'
 
 interface SpecFiltersPopoverProps {
-  /** tickets + doneTickets (unfiltered): source of the label/epic/sprint entries. */
+  /** tickets + doneTickets (unfiltered): source of the label entries. */
   tickets: LocalTicket[]
-  /** Label/epic/sprint/search-filtered tickets: source of the Jira-status entries. */
-  jiraStatusTickets: LocalTicket[]
   labels: Set<string>
   onLabelsChange: (next: Set<string>) => void
-  epic: string | null
-  onEpicChange: (v: string | null) => void
-  sprint: string | null
-  onSprintChange: (v: string | null) => void
-  jiraStatus: string | null
-  onJiraStatusChange: (v: string | null) => void
-  showEpic: boolean
-  showSprint: boolean
-  showJiraStatus: boolean
   onClearAll: () => void
   /** Narrow toolbar: hide the "Filters" text, keep the icon and the badge. */
   compact: boolean
@@ -36,13 +22,8 @@ export interface SpecFiltersPopoverHandle {
 }
 
 /** Number of active filter values (status and search are not counted here). */
-export function countActiveSpecFilters(f: {
-  labels: Set<string>
-  epic: string | null
-  sprint: string | null
-  jiraStatus: string | null
-}): number {
-  return f.labels.size + (f.epic ? 1 : 0) + (f.sprint ? 1 : 0) + (f.jiraStatus ? 1 : 0)
+export function countActiveSpecFilters(f: { labels: Set<string> }): number {
+  return f.labels.size
 }
 
 const PANEL_WIDTH = 320
@@ -55,7 +36,7 @@ interface PanelPos {
 }
 
 interface SectionProps {
-  id: 'labels' | 'epic' | 'sprint' | 'jira-status'
+  id: 'labels'
   title: string
   active: boolean
   onClear: () => void
@@ -86,17 +67,14 @@ function Section({ id, title, active, onClear, children }: SectionProps) {
 }
 
 /**
- * One "Filters" trigger for every narrowing dimension beyond status: labels
- * (always), epic, sprint and Jira status (only when the project carries that
- * data). The panel is portalled with fixed positioning so it escapes the
+ * One "Filters" trigger for the narrowing beyond status: labels.
+ * The panel is portalled with fixed positioning so it escapes the
  * board's overflow-hidden panels, and changes apply live.
  */
 export const SpecFiltersPopover = forwardRef<SpecFiltersPopoverHandle, SpecFiltersPopoverProps>(
   function SpecFiltersPopover(props, ref) {
     const {
-      tickets, jiraStatusTickets,
-      labels, onLabelsChange, epic, onEpicChange, sprint, onSprintChange, jiraStatus, onJiraStatusChange,
-      showEpic, showSprint, showJiraStatus, onClearAll, compact,
+      tickets, labels, onLabelsChange, onClearAll, compact,
     } = props
     const { t } = useTranslation('specs')
     const [open, setOpen] = useState(false)
@@ -104,7 +82,7 @@ export const SpecFiltersPopover = forwardRef<SpecFiltersPopoverHandle, SpecFilte
     const triggerRef = useRef<HTMLButtonElement>(null)
     const panelRef = useRef<HTMLDivElement>(null)
     const panelId = useId()
-    const count = countActiveSpecFilters({ labels, epic, sprint, jiraStatus })
+    const count = countActiveSpecFilters({ labels })
 
     useImperativeHandle(ref, () => ({ open: () => setOpen(true) }), [])
 
@@ -175,21 +153,6 @@ export const SpecFiltersPopover = forwardRef<SpecFiltersPopoverHandle, SpecFilte
           <Section id="labels" title={t('filters.sections.labels')} active={labels.size > 0} onClear={() => onLabelsChange(new Set())}>
             <SpecLabelFilterOptions tickets={tickets} active={labels} onChange={onLabelsChange} />
           </Section>
-          {showEpic && (
-            <Section id="epic" title={t('filters.sections.epic')} active={epic !== null} onClear={() => onEpicChange(null)}>
-              <SpecEpicFilterOptions tickets={tickets} active={epic} onChange={onEpicChange} />
-            </Section>
-          )}
-          {showSprint && (
-            <Section id="sprint" title={t('filters.sections.sprint')} active={sprint !== null} onClear={() => onSprintChange(null)}>
-              <SpecSprintFilterOptions tickets={tickets} active={sprint} onChange={onSprintChange} />
-            </Section>
-          )}
-          {showJiraStatus && (
-            <Section id="jira-status" title={t('filters.sections.jiraStatus')} active={jiraStatus !== null} onClear={() => onJiraStatusChange(null)}>
-              <SpecJiraStatusFilterOptions tickets={jiraStatusTickets} active={jiraStatus} onChange={onJiraStatusChange} />
-            </Section>
-          )}
         </div>
         <div className="flex items-center justify-between gap-2 border-t border-border/40 p-2">
           <button

@@ -133,7 +133,7 @@ describe('CommandPalette actions (QW1)', () => {
   it('marks rows that open options with a chevron announced as "opens options", never a ▸ glyph', async () => {
     registerPaletteSurface('board', {
       specs: () => [{ id: 15, title: 'Add achievements', status: 'todo' }],
-      statusOptions: async () => [],
+      statusOptions: () => [],
       moveStatus: vi.fn(),
     })
     const user = userEvent.setup()
@@ -151,11 +151,10 @@ describe('CommandPalette actions (QW1)', () => {
     expect(icon.getAttribute('class')).not.toMatch(/(^|\s)text-accent-primary(\s|$)/)
   })
 
-  it('on an options page the footer teaches Backspace instead of ">", and the loading state is the rail track, not a spinner', async () => {
-    let resolve!: (options: { id: string; label: string }[]) => void
+  it('on an options page the footer teaches Backspace instead of ">"', async () => {
     registerPaletteSurface('board', {
       specs: () => [{ id: 15, title: 'Add achievements', status: 'todo' }],
-      statusOptions: () => new Promise((r) => { resolve = r }),
+      statusOptions: () => [],
       moveStatus: vi.fn(),
     })
     const user = userEvent.setup()
@@ -164,19 +163,16 @@ describe('CommandPalette actions (QW1)', () => {
     expect(screen.queryByTestId('palette-footer-back')).toBeNull()
     await user.type(input, 'move')
     await user.click(await screen.findByTestId('palette-action-a-spec.move'))
-    const loading = await screen.findByTestId('palette-page-loading')
-    expect(loading.querySelector('[data-testid="rail-track"]')).not.toBeNull()
-    expect(loading.querySelector('.animate-spin')).toBeNull()
+    await screen.findByTestId('palette-page')
     expect(screen.getByTestId('palette-footer-back')).toHaveTextContent('back')
     expect(screen.queryByText('actions')).toBeNull()
-    act(() => resolve([]))
   })
 
-  it('Move: picks a spec then loads the status page; the choice calls moveStatus', async () => {
+  it('Move: picks a spec, then its status; the choice calls moveStatus', async () => {
     const moveStatus = vi.fn()
     registerPaletteSurface('board', {
       specs: () => [{ id: 15, title: 'Add achievements', status: 'todo' }],
-      statusOptions: async () => [{ id: 'todo', label: 'To do', current: true }, { id: 'done', label: 'Done', current: false }],
+      statusOptions: () => [{ id: 'todo', label: 'To do', current: true }, { id: 'done', label: 'Done', current: false }],
       moveStatus,
     })
     const user = userEvent.setup()

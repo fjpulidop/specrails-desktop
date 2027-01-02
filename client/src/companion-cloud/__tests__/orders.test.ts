@@ -106,6 +106,8 @@ describe('asking', () => {
     await account.answer(check.json.order.id, reply('done', { check: has }))
     await phone.door.refresh()
     expect(await orderOf(phone, check.json.order.id)).toMatchObject({ state: 'done', check: has })
+    // Whoever asked has the answer on the screen when it comes, without looking for it.
+    expect(phone.frames.filter(({ type, order }) => type === 'cloud.order' && (order as OrderShown).id === check.json.order.id).at(-1)).toMatchObject({ order: { kind: 'check', state: 'done', check: has } })
   })
 
   it('says what comes with it', async () => {

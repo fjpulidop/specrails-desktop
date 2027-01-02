@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MoveRight } from 'lucide-react'
 import { Dialog, DialogBody, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../../../components/ui/dialog'
@@ -6,7 +6,7 @@ import { Kbd } from '../../../components/ui/kbd'
 import { getActiveProjectId } from '../../../lib/api'
 import type { LocalTicket } from '../../../types'
 import { useSpecSummaries } from '../hooks/useSpecSummaries'
-import { CARD_MOVE_LABEL, isJiraBackedTicket, sharedCardMoves, type CardMove } from '../lib/ticket-status-moves'
+import { CARD_MOVE_LABEL, sharedCardMoves, type CardMove } from '../lib/ticket-status-moves'
 import type { SpecBulkHandlers } from '../lib/bulk-actions'
 
 interface SpecMovePickerProps {
@@ -21,30 +21,13 @@ const optionClass = 'flex w-full items-center justify-between gap-3 rounded-cont
 /**
  * Keyboard equivalent of drag and drop (BB4): `m` on a focused spec card opens
  * this picker with where it can go. Every choice runs the SAME handler as
- * the bulk bar (`SpecBulkHandlers`): what the card's Spec allows, and Jira workflow
- * statuses through the Jira outbox, so undo and Jira semantics are unchanged.
+ * the bulk bar (`SpecBulkHandlers`): what the card's Spec allows, with the same undo.
  */
 export function SpecMovePicker({ tickets, handlers, onClose }: SpecMovePickerProps) {
   const { t } = useTranslation('specs')
   const specs = useSpecSummaries(getActiveProjectId())
   const open = tickets.length > 0
-  const jiraIds = tickets.filter((tk) => isJiraBackedTicket(tk, handlers.jiraConnected)).map((tk) => tk.id)
-  const local = tickets.filter((tk) => !jiraIds.includes(tk.id))
-  const moves = sharedCardMoves(local, specs)
-
-  const [jira, setJira] = useState<{ state: 'idle' | 'loading' | 'error' | 'ready'; names: string[] }>({ state: 'idle', names: [] })
-  const loadJira = handlers.loadJiraStatuses
-  const needsJira = open && jiraIds.length > 0
-  useEffect(() => {
-    if (!needsJira) { setJira({ state: 'idle', names: [] }); return }
-    let live = true
-    setJira({ state: 'loading', names: [] })
-    loadJira().then(
-      (names) => { if (live) setJira({ state: 'ready', names }) },
-      () => { if (live) setJira({ state: 'error', names: [] }) },
-    )
-    return () => { live = false }
-  }, [needsJira, loadJira])
+  const moves = sharedCardMoves(tickets, specs)
 
   const listRef = useRef<HTMLDivElement>(null)
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -57,13 +40,9 @@ export function SpecMovePicker({ tickets, handlers, onClose }: SpecMovePickerPro
     items[next]?.focus()
   }
 
-  const moveLocal = (status: CardMove) => {
+  const moveTo = (status: CardMove) => {
     onClose()
-    void handlers.onStatus(local.map((tk) => tk.id), { kind: 'local', status })
-  }
-  const moveJira = (status: string) => {
-    onClose()
-    void handlers.onStatus(jiraIds, { kind: 'jira', status })
+    void handlers.onStatus(tickets.map((tk) => tk.id), status)
   }
 
   const title = tickets.length === 1
@@ -93,22 +72,11 @@ export function SpecMovePicker({ tickets, handlers, onClose }: SpecMovePickerPro
             <section aria-labelledby="move-picker-status" className="flex flex-col gap-0.5">
               <h3 id="move-picker-status" className="px-3 pb-1 text-caption font-semibold text-muted-foreground">{t('movePicker.statusHeading')}</h3>
               {moves.map((move) => (
-                <button key={move} type="button" className={optionClass} data-testid={`move-picker-status-${move}`} onClick={() => moveLocal(move)}>
+                <button key={move} type="button" className={optionClass} data-testid={`move-picker-status-${move}`} onClick={() => moveTo(move)}>
                   {t(CARD_MOVE_LABEL[move])}
                 </button>
               ))}
-              {local.length > 0 && moves.length === 0 && <p className="px-3 py-1 text-caption text-muted-foreground">{t('bulk.noStatuses')}</p>}
-              {jiraIds.length > 0 && jira.state === 'loading' && (
-                <p className="px-3 py-1 text-caption text-muted-foreground" role="status">{t('movePicker.jiraLoading')}</p>
-              )}
-              {jiraIds.length > 0 && jira.state === 'error' && (
-                <p className="px-3 py-1 text-caption text-destructive" role="alert">{t('movePicker.jiraFailed')}</p>
-              )}
-              {jiraIds.length > 0 && jira.state === 'ready' && jira.names.map((name) => (
-                <button key={`jira-${name}`} type="button" className={optionClass} data-testid={`move-picker-jira-${name}`} onClick={() => moveJira(name)}>
-                  {t('movePicker.jiraStatus', { status: name })}
-                </button>
-              ))}
+              {moves.length === 0 && <p className="px-3 py-1 text-caption text-muted-foreground">{t('bulk.noStatuses')}</p>}
             </section>
             <p className="px-3 text-caption text-muted-foreground">
               <Kbd>↑</Kbd> <Kbd>↓</Kbd> {t('movePicker.hintNavigate')} · <Kbd>↵</Kbd> {t('movePicker.hintChoose')} · <Kbd>Esc</Kbd> {t('movePicker.hintClose')}

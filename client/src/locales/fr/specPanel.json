@@ -11,7 +11,7 @@
     "discarded": "Abandonnée"
   },
   "standing": {
-    "queued": "En attente de démarrage",
+    "queued": "En attente d’une place",
     "starting": "Démarrage",
     "working": "Travaille seul",
     "delivering": "Livraison en cours",
@@ -21,13 +21,19 @@
     "paused-limit": "En pause : limite de dépense",
     "watching-ci": "Surveillance des checks",
     "delivered": "Livrée",
-    "stopped": "Arrêtée"
+    "stopped": "Arrêtée",
+    "paused-provider": "En pause : service indisponible",
+    "paused-signin": "En pause : compte non connecté",
+    "paused-engine": "En pause : l’agent échoue",
+    "nextTry": "Prochain essai à {{time}}",
+    "paused-hour": "Vous attend"
   },
   "mode": {
     "live": "Avec vous",
     "alone": "Sur un rail",
     "goLive": "Travailler avec lui en direct",
     "goAlone": "Le laisser continuer seul…",
+    "goesBack": "Si personne n’écrit pendant une demi-heure, l’agent continue seul.",
     "explain": {
       "live": "L’agent vous consulte avant d’amender un critère, de corriger quelque chose hors de la Spec ou de livrer.",
       "alone": "L’agent décide, note chaque décision et livre tout seul. Écrivez dans la conversation pour intervenir."
@@ -50,6 +56,7 @@
     "intentEmpty": "Définition de l’Intent",
     "wentOn": "Continue dans une autre mission",
     "building": "En construction avec vous",
+    "step": "étape {{number}} sur {{of}}",
     "task": {
       "amendment": "L’agent demande à amender un critère",
       "deliver": "Prête à livrer : elle attend votre feu vert",
@@ -517,7 +524,8 @@
       "notStarted": "Son agent ne démarrait même pas : le programme de votre fournisseur d’IA ne fonctionne pas sur cet ordinateur. Vérifiez qu’il est installé et qu’il s’ouvre, puis relancez la Spec.",
       "silent": "Son agent s’arrêtait à chaque fois sans rien dire ni rien faire. Son travail est resté où il était : relancez la Spec ou reprenez-la en direct.",
       "failed": "Son agent échouait à chaque fois avant d’avoir fait quoi que ce soit. Voici ce qu’il disait : « {{reason}} »"
-    }
+    },
+    "said": "Son dernier tour a échoué : {{said}}"
   },
   "stopBuild": {
     "action": "Arrêter de la construire…",
@@ -546,7 +554,17 @@
     "waiting-network": "En attente du retour de la connexion.",
     "waiting-limit": "En attente de la réinitialisation ou du relèvement d’une limite de dépense.",
     "waiting-ci": "En attente des checks de la pull request.",
-    "waiting-queue": "En attente d’une place : d’autres rails travaillent."
+    "waiting-queue": "En attente d’une place : d’autres rails travaillent.",
+    "waiting-provider": "En attente du rétablissement du service du fournisseur.",
+    "waiting-signin": "En attente : connectez-vous à votre compte.",
+    "waiting-engine": "L’agent ne démarre pas ou échoue à chaque fois.",
+    "resumed": "L’attente est terminée : l’agent travaille à nouveau.",
+    "rejoined": "Personne n’a écrit pendant une demi-heure : il a remis la Spec sur son rail.",
+    "slept": "Cet ordinateur a été en veille de {{from}} à {{to}}.",
+    "closed": "Specrails a été fermé de {{from}} à {{to}}.",
+    "waiting-delivery": "Son travail est terminé, mais la livraison n’a pas abouti : {{said}}",
+    "waiting-hour": "L’heure limite est passée : elle vous attend.",
+    "planKept": "Sa liste laisse libre une partie du forfait : elle reprendra au renouvellement."
   },
   "tasks": {
     "heading": "En attente de vous",
@@ -967,7 +985,8 @@
     "via": {
       "mcp": "par MCP",
       "companion": "depuis votre téléphone",
-      "order": "demandé depuis un autre ordinateur"
+      "order": "demandé depuis un autre ordinateur",
+      "schedule": "à l’heure programmée"
     },
     "look": "Voir cette version",
     "title": "Version du {{when}}",
@@ -982,7 +1001,6 @@
       "new": "Cette version devient un nouvel Intent, et cette Spec reste telle quelle."
     },
     "stays": "Ce qui ne revient pas : {{fields}}.",
-    "jira": "Son ticket Jira change aussi : {{fields}}.",
     "bringBack": "Rétablir cette version",
     "makeNew": "Créer un nouvel Intent",
     "newInstead": "Plutôt en faire un nouvel Intent",

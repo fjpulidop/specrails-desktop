@@ -21,6 +21,8 @@ Il telefono può anche chiedere qualcosa a un computer, se lo permetti su quel c
 
 Finché è acceso un computer che accetta richieste da questo telefono, puoi anche scrivere o modificare una Spec, iniziare una missione e scegliere [su quale computer](2-several-computers.md#continue-here) prosegue. Far entrare o rimuovere un computer ed eliminare l’account si fa su un computer. Puoi anche [associare il telefono a uno](../integrations/4-mobile-companion.md) e lavorarci direttamente.
 
+Finché l'app è aperta e uno di questi computer è acceso, i due si trovano tramite il cloud e poi parlano direttamente, con una connessione cifrata. Quello che chiedi riceve subito risposta, vedi l'agente mentre scrive e l'app dice **In diretta**. Se le vostre reti non lo permettono, o se la connessione cade, tutto continua tramite il cloud, un po' più lentamente. Per trovarsi, ciascuno chiede a un server pubblico di Cloudflare quale indirizzo internet ha: niente di tuo passa da quel server.
+
 ## Attivare le notifiche {#notices}
 
 Nell’app, vai in **Impostazioni ▸ Cloud ▸ Notifiche** e scegli **Attiva le notifiche**. Il telefono ti chiede di consentirle.
@@ -54,6 +56,7 @@ Nella schermata in cui le attivi:
 - **Sono disattivate lì.** Su quel computer, **Invia notifiche a questo telefono** deve essere attivo, in **Impostazioni ▸ Profili**.
 - **Alcuni progetti non ne inviano**: quelli in **Locale**, e quelli che hai disattivato in **Impostazioni ▸ Notifiche** su quel computer.
 - **È di prima.** Non avvisano di ciò che ti aspettava già quando le hai attivate, di ciò che è successo più di sei ore fa, né di ciò che aspetta da più di un giorno.
+- **Hai l’app davanti.** È lei a dirti le novità. Appena dopo aver messo via il telefono, una notifica può metterci poco più di un minuto.
 - **Hai già risposto.** Ciò a cui si può rispondere dal computer aspetta un minuto prima di arrivare al telefono.
 - **Una domanda che l’agente fa con parole sue**, senza opzioni tra cui scegliere, avvisa solo se gli avevi scritto da questo telefono.
 - **Non apri l’app da un po’.** Dopo circa sei settimane smettono di arrivare. La schermata dice fino a che giorno arrivano.

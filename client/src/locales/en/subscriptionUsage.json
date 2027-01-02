@@ -35,6 +35,7 @@
   "issues": {
     "cli-missing": "CLI not detected",
     "signed-out": "Sign in with the CLI, then refresh",
+    "sign-in-expired": "The sign-in has expired. It renews itself when Claude works on this computer",
     "unsupported-auth": "Subscription usage is unavailable for this login",
     "unsupported-cli": "Update the CLI to read usage",
     "unsupported-platform": "Usage is unsupported in this environment",

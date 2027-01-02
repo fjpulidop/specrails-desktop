@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { initDb, type DbInstance } from '../../../db'
 import { initDesktopDb } from '../../../desktop-db'
-import { enqueueOutbox, markOutboxDead } from '../../../jira/jira-db'
 import { setMissionHome } from '../../agents/runtime/mission-home'
 import { createProjectInboxSource } from '../adapters/project-source'
 import { collectInbox } from '../application'
@@ -17,8 +16,9 @@ beforeEach(() => {
   desktop = initDesktopDb(':memory:')
 })
 
+let caps: import('../../execution').CapStatus[] = []
 const source = (projectId = 'p1', projectDb = db) =>
-  createProjectInboxSource({ project: { id: projectId, name: projectId === 'p1' ? 'Alpha' : 'Beta' }, db: projectDb, desktopDb: desktop }, () => NOW)
+  createProjectInboxSource({ project: { id: projectId, name: projectId === 'p1' ? 'Alpha' : 'Beta' }, db: projectDb, desktopDb: desktop, caps: () => caps }, () => NOW)
 
 function conversation(id: string, project: string | null, extra: { archived?: boolean; title?: string } = {}) {
   desktop.prepare('INSERT INTO agent_conversations (id, title, pinned_project_id, archived_at) VALUES (?, ?, ?, ?)').run(id, extra.title ?? `Mission ${id}`, project, extra.archived ? sqlTime(-1000) : null)
@@ -76,9 +76,10 @@ describe('inbox: missions waiting on the network', () => {
   })
 
   it('a missing app database or mission table costs only the mission items', () => {
-    markOutboxDead(db, enqueueOutbox(db, { jiraIssueId: '1', opType: 'comment', idempotencyKey: 'k', payload: {} }), 'gone')
+    caps = [{ scope: 'project', period: 'week', budgetUsd: 20, spentUsd: 21, exhausted: true, resetsAt: '2026-10-26T00:00:00.000Z' }]
     desktop.exec('DROP TABLE agent_conversations')
-    expect(collectInbox([source()], () => new Date(NOW)).items.map((item) => item.kind)).toEqual(['jira'])
-    expect(createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db }, () => NOW).collect().map((item) => item.kind)).toEqual(['jira'])
+    expect(collectInbox([source()], () => new Date(NOW)).items.map((item) => item.kind)).toEqual(['limit'])
+    expect(createProjectInboxSource({ project: { id: 'p1', name: 'Alpha' }, db, caps: () => caps }, () => NOW).collect().map((item) => item.kind)).toEqual(['limit'])
+    caps = []
   })
 })

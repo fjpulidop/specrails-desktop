@@ -4,24 +4,21 @@
  * order: agent sessions, background processes, terminals, then the server's remaining children classified by
  * command line, then the server process itself. No I/O here; `runtime/app-resources.ts` feeds it.
  */
-import { memoryNotes, swappedTotal, type MissionResourceTotals, type ProcessSample, type RunawayProcess } from './mission-resources'
+import type { MissionResourceTotals, ProcessSample } from './mission-resources'
 
-type AppResourceCategoryId = 'missions' | 'background' | 'terminals' | 'tapflow' | 'agent-cli' | 'mcp' | 'git' | 'other' | 'server'
+type AppResourceCategoryId = 'missions' | 'background' | 'terminals' | 'agent-cli' | 'mcp' | 'git' | 'other' | 'server'
 
 /** Display and attribution order. */
-const APP_RESOURCE_CATEGORIES: readonly AppResourceCategoryId[] = ['missions', 'background', 'terminals', 'tapflow', 'agent-cli', 'mcp', 'git', 'other', 'server']
+const APP_RESOURCE_CATEGORIES: readonly AppResourceCategoryId[] = ['missions', 'background', 'terminals', 'agent-cli', 'mcp', 'git', 'other', 'server']
 
 /** A process tree Specrails knows the owner of. */
 export interface AppResourceRoot {
-  /** `tapflow`: the Tapflow service and the simulators/emulators it runs (they descend from launchd, not from us). */
-  category: 'missions' | 'background' | 'terminals' | 'tapflow'
+  category: 'missions' | 'background' | 'terminals'
   label: string
   pid: number
   projectId?: string
   projectName?: string
   chatId?: string
-  /** A simulator/emulator: its Tapflow id (simulator UDID or `avd:<name>`), for Shut down. */
-  deviceId?: string
 }
 
 interface AppResourceItem {
@@ -29,15 +26,9 @@ interface AppResourceItem {
   projectId?: string
   projectName?: string
   chatId?: string
-  /** A simulator/emulator: its Tapflow id, for Shut down. */
-  deviceId?: string
   cpuPercent: number
   /** Memory in RAM. */
   memoryBytes: number
-  /** Memory compressed or swapped out (not in RAM); present only when known and non-zero. */
-  swappedBytes?: number
-  /** A process of this item holding far more memory than it should (a leak). */
-  runaway?: RunawayProcess
   processCount: number
 }
 
@@ -145,16 +136,13 @@ export function measureAppResources(table: ProcessSample[], roots: AppResourceRo
     if (!tree.length) return
     let group = items.get(category)
     if (!group) { group = new Map(); items.set(category, group) }
-    const key = [item.label, item.projectId ?? '', item.chatId ?? '', item.deviceId ?? ''].join('\u0000')
+    const key = [item.label, item.projectId ?? '', item.chatId ?? ''].join('\u0000')
     const current = group.get(key) ?? { ...item, cpuPercent: 0, memoryBytes: 0, processCount: 0 }
     for (const s of tree) {
       current.cpuPercent += s.cpuPercent
       current.memoryBytes += s.rssBytes
       current.processCount += 1
     }
-    const notes = memoryNotes(tree)
-    if (notes.swappedBytes) current.swappedBytes = (current.swappedBytes ?? 0) + notes.swappedBytes
-    if (notes.runaway && (!current.runaway || notes.runaway.swappedBytes + notes.runaway.bytes > current.runaway.swappedBytes + current.runaway.bytes)) current.runaway = notes.runaway
     group.set(key, current)
   }
 
@@ -185,7 +173,6 @@ export function measureAppResources(table: ProcessSample[], roots: AppResourceRo
       id,
       cpuPercent: round1(list.reduce((sum, i) => sum + i.cpuPercent, 0)),
       memoryBytes: list.reduce((sum, i) => sum + i.memoryBytes, 0),
-      ...swappedTotal(list),
       processCount: list.reduce((sum, i) => sum + i.processCount, 0),
       items: list,
     })
@@ -194,7 +181,6 @@ export function measureAppResources(table: ProcessSample[], roots: AppResourceRo
     totals: {
       cpuPercent: round1(categories.reduce((sum, c) => sum + c.cpuPercent, 0)),
       memoryBytes: categories.reduce((sum, c) => sum + c.memoryBytes, 0),
-      ...swappedTotal(categories),
       processCount: categories.reduce((sum, c) => sum + c.processCount, 0),
     },
     categories,

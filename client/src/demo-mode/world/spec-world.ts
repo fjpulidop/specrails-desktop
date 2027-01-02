@@ -50,7 +50,6 @@ export const specWorld = {
   },
   /** A Spec that did not exist: the agent has just written it down. */
   add(record: SpecRecord): SpecRecord { records.set(record.id, record); for (const listener of listeners) listener(record); return record },
-  addCard(record: SpecRecord): void { cards.set(record.id, record) },
   get: (id: number): SpecRecord | undefined => records.get(id) ?? cards.get(id),
   persisted: (id: number): boolean => records.has(id),
   all: (): SpecRecord[] => [...records.values()].filter(({ id }) => !deleted.has(id)),

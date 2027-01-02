@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clockText } from '../../../../server/mcp/v2/core/lang'
 import { documentName, type Json, type JsonObject } from '../../../../server/modules/cloud-profiles/domain/contract'
 import type { Reply } from '../answers'
-import { agentsOf, ATLAS, at, atlas, brisa, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, plansOf, RESET_MISSION, spendOf, STUDIO } from './documents'
-import { COMPUTERS, deskOf, PROFILE, turnsIn } from './desk-of'
+import { agentsOf, ATLAS, at, atlas, BRISA, brisa, LAPTOP, LOGIN_MISSION, LOST, NOW, OLD_MISSION, plansOf, RESET_MISSION, spendOf, STUDIO } from './documents'
+import { COMPUTERS, copyOf, deskOf, PROFILE, turnsIn } from './desk-of'
 
 beforeEach(() => { vi.useFakeTimers({ now: NOW, toFake: ['Date'] }) })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
@@ -23,10 +23,31 @@ describe('projects', () => {
       ] },
       expect.objectContaining({ slug: 'brisa', name: 'Brisa', providers: [], profile: PROFILE }),
     ])
-    // Which agent it has is not known, and neither where it is.
+    // No computer says which agents it has, and neither is it known where it is.
     expect(data.items[1]).not.toHaveProperty('provider')
     expect(ok(await ask('projects', { action: 'get', project: 'atlas' })).data).toMatchObject({ id: ATLAS, profile: PROFILE })
     expect(ok(await ask('projects', { action: 'repositories', project: ATLAS })).data.items).toMatchObject([{ name: 'app' }, { name: 'api' }])
+  })
+
+  describe('have the agents of the computers that have them open', () => {
+    const says = (id: string, projects: string[], more: object = {}): Record<string, Json> => ({ [`computer/${id}`]: { app: '5.0.0', accepts: [], projects, ...more } as unknown as Json })
+    const agents = async (ask: ReturnType<typeof deskOf>['ask']): Promise<unknown> => ok(await ask('projects', { action: 'list', view: 'detail' })).data.items.map(({ provider, providers }) => [provider, providers])
+
+    it('also the ones that never worked in them, after the ones that did', async () => {
+      const { ask } = all({ ...says(STUDIO, [ATLAS, BRISA], { engines: ['codex', 'claude'] }), ...says(LAPTOP, [ATLAS], { engines: ['gemini', 'codex'] }) })
+      expect(await agents(ask)).toEqual([['claude', ['claude', 'codex', 'gemini']], ['codex', ['codex', 'claude']]])
+    })
+    it('the ones whose plans it has read, with one that does not say them: also without a session now', async () => {
+      const { providers: [claude], limits } = plansOf(41) as unknown as { providers: object[]; limits: object[] }
+      const { ask } = all(says(STUDIO, [BRISA], { plans: { providers: [{ ...claude, availability: 'signed-out', windows: [] }, { ...claude, providerId: 'codex' }], limits } }))
+      expect(await agents(ask)).toEqual([['claude', ['claude', 'codex']], ['claude', ['claude', 'codex']]])
+    })
+    it('as soon as the computer says so, when nothing of the project has changed', async () => {
+      const { ask, desk } = all(says(STUDIO, [BRISA], { engines: ['codex'] }))
+      expect((await agents(ask) as unknown[])[1]).toEqual(['codex', ['codex']])
+      desk.put([{ profile: PROFILE, copy: copyOf({ ...atlas(), ...brisa(), ...says(STUDIO, [BRISA], { engines: ['codex', 'claude'] }) }) }], new Set(), 'Ana', COMPUTERS)
+      expect((await agents(ask) as unknown[])[1]).toEqual(['codex', ['codex', 'claude']])
+    })
   })
 
   it('with one name are told apart', async () => {
@@ -70,6 +91,19 @@ describe('Specs', () => {
     expect(ok(await ask('specs', { action: 'record', ref: 'spec:atlas/6', options: { op: 'state' } })).data).not.toHaveProperty('notKnown')
     const amended = ok(await ask('specs', { action: 'record', ref: 'spec:atlas/3', options: { op: 'state' } })).data as unknown as { record: { amendments: unknown[] } }
     expect(amended.record.amendments).toMatchObject([{ criterionId: 'C1', reason: 'The list may be long' }])
+  })
+
+  it.each([
+    ['that wrote it a moment ago', { by: STUDIO, at: NOW - 60_000 }, 'checking'],
+    ['that has written nothing for longer than a reading takes', { by: STUDIO, at: NOW - 6 * 60_000 }, 'unread'],
+    ['that has not been seen for a while', { by: LAPTOP, at: NOW - 60_000 }, 'unread'],
+    ['that is not in the account any more', { by: LOST, at: NOW - 60_000 }, 'unread'],
+  ])('are being read where their record says so and it was a computer %s', async (_which, by, stage) => {
+    const name = documentName(ATLAS, 'spec/1' as never), theme = atlas()[name] as JsonObject
+    const { ask } = all({ [name]: { ...theme, record: { ...theme.record as JsonObject, repositoryIds: ['repo-app'], reading: { state: 'reading', round: 1, startedAt: at(-1) } } } }, { wrote: { [name]: by } })
+    const { record, summary } = ok(await ask('specs', { action: 'record', ref: 'spec:atlas/1', options: { op: 'state' } })).data as unknown as { record: { reading: { state: string } }; summary: { intent: { stage: string } } }
+    const { records } = ok(await ask('specs', { action: 'record', project: 'atlas', options: { op: 'summaries' } })).data as unknown as { records: Array<{ id: number; intent: { stage: string } }> }
+    expect([summary.intent.stage, records.find(({ id }) => id === 1)!.intent.stage, record.reading.state]).toEqual([stage, stage, stage === 'checking' ? 'reading' : 'done'])
   })
 
   it('are the ones of a mission: the one it is about, and then the other Intents it is defining', async () => {

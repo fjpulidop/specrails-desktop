@@ -21,6 +21,8 @@ The phone can also ask a computer to do something, if you allow it on that compu
 
 While a computer that accepts orders from this phone is on, you can also write or edit a Spec, start a mission and choose [on which computer](2-several-computers.md#continue-here) it goes on. Letting in or removing a computer and deleting the account are done on a computer. You can also [pair the phone with one](../integrations/4-mobile-companion.md) and work with it directly.
 
+While the app is open and such a computer is on, the two find each other through the cloud and then talk directly, over an encrypted connection. What you ask is answered at once, you see the agent as it writes, and the app says **Live now**. If your networks do not allow it, or the connection goes, everything goes on through the cloud, a little slower. To find each other, each one asks a public Cloudflare server which internet address it has: nothing of yours goes through that server.
+
 ## Turn on notices {#notices}
 
 In the app, go to **Settings ▸ Cloud ▸ Notices** and choose **Turn on notices**. Your phone asks you to allow them.
@@ -54,6 +56,7 @@ On the screen where you turn them on:
 - **They are turned off there.** On that computer, **Send notices to this phone** has to be on, in **Settings ▸ Profiles**.
 - **Some projects send none**: those in **Local**, and the ones you turned off in **Settings ▸ Notifications** on that computer.
 - **It is from before.** What was already waiting when you turned them on, what happened more than six hours ago and what has waited for more than a day are not told.
+- **You have the app open in front of you.** It tells you what is new itself. Right after you put the phone away, a notice may take a little over a minute.
 - **You answered first.** What can be answered at the computer waits a minute before the phone is told.
 - **A question in the agent's own words**, with no options to choose from, is only told if you had written to it from this phone.
 - **You have not opened the app for a while.** After about six weeks they stop. The screen says until which day they come.

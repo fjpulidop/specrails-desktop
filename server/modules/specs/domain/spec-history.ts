@@ -38,8 +38,9 @@ export type DefinitionField = keyof SpecDefinition
 /** In the order a person reads them. */
 export const DEFINITION_FIELDS: readonly DefinitionField[] = ['title', 'description', 'problem', 'outcome', 'criteria', 'constraints', 'outOfScope', 'openQuestions', 'decisions', 'seeing', 'completes', 'later', 'careful', 'repositories', 'priority', 'labels', 'assignee', 'nonGoals', 'intent']
 
+// `jira` is only in what was written while Specrails was connected to it.
 const ACTORS = ['person', 'agent', 'specrails', 'jira', 'unknown'] as const
-const WAYS = ['app', 'mcp', 'companion', 'order', 'merge', 'outside'] as const
+const WAYS = ['app', 'mcp', 'companion', 'schedule', 'order', 'merge', 'outside'] as const
 /**
  * `baseline`: what was there when its history began. `outside`: found changed without anybody having said so (another
  * program, or an older Specrails). `merged`: what two computers had written, made one.
@@ -53,8 +54,6 @@ export interface ChangeAuthor { actor: typeof ACTORS[number]; via: typeof WAYS[n
 export const SPECRAILS: ChangeAuthor = { actor: 'specrails', via: 'app' }
 /** The agent of a mission, through the actions it is given. */
 export const AGENT: ChangeAuthor = { actor: 'agent', via: 'app' }
-/** The inbound sync with Jira. */
-export const JIRA: ChangeAuthor = { actor: 'jira', via: 'app' }
 /** The person, in the window. */
 export const PERSON: ChangeAuthor = { actor: 'person', via: 'app' }
 

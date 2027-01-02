@@ -52,7 +52,7 @@ specrails-desktop stop
 | Verify and review | Core runs the project's checks on the host and classifies each one (passed, new failure, already failing, flaky, environment, not run). An independent reviewer reads the Spec and the change. |
 | Deliver | Every criterion has its proof, verification passes and the review approves; then Specrails commits, pushes and opens a draft pull request written from the Spec. A project with no remote delivers to its local branch. |
 | Chains | Saved Specs can be put in a chain: launched at once, built one after another in one checkout and one branch, and delivered as one pull request. Each Spec keeps its own criteria, rules and gate. |
-| After | The **inbox** lists what needs you. A Jira issue linked to a Spec follows its state, and webhooks are told when a Spec starts, is delivered, stops, closes or is discarded. Checkouts are released a day after a Spec is closed or discarded. |
+| After | The **inbox** lists what needs you. Webhooks are told when a Spec starts, is delivered, stops, closes or is discarded. Checkouts are released a day after a Spec is closed or discarded. |
 
 Other parts of the app:
 
@@ -77,7 +77,7 @@ Install and sign in to the provider CLI you want before starting work:
 
 **Local AI engines.** Any OpenAI-compatible endpoint registered in **Settings → Specrails Agents → Provider connections** can be selected like a provider and runs through the bundled local agent runner. Token usage is recorded; cost stays unknown unless you enter rates. See [local providers](docs/local-providers.md).
 
-Git is required for checkouts and delivery. An authenticated `gh` is needed to open GitHub pull requests. Jira, webhooks and other services need their own configuration and credentials. Agents asked to connect should follow the [agent instructions](docs/agents/mcp.md). The [Specrails MCP server](docs/mcp.md) lets Claude Code, Codex or your own agent drive Specrails without the window.
+Git is required for checkouts and delivery. An authenticated `gh` is needed to open GitHub pull requests. Webhooks and other services need their own configuration and credentials. Agents asked to connect should follow the [agent instructions](docs/agents/mcp.md). The [Specrails MCP server](docs/mcp.md) lets Claude Code, Codex or your own agent drive Specrails without the window.
 
 ## Core
 

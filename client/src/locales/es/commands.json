@@ -81,8 +81,6 @@
         "projectTitle": "Proyectos",
         "projectPlaceholder": "Elige un proyecto…",
         "noProjects": "No hay otros proyectos.",
-        "loading": "Cargando…",
-        "loadFailed": "No se pudieron cargar las opciones.",
         "statusSelectedTitle": "Mover la selección a",
         "labelSelectedTitle": "Añadir una etiqueta a la selección",
         "labelPlaceholder": "Elige una etiqueta…",
@@ -246,7 +244,7 @@
         },
         "prePrompt": {
           "label": "Pre-prompt del rail",
-          "keywords": "pre-prompt, preprompt, instrucciones, prompt, rail"
+          "keywords": "pre-prompt, preprompt, instrucciones, prompt, rail, rail"
         },
         "agentInstructionsProject": {
           "label": "Instrucciones del agente del proyecto",
@@ -286,7 +284,7 @@
         },
         "specRules": {
           "label": "Reglas de un rail",
-          "keywords": "rail, reglas, límite, tiempo, gasto, solo, desatendido, máquina, rules"
+          "keywords": "rail, reglas, límite, tiempo, gasto, solo, desatendido, máquina, rules, rail"
         },
         "projectRules": {
           "label": "Reglas del proyecto",
@@ -441,6 +439,8 @@
       "missions_other": "{{count}} turnos de misión",
       "runs_one": "{{count}} Spec en construcción",
       "runs_other": "{{count}} Specs en construcción",
+      "scheduled_one": "{{count}} Spec programada",
+      "scheduled_other": "{{count}} Specs programadas",
       "something": "trabajo en curso"
     },
     "chip": {
@@ -483,5 +483,9 @@
       "missionReplied": "{{title}} respondió",
       "untitledMission": "Tu misión"
     }
+  },
+  "quit": {
+    "desc": "Salir ahora detiene {{what}}.",
+    "goOn": "Las Specs siguen cuando vuelvas a abrir Specrails."
   }
 }

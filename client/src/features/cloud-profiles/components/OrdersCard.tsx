@@ -18,10 +18,10 @@ import { CancelOrder } from './OrderStatus'
 /** Another computer of the person, or a phone of theirs. */
 type Sender = Pick<ComputerView, 'id' | 'name' | 'compared' | 'compare' | 'phone'>
 
-/** What accepting its orders brings and what it never does. A phone has accepted no commands anywhere. */
+/** What accepting its orders brings, and what it never does. A phone has accepted no commands anywhere, and does what it would connected directly. */
 export function AcceptedMeans({ phone }: { phone?: boolean }) {
   const { t } = useTranslation('cloudProfiles')
-  return <><li>{t(phone ? 'orders.acceptCommandsPhone' : 'orders.acceptCommands')}</li><li>{t('orders.acceptNever')}</li></>
+  return <><li>{t(phone ? 'orders.acceptCommandsPhone' : 'orders.acceptCommands')}</li><li>{t(phone ? 'orders.acceptPhoneToo' : 'orders.acceptNever')}</li></>
 }
 
 /** Who this computer takes orders from: nobody, until the person says so here. It takes having compared the letters of both, on this one. */

@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { Dialog, DialogContent, DialogHeader, DialogBody, DialogTitle, DialogDescription } from '../../../components/ui/dialog'
 import { Button } from '../../../components/ui/button'
-import { encodeOffer, decodeAnswer } from '../../integrations/lib/companion-signal'
+import { encodeOffer, decodeAnswer } from '../lib/companion-signal'
 
 import { notifyError } from '../../../lib/notify-error'
 import { PairWithCode } from './PairWithCode'

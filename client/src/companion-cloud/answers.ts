@@ -22,6 +22,7 @@ import { forPhone } from '../../../server/mobile/mobile-redact'
 import { toolsInThePage } from '../server-in-page/tools'
 import type { Calls } from './calls'
 import type { Desk } from './desk/desk'
+import type { LiveReads } from './live-reads'
 
 const TOOLS: readonly V2ToolDef[] = [overviewTool, inboxTool, projectsTool, specsTool, missionsTool, insightsTool]
 /** What can be read, by tool: the only thing that is announced. */
@@ -41,6 +42,7 @@ const RECORD_READS: readonly string[] = ['', 'state', 'summaries', 'rails', 'arc
 const APART: ReadonlyArray<[path: RegExp, what: string]> = [
   [/^(?:\/projects\/[^/]+)?\/budget\/caps$/, 'the spending limits'],
   [/^\/provider-quota$/, 'what is left of each provider'],
+  [/^\/schedule$/, 'what starts by itself at an hour'],
   [/^\/projects\/[^/]+\/settings$/, 'the settings of the project'],
   [/^\/projects\/[^/]+\/tickets\/\d+\/attachments$/, 'the files of the Spec'],
   [/^\/projects\/[^/]+(?:\/repositories\/[^/]+)?\/code\/provenance$/, 'the code the Spec changed'],
@@ -102,8 +104,10 @@ export interface AnswersDeps {
   orders?: () => readonly OrderKind[]
   /** What a computer does for this phone. Without it, nothing can be done from here but by an order. */
   calls?: Pick<Calls, 'works' | 'acts' | 'make' | 'standing'>
+  /** What is read over a direct line, as it is now. Null: it has to be read here. */
+  live?: LiveReads['read']
 }
-export function createAnswers({ desk, language, missing = () => [], orders = () => [], calls }: AnswersDeps) {
+export function createAnswers({ desk, language, missing = () => [], orders = () => [], calls, live = async () => null }: AnswersDeps) {
   const { call, catalog } = toolsInThePage({ tools: TOOLS, phone: 'cloud', projects: () => desk.projects.all().map(({ row }) => row) })
 
   /** Both have to say that it only reads: the list above, and the tool itself. */
@@ -142,7 +146,7 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
       const computer = calls.acts(project, item)
       if (computer) Object.assign(hold, { acts: true, reason: chain ? t('core.hold.elsewhere.acts_chain', { computer, chain }) : t('core.hold.elsewhere.acts', { computer }) })
     }
-    if (op === 'state') { const id = Number(/(\d+)$/.exec(String(args.ref))?.[1]); return { ...reply, json: calls.standing(project.row.id, id) ?? (marks(json.state, `spec/${id}`), json) } }
+    if (op === 'state') { const id = Number(/(\d+)$/.exec(String(args.ref))?.[1]); return { ...reply, json: calls.standing(project.row.id, id, json) ?? (marks(json.state, `spec/${id}`), json) } }
     if (!isObject(json.data)) return reply
     for (const row of [...rowsOf(json.data.records), ...rowsOf(json.data.rails)]) marks(row, `spec/${String(row.id)}`)
     if (op === 'chains') for (const chain of rowsOf(json.data.chains)) marks(chain.state, `chain/${String(chain.id)}`, String(chain.id))
@@ -157,7 +161,7 @@ export function createAnswers({ desk, language, missing = () => [], orders = () 
     }),
     async call(tool: string, body: Args): Promise<Reply> {
       const action = typeof body.action === 'string' ? body.action : '', args = { ...body, lang: isLang(body.lang) ? body.lang : language() }
-      if (isRead(tool, action, args)) { const reply = await read(tool, action, args); return action === 'record' ? withHands(args, reply) : reply }
+      if (isRead(tool, action, args)) { const now = await live(tool, args), reply = now ? { ...now, json: withoutOffers(now.json) } : await read(tool, action, args); return action === 'record' ? withHands(args, reply) : reply }
       return calls?.works() && isCarried(tool, args) ? calls.make(tool, args) : notAvailable(`${tool}(${action})`)
     },
   }

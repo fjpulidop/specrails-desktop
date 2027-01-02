@@ -14,14 +14,6 @@ export const FEATURE_CODE_EXPLORER = (() => {
   return true
 })()
 
-/** Gates the Jira integration UI (settings section + spec badges). Default ON. */
-export const FEATURE_JIRA = (() => {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-  const override = env?.VITE_FEATURE_JIRA
-  if (typeof override === 'string') return override !== 'false'
-  return true
-})()
-
 /** Gates the MCP onboarding UI (Settings ▸ MCP panel + welcome hint). Default ON.
  *  The server still gates the actual MCP server behind the persisted `mcp_enabled`
  *  setting, so this flag only hides the explainer/toggle UI. */

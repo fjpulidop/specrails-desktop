@@ -14,7 +14,6 @@
     "retry": "Réessayer"
   },
   "kinds": {
-    "jira": "Échec de la synchronisation Jira",
     "capReached": "Travail en pause",
     "stopped": "Spec arrêtée",
     "amendment": "Modification d'un critère demandée",
@@ -29,19 +28,22 @@
     "chainStopped": "Chaîne en attente d’une Spec arrêtée",
     "chainHeld": "Chaîne retenue",
     "finished": "Plan terminé",
-    "abandoned": "Plus personne ne la construit"
+    "abandoned": "Plus personne ne la construit",
+    "engineSignin": "Compte non connecté",
+    "engineFails": "L’agent échoue à chaque fois",
+    "engineGit": "Git a besoin de vous"
   },
   "actions": {
     "open": "Ouvrir",
-    "retry": "Réessayer",
     "raiseCap": "Relever la limite",
     "openMission": "Ouvrir la mission",
     "openIntent": "Ouvrir l'Intent",
     "openPlan": "Ouvrir le plan",
     "openSpec": "Ouvrir la Spec",
-    "openChain": "Ouvrir la chaîne"
+    "openChain": "Ouvrir la chaîne",
+    "retry": "Réessayer"
   },
-  "working": "En cours…",
+  "trying": "Nouvelle tentative…",
   "rowLabel": "{{action}} : {{title}}",
   "abandoned": "{{computer}} la construisait et n’est plus l’un de vos ordinateurs. Vous pouvez continuer ici.",
   "lapsed": {
@@ -68,8 +70,6 @@
     "title": "{{label}} ({{shortcut}})"
   },
   "toast": {
-    "retried": "Nouvelle tentative de mise à jour Jira",
-    "retryFailed": "Impossible de relancer la mise à jour Jira",
     "done": "Marqué comme terminé",
     "snoozed": "Reporté jusqu'à {{when}}",
     "undo": "Annuler",
@@ -108,5 +108,15 @@
   },
   "missionCard": {
     "networkWait": "Connexion perdue · vous attend"
-  }
+  },
+  "engine": {
+    "signIn": "Exécutez {{command}} dans un terminal de cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
+    "signInTo": "Connectez-vous à {{engine}} sur cet ordinateur, puis cliquez sur « Réessayer ». Toutes les Specs qui attendent reprendront.",
+    "lastTry": "Dernier essai : {{time}}"
+  },
+  "waitsForThis_one": "{{count}} Spec attend que ce soit réglé",
+  "waitsForThis_other": "{{count}} Specs attendent que ce soit réglé",
+  "scheduleHeld": "Elle s’est arrêtée à mi-chemin et vous attend",
+  "behind_one": "{{count}} derrière elle dans sa chaîne attend",
+  "behind_other": "{{count}} derrière elle dans sa chaîne attendent"
 }

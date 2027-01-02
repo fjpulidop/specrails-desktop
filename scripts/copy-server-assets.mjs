@@ -7,7 +7,6 @@ import { fileURLToPath } from 'node:url'
 export const SERVER_ASSETS = [
   'shell-integration',
   'schemas',
-  'plugins/serena/templates',
   'chromium-archive.cjs',
 ]
 

@@ -13,8 +13,9 @@ import type { DbInstance } from '../../../db'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type SentThere, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type NoticeEnd, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
+import { AT_IT_MS, GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type SentThere, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type NoticeEnd, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
+import { projectsOf, type ScheduleAsk, type ScheduledThere, type ScheduleSaid } from '../domain/schedule-there'
 import { wrongIn } from '../domain/shapes'
 import { CloudRefusal, CloudUnreachable, hasNoNetwork, isToWait, type CloudApi, type Computers, type MissionAway, type MissionHomes, type ProjectComputers, type ProjectFiles, type ReadUntil, type SendPush } from '../ports'
 import type { CloneFolders } from './clone-folders'
@@ -33,6 +34,7 @@ import { createOrders, type OrderHost } from './orders'
 import { whatIsMissing, type Equipment, type OpenedProject } from './missing'
 import { createProfileOpener, twinOf, type CloudProject, type LocalProject, type OpenFrom, type RepositoryFolder } from './open-profile'
 import { CloudError, MoreComes } from './refusal'
+import type { NoAnswer } from './schedule-there'
 import { matchRepositories } from './repository-match'
 import { createRests } from './rests'
 import type { CloudSession } from './session'
@@ -86,9 +88,13 @@ export interface CloudProfilesDeps {
   /** The ones of other computers, once they were seen here. */
   seenPictures: PictureCache
   /** What leaves for the phones of the person while their app is closed. `server`: the cloud of this computer. `isMuted`: a project they want to hear nothing of. */
-  notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean }
+  notices: { push: SendPush; server(): string; isMuted(projectId: string): boolean; quietUntil?(): number | null }
+  /** The agents that can work on this computer, or null while it has not been looked at. */
+  engines?(): string[] | null
   /** What is left of the plans that the agents run on here. */
   plans?: PlanPorts
+  /** These have an hour on another computer now: what waited here for its own is taken off. */
+  scheduledThere?(items: readonly ScheduledThere[]): void
   /** Somebody is looking: changes are looked for more often. */
   watched(): boolean
   changed(view: CloudView): void
@@ -168,6 +174,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt
     return !seen || at() - Date.parse(seen) > GONE_AFTER_MS
   }
+  const isAtIt = (deviceId: string, wroteAt: number): boolean => !isGone(deviceId) && at() - session.clockAhead() - wroteAt < AT_IT_MS
   /** It is not in the account any more, as written down here: known from the start, and without a connection. */
   const hasLeft = (deviceId: string): boolean => session.view().left.includes(deviceId)
   /** Whoever signs in, the first thing is to know whether what is known is theirs: until then nothing of it is used or shown. */
@@ -183,6 +190,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     computerName: id => session.computerName(id) || namesAtTheEnd()[id] || '',
     profileName: deps.profileName,
     isGone,
+    isAtIt,
     hasLeft,
     brought: giveUpOnTheWay,
     computer: profileId => said.own(profileId),
@@ -191,7 +199,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   const plans = deps.plans && createPlans(deps.plans, at)
   /** A phone of the person has the app open. */
   const isLooked = (): boolean => session.view().computers.some(({ phone, lastSeenAt }) => phone === true && at() - Date.parse(lastSeenAt) < LOOKED_MS)
-  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving, notices: () => notices.said(), ...(plans && { plans: before => plans.say(before, isLooked()) }) })
+  const said = createComputerDocuments({ store, here: () => session.deviceId(), isOurs, version: () => deps.orders.version(), accepts: ledger.senders, isWanted: () => session.offers('orders') || session.offers('keys'), isLeaving: () => leaving, notices: () => notices.said(), ...(deps.engines && { engines: deps.engines }), ...(plans && { plans: before => plans.say(before, isLooked()) }) })
   const orders = createOrders({
     api: deps.api, session, store, ledger, rests, computers: said, settings, host: deps.orders, now: at, isOurs, isAway: () => away,
     read: asItIs,
@@ -228,6 +236,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     ours: () => { const here = session.deviceId(); return [...(here ? [here] : []), ...formerly()] },
     nameOf: id => { const project = store.project(id); return (project && metaOf(project)?.name) ?? '' },
     asItIs: name => { const place = parseDocumentName(name), project = place && store.project(place.cloudProjectId); return project?.projectId ? asItIs({ ...project, projectId: project.projectId }, place!.local) : undefined },
+    heard: orders.heard,
+    askAgain: () => { refreshedAt = null; soon() },
     changed: isAwaited => { announce(); if (isAwaited) soon() },
   })
   // Before anything else is begun: a round may be asked for while Specrails is still opening, and what begins in it is not of before.
@@ -242,7 +252,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const known = files.get(projectId) ?? projects.files(projectId, {
       pairs: () => { const project = store.projectOf(projectId); return project ? store.repositories(project.id) : [] },
       savePairs: pairs => { const project = store.projectOf(projectId); if (project) store.saveRepositories(project.id, pairs) },
-    }, { ...computers, hasTurn: spec => sync.hasTurn(projectId, spec), isLeaving: () => leaving, carriesOrders: () => session.offers('orders') })
+    }, { ...computers, hasTurn: spec => sync.hasTurn(projectId, spec), isAtIt: spec => sync.isAtIt(projectId, spec), isLeaving: () => leaving, carriesOrders: () => session.offers('orders') })
     files.set(projectId, known)
     return known
   }
@@ -375,6 +385,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
         announce()
         try {
           await sync.sync(profile.id)
+          orders.news()
           unreached.delete(profile.id); behind.delete(profile.id)
           if (sync.problemOf(profile.id)?.code === 'server') rests.failed(profile.id); else rests.over(profile.id)
         } catch (error) {
@@ -416,7 +427,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     clearTimeout(timer)
     if (!started || stopped || state() === 'out') return
     const isBuilding = (): boolean => store.profiles().some(profile => store.claims(profile.id).some(claim => claim.deviceId === session.deviceId()))
-    const wait = ms ?? Math.min(isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS, (isIn() && orders.rhythm()) || IDLE_INTERVAL_MS, (isIn() && pictures.rhythm()) || IDLE_INTERVAL_MS)
+    const wait = ms ?? Math.min(isPairing() ? PAIRING_INTERVAL_MS : deps.watched() || orders.isLinked() || isBuilding() ? SYNC_INTERVAL_MS : IDLE_INTERVAL_MS, (isIn() && orders.rhythm()) || IDLE_INTERVAL_MS, (isIn() && pictures.rhythm()) || IDLE_INTERVAL_MS)
     timer = setTimeout(() => { void run() }, wait)
     unhurried = wait > SYNC_INTERVAL_MS
     timer.unref()
@@ -524,6 +535,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
   async function inStep(profileId: string, cloudProjectId?: string): Promise<void> {
     const problem = await sync.upToDate(profileId, cloudProjectId)
     if (problem) throw refusalFor(problem)
+    orders.news()
   }
   /**
    * Brings what the others published before the cloud forgets it, and says what would still be missing on this computer, by its name: the projects
@@ -837,6 +849,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       confirm: item => shared() ? sync.confirm(projectId, item) : LOCAL_OWNERSHIP.confirm(item),
       publish: () => { if (shared()) soon() },
       told: spec => shared() ? sync.told(projectId, spec) : {},
+      isAtIt: spec => shared() && sync.isAtIt(projectId, spec),
     }
   }
 
@@ -900,6 +913,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       try {
         if (isIn()) {
           leaving = true; awaited = true
+          orders.unlink()
           await run()
           // Something failed. Once on its own is no reason to leave without publishing.
           if (!force && (away || rests.areAny())) { awaited = true; await run() }
@@ -924,6 +938,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       if (opener.view()?.running || [...asked.keys()].some(action => action.startsWith('open '))) throw new CloudError('opening')
       const wasAsked = session.isDeleting()
       ending = true
+      orders.unlink()
       try {
         // What another computer asked for and is in hand here ends first.
         await current
@@ -1104,6 +1119,18 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       await inStep(project.profileId, project.id)
       return broughtUp(projectId, sentThere(await orders.carry(to, projectId, 'specrails_projects', { action: 'profiles', ref: `mission:${id}`, options: { op: 'continue_mission' }, ...(confirm ? { confirm } : {}) })))
     }),
+    /** What is scheduled on another computer, looked at or changed from here (`domain/schedule-there.ts`). What is to be given an hour there leaves this one first. */
+    async scheduleThere(to: string, ask: ScheduleAsk): Promise<ScheduleSaid | { no: NoAnswer; why?: string }> {
+      needIn()
+      const isNew = ask.path === '/items' && ask.method === 'POST'
+      if (isNew) for (const id of projectsOf(ask)) { const project = store.projectOf(id); if (project) await inStep(project.profileId, project.id) }
+      const said = await orders.schedule(to, ask)
+      if (isNew && !('no' in said) && said.status < 400) {
+        const { goes } = (said.answer ?? {}) as { goes?: ScheduledThere[] }
+        if (Array.isArray(goes) && goes.length) deps.scheduledThere?.(goes.map(({ projectId, what }) => ({ projectId, what })))
+      }
+      return said
+    },
     /** Another computer is working in that mission, or building a Spec in it, as far as it is seen: of one that is gone nobody waits for the end. */
     isMissionLive(id: string): boolean {
       const mission = deps.missions.find(id), project = mission?.projectId && isShared(mission.projectId) ? store.projectOf(mission.projectId) : undefined
@@ -1138,6 +1165,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     ownership,
     /** A project of this computer that is in the cloud, while somebody is signed in. */
     isShared,
+    /** It is in the cloud, and nobody is signed in to say what of it is of this computer. */
+    isSignedOut: (projectId: string): boolean => !isIn() && store.projectOf(projectId) !== undefined,
     /** What the cloud has of one, of one kind, for whoever only shows it. */
     documentsOf(projectId: string, kind: DocumentKind): Array<{ local: LocalName; content: Json }> {
       const project = isShared(projectId) ? store.projectOf(projectId) : undefined

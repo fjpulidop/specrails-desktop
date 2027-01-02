@@ -49,6 +49,16 @@ describe('what a conversation draws', () => {
     expect(order(rows, running({ turn: turnOf(piece), waiting: new Set(['a2']) }))).toEqual(['u1', 'a1', 'w1'])
   })
 
+  it('draws once what was asked again and again while nobody could answer', () => {
+    const asked = (id: string, second: number): AgentMessage => user(id, second, { context_refs: [{ kind: 'system-briefing', id }] as never })
+    const wait = record('wait', 3, 'rail-wait')
+    // The line of the wait is no answer, and neither is a record: the last time stands for all.
+    expect(order([asked('r1', 0), wait, asked('r2', 4), record('plan', 5, 'mission-plan'), asked('r3', 6), said('a1', 7)])).toEqual(['wait', 'r3', 'a1'])
+    // What the agent did or said, and what the person wrote, is.
+    expect(order([asked('r1', 0), work('w1', 1), wait, asked('r2', 4), said('a1', 5), asked('r3', 6), user('u1', 7), asked('r4', 8)])).toEqual(['r1', 'w1', 'wait', 'r2', 'a1', 'r3', 'u1', 'r4'])
+    expect(order([asked('r1', 0), asked('r2', 4)], running({ turn: turnOf({ kind: 'said', id: 'a1', startedAt: at(2) }) }))).toEqual(['r1', 'a1', 'r2'])
+  })
+
   it('puts the pieces of a turn closer than two turns, what it does right under the words that go with it, and gives the time to the last thing said of each one', () => {
     const drawn = items([user('u1', 0), said('a1', 1), work('w1', 2), said('a2', 3), user('u2', 4), said('b1', 5, 't2'), work('w2', 6, 't2'), user('u3', 7), row('old', 8)])
     expect(drawn.map(({ gap }) => gap)).toEqual(['none', 'turn', 'work', 'piece', 'turn', 'turn', 'work', 'turn', 'turn'])
@@ -80,6 +90,8 @@ describe('what a conversation draws', () => {
     expect(lastToRead(rows)?.id).toBe('a1')
     expect(rows.filter(isToRead).map(({ id }) => id)).toEqual(['u1', 'a1'])
     expect(lastToRead([...rows, record('limit', 6, 'usage-limit')])?.id).toBe('limit')
+    // What a Spec that is built alone waits for calls nobody.
+    expect(lastToRead([...rows, record('wait', 6, 'rail-wait')])?.id).toBe('a1')
     expect(lastToRead([])).toBeNull()
   })
 })

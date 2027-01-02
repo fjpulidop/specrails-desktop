@@ -14,6 +14,7 @@ vi.mock('../../../context/UiModeContext', () => ({ useUiMode: () => ({ uiMode: h
 
 import { SharedWebSocketContext } from '../../../hooks/useSharedWebSocket'
 import { requestOpenInbox } from '../../../lib/inbox-events'
+import { shortTime } from '../../../lib/relative-time'
 import { InboxProvider, useInbox } from '../context/InboxContext'
 import { InboxButton } from '../components/InboxButton'
 import { InboxDialog } from '../components/InboxDialog'
@@ -22,6 +23,7 @@ import { OPEN_BUDGET_PANEL_EVENT } from '../../../lib/app-settings-events'
 import { attentionPrefsStore } from '../../../lib/attention/attention-prefs-store'
 import { SEEN_KEY } from '../lib/inbox-model'
 import { cloudStore } from '../../cloud-profiles/lib/cloud-store'
+import { specRetries } from '../../specs/lib/spec-retries'
 
 const mk = (over: Partial<InboxItem>): InboxItem => ({
   id: 'p1:delivery:12', projectId: 'p1', projectName: 'Alpha', kind: 'delivery', title: 'Add login', detail: null,
@@ -60,7 +62,7 @@ beforeEach(() => {
     mk({}),
     mk({ id: 'p2:amendment:4:a1', projectId: 'p2', projectName: 'Beta', kind: 'amendment', title: 'Checkout', detail: 'No network in the tests', subjectId: '4', specId: 4, conversationId: null, version: 'amendment:a1', delivery: null }),
     mk({ id: 'p2:stopped:9', projectId: 'p2', projectName: 'Beta', kind: 'stopped', title: 'Search', detail: 'Spent its limit', subjectId: '9', specId: 9, conversationId: null, version: 'stopped:budget:t', delivery: null, stop: { rule: 'budget', reason: 'Spent its limit' } }),
-    mk({ id: 'p1:jira:5', projectId: 'p1', kind: 'jira', title: 'PROJ-1 · transition', detail: 'Transition not allowed', action: 'retry-jira', subjectId: '5', conversationId: null, version: 'dead:3:x' }),
+    mk({ id: 'p1:limit:project-day', projectId: 'p1', kind: 'limit', title: 'Daily limit of the project reached', detail: '1 Spec waits for it.', action: 'raise-limit', subjectId: 'project:day', conversationId: null, version: 'limit:day:x' }),
   ]
   fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = String(input)
@@ -302,14 +304,67 @@ describe('Primary actions call the real handlers', () => {
     await waitFor(() => expect(opened).toHaveBeenCalledTimes(1))
     window.removeEventListener(OPEN_BUDGET_PANEL_EVENT, opened)
   })
+})
 
-  it('Retry re-queues the dead Jira op of the item\'s project', async () => {
-    mount('/?inbox=1')
-    const row = (await screen.findAllByTestId('inbox-row')).find((r) => r.getAttribute('data-item-id') === 'p1:jira:5')!
-    expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Retry')
+describe('An engine that the Specs built alone wait for', () => {
+  const NOW = Date.parse('2026-12-25T23:00:00.000Z')
+  const engine = (of: string, over: Partial<InboxItem> = {}): InboxItem => mk({
+    id: `p2:engine:${of}`, projectId: 'p2', projectName: 'Beta', kind: 'engine', title: of, detail: 'API Error: 401', at: new Date(NOW - 20 * 60_000).toISOString(), version: 'engine:signin:22:40',
+    action: 'retry-engine', subjectId: '9', specId: 9, delivery: null, engine: { of, why: 'signin', ...(of === 'claude' ? { command: 'claude auth login' } : {}) }, ...over,
+  })
+  const answers = (path: string, answer: { status: number; body: unknown }) => {
+    const rest = fetchMock.getMockImplementation()!
+    fetchMock.mockImplementation(async (...given: Parameters<typeof fetch>) => String(given[0]).endsWith(path) ? new Response(JSON.stringify(answer.body), { status: answer.status, headers: { 'content-type': 'application/json' } }) : rest(...given))
+  }
+  const asked = (path: string) => fetchMock.mock.calls.filter(([u]) => String(u).endsWith(path)).length
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'], now: NOW }); specRetries.reset() })
+
+  it('is one row with its name and what to type, read whole, and Retry has it tried where the Spec is', async () => {
+    items = [engine('claude')]
+    answers('/api/projects/p2/tickets/9/build/retry', { status: 202, body: { retrying: 'claude' } })
+    mount()
+    const row = within(await openPanel()).getByTestId('inbox-row')
+    expect(row).toHaveTextContent('Claude')
+    const line = within(row).getByText(/Run claude auth login in a terminal on this computer/)
+    expect(line.closest('p')).not.toHaveClass('truncate')
+    expect(row).not.toHaveTextContent('401')
     fireEvent.click(within(row).getByTestId('inbox-primary'))
-    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/projects/p1/jira/outbox/5/retry'))).toBe(true))
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Retrying the Jira update'))
+    await waitFor(() => expect(asked('/api/projects/p2/tickets/9/build/retry')).toBe(1))
+    // It goes on being what they were looking at: it says that it is tried, and a minute later when it was.
+    expect(url()).toBe('/?inbox=1')
+    expect(within(row).getByTestId('inbox-primary')).toHaveTextContent('Retrying…')
+    expect(within(row).getByTestId('inbox-primary')).toBeDisabled()
+    expect(within(row).queryByTestId('inbox-last-try')).toBeNull()
+    act(() => { vi.advanceTimersByTime(60_000) })
+    expect(within(row).getByTestId('inbox-last-try')).toHaveTextContent(`Last try: ${shortTime(NOW)}`)
+    expect(within(row).getByTestId('inbox-primary')).toBeEnabled()
+    expect(h.toast.success).not.toHaveBeenCalled()
+  })
+
+  it('says why it could not be asked, and is there to be tried again', async () => {
+    items = [engine('claude')]
+    answers('/build/retry', { status: 502, body: { error: 'specrails_failure', detail: 'The store is closed.' } })
+    mount()
+    const primary = within(await openPanel()).getByTestId('inbox-primary')
+    fireEvent.click(primary)
+    await waitFor(() => expect(h.toast.error).toHaveBeenCalled())
+    expect(primary).toHaveTextContent('Retry')
+    expect(primary).toBeEnabled()
+  })
+
+  it('calls a local engine as the person named it, and git as git, without asking for the names that the app knows', async () => {
+    items = [engine('git', { engine: { of: 'git', why: 'signin' } }), engine('claude')]
+    mount()
+    const dialog = await openPanel()
+    expect(within(dialog).getAllByTestId('inbox-row').map((row) => row.querySelector('p > span:last-child')?.textContent)).toEqual(['Git', 'Claude'])
+    expect(asked('/api/available-providers')).toBe(0)
+    answers('/api/available-providers', { status: 200, body: { labels: { 'local-1': 'Studio models' } } })
+    items = [engine('local-1')]
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(within(dialog).getByTestId('inbox-row')).toHaveTextContent('Sign in to Studio models on this computer'))
+    answers('/api/available-providers', { status: 500, body: {} })
+    act(() => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(within(dialog).getByTestId('inbox-row')).toHaveTextContent('Sign in to local-1 on this computer'))
   })
 })
 
@@ -460,7 +515,6 @@ describe('Refresh from live events', () => {
     items = items.slice(0, 1)
     act(() => {
       handlers.get('inbox')!({ type: 'spec_chain_updated', projectId: 'p2' })
-      handlers.get('inbox')!({ type: 'jira.outbox_changed', projectId: 'p1' })
     })
     await waitFor(() => expect(screen.getByTestId('count')).toHaveTextContent('1'), { timeout: 2000 })
     expect(reads()).toBe(base + 1)

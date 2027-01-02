@@ -22,6 +22,16 @@ export interface TestPhone {
   read(profileId: string, computerId: string): Promise<SealedContent[]>
   /** It asks that computer for something of a project of the cloud. What it answers: the id of the order. */
   ask(computerId: string, place: { profile: string; project: string }, says: OrderSays): Promise<string>
+  /** The same without leaving it anywhere. */
+  seal(computerId: string, place: { profile: string; project: string }, says: OrderSays): Promise<{ id: string; body: string }>
+  /** Leaves in the mailbox one that is sealed already. */
+  mail(computerId: string, sealed: { id: string; body: string }, kind: OrderSays['kind']): Promise<void>
+  /** What a computer said of it over a direct line. */
+  opens(computerId: string, order: string, body: string): Promise<OrderReply | null>
+  /** What it has to say first over the direct line that it asked for last. Null: it got none. */
+  pass(): Promise<string | null>
+  /** Its page is in front of somebody, and looks at what is new. */
+  looks(): Promise<void>
   /** The last thing that computer said of it, or null. */
   heard(order: string): Promise<OrderReply | null>
   /** It lets those computers, and nobody else, tell it things: a box for each one, and the passes of the days that come. What it left. */
@@ -66,7 +76,7 @@ export async function phone(cloud: FakeCloud, name = 'Phone', person?: string): 
     for (const { id, publicKey } of (await api.me()).approvers ?? []) if (!seen.has(id)) seen.set(id, publicKey)
     return bytes(seen.get(id)!)
   }
-  let seq = 0, number = 0
+  let seq = 0, number = 0, last: string | null = null
   const subscription = subscribe()
   async function notices(method: 'POST' | 'DELETE', sent?: object): Promise<void> {
     const { status } = await cloud.fetch(`${cloud.url}/v1/notices`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, ...(sent && { body: JSON.stringify(sent) }) })
@@ -84,12 +94,16 @@ export async function phone(cloud: FakeCloud, name = 'Phone', person?: string): 
       const cipher = await phoneCipher(profileId, (await self.keys(profileId, computerId))!), { records } = await api.changes(profileId, 0, null)
       return Promise.all(records.map(async ({ id, rev, body, keyVersion }) => readSealed(new TextDecoder().decode(await cipher.open(id, rev, bytes(body), keyVersion)))))
     },
-    async ask(computerId, place, says) {
-      const id = randomUUID(), at = Date.now(), content = writeOrder({ v: 1, seq: seq = Math.max(at, seq + 1), at, expiresAt: at + lifeOf(says.kind), ...place, ...says } as Order)
+    async seal(computerId, place, says) {
+      const id = randomUUID(), at = cloud.now(), content = writeOrder({ v: 1, seq: seq = Math.max(at, seq + 1), at, expiresAt: at + lifeOf(says.kind), ...place, ...says } as Order)
       const body = await sealOrder(content, { ...own, id: given.device.id }, { id: computerId, publicKey: await keyOf(computerId) }, { accountId: given.account.id, orderId: id })
-      await api.sendOrder({ id, to: computerId, urgent: isUrgent(says.kind), body: Buffer.from(body).toString('base64'), expiresInMs: lifeOf(says.kind) })
-      return id
+      return { id, body: Buffer.from(body).toString('base64') }
     },
+    async ask(computerId, place, says) { const sealed = await self.seal(computerId, place, says); await self.mail(computerId, sealed, says.kind); return last = sealed.id },
+    pass: async () => last === null ? null : (await self.heard(last))?.pass ?? null,
+    async looks() { await api.profiles() },
+    async mail(computerId, { id, body }, kind) { await api.sendOrder({ id, to: computerId, urgent: isUrgent(kind), body, expiresInMs: lifeOf(kind) }) },
+    async opens(computerId, order, body) { return readReply((await openReply(bytes(body), { ...own, id: given.device.id }, { id: computerId, publicKey: await keyOf(computerId) }, { accountId: given.account.id, orderId: order })).content) },
     async heard(order) {
       const found = (await api.orders(0)).sent.find(({ id }) => id === order)
       return found?.reply ? readReply((await openReply(bytes(found.reply), { ...own, id: given.device.id }, { id: found.to, publicKey: await keyOf(found.to) }, { accountId: given.account.id, orderId: order })).content) : null

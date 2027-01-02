@@ -176,20 +176,6 @@ export const it: SceneTexts = {
     anything: 'Questa è una demo, quindi le mie risposte sono già scritte. Il resto è reale: si può lanciare la catena, guardare la Spec che si è fermata o unire la pull request, qui o sul computer.',
     talks: ['Perché il carrello si svuota da solo', 'Idee per la pagina degli ordini', 'Cosa è cambiato nell’ultima versione'],
   },
-  plugins: {
-    project: 'Negozio online',
-    statuses: ['Da fare', 'In corso', 'In revisione', 'Completato'],
-    fields: { reporter: 'Segnalato da', type: 'Tipo', story: 'Bug' },
-    epic: 'Pagamento',
-    issues: [
-      { title: 'I codici postali con uno spazio vengono rifiutati', description: 'I clienti che scrivono uno spazio prima o dopo il codice postale non riescono a completare l’ordine.' },
-      { title: 'L’e-mail di conferma mostra un totale sbagliato', description: 'Quando un ordine ha uno sconto, l’e-mail riporta ancora il prezzo senza sconto.' },
-      { title: 'Mostrare la data di consegna nell’elenco degli ordini', description: 'Il supporto apre ogni ordine solo per leggerne la data.' },
-    ],
-    step: { name: 'Ripulire il codice postale prima del controllo', says: 'Il controllo guarda il testo così come è stato scritto. Deve guardare il codice postale in sé.' },
-    review: 'Il controllo e ciò che viene salvato usano lo stesso valore ripulito. Nessun rilievo blocca.',
-    anything: 'Questa è una demo, quindi le mie risposte sono già scritte. Il resto è reale: si possono provare il Board, i plugin e il collegamento con Jira.',
-  },
   cloud: {
     office: 'Computer dell’ufficio', laptop: 'Portatile di Ana', phone: 'Telefono di Ana', profile: 'Negozio',
     price: 'Quello di oggi.',

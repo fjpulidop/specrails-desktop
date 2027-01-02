@@ -261,6 +261,8 @@ export interface ProviderAdapter {
   readonly displayName: string
   readonly binary: string
   readonly minCliVersion: string | null
+  /** What the person types in a terminal to sign in. Absent: it takes a key, or has no command of its own. */
+  readonly signInCommand?: string
 
   // Filesystem conventions
   readonly projectDirName: string

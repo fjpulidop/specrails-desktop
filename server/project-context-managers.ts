@@ -8,7 +8,6 @@
  */
 import type { DbInstance } from './db'
 import { getDesktopSetting, type ProjectRow } from './desktop-db'
-import type { JiraSyncManager } from './jira/jira-sync-manager'
 import { BrowserCaptureManager } from './modules/browser/runtime/browser-capture-manager'
 import type { SharedBrowserContextPool } from './modules/browser/runtime/browser-context-pool'
 import { createFileSummaryGenerator } from './modules/code/runtime/file-summary-generator'
@@ -65,18 +64,13 @@ export function createProjectFileSummaryManager(deps: {
   return fileSummaryManager
 }
 
-/** Start the ticket file watcher. Order: JiraSyncManager already exists. */
+/** Start the ticket file watcher. */
 export function startProjectTicketWatcher(deps: {
   project: ProjectRow
   broadcast: (msg: WsMessage) => void
-  jiraSyncManager: JiraSyncManager
 }): TicketWatcher {
   const ticketWatcher = new TicketWatcher(deps.project.path, deps.project.id, deps.broadcast, deps.project.slug)
   ticketWatcher.start()
-  // Suppress the file-watcher echo for the Jira sync's own writes (the every-60s
-  // poll would otherwise trigger a full-board refresh = flicker). Late-bound
-  // because the JiraSyncManager is constructed before the watcher.
-  deps.jiraSyncManager.setLocalWriteNotifier((rev) => ticketWatcher.notifyDesktopWrite(rev))
   return ticketWatcher
 }
 

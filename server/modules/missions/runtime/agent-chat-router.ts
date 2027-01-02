@@ -1056,7 +1056,7 @@ export function createAgentChatRouter(deps: AgentRouterDeps): Router {
 
   // PATCH /conversations/:id/messages/:messageId/intent — persist a decision the
   // user took on an agent-emitted card. Body:
-  // { kind:'workspace-plan', proposalIndex, status:'accepted'|'dismissed', config? }.
+  // { kind:'workspace-plan'|'schedule-plan', proposalIndex, status:'accepted'|'dismissed', config? }.
   // 409 when that card was already decided (a decision is final).
   router.patch('/conversations/:id/messages/:messageId/intent', (req: Request, res: Response) => {
     const body = (req.body ?? {}) as Record<string, unknown>

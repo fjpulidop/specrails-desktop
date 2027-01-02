@@ -32,7 +32,7 @@ import type { BuildEnv } from './modules/harness/runtime/build-service'
 import { lostTo, takenOver, type HandoverPorts } from './modules/harness/runtime/ownership-handover'
 import { listAgentMessages } from './modules/agents/runtime/agent-store'
 import { bindMissionHomes, missionHome, missionsElsewhere, setMissionHome, settleMissionHome, type MissionHome } from './modules/agents/runtime/mission-home'
-import type { RailPorts } from './modules/harness/runtime/rail-supervisor'
+import { readRailState, type RailPorts } from './modules/harness/runtime/rail-supervisor'
 import { deliveryWaiting } from './modules/harness/runtime/delivery-waiting'
 import { specProgress } from './modules/harness/runtime/rail-view'
 import { stopAutoCheck } from './modules/harness/runtime/auto-check-service'
@@ -58,6 +58,7 @@ import { createRests } from './modules/cloud-profiles/runtime/rests'
 import { createCloudProfiles, type CloudProfiles } from './modules/cloud-profiles/runtime/service'
 import { createCloudSession } from './modules/cloud-profiles/runtime/session'
 import type { Json, MissionAsk } from './modules/cloud-profiles/domain/contract'
+import type { ScheduledThere } from './modules/cloud-profiles/domain/schedule-there'
 import { agentsSaid } from './modules/cloud-profiles/domain/plans'
 import type { PlanPorts } from './modules/cloud-profiles/runtime/plans'
 import { missionUsage } from './modules/accounting/runtime/mission-usage'
@@ -75,18 +76,24 @@ export interface CloudProfilesSetup {
   /** What the conversations do when another computer goes on with one of them, when this one does, and when something that was said in the other one arrives after that. */
   missions: { lost: (conversationId: string) => void; taken: (conversationId: string) => void; late: (conversationId: string, messageIds: string[]) => void }
   /** How the builds of this computer go: the other ones are told. */
-  rails: Pick<RailPorts, 'conversation' | 'delivering' | 'limitSpent'>
+  rails: Pick<RailPorts, 'conversation' | 'delivering' | 'limitSpent' | 'holds'>
   announce: (projectId: string, change: SpecChange) => void
   /** Since when the agent of a mission is working here (ISO), or null. */
   working: (conversationId: string) => string | null
   /** The tools, for what a phone does here through the cloud. */
   mcpCall: () => MobileMcpCall | null
+  /** The agents that can work here, or null while it has not been looked at. */
+  engines: () => string[] | null
   plans: PlanPorts
+  /** Until when what works with nobody there tells the phones nothing, or null. */
+  quietUntil: () => number | null
+  /** These have an hour on another computer now. */
+  scheduledThere: (items: readonly ScheduledThere[]) => void
 }
 
 const REMOTE_KEPT_MS = 60_000
 
-export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, plans }: CloudProfilesSetup): CloudProfiles {
+export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, handover, missions, rails, announce, working, mcpCall, engines, plans, quietUntil, scheduledThere }: CloudProfilesSetup): CloudProfiles {
   const db = registry.desktopDb
   const settings = { get: (key: string) => getDesktopSetting(db, key), set: (key: string, value: string) => setDesktopSetting(db, key, value) }
   const identity = createIdentityFile(path.join(resolveSpecrailsHome(), '.specrails', 'cloud-identity.json'), readMachineId)
@@ -162,12 +169,12 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
   }
   function progressOf(projectId: string, record: SpecRecord): ReturnType<typeof specProgress> {
     const env = envOf(projectId), delivering = rails.delivering(projectId, record.id), asks = env ? specAsks(record, deliveryWaiting(env, rails.conversation, record, delivering)) : undefined
-    const progress = specProgress(record, rails.conversation, { delivering, limitSpent: () => !!rails.limitSpent?.(projectId) })
+    const progress = specProgress(record, rails.conversation, { delivering, limitSpent: () => !!rails.limitSpent?.(projectId), hold: rails.holds?.(projectId, record.id) ?? null, ...(env ? { deliver: readRailState(env, record.id)?.deliver } : {}) })
     return progress && asks ? { ...progress, asks } : progress
   }
   const session = createCloudSession({ api, as: token => createCloudApi({ server: cloudProfilesServer, token: () => token, rests }), identity, server: cloudProfilesServer, device: () => ({ name: os.hostname().replace(/\.local$/, ''), platform: process.platform }), changed: () => { service?.changed() } })
   service = createCloudProfiles({
-    db, api, session, settings, watched, plans,
+    db, api, session, settings, watched, engines, plans,
     profileName: id => identity.read()?.profiles[id]?.name || null,
     redirectUri: `http://127.0.0.1:${port}/api/cloud/callback`,
     changed: cloud => {
@@ -177,7 +184,8 @@ export function setUpCloudProfiles({ registry, port, broadcast, watched, envOf, 
       for (const projectId of new Set([...shared, ...now])) if (shared.has(projectId) !== now.has(projectId)) broadcast({ type: 'spending.invalidated', projectId })
       shared = now
     },
-    notices: { push: createPush(), server: cloudProfilesServer, isMuted: projectId => readAttentionPrefs(settings.get(ATTENTION_PREFS_KEY)).mutedProjects.includes(projectId) },
+    notices: { push: createPush(), server: cloudProfilesServer, isMuted: projectId => readAttentionPrefs(settings.get(ATTENTION_PREFS_KEY)).mutedProjects.includes(projectId), quietUntil },
+    scheduledThere,
     projects: {
       files: (projectId, repositories, computers) => {
         const { project, db: projectDb } = contextOf(projectId), ticketStorePath = resolveProjectTicketsPath({ slug: project.slug, path: project.path })

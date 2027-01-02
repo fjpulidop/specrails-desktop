@@ -175,6 +175,9 @@ describe('how it goes there', () => {
     expect(marked(working, '/data/progress/step')).toBe(true)
     on({ workedMs: 60_000, spentUsd: null, turns: 1, held: 'quota' })
     expect((await read()).data.progress).toEqual({ waits: 'quota', workedMin: 1 })
+    // A newer one says better what it waits for than the few reasons that every version knows.
+    on({ workedMs: 60_000, spentUsd: null, turns: 1, held: 'network', why: 'signin' })
+    expect((await read()).data.progress).toEqual({ waits: 'signin', workedMin: 1 })
     on({ workedMs: 60_000, spentUsd: null, turns: 1, limitSpent: true, delivering: true })
     expect((await read()).data.progress).toEqual({ delivering: true, workedMin: 1 })
     // An older version of the app says nothing of it.

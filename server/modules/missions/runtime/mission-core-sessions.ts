@@ -18,9 +18,10 @@ import { useWithoutAsking, connectorsMarker, type ConnectorTurnPlan } from './mi
 import type { IntentTurn } from './flow-turn-context'
 
 /** Why an Intent session turn cannot run on Core sessions (there is no legacy Intent path). */
-class IntentSessionUnavailableError extends Error {
+export class IntentSessionUnavailableError extends Error {
   readonly code = 'flow_sessions_unavailable'
-  constructor(message: string) {
+  /** `why`: what was wrong, without what the person of a mission is told to do about it. */
+  constructor(message: string, readonly why = message) {
     super(message)
     this.name = 'IntentSessionUnavailableError'
   }
@@ -332,18 +333,20 @@ export class MissionCoreSessions {
    * Can this conversation's provider run an Intent session in its scope right now?
    * Resolves the host client; throws `IntentSessionUnavailableError` otherwise.
    */
-  async assertFlowSupport(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, providerId: string) {
+  async assertFlowSupport(conversation: Pick<AgentConversation, 'id' | 'pinned_project_id'>, providerId: string, isTry = false) {
     const availability = await this.deps.availability()
     if (!availability.enabled) throw new IntentSessionUnavailableError(`Intent needs Core agent sessions: ${availability.reason}`)
     const scope = this.scopeOf(conversation)
+    // One more try of a build with nobody there, minutes after the last: the host is started again whatever made it give up. Another engine may be in its place by now.
+    if (isTry && this.deps.registry.status(scope) === 'degraded') await this.deps.registry.retry(scope).catch(() => undefined)
     // A degraded scope whose cause may be gone (a sleep-expired lease, an exited
     // second host) is probed here, so the next turn recovers without a restart.
-    if (!(await this.deps.registry.ensureAvailable(scope))) throw new IntentSessionUnavailableError(this.unavailableMessage(scope))
+    if (!(await this.deps.registry.ensureAvailable(scope))) throw this.unavailable(scope)
     let client
     try {
       client = await this.deps.registry.acquire(scope)
     } catch (error) {
-      throw new IntentSessionUnavailableError(this.unavailableMessage(scope, (error as Error).message))
+      throw this.unavailable(scope, (error as Error).message)
     }
     if (!hostSupportsFlowSessions(client.initialize)) throw new IntentSessionUnavailableError('The Core session host does not support Intent sessions (flowSessions); update Core')
     if (!(client.initialize?.drivers ?? []).some((driver) => driver.id === providerId)) {
@@ -361,7 +364,7 @@ export class MissionCoreSessions {
    * session has its own projection (cursor, sub-agents, usage billed `flow`).
    */
   private async prepareFlowTurn(conversation: AgentConversation, adapter: ProviderAdapter, turn: { capability: string; external: ResolvedExternalServer[]; plugins?: AgentMcpServerSpec[]; flow: IntentTurn }): Promise<CoreSessionTurnContext> {
-    const { scope, client } = await this.assertFlowSupport(conversation, adapter.id)
+    const { scope, client } = await this.assertFlowSupport(conversation, adapter.id, turn.flow.alone)
     const conversationId = conversation.id
     const sessionId = turn.flow.coreSessionId, key = missionSessionKey(conversationId, sessionId)
     if (turn.flow.goesOn && !this.startedFrom.has(key)) this.startedFrom.set(key, await this.letGoOn(conversation, adapter.id, client))
@@ -716,6 +719,10 @@ export class MissionCoreSessions {
     const specrails = mcpServers.find((server) => server.name === 'specrails')
     if (marker && specrails) specrails.env = { ...(specrails.env ?? {}), SPECRAILS_MISSION_CONNECTORS_OFF: marker }
     return plan.inheritUserScope
+  }
+
+  private unavailable(scope: string, cause?: string): IntentSessionUnavailableError {
+    return new IntentSessionUnavailableError(this.unavailableMessage(scope, cause), cause ?? this.deps.registry.hosts().find((item) => item.scope === scope)?.detail ?? undefined)
   }
 
   /** Why Intent cannot run in this scope, in plain words, with what the person can do about it. */

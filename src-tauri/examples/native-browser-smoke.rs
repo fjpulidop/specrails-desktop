@@ -6,17 +6,11 @@ mod browser;
 #[path = "../src/invoke_guard.rs"]
 mod invoke_guard;
 #[allow(dead_code)]
-#[path = "../src/plugin_windows.rs"]
-mod plugin_windows;
-#[allow(dead_code)]
 #[path = "../src/surface_windows.rs"]
 mod surface_windows;
 #[allow(dead_code)]
 #[path = "../src/mission_windows.rs"]
 mod mission_windows;
-#[allow(dead_code)]
-#[path = "../src/device_windows.rs"]
-mod device_windows;
 use std::{io::{Read, Write}, net::TcpListener, time::Duration};
 use std::sync::atomic::{AtomicI32, Ordering};
 static EXIT_CODE: AtomicI32 = AtomicI32::new(0);

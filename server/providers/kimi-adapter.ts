@@ -313,6 +313,7 @@ export const kimiAdapter = {
   envAllowlist: ['KIMI_*', 'MOONSHOT_*'],
   apiOrigin: (env: Readonly<Record<string, string | undefined>>) => env.KIMI_BASE_URL?.trim() || env.MOONSHOT_BASE_URL?.trim() || 'https://api.moonshot.ai',
   minCliVersion: KIMI_MIN_VERSION,
+  signInCommand: 'kimi login',
   projectDirName: '.kimi-code',
   // Unlike Codex's root AGENTS.md, Kimi's provider-local project instructions
   // live inside its project tree. Keep the relative path explicit so isolated

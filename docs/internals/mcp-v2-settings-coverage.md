@@ -62,6 +62,7 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Remove a registered project | Projects | `projects(unregister)` | action |
 | Daily spend limit (shown here) | Advanced ▸ Spend alerts | `settings(set, budget, {dailyBudgetUsd})` | rw |
 | Keep the machine awake (`runs` / `always` / `off`; `runs`: while agents work) | — (no GUI control yet; the status-bar toggle is a separate native assertion) | `settings(set, app, {keepAwake})`; live state in `settings(get, app).power` | **added** |
+| Rails at once (1 to 4) | Advanced ▸ Rails at once | `settings(set, app, {railCapacity})` | rw |
 | Webhooks (add, edit, enable, delete, test) | Webhooks | `settings(set, webhooks, …)` → `integrations(webhooks)` (URL: external; delete: irreversible) | rw |
 | Update channel | Updates | `settings(set, app, {updateChannel})` | rw |
 | Update Core automatically | Updates ▸ Specrails Core | `settings(set, app, {coreAutoUpdate})`; state in `system(updates).core.auto` | rw |
@@ -110,8 +111,6 @@ another tool, **GUI-only** with the reason, **API-only** a route with no GUI con
 | Setting | GUI location | MCP call | Status |
 |---|---|---|---|
 | App spend limits (daily, weekly, monthly, run) | Analytics | `settings(set, budget, {…})` or `insights(limits_set, scope app)` (costly raise or removal) | rw |
-| Jira connection | Integrations | `integrations(jira_connect / jira_disconnect)` (external) | rw |
-| Headroom and plugins | Plugins | `integrations(plugins_*)` | rw |
 | UI mode, native surfaces, sidebar, filters, panel sizes and other layout state | across the window | — | GUI-only: window storage |
 
 ## Routes with no GUI control

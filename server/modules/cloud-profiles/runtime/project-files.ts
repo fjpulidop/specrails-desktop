@@ -13,8 +13,6 @@ import path from 'path'
 import { createHash, randomUUID } from 'crypto'
 import type { DbInstance } from '../../../db'
 import type { ProjectRepository, ProjectRepositoryInput } from '../../../project-repositories'
-import { getLinkByIssueId, getLinkByLocalId, relinkIssue, tombstoneLink } from '../../../jira/jira-db'
-import type { JiraDeployment } from '../../../jira/types'
 import { commandHashes } from '../../accepted-commands/domain/command-hash'
 import { createProjectCommands } from '../../accepted-commands/runtime/project-commands'
 import type { BuildEnv } from '../../harness/runtime/build-service'
@@ -23,7 +21,8 @@ import { summaryOf } from '../../harness/runtime/intent-shown'
 import { writeRailState, type RailState } from '../../harness/runtime/rail-supervisor'
 import { checkoutsInUse } from '../../harness/runtime/spec-workspace'
 import type { SpecChain } from '../../specs/domain/spec-chain'
-import type { Buildable } from '../../specs/domain/spec-ownership'
+import { saysAtIt } from '../../specs/domain/intent-card'
+import { LOCAL_OWNERSHIP, type Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
@@ -32,7 +31,7 @@ import { tellHistory } from '../../specs/runtime/spec-history-binding'
 import { loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore, readStore, type Ticket, type TicketStore } from '../../specs/runtime/ticket-store'
 import { readTrash, trashPathFor, withTrash, type TrashedTicket } from '../../specs/runtime/ticket-trash'
-import type { Json, JsonObject, LocalName, ProjectMeta, SpecDocument } from '../domain/contract'
+import { AT_IT_MS, type Json, type JsonObject, type LocalName, type ProjectMeta, type SpecDocument } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import type { DocumentSource, ProjectComputers, ProjectFiles, SharedNames, WriteOrigin } from '../ports'
 import { isObject, without } from './kept-values'
@@ -73,15 +72,16 @@ export interface ProjectFilesDeps {
 const RECORD = 'spec.json', DELETED_RECORD = 'spec.deleted.json', MISSION = 'mission.json', RAIL = 'supervisor.json', TEXTS = ['delivery.md', 'legacy-description.md'] as const, SKETCH = 'sketch.html'
 /** What a document of a Spec is made of, and `workspace.json`, which says whether it is built here. */
 const SPEC_FILES = [RECORD, MISSION, RAIL, ...TEXTS, SKETCH, 'workspace.json']
+/** When another computer is not taken to be at an Intent any more, and as long again as two clocks may differ without anybody noticing. */
+const TOLD_AGAIN_MS = AT_IT_MS + 2 * 60_000
 /** How every sketch begins, whatever is put before its head: the page can run and load nothing. One that says anything else is not kept. */
 const CLOSED_PAGE = /^\s*(?:<!doctype html>\s*)?(?:<html(?:\s+lang="[\w-]*")?>\s*)?(?:<head>\s*)?<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">/i
 const STARTED: ReadonlySet<unknown> = new Set<SpecState>(['building', 'stopped', 'delivered'])
 /** Conversations, the files beside a card and what names something of this computer's database. */
 const CARD_STAYS = ['attachments', 'origin_conversation_id', 'agentDraftMessageId'], METADATA_STAYS = ['flow', 'regressionOf'], ADDENDUM_STAYS = ['origin_conversation_id', 'run_id']
-/** The turns of a conversation the supervisor has seen and what it told it, and the content of a checkout. */
-const RAIL_STAYS = ['turnsSeen', 'idleTurns', 'lastContent', 'said', 'cut']
+/** The turns of a conversation the supervisor has seen and what it told it, the content of a checkout, what the person did here, and when this computer tries again. */
+const RAIL_STAYS = ['turnsSeen', 'idleTurns', 'lastContent', 'said', 'cut', 'deliver', 'launchedAt', 'leftAt']
 const DOCUMENT_KEYS = ['uid', 'card', 'record', 'mission', 'trashedAt', 'rail', 'texts', 'sketch', 'progress']
-type JiraIssue = { issueId: string; projectId: string; deployment: string }
 
 const namesRepository = (key: string): boolean => key === 'repositoryId' || key === 'repositoryIds'
 const isAbsolute = (text: string): boolean => path.posix.isAbsolute(text) || path.win32.isAbsolute(text)
@@ -93,6 +93,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const trashPath = trashPathFor(ticketStorePath)
   const commands = createProjectCommands({ db, project: deps.project, projectHome })
   const env = { projectHome, ticketStorePath, commands, ...(deps.chainEngine ? { chainEngine: deps.chainEngine } : {}) } as Partial<BuildEnv> as BuildEnv
+  const shown = { ...env, ownership: { ...LOCAL_OWNERSHIP, isAtIt: (spec: number) => deps.computers?.isAtIt?.(spec) ?? false } }
   const renaming = createProjectRename(deps)
 
   // ── Reading each file once ───────────────────────────────────────────────────────────────
@@ -222,7 +223,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       const send = (message: () => Parameters<typeof deps.broadcast>[0] | undefined): void => { try { const said = message(); if (said) deps.broadcast(said) } catch (error) { console.error('[cloud-profiles] the windows could not be told of a change:', error) } }
       for (const ticketId of gone) send(() => board().tickets[ticketId] ? undefined : { type: 'ticket_deleted', ticketId })
       if (changed) send(() => ({ type: 'ticket_updated', ticket: { id: 0 } }))
-      for (const ticketId of specs) send(() => board().tickets[ticketId] ? { type: 'spec_record_updated', ticketId, summary: summaryOf(env, loadSpec(env, ticketId).record) } : undefined)
+      for (const ticketId of specs) send(() => board().tickets[ticketId] ? { type: 'spec_record_updated', ticketId, summary: summaryOf(shown, loadSpec(env, ticketId).record) } : undefined)
       for (const chainId of moved) send(() => { const chain = chainNow(chainId); return { type: 'spec_chain_updated', chainId, chain: chain ? chainNews(env, chain) : null } })
     })
   }
@@ -251,7 +252,6 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     ways.set(id, way)
     return way
   }
-  const jiraIssueOf = (id: number): JiraIssue | undefined => { const link = getLinkByLocalId(db, id); return link && !link.tombstoned ? { issueId: link.jiraIssueId, projectId: link.jiraProjectId, deployment: link.deployment } : undefined }
 
   const missionIn = (record: JsonObject | undefined): string | null => typeof record?.conversationId === 'string' && record.conversationId ? record.conversationId : null
   const isMissionHere = (id: string): boolean => deps.desktopDb.prepare('SELECT 1 FROM agent_conversations WHERE id = ? AND deleted_at IS NULL').get(id) !== undefined
@@ -306,8 +306,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       const { metadata, addenda, ...rest } = without(ticket as unknown as JsonObject, CARD_STAYS)
       return eachText({ ...rest, ...(isObject(metadata) ? { metadata: without(metadata, METADATA_STAYS) } : {}), ...(Array.isArray(addenda) ? { addenda: addenda.map(item => isObject(item) ? without(item, ADDENDUM_STAYS) : item) } : {}) }, out.text)
     }) as JsonObject
-    // The inbound sync knows an issue by its link, not by what the card says.
-    const issue = ticket.jira_key ? jiraIssueOf(id) : undefined, record = recordOf(id), mission = missionOf(id, record, known), rail = readObject(fileOf(id, RAIL))
+    const record = recordOf(id), mission = missionOf(id, record, known), rail = readObject(fileOf(id, RAIL))
     const progress = progressOf(id, known), texts = Object.fromEntries(TEXTS.flatMap(name => { const text = once(fileOf(id, name), () => ({ text: fs.readFileSync(fileOf(id, name), 'utf8') })); return text ? [[name, leave(text).text as string]] : [] }))
     // One that is not here, because it could not be kept, is still the others'.
     const page = isObject(record?.sketch) ? once(fileOf(id, SKETCH), () => ({ html: fs.readFileSync(fileOf(id, SKETCH), 'utf8') })) : undefined, drawn = page ? leave(page) : isObject(record?.sketch) && isObject(known) ? known.sketch : undefined
@@ -315,7 +314,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       // What a newer Specrails added to the document is not lost by passing through here.
       ...(isObject(known) ? without(known, DOCUMENT_KEYS) : {}),
       uid: isObject(known) && typeof known.uid === 'string' ? known.uid : '',
-      card: { ...card, ...(issue ? { jira_link: issue } : {}), ...(trashed?.orphaned_child_ids?.length ? { orphaned_child_ids: trashed.orphaned_child_ids } : {}) },
+      card: { ...card, ...(trashed?.orphaned_child_ids?.length ? { orphaned_child_ids: trashed.orphaned_child_ids } : {}) },
       ...(record ? { record: leave(record, ['conversationId']) } : {}),
       ...(mission ? { mission } : {}),
       ...(trashed ? { trashedAt: trashed.deleted_at } : {}),
@@ -336,28 +335,6 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   function clearTheWay(id: number, record: JsonObject | undefined): void {
     const left = recordOf(id) ?? readObject(fileOf(id, DELETED_RECORD))
     if (left && left.createdAt !== record?.createdAt) fs.renameSync(specRecordDir(projectHome, id), `${specRecordDir(projectHome, id)}-${Date.now()}`)
-  }
-
-  /** The inbound sync made this card, nobody has written on it and nothing names it: deleting it loses nothing. */
-  function onlyTheIssue(id: number): boolean {
-    const card = cardOf(id)
-    return !!card && card.created_by === 'jira' && !card.parent_epic_id && [card.comments, card.addenda, card.attachments, card.prerequisites].every(list => !list?.length) && !fs.existsSync(specRecordDir(projectHome, id))
-      && !Object.values(board().tickets).some(ticket => ticket.parent_epic_id === id || ticket.prerequisites?.includes(id)) && !chains().some(chain => chain.specs.includes(id))
-  }
-  /**
-   * An issue of Jira is one card. The inbound sync of this computer may have made its own of an issue another computer
-   * brings: the lower number stays, unless the other is more than the issue. False: it is of another card.
-   */
-  function linkIssue(id: number, issue: JiraIssue | undefined, key: string | null): boolean {
-    const mine = getLinkByLocalId(db, id)
-    if (!issue) { if (mine && !mine.tombstoned) tombstoneLink(db, mine.jiraIssueId); return true }
-    const holder = getLinkByIssueId(db, issue.issueId)
-    if (holder && holder.localId !== id && cardOf(holder.localId)) {
-      if (holder.localId < id || !onlyTheIssue(holder.localId)) return false
-      removeSpec(holder.localId)
-    }
-    relinkIssue(db, { localId: id, jiraIssueId: issue.issueId, jiraKey: key, jiraProjectId: issue.projectId, deployment: issue.deployment as JiraDeployment })
-    return true
   }
 
   /**
@@ -423,10 +400,9 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     if (!isObject(sketch) || (page === undefined ? !sameContent(sketch, before?.record?.sketch) : !CLOSED_PAGE.test(page))) fs.rmSync(fileOf(id, SKETCH), { force: true })
     else if (page !== undefined && page !== before?.sketch?.html) writeAtomic(fileOf(id, SKETCH), page)
 
-    const { jira_link: issue, orphaned_child_ids: orphans, ...card } = content.card
-    const linked = linkIssue(id, issue as JiraIssue | undefined, typeof card.jira_key === 'string' ? card.jira_key : null)
-    const ticketBefore = cardOf(id), { jira_link: _before, ...travelled } = before?.card ?? {}
-    const ticket = { origin_conversation_id: null, ...arriving(ticketBefore as unknown as Json | undefined, before && travelled, card), id, ...(linked ? {} : { jira_link: issue }) } as unknown as Ticket
+    const { orphaned_child_ids: orphans, ...card } = content.card
+    const ticketBefore = cardOf(id)
+    const ticket = { origin_conversation_id: null, ...arriving(ticketBefore as unknown as Json | undefined, before?.card, card), id } as unknown as Ticket
     // As the trash does it: a card is in both places for a moment, never in none.
     if (content.trashedAt) {
       const entry: TrashedTicket = { ticket, deleted_at: content.trashedAt, orphaned_child_ids: (orphans ?? []) as number[] }
@@ -439,6 +415,8 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     const again = reused.delete(id)
     if (isNews || again) tell(told => { told.board = true; if (content.record || again) told.specs.add(id) })
     else if (content.record) tell(told => told.specs.add(id))
+    // That one may be closed before it says how it ended, and then nothing else would tell the windows.
+    if (content.record && saysAtIt(content.record as unknown as SpecRecord)) setTimeout(() => tell(told => told.specs.add(id)), TOLD_AGAIN_MS).unref()
     if (!!live === !!content.trashedAt) tell(told => tellItsChain(told, id))
   }
 
@@ -520,8 +498,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     },
     names() {
       ready()
-      const linked = (db.prepare('SELECT MAX(local_id) AS id FROM jira_links').get() as { id: number | null }).id ?? 0
-      const specs = [...cards(), ...folders(), Math.max(board().next_id - 1, linked)].filter(id => id > 0), highest = reservedSpecChain(projectHome)
+      const specs = [...cards(), ...folders(), board().next_id - 1].filter(id => id > 0), highest = reservedSpecChain(projectHome)
       return [...new Set([...specs.map(id => `spec/${id}`), ...[...chainIds(), ...(highest ? [`K${highest}`] : [])].map(id => `chain/${id}`)])]
     },
     revision() { ready(); return board().revision },
@@ -529,8 +506,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       ready()
       const specs = folders(), progress = specs.map(id => { const own = STARTED.has(recordOf(id)?.state) ? ownProgress(id) : undefined; return own === null ? 'unknown' : own })
       const versions = [ticketStorePath, trashPath, ...specs.flatMap(id => SPEC_FILES.map(name => fileOf(id, name))), ...chainIds().map(chainFile)].map(file => `${file}=${versionOf(file)}`)
-      const links = db.prepare('SELECT COUNT(*) AS count, MAX(updated_at) AS at, SUM(tombstoned) AS gone FROM jira_links').get()
-      return createHash('sha1').update([standing, JSON.stringify([localRepositories(), links, progress]), configuration.version(), ...sources.map(source => source.fingerprint()), ...versions].join('\n')).digest('hex')
+      return createHash('sha1').update([standing, JSON.stringify([localRepositories(), progress]), configuration.version(), ...sources.map(source => source.fingerprint()), ...versions].join('\n')).digest('hex')
     },
     chainOf(spec) { ready(); return chains().find(chain => chain.specs.includes(spec))?.id ?? null },
     underWay() {

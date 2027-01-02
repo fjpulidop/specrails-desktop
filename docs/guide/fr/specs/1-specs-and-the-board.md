@@ -14,7 +14,7 @@ Chaque carte montre l'état de sa Spec :
 | --- | --- |
 | **Intent** | Attend votre oui |
 | **Enregistrée** | Prête à être construite |
-| **En construction** | Un agent la construit, avec vous ou **Sur un rail** |
+| **En construction** | Un agent la construit avec vous. Celle qu'il construit seul montre l'état de son [rail](../building/1-live-or-alone.md#rails-list), par exemple **Travaille seul** |
 | **Arrêtée** | Construite seule, elle s'est arrêtée ; la carte indique quelle règle l'a arrêtée |
 | **Livrée** | Sa pull request est ouverte |
 | **Fermée** | Son travail est intégré : la pull request a été fusionnée, ou vous l'avez fermée |
@@ -30,7 +30,7 @@ Cliquez sur une carte pour lire la Spec comme un document : le problème, le ré
 
 ## Organiser le tableau
 
-Cherchez par titre, numéro, étiquette ou clé Jira, affinez la liste avec **Filtres** (étiquettes, epic, sprint, statut Jira) et enregistrez la disposition avec **Vues**.
+Cherchez par titre, numéro ou étiquette, affinez la liste avec **Filtres** et enregistrez la disposition avec **Vues**.
 
 Pour agir sur plusieurs Specs à la fois, sélectionnez-les avec `x`, Ctrl/Cmd-clic ou Maj-clic. Une barre vous permet de les étiqueter, de leur donner une priorité ou de les supprimer.
 

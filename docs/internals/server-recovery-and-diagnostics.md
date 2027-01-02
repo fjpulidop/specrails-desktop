@@ -8,14 +8,15 @@ about it under Settings.
 | Piece | Source |
 | --- | --- |
 | Relaunch, circuit breaker, crash markers, host logs | [`src-tauri/src/sidecar_supervisor.rs`](../../src-tauri/src/sidecar_supervisor.rs), `launch_sidecar` / `recover_from_exit` in [`src-tauri/src/lib.rs`](../../src-tauri/src/lib.rs) |
+| Quitting with work running | [`src-tauri/src/quit.rs`](../../src-tauri/src/quit.rs) |
 | Binary save (`desktop_save_bytes`) | [`src-tauri/src/desktop_actions.rs`](../../src-tauri/src/desktop_actions.rs) |
 | Crash notices, stall probe, report builder, redaction, routes | [`server/modules/diagnostics`](../../server/modules/diagnostics/README.md) |
 | Banner, report dialog, Resources line | [`client/src/features/diagnostics`](../../client/src/features/diagnostics/README.md) |
 
 ## Relaunch contract
 
-The host owns the sidecar. When it exits and the exit was not planned (quit,
-tray Exit and update restart set `stopping` first), the host:
+The host owns the sidecar. When it exits and the exit was not planned (quitting
+and an update restart set `stopping` first), the host:
 
 1. records the exit in the breaker (`RestartBreaker`, at most **3 relaunches in
    a rolling 60 s**; refused attempts are not recorded, so they never extend the
@@ -62,6 +63,26 @@ configuration folder (`app_config_dir`, file `language`). The first time it is i
 the system's. Its words are the window's (`startDialog` in the `diagnostics`
 namespace), compiled into the host (`src-tauri/src/host_words.rs`).
 
+## Quitting
+Every way in which a person quits comes to `ask_to_quit`: **Exit** in the tray,
+and on a Mac also **Quit** in the app's menu (⌘Q) and in the Dock. It reads
+`GET /api/continuity/active-work`. With nothing running, or without an answer
+within a second, it quits. Otherwise it says in a dialog of the system what quitting
+would stop. The dialog shows above everything, also with the window hidden; being of
+the system, it outlives an app that ends while it is open, until somebody presses it.
+Its words come from the window with the labels of the tray (`set_tray_labels`), in
+English until then. To quit is to hide the windows, let the server end as it does in
+an update restart, and exit. A restart after an update does not ask here: its card
+already did.
+On a Mac the Quit of the menu, the Dock, a script and the system all ask the app's
+delegate first (`applicationShouldTerminate:`). That of the window library does not
+answer, and without an answer the process ends at once, before anybody can be asked.
+So the app adds the answer at startup: it cancels, and asks. When the request says why
+it comes (`why?`: log out, restart, shut down) nobody is held: the app ends at once,
+and the server when it finds that its parent is gone. An update of the window library
+could undo it without a word: `cargo run --example native-quit-smoke`, which CI runs
+too, asks a real app to quit in each of those ways. On Windows closing the window
+hides it, and a shutdown is not held either.
 ## Host files
 
 All in the host log folder (`~/Library/Logs/Specrails`, `Specrails Staging` for dev

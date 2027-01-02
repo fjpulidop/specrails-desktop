@@ -30,7 +30,11 @@ budget — null when nobody has to act), `settled`, short untrusted `title`/`det
 - `clone.status` from the `repository.clone_*` frames of `specrails_projects(clone)` and its route
   (app-global, `project_id` null; path, Git phase and percent in `data`).
 - `mission.turn` from the agent conversation frames (turn started, done, failed, waiting for the
-  network, paused at a provider limit with its resume time).
+  network, paused at a provider limit with its resume time). A try of a rail that waits (`waits`) is
+  `waiting` and needs nobody: it is tried again by itself.
+- `spec.state` and `chain.standing`, from what is told of a Spec and of a chain (written by
+  [spec-events.ts](../../mcp/v2/core/spec-events.ts)). Of all the rails that wait for the same, only the one that
+  asks the person for it has `attention`.
 - `order.status` when something asked of another computer changes (`ref_kind` `order`; written by
   [order-events.ts](../../mcp/v2/core/order-events.ts), `project_id` of the project it is about). It never has `attention`.
 

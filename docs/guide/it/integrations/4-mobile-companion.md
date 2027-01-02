@@ -55,11 +55,11 @@ Le regole **La macchina** e **Ciò che ha solo una persona** si vedono sul telef
 
 ### Board, rail e catene
 
-La barra in fondo a una missione passa tra la chat, **Board** e **Statistiche**. Su **Board**, ogni scheda mostra lo stato della sua Spec. **Rail** elenca le Spec che l’agente costruisce da solo, con tempo e spesa rispetto al loro limite. Le catene compaiono sopra: lanciane una con chi costruisce le sue Spec e un limite per tutte, mettila in pausa con **Metti in pausa**, usa **Lancia di nuovo** e, una volta finita, uniscila con **Unisci**. Ordinare, rinominare e sciogliere una catena si fa su Desktop.
+La barra in fondo a una missione passa tra la chat, **Board** e **Statistiche**. Su **Board**, ogni scheda mostra lo stato della sua Spec. **Rail** elenca le Spec che l’agente costruisce da solo, con tempo e spesa rispetto al loro limite, e cosa aspettano quelle in pausa. Le catene compaiono sopra: lanciane una con chi costruisce le sue Spec e un limite per tutte, mettila in pausa con **Metti in pausa**, usa **Lancia di nuovo** e, una volta finita, uniscila con **Unisci**. Ordinare, rinominare e sciogliere una catena si fa su Desktop.
 
 ### Serve la tua decisione
 
-**Serve la tua decisione** raggruppa per progetto tutto ciò che ti aspetta, come fa [Da gestire](../getting-started/7-the-inbox.md) su Desktop. Puoi posticipare una riga o segnarla come fatta; Desktop vede lo stesso.
+**Serve la tua decisione** raggruppa per progetto tutto ciò che ti aspetta, come fa [Da gestire](../getting-started/7-the-inbox.md) su Desktop. Puoi posticipare una riga o segnarla come fatta; Desktop vede lo stesso. Quando le Spec sui tuoi rail aspettano che tu acceda, la riga dice a quale servizio e su quale computer. Lo fai lì, e loro riprendono da sole.
 
 ### Opzioni del progetto
 

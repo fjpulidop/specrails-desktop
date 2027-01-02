@@ -25,7 +25,7 @@ const FRESH_MS = 5 * 60_000
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const whole = (value: number | null): number | null => value === null ? null : Math.round(value)
 
-/** Of what was never read since the app began, what was said before goes on, as something old. */
+/** Of what was never read since the app began, what was said before goes on, as something old, with why it is not read if that is known. */
 export function plansNow({ providers }: UsageSnapshot, limits: readonly ProviderQuotaView[], before: PlansSaid | undefined, env: Record<string, string | undefined>, now: number): PlansSaid {
   return {
     providers: providers.flatMap(row => {
@@ -33,8 +33,10 @@ export function plansNow({ providers }: UsageSnapshot, limits: readonly Provider
       // A session that is closed is known; a reading that has not come yet is not.
       const isKnown = observedAt !== null || availability === 'signed-out' || availability === 'unsupported-auth'
       if (!isKnown) {
-        const { fresh: _fresh, ...last } = before?.providers.find(known => known.providerId === providerId) ?? {}
-        return 'providerId' in last ? [last as PlanSaid] : []
+        const { fresh: _fresh, ...last } = (before?.providers.find(known => known.providerId === providerId) ?? {}) as Partial<PlanSaid>
+        if (issue?.code !== 'sign-in-expired') return last.providerId ? [last as PlanSaid] : []
+        // What was read before is of the same person, who goes on being signed in. That they were not is no longer so.
+        if (last.observedAt) return [{ ...last, issue } as PlanSaid]
       }
       const isFresh = observedAt !== null && now - Date.parse(observedAt) < FRESH_MS && row.refreshState !== 'error'
       return [{ providerId, availability, plan, windows: windows.map(window => ({ ...window, usedPercent: whole(window.usedPercent) })), spend, observedAt, issue, ...(isFresh && { fresh: true as const }), billing: providerBilling({ providers } as UsageSnapshot, providerId, env) }]

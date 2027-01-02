@@ -59,7 +59,7 @@ function Rule({ name, hint, control, children }: { name: string; hint: string; c
   )
 }
 
-function Limit({ label, unit, value, fallback, step, onChange, testId }: { label: string; unit: string; value: number | null; fallback: number; step: number; onChange: (value: number | null) => void; testId: string }) {
+export function Limit({ label, unit, value, fallback, step, onChange, testId }: { label: string; unit: string; value: number | null; fallback: number; step: number; onChange: (value: number | null) => void; testId: string }) {
   const { t } = useTranslation('specPanel')
   // What was typed, kept while it is not yet a figure (an empty box while they retype it).
   const [text, setText] = useState(value === null ? '' : String(value))
