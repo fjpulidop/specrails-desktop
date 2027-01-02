@@ -554,9 +554,17 @@ describe('when it leaves', () => {
 
 describe('what is answered here is not told, whatever the last round saw', () => {
   /** Nobody has a window open and it takes no orders from anybody: a round a minute. */
-  beforeEach(async () => { await turnOn(); await openMission(); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); mac.watched = false; void mac.cloud.start(); await roundOver() })
-  afterEach(() => { vi.useRealTimers() })
-  async function pass(seconds: number): Promise<void> { for (let second = 0; second < seconds; second++) { await vi.advanceTimersByTimeAsync(1_000); await idle() } }
+  beforeEach(async () => { await turnOn(); await openMission(); count(server, 'fetch'); for (const name of KEYS) count(crypto.subtle, name); vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] }); mac.watched = false; void mac.cloud.start(); await roundOver() })
+  afterEach(() => { vi.useRealTimers(); for (const undo of counted.splice(0)) undo() })
+  /** The cloud and the keys take their own time, whatever the clock of the test says: on a slow machine its minutes would go by with a round half way. */
+  const KEYS = ['importKey', 'deriveBits', 'encrypt', 'decrypt', 'sign', 'verify', 'digest'] as const, counted: Array<() => void> = []
+  let atWork = 0
+  function count<Name extends string>(of: Record<Name, unknown>, name: Name): void {
+    const does = of[name] as (...sent: unknown[]) => Promise<unknown>
+    Object.defineProperty(of, name, { configurable: true, writable: true, value: async (...sent: unknown[]) => { atWork++; try { return await does.apply(of, sent) } finally { atWork-- } } })
+    counted.push(() => { Object.defineProperty(of, name, { configurable: true, writable: true, value: does }) })
+  }
+  async function pass(seconds: number): Promise<void> { for (let second = 0; second < seconds; second++) { await vi.advanceTimersByTimeAsync(1_000); do await idle(); while (atWork) } }
   const changes = (state: string) => (): void => onMac.edit(17, ({ record }) => { record.amendments = [{ id: 'A1', change: 'changed', criterionId: 'C1', reason: 'x', at: at(mac), by: 'agent', state }] as unknown as Json[] })
   const delivers = (state: string, asks: object) => (): void => onMac.edit(17, document => { document.record.state = state; document.progress = { [idOf(mac)]: { workedMs: 1, spentUsd: null, turns: 1, asks } } as unknown as Json })
   const WAYS: Array<[what: string, ask: () => void, answer: () => void]> = [

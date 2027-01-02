@@ -16,6 +16,8 @@ describe('what a phone does from afar', () => {
   it('knows what only reads: nothing has to come back for it', () => {
     const op = (name?: string): boolean => isCallRead({ action: 'record', options: { op: name } })
     expect([op(), op('state'), op('merge_state'), op('agree'), op('item'), isCallRead({ action: 'code_read' }), isCallRead({ action: 'send' })]).toEqual([true, true, true, false, false, true, false])
+    // A file waits for the message that carries it. The one of a Spec is there for everybody.
+    expect([isCallRead({ action: 'attach', ref: `mission:${M}` }), isCallRead({ action: 'attach', ref: 'spec:atlas/4' })]).toEqual([true, false])
   })
   it('calls the project as each device does, and leaves every other word as it was', () => {
     const said = { project: THERE.id, ref: 'spec:shop/3', refs: ['chain:shop/K1', 'project:shop', `inbox:${THERE.id}:stopped:1`, 'spec:other/3', `mission:${M}`], message: 'spec:shop/3 is late', options: { text: 'shop' } }

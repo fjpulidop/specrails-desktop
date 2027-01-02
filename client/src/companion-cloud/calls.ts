@@ -26,6 +26,8 @@ const HELD_MS = 45_000
 const MEANWHILE_MS = 2 * 60_000
 /** Heard of a moment ago: it would take it now. */
 const THERE_MS = 10 * 60_000
+/** One that was asked something looks at its mailbox closely for some two minutes: before they are over, there is no need to ask it for anything more. */
+const AWAKE_MS = 100_000
 /** The models of a computer hardly change: they are asked again once an hour, and whoever chooses one does not wait. */
 const MODELS_MS = 60 * 60_000
 
@@ -50,15 +52,19 @@ export interface CallsDeps {
   sendFile: (to: string, file: { name: string; content: Uint8Array }) => Promise<string>
   /** Once what is there now has been read. `isDirect`: it was told over a line, so the last look does not have it. */
   fresh: (isDirect: boolean) => Promise<void>
+  /** There is a direct line with that computer: it hears at once. */
+  isLinked: (to: string) => boolean
   /** How that Spec stands is known better than a moment ago. */
   changed: (project: DeskProject, id: number) => void
   now: () => number
 }
-export function createCalls({ desk, session, orders, sendFile, fresh, changed, now }: CallsDeps) {
+export function createCalls({ desk, session, orders, sendFile, fresh, isLinked, changed, now }: CallsDeps) {
   /** How a Spec stood after something was done to it, as its computer said it: good while the copy says of it what it said then. */
   const stands = new Map<string, { rev: string; at: number; json: unknown }>()
   const asking = new Map<string, Promise<void>>()
   const askedAt = new Map<string, number>()
+  /** When each computer was asked for something the last time. */
+  const askedOf = new Map<string, number>()
   /** The models that each computer said. */
   const models = new Map<string, { at: number; answer: Promise<CallAnswer> }>()
 
@@ -69,7 +75,7 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
   const takers = (project: DeskProject): KnownComputer[] => session.known().filter(computer => takes(computer, project))
   const holderOf = (project: DeskProject, item: string): string | null => {
     const [kind, key = ''] = item.split('/')
-    return kind === 'mission' ? project.missions.get(key)?.content.home ?? null : kind === 'spec' ? desk.computers.holderOf(project, { spec: Number(key) }) : kind === 'chain' ? desk.computers.holderOf(project, { chain: key }) : null
+    return kind === 'mission' ? desk.projects.whereIs(key)?.home ?? null : kind === 'spec' ? desk.computers.holderOf(project, { spec: Number(key) }) : kind === 'chain' ? desk.computers.holderOf(project, { chain: key }) : null
   }
   /** The one that the person chose (`on`), or whoever has it. What nobody has is done where it is being talked about, or else on the computer that was heard of last. */
   function whereTo(project: DeskProject, item: string, on?: unknown): KnownComputer | undefined {
@@ -84,7 +90,7 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
   function projectOf(args: Args, item: string): DeskProject | undefined {
     const named = args.project ?? asObject(args.filter).project, slug = typeof args.ref === 'string' ? /^(?:spec|chain):([^/]+)\//.exec(args.ref)?.[1] : undefined, all = desk.projects.all()
     for (const name of [named, slug && decodeURIComponent(slug)]) if (typeof name === 'string' && name) return all.find(({ row }) => row.id === name || row.slug === name)
-    if (item.startsWith('mission/')) return desk.projects.ofMission(item.slice('mission/'.length))?.project
+    if (item.startsWith('mission/')) return desk.projects.whereIs(item.slice('mission/'.length))?.project
     // What is of no project is asked in the name of any that the computer has.
     return all.find(project => takers(project).some(({ id }) => typeof args.on !== 'string' || id === args.on))
   }
@@ -118,14 +124,17 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
     }
     // What is scheduled is of all the projects: each one goes by its id, and comes back with the name that it has in this page.
     const names = isOfSchedule(tool, args) ? desk.projects.all().map(({ row: { id, slug } }) => [{ id, slug }, byItsId(id)] as const) : []
+    askedOf.set(computer.id, now())
     const { state, reply, isDirect = false } = await orders.call({ to: computer.id, project, item, tool, args: renamedAll(said, names), slug: project.row.slug, ...(picture ? { picture } : {}) })
     if (state === 'expired' || state === 'cancelled' || (state === 'refused' && reply?.code === 'expired')) throw new No(0, 'offline')
     const answer = reply?.answer ? readCallAnswer(await unzipped(bytesOf(reply.answer), LONGEST_ANSWER)) : null
     // It may have been done: the app looks at how it is, and says that it did not hear.
     if (state === 'unknown' || (state === 'done' && !answer)) throw new No(408, 'timeout')
     if (!answer) throw new No(409, reply?.code ?? 'not_available')
-    // What moves a mission is seen over the same line: nobody waits for the copy to have it.
-    if (!isCallRead(args) && !(isDirect && isQuick(tool, args))) await fresh(isDirect)
+    const isNewMission = tool === 'specrails_missions' && args.action === 'create', ref = isNewMission ? asObject(asObject(answer.json).data).ref : undefined
+    if (typeof ref === 'string' && ref.startsWith('mission:')) desk.projects.begins(ref.slice('mission:'.length), project.row.id, computer.id)
+    // What begins or moves a mission is seen over the same line: nobody waits for the copy to have it. Nor for one that has nothing in it yet: what it is about comes next.
+    if (!isCallRead(args) && !(isDirect && isQuick(tool, args)) && !(isNewMission && args.message === undefined)) await fresh(isDirect)
     if (answer.after !== undefined && item.startsWith('spec/')) keepHow(project, item, answer.after)
     return names.length ? { ...answer, json: renamedAll(answer.json, names.map(([mine, theirs]) => [theirs, mine] as const)) } : answer
   }
@@ -135,6 +144,15 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
     works: (): boolean => session.carries() !== 'never' && desk.projects.all().some(project => takers(project).length > 0),
     /** Whoever has it does what is asked from here, so it is not only to be read. */
     acts(project: DeskProject, item: string): string | null { const holder = holderOf(project, item); return (holder && takers(project).find(({ id }) => id === holder)?.name) || null },
+    /**
+     * The person is about to ask for something there. A computer that nobody has asked anything of for a while only looks at its mailbox now and then, and closely once
+     * something comes: so that they do not wait for that, it is asked now for something that is only read, and nobody waits for what it says.
+     */
+    wake(projectId: unknown, on: unknown): void {
+      const project = typeof projectId === 'string' ? desk.projects.get(projectId) : undefined, computer = project && session.carries() === 'now' ? whereTo(project, 'project', on) : undefined
+      if (!project || !computer || isLinked(computer.id) || now() - Date.parse(computer.lastSeenAt) > THERE_MS || now() - (askedOf.get(computer.id) ?? -Infinity) < AWAKE_MS) return
+      void ask(computer, 'specrails_specs', { action: 'record', project: project.row.id, options: { op: 'chains' } }, project, 'project').catch(() => undefined)
+    },
     async make(tool: string, args: Args): Promise<Reply> {
       const item = itemOfCall(args), project = projectOf(args, item)
       try {
@@ -169,7 +187,7 @@ export function createCalls({ desk, session, orders, sendFile, fresh, changed, n
       stands.delete(key)
       return undefined
     },
-    forget(): void { models.clear(); stands.clear(); askedAt.clear() },
+    forget(): void { models.clear(); stands.clear(); askedAt.clear(); askedOf.clear() },
   }
 }
 export type Calls = ReturnType<typeof createCalls>

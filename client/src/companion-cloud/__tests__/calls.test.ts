@@ -180,6 +180,32 @@ describe('what a computer has', () => {
     expect((await answers(all, { status: 200, json: { v: 2, ok: true, data: { ref: 'mission:x' } } })).item).toBe('project')
     expect((await create).json).toMatchObject({ data: { ref: 'mission:x' } })
   })
+  it('gets the files of a new mission, and what it is about, without the copy having it', async () => {
+    const all = await world(), { phone, account } = all, NEW = '5b0f3c1e-6c1f-4f0b-9f5e-2f8a4d1c7e90', mission = `mission:${NEW}`
+    const create = phone.tool('missions', { action: 'create', project: ATLAS, provider: 'claude', on: STUDIO })
+    await answers(all, { status: 200, json: { v: 2, ok: true, data: { ref: mission } } })
+    await create
+    const attach = phone.tool('missions', { action: 'attach', ref: mission, options: { file: 'a.png', base64: Buffer.from('a picture').toString('base64') } })
+    expect((await answers(all, { status: 200, json: { v: 2, ok: true } })).item).toBe(`mission/${NEW}`)
+    expect((await attach).status).toBe(200)
+    expect(new Set([...account.mail.values()].map(({ to }) => to))).toEqual(new Set([STUDIO]))
+    // Of one that nobody began here nothing is known.
+    expect((await phone.tool('missions', { action: 'send', ref: 'mission:00000000-0000-4000-8000-000000000000', message: 'Go on' })).status).toBe(409)
+  })
+  it('is asked for something as soon as the person is about to, when nobody has for a while', async () => {
+    const all = await world(), { phone, account, clock } = all, wake = (body: object = { project: ATLAS, to: STUDIO }): Promise<unknown> => phone.ask('POST', '/v1/orders/wake', body)
+    expect(await wake()).toMatchObject({ status: 200 })
+    expect((await answers(all, { status: 200, json: { v: 2, ok: true } }))).toMatchObject({ tool: 'specrails_specs', args: { action: 'record', options: { op: 'chains' } } })
+    // It is attentive for a while. Nor is anything asked of one that is not there, or of a project that is not.
+    await wake(); await wake({ project: 'other', to: STUDIO }); await wake({ project: ATLAS, to: LAPTOP }); await wake({})
+    expect(account.mail.size).toBe(1)
+    clock.now += 100_000
+    await wake()
+    await vi.waitFor(() => expect(account.mail.size).toBe(2))
+    clock.now += 20 * 60_000
+    await wake()
+    expect(account.mail.size).toBe(2)
+  })
   it('is the one that the person chose, for a new mission, for its models and to go on with one that another has', async () => {
     const all = await world(), { account, phone, write } = all
     await phone.door.confirm(LAPTOP, await account.between(LAPTOP))

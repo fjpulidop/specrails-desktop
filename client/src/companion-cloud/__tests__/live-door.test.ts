@@ -192,6 +192,23 @@ describe('what is done as in front of the computer', () => {
     expect(await asking).toEqual({ status: 200, json: { v: 2, ok: true, summary: 'Sent' } })
     expect(account.requests).toEqual([])
   })
+  it('begins a mission and shows it, before the copy has it', async () => {
+    const all = await linked(), { account, phone, line } = all, NEW = '5b0f3c1e-6c1f-4f0b-9f5e-2f8a4d1c7e90', create = { action: 'create', project: ATLAS, provider: 'claude', message: 'Order the list', on: STUDIO }
+    const asking = phone.tool('missions', create), { id } = await overLine(line)
+    line.tell({ t: 'got', id })
+    await tells(all, line, id, { v: 1, state: 'done', answer: packed({ status: 200, json: { v: 2, ok: true, data: { ref: `mission:${NEW}`, accepted: true } } }) })
+    expect(await asking).toMatchObject({ status: 200, json: { data: { ref: `mission:${NEW}` } } })
+    line.says = said => { if (said.t === 'read') line.tell({ t: 'answer', n: said.n, status: 200, json: { v: 2, ok: true, data: { conversation: { id: NEW, title: null }, messages: [{ id: 'm1', role: 'user', content: 'Order the list' }], live: { isStreaming: true, startedAt: '2026-03-02T09:59:00.000Z' }, cards: [] } } }) }
+    const shown = (await phone.tool('missions', { action: 'get', ref: `mission:${NEW}`, project: ATLAS, options: { view: 'mobile' } })).json as { data: { conversation: object; messages: object[] } }
+    expect(shown.data).toMatchObject({ conversation: { elsewhere: { name: 'Studio', computerId: STUDIO } }, messages: [{ content: 'Order the list' }] })
+    // What comes next is for the one that has it, whoever else could take it.
+    const going = phone.tool('missions', { ...send, ref: `mission:${NEW}` }), next = await overLine(line, 1)
+    expect(await account.openedOver(next.id, next.body)).toMatchObject({ item: `mission/${NEW}` })
+    line.tell({ t: 'got', id: next.id })
+    await tells(all, line, next.id, { v: 1, state: 'done', answer: packed({ status: 200, json: { v: 2, ok: true } }) })
+    expect((await going).status).toBe(200)
+    expect(account.requests).toEqual([])
+  })
   it('waits for the copy to have it when it is of anything else', async () => {
     const all = await linked(), { account, phone, line, write } = all, asking = phone.tool('missions', { action: 'archive', ref: `mission:${LOGIN_MISSION}`, project: ATLAS }), { id } = await overLine(line)
     line.tell({ t: 'got', id })
