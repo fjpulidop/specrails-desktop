@@ -13,7 +13,7 @@ import type { DbInstance } from '../../../db'
 import { PERSON, type ChangeAuthor } from '../../specs/domain/spec-history'
 import { LOCAL_OWNERSHIP, OwnershipError, type Buildable, type SpecOwnership } from '../../specs/domain/spec-ownership'
 import { progressOn, whatItDid } from '../../specs/domain/spec-progress'
-import { GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type SentThere, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type NoticeEnd, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
+import { AT_IT_MS, GONE_AFTER_MS, SYNC_INTERVAL_MS, documentName, isAccountNamed, parseDocumentName, type CloudErrorCode, type CloudNotice, type CloudProjectView, type CloudView, type ComesWithMission, type ConflictView, type SentThere, type DocumentKind, type Json, type JsonObject, type MissionAsk, type LocalName, type MissingView, type MissionDocument, type NoticeEnd, type OpeningPlan, type OrderRequest, type OrderView, type ProfileView, type ProjectMeta, type SpecDocument, type SyncProblem, type ToldToCome } from '../domain/contract'
 import type { CriterionChange } from '../domain/merge'
 import { projectsOf, type ScheduleAsk, type ScheduledThere, type ScheduleSaid } from '../domain/schedule-there'
 import { wrongIn } from '../domain/shapes'
@@ -174,6 +174,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const seen = session.view().computers.find(({ id }) => id === deviceId)?.lastSeenAt
     return !seen || at() - Date.parse(seen) > GONE_AFTER_MS
   }
+  const isAtIt = (deviceId: string, wroteAt: number): boolean => !isGone(deviceId) && at() - session.clockAhead() - wroteAt < AT_IT_MS
   /** It is not in the account any more, as written down here: known from the start, and without a connection. */
   const hasLeft = (deviceId: string): boolean => session.view().left.includes(deviceId)
   /** Whoever signs in, the first thing is to know whether what is known is theirs: until then nothing of it is used or shown. */
@@ -189,6 +190,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     computerName: id => session.computerName(id) || namesAtTheEnd()[id] || '',
     profileName: deps.profileName,
     isGone,
+    isAtIt,
     hasLeft,
     brought: giveUpOnTheWay,
     computer: profileId => said.own(profileId),
@@ -248,7 +250,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     const known = files.get(projectId) ?? projects.files(projectId, {
       pairs: () => { const project = store.projectOf(projectId); return project ? store.repositories(project.id) : [] },
       savePairs: pairs => { const project = store.projectOf(projectId); if (project) store.saveRepositories(project.id, pairs) },
-    }, { ...computers, hasTurn: spec => sync.hasTurn(projectId, spec), isLeaving: () => leaving, carriesOrders: () => session.offers('orders') })
+    }, { ...computers, hasTurn: spec => sync.hasTurn(projectId, spec), isAtIt: spec => sync.isAtIt(projectId, spec), isLeaving: () => leaving, carriesOrders: () => session.offers('orders') })
     files.set(projectId, known)
     return known
   }
@@ -845,6 +847,7 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
       confirm: item => shared() ? sync.confirm(projectId, item) : LOCAL_OWNERSHIP.confirm(item),
       publish: () => { if (shared()) soon() },
       told: spec => shared() ? sync.told(projectId, spec) : {},
+      isAtIt: spec => shared() && sync.isAtIt(projectId, spec),
     }
   }
 

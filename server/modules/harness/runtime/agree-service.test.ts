@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { beginAppProcessQuiescence, resetProcessAdmissionForTests } from '../../../process-admission'
 import { answerQuestion, defineIntent, noteTheirs, undoGesture } from '../../specs/domain/intent-card'
 import { AGENT, PERSON, SPECRAILS } from '../../specs/domain/spec-history'
+import { LOCAL_OWNERSHIP } from '../../specs/domain/spec-ownership'
 import { startBuilding, type IntentInput, type Said, type SpecRecord } from '../../specs/domain/spec-record'
 import { writeSpecRecord } from '../../specs/runtime/spec-record-store'
 import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
@@ -123,6 +124,17 @@ describe('what they agreed to have built, while its building is being started', 
     const look = (): unknown => [chainView(env, loadChain(env, chain)).starting, ...steps.map(id => summaryOf(env, now(id)).starting)]
     const { during, news } = await shown({ chain }, look)
     expect([during, news.at(-1)]).toEqual([['alone', 'alone', undefined], [undefined, undefined, undefined]])
+  })
+})
+
+describe('a yes to what another computer is reading', () => {
+  it('does not wait for that one, as nothing here would say that it ended: it is read here, and goes on', async () => {
+    const id = await intent()
+    env = { ...env, ownership: { ...LOCAL_OWNERSHIP, isAtIt: () => true } }
+    rewrite(id, record => ({ ...record, readerSeen: undefined, reading: reading('reading') }))
+    expect(summaryOf(env, now(id)).intent!.stage).toBe('checking')
+    expect((await yes({ spec: id }, { then: 'live', later: 'being-read' })).kept).toBeUndefined()
+    expect(now(id)).toMatchObject({ state: 'building', mode: 'live', reading: { state: 'done' } })
   })
 })
 

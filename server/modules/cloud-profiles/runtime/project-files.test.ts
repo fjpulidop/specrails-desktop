@@ -862,3 +862,21 @@ describe('how a Spec goes on each computer', () => {
     expect(a.said.map(({ type }) => type)).toEqual(['ticket_updated', 'spec_record_updated'])
   })
 })
+
+describe('an Intent that another computer was reading when it wrote it', () => {
+  it('is told to the windows as being read, and again when nobody can say that it still is', async () => {
+    const a = computer('a'), b = computer('b')
+    let isAtIt = true
+    b.who = () => ({ here: () => 'b', isHere: id => id === 'b', nameOf: id => id, isAtIt: spec => isAtIt && spec === 1 })
+    a.ticket(1); writeSpecRecord(a.projectHome, record(1, { state: 'intent', savedAt: undefined, reading: { state: 'reading', round: 1, startedAt: AT } }))
+    const document = spec(a, 1), stages = (): unknown[] => b.said.filter(({ type }) => type === 'spec_record_updated').map(({ summary }) => (summary as { intent: { stage: string } }).intent.stage)
+    const later = vi.spyOn(globalThis, 'setTimeout')
+    b.files.write('spec/1', document as unknown as Json); await ticks()
+    expect(stages()).toEqual(['checking'])
+    const [again, after] = later.mock.calls.find(([, ms]) => (ms ?? 0) > 5 * 60_000)!
+    later.mockRestore(); expect(after).toBe(7 * 60_000)
+    isAtIt = false; again(); await ticks()
+    expect(stages()[1]).not.toBe('checking')
+    expect(stages()).toHaveLength(2)
+  })
+})

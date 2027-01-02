@@ -45,6 +45,8 @@ export interface SpecOwnership {
   publish(): void
   /** What the other computers say of how a Spec goes. Answered without the network. */
   told?(spec: number): ToldOfSpec
+  /** Another of their computers wrote it last, a moment ago, and is there: what it says to be doing with it goes on. Answered without the network. */
+  isAtIt?(spec: number): boolean
 }
 
 /**

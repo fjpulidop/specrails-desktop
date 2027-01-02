@@ -13,13 +13,15 @@ import { launchChainByPerson, updateChain } from '../../harness/runtime/chain-se
 import { lostTo, takenOver, type HandoverPorts } from '../../harness/runtime/ownership-handover'
 import { superviseRails, writeRailState, type ConversationFacts } from '../../harness/runtime/rail-supervisor'
 import { railRows, specProgress } from '../../harness/runtime/rail-view'
+import { intentHere, noteUnderWay, shownIntent, summaryOf } from '../../harness/runtime/intent-shown'
 import { readSpecWorkspace } from '../../harness/runtime/spec-workspace'
 import { startBuild, withTurn } from '../../harness/runtime/start-build'
 import { undoAgreement, type UndoPorts } from '../../harness/runtime/undo-service'
 import { specInboxItems } from '../../inbox/adapters/spec-source'
-import { closeSpec, markDelivered, stopBuilding } from '../../specs/domain/spec-record'
+import { beginReading, intentView, noteReading } from '../../specs/domain/intent-card'
+import { closeSpec, markDelivered, newIntent, proposeIntent, stopBuilding, type SpecRecord } from '../../specs/domain/spec-record'
 import { readSpecChain, writeSpecChain, writeSpecRecord } from '../../specs/runtime/spec-record-store'
-import { changeSpec, loadSpec } from '../../specs/runtime/spec-records'
+import { changeSpec, loadSpec, specHash } from '../../specs/runtime/spec-records'
 import { code, settle } from '../__fixtures__/atlas'
 import { letIn, testComputer, type TestComputer } from '../__fixtures__/computers'
 import { chain, disk, putIn, record, type Disk } from '../__fixtures__/disk'
@@ -57,7 +59,7 @@ function builder(name: string): Builder {
       projectHome: real.projectHome, ticketStorePath: real.tickets, projectChecks: () => ({ checks: [], setup: [] }), commands: allAccepted,
       verification: { verify: vi.fn(), baseline: vi.fn(async () => { throw new Error('none') }), identify: vi.fn(async () => 'c1') },
       // Asked each time: closing Specrails makes another service.
-      ownership: { builds: item => on.cloud.ownership('shop').builds(item), elsewhere: item => on.cloud.ownership('shop').elsewhere(item), abandoned: item => on.cloud.ownership('shop').abandoned!(item), claim: item => on.cloud.ownership('shop').claim(item), confirm: item => on.cloud.ownership('shop').confirm(item), publish: () => undefined, told: spec => on.cloud.ownership('shop').told!(spec) },
+      ownership: { builds: item => on.cloud.ownership('shop').builds(item), elsewhere: item => on.cloud.ownership('shop').elsewhere(item), abandoned: item => on.cloud.ownership('shop').abandoned!(item), claim: item => on.cloud.ownership('shop').claim(item), confirm: item => on.cloud.ownership('shop').confirm(item), publish: () => undefined, told: spec => on.cloud.ownership('shop').told!(spec), isAtIt: spec => on.cloud.ownership('shop').isAtIt!(spec) },
     },
     deps: {
       repositories: () => [{ id: real.repositories[0]!.id, name: 'shop', isPrimary: true }],
@@ -801,5 +803,62 @@ describe('what waits for the person on the computer that builds it', () => {
     expect(asked(bea)).toEqual(there)
     server.offline = false; await bea.on.cloud.sync()
     expect(asked(bea)).toEqual(there)
+  })
+})
+
+describe('an Intent that one of the computers is reading', () => {
+  const minutes = (count: number): number => count * 60_000
+  const time = (count: number): void => { server.pass(minutes(count)); for (const { on } of [ana, bea]) on.clock += minutes(count) }
+  const write = ({ env }: Builder, change: (record: SpecRecord, at: string) => SpecRecord): void => { changeSpec(PERSON, env, 4, change) }
+  const stage = ({ env }: Builder): unknown => summaryOf(env, loadSpec(env, 4).record).intent!.stage
+  /** What whoever agrees to it there goes by. */
+  const stageHere = ({ env }: Builder): unknown => intentView(intentHere(env, loadSpec(env, 4).record), specHash).stage
+  async function read(who: Builder, state: 'reading' | 'done' | 'failed'): Promise<void> {
+    if (state === 'reading') noteUnderWay('reading', who.env, 4, true)
+    write(who, (record, at) => state === 'reading' ? beginReading(record, 1, at) : noteReading(record, state, at))
+    if (state !== 'reading') noteUnderWay('reading', who.env, 4, false)
+    await both()
+  }
+  beforeEach(async () => {
+    ana.disk.ticket(4)
+    writeSpecRecord(ana.disk.projectHome, proposeIntent(newIntent(4, '2026-12-22T10:00:00.000Z', { title: 'Export', conversationId: 'mission-4' }), { title: 'Export', problem: 'It is copied by hand', outcome: 'A file is downloaded', criteria: [{ text: 'There is a button' }] }, 'agent', '2026-12-22T10:00:00.000Z'))
+    await both()
+  })
+  afterEach(() => { for (const { env } of [ana, bea]) noteUnderWay('reading', env, 4, false) })
+
+  it('is shown as being read on the other one too, until it ends, and only the one that reads it is waited for by a yes', async () => {
+    expect([stage(ana), stage(bea)]).toEqual(['unread', 'unread'])
+    await read(ana, 'reading')
+    expect([stage(ana), stage(bea), stageHere(ana), stageHere(bea)]).toEqual(['checking', 'checking', 'checking', 'unread'])
+    await read(ana, 'failed')
+    expect([stage(ana), stage(bea)]).toEqual(['failed', 'failed'])
+  })
+  it('is one more reading where its Auto Check does not run, as it can only be stopped where it does', async () => {
+    const shown = ({ env }: Builder): SpecRecord => shownIntent(env, loadSpec(env, 4).record)
+    noteUnderWay('auto-check', ana.env, 4, true)
+    write(ana, (record, at) => ({ ...record, autoCheck: { state: 'running', pass: 1, maxPasses: 2, startedAt: at, changes: [] } })); await both()
+    expect([stage(ana), stage(bea)]).toEqual(['checking', 'checking'])
+    expect([shown(ana).autoCheck?.state, shown(bea).autoCheck, shown(bea).reading?.state]).toEqual(['running', undefined, 'reading'])
+    // What the other one writes meanwhile does not take it away from the one that runs it.
+    write(bea, record => ({ ...record, title: 'Export it' })); await both()
+    expect([shown(ana).autoCheck?.state, shown(ana).title, ana.env.ownership!.isAtIt!(4)]).toEqual(['running', 'Export it', true])
+    noteUnderWay('auto-check', ana.env, 4, false)
+  })
+  it('is not any more once that one has written nothing for longer than a reading takes, whatever it left written', async () => {
+    await read(ana, 'reading')
+    time(4); await both(); expect(stage(bea)).toBe('checking')
+    // It was closed in the middle and opened again: it knows at once, and the other one as soon as it cannot be.
+    noteUnderWay('reading', ana.env, 4, false); expect([stage(ana), stage(bea)]).toEqual(['unread', 'checking'])
+    time(2); await both(); expect([stage(ana), stage(bea)]).toEqual(['unread', 'unread'])
+  })
+  it('is not once that one has left the account', async () => {
+    await read(ana, 'reading'); expect(stage(bea)).toBe('checking')
+    await ana.on.cloud.signOut(false); await bea.on.cloud.sync()
+    expect(stage(bea)).toBe('unread')
+  })
+  it.each([['ahead', 1], ['behind', -1]])('is where the clock is a quarter of an hour %s too, for as long', async (_name, sign) => {
+    bea.on.clock = sign * minutes(15); await both()
+    await read(ana, 'reading'); expect(stage(bea)).toBe('checking')
+    time(6); await both(); expect(stage(bea)).toBe('unread')
   })
 })

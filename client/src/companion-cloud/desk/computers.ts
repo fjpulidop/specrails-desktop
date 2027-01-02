@@ -2,7 +2,7 @@
  * The computers of the person, and what each one has: the Specs that it builds, the chains that it moves, the missions
  * that are on it. A phone has none of it, so whatever somebody has is always somebody else's.
  */
-import { GONE_AFTER_MS, type BuildView, type CloudView } from '../../../../server/modules/cloud-profiles/domain/contract'
+import { AT_IT_MS, GONE_AFTER_MS, lastWriter, type BuildView, type CloudView } from '../../../../server/modules/cloud-profiles/domain/contract'
 import type { Buildable, SpecOwnership, ToldOfSpec } from '../../../../server/modules/specs/domain/spec-ownership'
 import { progressOn, readProgress, totalProgress, whatItDid, type SpecAsks } from '../../../../server/modules/specs/domain/spec-progress'
 import type { SpecRecord } from '../../../../server/modules/specs/domain/spec-record'
@@ -35,6 +35,11 @@ export function createComputers(projects: Projects, now: () => number = Date.now
     const there = parts.find(([computer]) => computer === holder)?.[1] ?? null, others = parts.filter(([computer]) => computer !== holder).map(([, part]) => part), gone = !!holder && isGone(holder)
     return { ...(holder ? { there: there && gone ? whatItDid(there) : there } : {}), ...(gone ? { gone } : {}), ...(others.length ? { others: totalProgress(others) } : {}) }
   }
+  /** The same as there (`isAtIt`). Whoever wrote it is a computer: a phone writes nothing. */
+  function isAtIt(project: DeskProject, spec: number): boolean {
+    const held = project.specs.get(spec)?.held, writer = held && lastWriter(held.writes)
+    return !!writer && !isGone(writer) && now() - held.changedAt < AT_IT_MS
+  }
 
   return {
     /** `documents`: what there is in every profile. */
@@ -59,7 +64,7 @@ export function createComputers(projects: Projects, now: () => number = Date.now
       builds: () => false,
       elsewhere: item => { const holder = holderOf(project, item); return holder ? called(holder) : null },
       abandoned: item => { const holder = holderOf(project, item); return !!holder && hasLeft(holder) },
-      told: spec => told(project, spec),
+      told: spec => told(project, spec), isAtIt: spec => isAtIt(project, spec),
     }),
     /**
      * The same for what waits for the person. A computer asks for it only of what it builds itself, and leaves the rest to the
@@ -67,7 +72,7 @@ export function createComputers(projects: Projects, now: () => number = Date.now
      */
     askedOf: (project: DeskProject): SpecOwnership => {
       const left = (item: Buildable): string | null => { const holder = holderOf(project, item); return holder && hasLeft(holder) ? holder : null }
-      return { ...NOBODY, builds: () => false, elsewhere: item => left(item) && 'Another computer', abandoned: item => left(item) !== null, told: spec => told(project, spec) }
+      return { ...NOBODY, builds: () => false, elsewhere: item => left(item) && 'Another computer', abandoned: item => left(item) !== null, told: spec => told(project, spec), isAtIt: spec => isAtIt(project, spec) }
     },
     /**
      * The delivery of a Spec that waits for the person, and the computer that says it: what was verified is there, so nobody else knows.

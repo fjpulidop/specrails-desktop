@@ -20,7 +20,7 @@ import { refuseDuringAutoCheck } from './auto-check-service'
 import type { BuildEnv } from './build-service'
 import { chainRecords, chainStartRefusal, loadChain, planIntent } from './chain-service'
 import { intentUnread, missionOf, whyUnread } from './intent-service'
-import { shownIntent } from './intent-shown'
+import { intentHere } from './intent-shown'
 import { agreementKey, dropKept, endKept, forgetLapsed, isKept, keepAgreement, keptAgreement, noteAgreement, noteLapsed, notedAgreements, type KeptAgreement, type LapsedNote } from './kept-agreements'
 import type { CommandToAccept } from './launch-commands'
 import { planAutoCheckOf } from './plan-auto-check-runs'
@@ -119,7 +119,7 @@ interface Covered { chain?: SpecChain; records: SpecRecord[]; /** Still to be ag
 function coveredBy(env: BuildEnv, item: Buildable, then?: AgreedNext): Covered {
   const chain = 'chain' in item ? loadChain(env, item.chain) : undefined, entries = chain ? chainRecords(env, chain) : []
   const records = chain ? entries.map(({ record }) => record) : [loadSpec(env, (item as { spec: number }).spec).record], next = chain && atWork(entries.map(({ member }) => member))
-  const first = chain ? records.find(({ id }) => id === next?.id) : records[0], all = records.filter(record => record.state === 'intent').map(record => shownIntent(env, record))
+  const first = chain ? records.find(({ id }) => id === next?.id) : records[0], all = records.filter(record => record.state === 'intent').map(record => intentHere(env, record))
   const isLater = (record: SpecRecord): boolean => !!chain && then === 'live' && record.id !== first?.id && (unanswered(record).length > 0 || lacking(record, env.repositories?.()).length > 0)
   const view = chain ? planIntent(env, entries) : all[0] && viewOf(env, all[0])
   return { ...(chain ? { chain } : {}), records, intents: all.filter(record => !isLater(record)), later: all.filter(isLater), ...(view ? { view } : {}), ...(first ? { first } : {}) }
@@ -291,7 +291,7 @@ async function save(author: ChangeAuthor, env: BuildEnv, item: Buildable, ask: A
   const goes = goesWith(covered.intents), asks = askedLater(covered)
   const written = (): AgreeOutcome => {
     const changes = covered.intents.map(({ id }) => changeSpec(author, { ...env, now: () => at }, id, record => {
-      const shown = shownIntent(env, record)
+      const shown = intentHere(env, record)
       if (shown.state !== 'intent' || viewOf(env, shown).version !== seen.get(id)) throw changedSince()
       return yes(shown)
     }, card => { const { conversationId } = covered.intents.find(record => record.id === id)!; if (conversationId) card.origin_conversation_id = conversationId }))
