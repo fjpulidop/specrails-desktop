@@ -14,7 +14,7 @@ import { saysOf, type WhyNotAsked } from '../../../server/modules/cloud-profiles
 import { ORDER_BYTES, PICTURE_BYTES, openReply, sealOrder } from '../../../server/modules/cloud-profiles/domain/encryption'
 import { LEAST_MS, afterHearing, asOfHere, hasEnded, nextSeq, notSent, orderOf, overdue, seqAfter, serverSays, type Change, type OrderState } from '../../../server/modules/cloud-profiles/domain/order-state'
 import { PICTURE_LIMITS } from '../../../server/modules/cloud-profiles/domain/pictures'
-import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isQuiet, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply, type OrderSays } from '../../../server/modules/cloud-profiles/domain/orders'
+import { ORDER_KINDS, ORDER_LIMITS, isLaunch, isOfNow, isQuiet, isUrgent, readReply, writeOrder, type OrderKind, type OrderReply, type OrderSays } from '../../../server/modules/cloud-profiles/domain/orders'
 import { CloudRefusal, CloudUnreachable, isToWait, isUnanswered } from '../../../server/modules/cloud-profiles/ports'
 import { isItem, keyOf, type About, type Before, type Can, type Thing } from './about'
 import type { Reply } from './answers'
@@ -132,7 +132,8 @@ export function createOrders({ sendPictures, keep, cloud, session, about, isRead
         const mark = JSON.stringify([order.state, order.code, order.replies, !!wordsOf(order)])
         if (known.get(order.id) === mark) continue
         known.set(order.id, mark)
-        if (!isFirst && !isQuiet(order.kind)) tell(shown(order))
+        // What a computer says that it has is waited for on the screen; a call has its own answer.
+        if (!isFirst && !isOfNow(order.kind)) tell(shown(order))
       }
     })
   }
