@@ -93,6 +93,19 @@ describe('Specs', () => {
     expect(amended.record.amendments).toMatchObject([{ criterionId: 'C1', reason: 'The list may be long' }])
   })
 
+  it.each([
+    ['that wrote it a moment ago', { by: STUDIO, at: NOW - 60_000 }, 'checking'],
+    ['that has written nothing for longer than a reading takes', { by: STUDIO, at: NOW - 6 * 60_000 }, 'unread'],
+    ['that has not been seen for a while', { by: LAPTOP, at: NOW - 60_000 }, 'unread'],
+    ['that is not in the account any more', { by: LOST, at: NOW - 60_000 }, 'unread'],
+  ])('are being read where their record says so and it was a computer %s', async (_which, by, stage) => {
+    const name = documentName(ATLAS, 'spec/1' as never), theme = atlas()[name] as JsonObject
+    const { ask } = all({ [name]: { ...theme, record: { ...theme.record as JsonObject, repositoryIds: ['repo-app'], reading: { state: 'reading', round: 1, startedAt: at(-1) } } } }, { wrote: { [name]: by } })
+    const { record, summary } = ok(await ask('specs', { action: 'record', ref: 'spec:atlas/1', options: { op: 'state' } })).data as unknown as { record: { reading: { state: string } }; summary: { intent: { stage: string } } }
+    const { records } = ok(await ask('specs', { action: 'record', project: 'atlas', options: { op: 'summaries' } })).data as unknown as { records: Array<{ id: number; intent: { stage: string } }> }
+    expect([summary.intent.stage, records.find(({ id }) => id === 1)!.intent.stage, record.reading.state]).toEqual([stage, stage, stage === 'checking' ? 'reading' : 'done'])
+  })
+
   it('are the ones of a mission: the one it is about, and then the other Intents it is defining', async () => {
     const theme = documentName(ATLAS, 'spec/1' as never), more = (id: number) => ({ [documentName(ATLAS, `spec/${id}` as never)]: { ...atlas()[theme] as JsonObject, mission: LOGIN_MISSION } })
     const of = async (documents: Record<string, Json>): Promise<unknown[]> => {

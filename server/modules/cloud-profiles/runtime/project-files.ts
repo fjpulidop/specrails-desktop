@@ -21,7 +21,8 @@ import { summaryOf } from '../../harness/runtime/intent-shown'
 import { writeRailState, type RailState } from '../../harness/runtime/rail-supervisor'
 import { checkoutsInUse } from '../../harness/runtime/spec-workspace'
 import type { SpecChain } from '../../specs/domain/spec-chain'
-import type { Buildable } from '../../specs/domain/spec-ownership'
+import { saysAtIt } from '../../specs/domain/intent-card'
+import { LOCAL_OWNERSHIP, type Buildable } from '../../specs/domain/spec-ownership'
 import { isGoingOn, leavingSaid, whatItDid, type SpecProgress } from '../../specs/domain/spec-progress'
 import type { SpecRecord, SpecState } from '../../specs/domain/spec-record'
 import { canonical, definitionOf, type SpecDefinition } from '../../specs/domain/spec-history'
@@ -30,7 +31,7 @@ import { tellHistory } from '../../specs/runtime/spec-history-binding'
 import { loadSpec } from '../../specs/runtime/spec-records'
 import { mutateStore, readStore, type Ticket, type TicketStore } from '../../specs/runtime/ticket-store'
 import { readTrash, trashPathFor, withTrash, type TrashedTicket } from '../../specs/runtime/ticket-trash'
-import type { Json, JsonObject, LocalName, ProjectMeta, SpecDocument } from '../domain/contract'
+import { AT_IT_MS, type Json, type JsonObject, type LocalName, type ProjectMeta, type SpecDocument } from '../domain/contract'
 import { sameContent } from '../domain/merge'
 import type { DocumentSource, ProjectComputers, ProjectFiles, SharedNames, WriteOrigin } from '../ports'
 import { isObject, without } from './kept-values'
@@ -71,6 +72,8 @@ export interface ProjectFilesDeps {
 const RECORD = 'spec.json', DELETED_RECORD = 'spec.deleted.json', MISSION = 'mission.json', RAIL = 'supervisor.json', TEXTS = ['delivery.md', 'legacy-description.md'] as const, SKETCH = 'sketch.html'
 /** What a document of a Spec is made of, and `workspace.json`, which says whether it is built here. */
 const SPEC_FILES = [RECORD, MISSION, RAIL, ...TEXTS, SKETCH, 'workspace.json']
+/** When another computer is not taken to be at an Intent any more, and as long again as two clocks may differ without anybody noticing. */
+const TOLD_AGAIN_MS = AT_IT_MS + 2 * 60_000
 /** How every sketch begins, whatever is put before its head: the page can run and load nothing. One that says anything else is not kept. */
 const CLOSED_PAGE = /^\s*(?:<!doctype html>\s*)?(?:<html(?:\s+lang="[\w-]*")?>\s*)?(?:<head>\s*)?<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">/i
 const STARTED: ReadonlySet<unknown> = new Set<SpecState>(['building', 'stopped', 'delivered'])
@@ -90,6 +93,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
   const trashPath = trashPathFor(ticketStorePath)
   const commands = createProjectCommands({ db, project: deps.project, projectHome })
   const env = { projectHome, ticketStorePath, commands, ...(deps.chainEngine ? { chainEngine: deps.chainEngine } : {}) } as Partial<BuildEnv> as BuildEnv
+  const shown = { ...env, ownership: { ...LOCAL_OWNERSHIP, isAtIt: (spec: number) => deps.computers?.isAtIt?.(spec) ?? false } }
   const renaming = createProjectRename(deps)
 
   // ── Reading each file once ───────────────────────────────────────────────────────────────
@@ -219,7 +223,7 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
       const send = (message: () => Parameters<typeof deps.broadcast>[0] | undefined): void => { try { const said = message(); if (said) deps.broadcast(said) } catch (error) { console.error('[cloud-profiles] the windows could not be told of a change:', error) } }
       for (const ticketId of gone) send(() => board().tickets[ticketId] ? undefined : { type: 'ticket_deleted', ticketId })
       if (changed) send(() => ({ type: 'ticket_updated', ticket: { id: 0 } }))
-      for (const ticketId of specs) send(() => board().tickets[ticketId] ? { type: 'spec_record_updated', ticketId, summary: summaryOf(env, loadSpec(env, ticketId).record) } : undefined)
+      for (const ticketId of specs) send(() => board().tickets[ticketId] ? { type: 'spec_record_updated', ticketId, summary: summaryOf(shown, loadSpec(env, ticketId).record) } : undefined)
       for (const chainId of moved) send(() => { const chain = chainNow(chainId); return { type: 'spec_chain_updated', chainId, chain: chain ? chainNews(env, chain) : null } })
     })
   }
@@ -411,6 +415,8 @@ export function createProjectFiles(deps: ProjectFilesDeps): ProjectFiles {
     const again = reused.delete(id)
     if (isNews || again) tell(told => { told.board = true; if (content.record || again) told.specs.add(id) })
     else if (content.record) tell(told => told.specs.add(id))
+    // That one may be closed before it says how it ended, and then nothing else would tell the windows.
+    if (content.record && saysAtIt(content.record as unknown as SpecRecord)) setTimeout(() => tell(told => told.specs.add(id)), TOLD_AGAIN_MS).unref()
     if (!!live === !!content.trashedAt) tell(told => tellItsChain(told, id))
   }
 

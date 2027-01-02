@@ -13,7 +13,7 @@
 import { OwnershipError, refuseElsewhere, type Buildable, type ToldOfSpec } from '../../specs/domain/spec-ownership'
 import { totalProgress, whatItDid } from '../../specs/domain/spec-progress'
 import type { ProfileCipher } from '../domain/encryption'
-import { documentName, parseDocumentName, type CloudNotice, type LocalName } from '../domain/contract'
+import { documentName, lastWriter, parseDocumentName, type CloudNotice, type LocalName } from '../domain/contract'
 import { CloudRefusal, CloudUnreachable, isToWait, type CloudApi, type CloudKeys, type ProjectFiles, type WireClaim } from '../ports'
 import { itemOf, localOf, messageOf, shortName, type CloudDocuments, type OpenProject } from './documents'
 import { MoreComes } from './refusal'
@@ -36,6 +36,8 @@ export interface TurnsDeps {
   computerName: (deviceId: string) => string
   /** It has not been seen for a while (`GONE_AFTER_MS`). */
   isGone: (deviceId: string) => boolean
+  /** It wrote something then, by the clock of the server, and may still be doing what it says there. */
+  isAtIt: (deviceId: string, wroteAt: number) => boolean
   /** It is not in the account any more, which is not the same: one that is gone may be back. */
   hasLeft: (deviceId: string) => boolean
   now: () => Date
@@ -341,6 +343,10 @@ export function createTurns(deps: TurnsDeps) {
       const others = parts.filter(([computer]) => holder ? computer !== holder : !holders.isOurs(computer)).map(([, part]) => part)
       const there = parts.find(([computer]) => computer === holder)?.[1] ?? null, gone = !!holder && deps.isGone(holder)
       return { ...(holder ? { there: there && gone ? whatItDid(there) : there } : {}), ...(gone ? { gone } : {}), ...(others.length ? { others: totalProgress(others) } : {}) }
+    },
+    isAtIt(projectId: string, spec: number): boolean {
+      const turn = turnOf(projectId, { spec }), document = turn?.id ? store.documentByRecord(turn.project.profileId, turn.id) : undefined, writer = document && lastWriter(document.writes)
+      return !!writer && !holders.isOurs(writer) && deps.isAtIt(writer, document.changedAt)
     },
 
     async claim(projectId: string, item: Buildable): Promise<{ abandon(): void }> {

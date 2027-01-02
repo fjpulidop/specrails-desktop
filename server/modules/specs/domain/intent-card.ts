@@ -874,10 +874,12 @@ export interface PlanView extends IntentView { first?: { id: number; stage: Inte
 export const lacking = (record: SpecRecord, repositories?: readonly BuildableRepository[]): string[] => mechanicalProblems({ ...record, openQuestions: [], criteria: record.criteria.map(item => ({ ...item, accepted: true })) }, repositories)
 /** The questions that hold a yes back: nobody recommends an answer, and the person has not given one. */
 export const unanswered = (record: SpecRecord): SpecQuestion[] => untouchedQuestions(record).filter(item => recommendedOf(item) < 0)
+/** It says that somebody is reading it, or settling what was marked in it. */
+export const saysAtIt = ({ reading, autoCheck }: Pick<SpecRecord, 'reading' | 'autoCheck'>): boolean => reading?.state === 'reading' || reading?.state === 'settling' || autoCheck?.state === 'running'
 /** How an Intent stands, for every screen. `repositories`: the project's, when they have to be named. */
 export function intentView(record: SpecRecord, hash: Hash, repositories?: readonly BuildableRepository[]): IntentView {
   const untouched = untouchedQuestions(record), scope = readerScope(record, hash), lacks = lacking(record, repositories)
-  const reading = record.reading?.state, checking = reading === 'reading' || reading === 'settling' || record.autoCheck?.state === 'running'
+  const reading = record.reading?.state, checking = saysAtIt(record)
   const stage: IntentStage = lacks.length ? 'incomplete' : checking ? 'checking' : reading === 'failed' ? 'failed'
     : unanswered(record).length ? 'asks' : scope.full || scope.body || scope.criteria.length ? 'unread' : 'ready'
   return { stage, asks: untouched.length, small: isSmall(record), looked: reading !== 'not-looked' && !record.reading?.unlooked, version: cardVersion(record, hash), words: wordsOf(record, hash) }

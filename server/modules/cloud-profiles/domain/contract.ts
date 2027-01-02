@@ -25,6 +25,10 @@ export const LIMITS = { recordBytes: 2 * 1024 * 1024 - 1024, batchRecords: 100, 
 export const SYNC_INTERVAL_MS = 10_000
 /** A computer that has not been seen for this long may be closed: what it said last is not taken for what it does now. */
 export const GONE_AFTER_MS = 10 * 60_000
+/** Whoever reads an Intent writes each step in it, and the longest takes two minutes: one that has written nothing for this long is not at it any more, whatever it wrote. */
+export const AT_IT_MS = 5 * 60_000
+/** Who wrote a document last, by the marks it carries: each is the moment, by the clock of its computer. */
+export const lastWriter = (writes: { readonly [deviceId: string]: number }): string | undefined => Object.entries(writes).sort(([, a], [, b]) => b - a)[0]?.[0]
 /** What the cloud keeps of a person, and for how long. It is offered wherever they sign in. */
 export const PRIVACY_URL = 'https://specrails.dev/privacy'
 /** Whether that is the account, by its name on GitHub as people write it: with the @ or without, in any case. */
