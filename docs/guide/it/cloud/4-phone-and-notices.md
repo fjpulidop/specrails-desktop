@@ -56,6 +56,7 @@ Nella schermata in cui le attivi:
 - **Sono disattivate lì.** Su quel computer, **Invia notifiche a questo telefono** deve essere attivo, in **Impostazioni ▸ Profili**.
 - **Alcuni progetti non ne inviano**: quelli in **Locale**, e quelli che hai disattivato in **Impostazioni ▸ Notifiche** su quel computer.
 - **È di prima.** Non avvisano di ciò che ti aspettava già quando le hai attivate, di ciò che è successo più di sei ore fa, né di ciò che aspetta da più di un giorno.
+- **Hai l’app davanti.** È lei a dirti le novità. Appena dopo aver messo via il telefono, una notifica può metterci poco più di un minuto.
 - **Hai già risposto.** Ciò a cui si può rispondere dal computer aspetta un minuto prima di arrivare al telefono.
 - **Una domanda che l’agente fa con parole sue**, senza opzioni tra cui scegliere, avvisa solo se gli avevi scritto da questo telefono.
 - **Non apri l’app da un po’.** Dopo circa sei settimane smettono di arrivare. La schermata dice fino a che giorno arrivano.

@@ -56,6 +56,7 @@ On the screen where you turn them on:
 - **They are turned off there.** On that computer, **Send notices to this phone** has to be on, in **Settings ▸ Profiles**.
 - **Some projects send none**: those in **Local**, and the ones you turned off in **Settings ▸ Notifications** on that computer.
 - **It is from before.** What was already waiting when you turned them on, what happened more than six hours ago and what has waited for more than a day are not told.
+- **You have the app open in front of you.** It tells you what is new itself. Right after you put the phone away, a notice may take a little over a minute.
 - **You answered first.** What can be answered at the computer waits a minute before the phone is told.
 - **A question in the agent's own words**, with no options to choose from, is only told if you had written to it from this phone.
 - **You have not opened the app for a while.** After about six weeks they stop. The screen says until which day they come.

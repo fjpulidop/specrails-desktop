@@ -12,6 +12,7 @@ import { randomBytes, timingSafeEqual } from 'crypto'
 import { gzipSync } from 'zlib'
 import { LIVE_LIMITS, createJoiner, readPhone, type ComputerSays, type PhoneSays } from '../domain/live-link'
 import type { OrderReply } from '../domain/orders'
+import type { HeardPhone } from './in-front'
 
 /** The connection itself (`server/cloud-live-peer.ts`). */
 export interface LivePeer { send(text: string): void; /** For good: nothing of it stays open. `last`: what the phone is told, if it gets there. */ close(last?: string): void }
@@ -36,6 +37,8 @@ export interface LiveLinksDeps {
 export type LineEnd = (openedAfter: number | null) => void
 interface Line extends LiveLink { ended?: LineEnd; openedAfter: number | null; watched: Set<string>; peer: LivePeer | null; pass: string; isConnected: boolean; isOver: boolean; bornAt: number; heardAt: number; minute: number; frames: number; reading: number; joins: ReturnType<typeof createJoiner> }
 const MINUTE_MS = 60_000, LOOK_MS = 5_000
+/** Of the missions that a phone had on its screen, this many are remembered. */
+const MISSIONS_KEPT = 50
 const isSame = (one: string, other: string): boolean => { const [a, b] = [Buffer.from(one), Buffer.from(other)]; return a.length === b.length && timingSafeEqual(a, b) }
 const no = (code: 'not_accepted' | 'too_many' | 'bad_order' | 'failed'): OrderReply => ({ v: 1, state: code === 'failed' ? 'failed' : 'refused', code })
 
@@ -44,6 +47,8 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
   const lines = new Set<Line>()
   /** When each phone asked for one. */
   const asked = new Map<string, number[]>()
+  /** What each phone said the last time. It stays when its line is over: one that goes quiet because nobody sees the page is closed a while later. */
+  const heard = new Map<string, HeardPhone & { missions: Map<string, number> }>()
   let timer: ReturnType<typeof setInterval> | null = null, isStopped = false, endedAt = -Infinity
 
   function end(line: Line): void {
@@ -54,6 +59,14 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
     if (!lines.size && timer) { clearInterval(timer); timer = null }
     if (line.isConnected) { endedAt = now(); changed() }
     if (line.peer) line.ended?.(line.openedAfter)
+  }
+  /** Nobody has to be asked whether they are there: a page that nobody sees says nothing. */
+  function note({ device, heardAt: at, watched }: Line): void {
+    const { missions, askedAt } = heard.get(device) ?? { missions: new Map<string, number>(), askedAt: -Infinity }
+    // The one that was there last goes to the end.
+    for (const mission of watched) { missions.delete(mission); missions.set(mission, at) }
+    for (const mission of missions.keys()) { if (missions.size <= MISSIONS_KEPT) break; missions.delete(mission) }
+    heard.set(device, { at, askedAt, isShowing: watched.size > 0, missions })
   }
   const isOld = (line: Line): boolean => line.isConnected ? now() - line.heardAt > LIVE_LIMITS.silentMs : now() - line.bornAt > LIVE_LIMITS.connectMs
   /** Closes the ones that nobody uses, and the ones of who is not let in any more. */
@@ -72,16 +85,19 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
     if (whole === null) return
     const said = readPhone(whole)
     if (!said || (said.t === 'hello') === line.isConnected) return end(line)
+    if (said.t === 'watch') line.watched = new Set(said.missions)
+    if (said.t !== 'hello' && said.t !== 'bye') note(line)
     switch (said.t) {
       case 'hello': {
         if (!isSame(said.pass, line.pass)) return end(line)
         line.isConnected = true; line.openedAfter = now() - line.bornAt
+        note(line)
         line.say({ t: 'welcome' })
         return changed()
       }
       case 'bye': return end(line)
       case 'ping': line.say({ t: 'pong', n: said.n }); return
-      case 'watch': line.watched = new Set(said.missions); return
+      case 'watch': return
       case 'order': return order(line, said)
       case 'read': {
         const tell = (status: number, json: unknown): void => {
@@ -100,7 +116,9 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
     async open(device: string, offer: string, ended?: LineEnd): Promise<OrderReply> {
       if (isStopped || !isLetIn(device)) return no('not_accepted')
       look()
-      const at = now(), lately = (asked.get(device) ?? []).filter(when => at - when < MINUTE_MS)
+      const at = now()
+      heard.set(device, { ...heard.get(device) ?? { at: -Infinity, isShowing: false, missions: new Map() }, askedAt: at })
+      const lately = (asked.get(device) ?? []).filter(when => at - when < MINUTE_MS)
       if (lately.length >= LIVE_LIMITS.opensPerMinute) return no('too_many')
       asked.set(device, [...lately, at])
       // Who comes back has left its old one behind. Of somebody else's, the one that has been quiet for longest gives way.
@@ -137,11 +155,12 @@ export function createLiveLinks({ answer, now, isLetIn, order, read, changed }: 
     endedAt: (): number => endedAt,
     /** That phone has one. */
     of: (device: string): boolean => [...lines].some(line => line.device === device && line.isOpen()),
+    heard: (device: string): HeardPhone | null => heard.get(device) ?? null,
     /** What this computer had to say is in the cloud. */
     news(): void { for (const line of [...lines]) line.say({ t: 'news' }) },
     look,
     /** Of a phone, or of all of them. */
-    close(device?: string): void { for (const line of [...lines]) if (device === undefined || line.device === device) end(line) },
+    close(device?: string): void { for (const line of [...lines]) if (device === undefined || line.device === device) end(line); if (device === undefined) heard.clear(); else heard.delete(device) },
     stop(): void { isStopped = true; for (const line of [...lines]) end(line) },
   }
 }

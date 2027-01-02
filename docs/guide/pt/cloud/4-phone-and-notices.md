@@ -56,6 +56,7 @@ No ecrã onde as ativa:
 - **Estão desligadas nesse computador.** Lá, **Enviar notificações a este telemóvel** tem de estar ligado, em **Definições ▸ Perfis**.
 - **Alguns projetos não enviam nenhuma**: os de **Local** e os que desligou em **Definições ▸ Notificações** nesse computador.
 - **É de antes.** Não avisam do que já estava à espera quando as ativou, do que aconteceu há mais de seis horas nem do que espera há mais de um dia.
+- **Tem a app à sua frente.** É ela que lhe diz o que há de novo. Logo depois de guardar o telemóvel, uma notificação pode demorar pouco mais de um minuto.
 - **Respondeu antes.** Aquilo a que se pode responder no computador espera um minuto antes de chegar ao telemóvel.
 - **Uma pergunta que o agente faz por palavras suas**, sem opções para escolher, só avisa se lhe tinha escrito a partir deste telemóvel.
 - **Não abre a app há algum tempo.** Ao fim de cerca de seis semanas, deixam de chegar. O ecrã diz até que dia chegam.

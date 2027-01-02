@@ -511,13 +511,19 @@ the cloud never sees it: it only carries what each phone leaves.
   moment (`asItIs`): the round may be a minute old, or older while the cloud does not answer. What was answered, here or elsewhere, is not told, and while its agent works it waits. A choice
   is answered by whatever the person writes after it, and a delivery that is going out asks for nothing. What happened is looked at again too: a stop that somebody resumed, a Spec that was
   closed or an answer that the person has already written after is not told late. What happened is of no use after six hours, and what waits after a day.
+- **Not over the app itself** (`in-front.ts`). What is new is said there by the app, so what has been in front of the person is not told: a mission that was on the screen when
+  its agent ended, and anything once the app has been in front for a while after it happened. Over its direct line a phone says something every few seconds while somebody sees the
+  page, and which missions are on it, and it asks for that line as soon as it is opened. Without one, the server marks once a minute when it saw the phone, and the page never looks while it is hidden. Until one of them is sure it
+  waits: some seconds with a line, a little over a minute without. In doubt it is told. A test, and that a computer was removed, always leave. A phone that shows a computer it is
+  paired with looks at the cloud all the same, and only says what comes from another one when it reads from the cloud.
 - **More than three at once are one**, which opens Needs you. There the phone has all of it, what waits and what happened in the last day, whether it was told of it or not.
 - **A project that the person wants to hear nothing of** on this computer tells no phone either.
 - **Each phone has a switch here** (`notices.send`), on until the person turns it off. How the last one went is shown here (`ComputerView.notices`), and written in the document
   that this computer keeps of itself, for the phone, with the moment of the first of that day that went so (`at`) besides the day, which is of UTC. The switch and a test
   (`PUT /computers/:id/notices`, `POST /computers/:id/notices/test`) are of the person at this computer: its window or their MCP client, never an agent, an order or a phone, which has its
   own switch in Companion. A phone rings with every test, so there is one every ten seconds at most (`slow_down`).
-- **What the server can tell** without being told: that document changes with the first one of a day, and when one goes another way than the last, so it can guess when that was. It does not change with each one.
+- **What the server can tell** without being told: that document changes with the first one of a day, and when one goes another way than the last, so it can guess when that was. It
+  does not change with each one. And who is in the account may be asked once more right before one leaves, just after what it is about was written.
 - **It is only a notice.** It orders nothing and marks nothing as seen, nothing waits for it, and whatever goes wrong is logged and stays there.
 
 ## The pictures of a mission, for the other devices
