@@ -31,7 +31,7 @@ export function createLiveReads({ desk, live }: { desk: Desk; live: () => Pick<L
   return {
     /** Null: it has to be read in the copy. */
     async read(tool: string, { on: _on, ...args }: Args): Promise<Reply | null> {
-      const line = live(), id = textOf(args.ref).replace(/^mission:/, ''), found = line && isLiveRead(tool, args) ? desk.projects.ofMission(id) : undefined, home = found?.paper.content.home
+      const line = live(), id = textOf(args.ref).replace(/^mission:/, ''), found = line && isLiveRead(tool, args) ? desk.projects.whereIs(id) : undefined, home = found?.home
       // Only what the screen of a mission asks: it is the one that moves while it is looked at.
       if (!line || !found || !home || !line.isOpen(home) || (args.options as Args | undefined)?.view !== 'mobile') return null
       const { project } = found, reply = await line.read(home, { profile: project.profile.id, project: project.row.id, slug: project.row.slug, tool, args })
@@ -43,7 +43,7 @@ export function createLiveReads({ desk, live }: { desk: Desk; live: () => Pick<L
       if (!head) return null
       heads.set(id, head)
       const { isStreaming, startedAt } = isObject(data.live) ? data.live : {} as Args
-      const workingSince = isStreaming === true ? textOf(startedAt) || found.paper.content.workingSince || new Date().toISOString() : undefined
+      const workingSince = isStreaming === true ? textOf(startedAt) || found.paper?.content.workingSince || new Date().toISOString() : undefined
       return { status: 200, json: { ...json, data: {
         ...data, conversation: { ...head, elsewhere: { name: desk.computers.nameOf(home), computerId: home, ...(workingSince ? { workingSince } : {}) } },
         messages: rowsOf(data.messages).map(message => message.attachments === undefined ? message : { ...message, attachments: picturesAsInTheCopy(message) }),

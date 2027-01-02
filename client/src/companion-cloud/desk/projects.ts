@@ -70,6 +70,8 @@ function filesOf({ specs, chains, missions, rules }: ReturnType<typeof contentsO
 /** The ones that have said what they are. Two with one name are told apart by their short names. */
 export function createProjects(files: Files, now: () => number = Date.now) {
   let projects = new Map<string, DeskProject>(), revision = 0
+  /** The missions that were begun from here, until the copy has them: the project and the computer of each one. */
+  const begun = new Map<string, { project: string; home: string }>()
 
   function made(id: string, documents: readonly Held[], profile: Named, copy: ProfileCopy): DeskProject | null {
     const { meta, settings, rules, ...contents } = contentsOf(documents), home = homeOf(id)
@@ -108,6 +110,8 @@ export function createProjects(files: Files, now: () => number = Date.now) {
         taken.add(own); project.row = { ...project.row, slug: own, provider: providers[0] ?? '', providers }
       }
       projects = new Map([...next].sort(([, a], [, b]) => a.row.name.localeCompare(b.row.name) || (a.row.slug < b.row.slug ? -1 : 1)))
+      // Signed out, or not theirs any more.
+      for (const [id, { project }] of begun) if (!projects.has(project)) begun.delete(id)
     },
     all: (): DeskProject[] => [...projects.values()],
     get: (id: string): DeskProject | undefined => projects.get(id),
@@ -115,6 +119,15 @@ export function createProjects(files: Files, now: () => number = Date.now) {
     ofMission(id: string): { project: DeskProject; paper: Paper<MissionDocument> } | undefined {
       for (const project of projects.values()) { const paper = project.missions.get(id); if (paper) return { project, paper } }
       return undefined
+    },
+    /** That computer has said that it has a new mission. */
+    begins(id: string, project: string, home: string): void { begun.set(id, { project, home }) },
+    /** Where a mission is. The copy says it, and until it does, whoever began it. */
+    whereIs(id: string): { project: DeskProject; home: string; paper?: Paper<MissionDocument> } | undefined {
+      const found = this.ofMission(id), { project: inProject = '', home = '' } = begun.get(id) ?? {}, project = projects.get(inProject)
+      if (!found) return project && { project, home }
+      begun.delete(id)
+      return { ...found, home: found.paper.content.home }
     },
   }
 }

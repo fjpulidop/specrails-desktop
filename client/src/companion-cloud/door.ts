@@ -133,7 +133,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
   /** Whoever waits for what there is now to have been read. */
   let readers: Array<() => void> = []
   const calls = createCalls({
-    desk, session, orders, now, fresh: isDirect => isDirect ? looks.look() : new Promise(resolve => { readers.push(resolve) }),
+    desk, session, orders, now, fresh: isDirect => isDirect ? looks.look() : new Promise(resolve => { readers.push(resolve) }), isLinked: to => !!live?.isOpen(to),
     changed: project => tell('onFrame', JSON.stringify({ type: 'spec_record_updated', projectId: project.row.id })),
     sendFile: async (to, file) => (await pictures.send(to, [file]))[0]!.id,
   })
@@ -384,6 +384,7 @@ export async function openDoor(options: Options, { factory, fetch, around = this
     // Until everything there is has been read once, what is not there yet would pass for something that is not.
     if (reading() !== 'ready') return notNow()
     if (asked === 'GET /v1/capabilities') return { status: 200, json: answers.capabilities() }
+    if (asked === 'POST /v1/orders/wake') { const { project, to } = isObject(body) ? body : {} as Record<string, unknown>; calls.wake(project, to); return { status: 200, json: {} } }
     const tool = /^POST \/v1\/mcp\/(specrails_[a-z_]{1,40})$/.exec(asked)?.[1]
     const reply = isOrder ? await orders.answer(asked, new URLSearchParams(search), body) : pictures.asks(asked) ? await pictures.answer(asked, new URLSearchParams(search)) : tool ? await answers.call(tool, isObject(body) ? body : {}) : notAvailable(asked)
     // It left meanwhile: nothing more is said of what was here.

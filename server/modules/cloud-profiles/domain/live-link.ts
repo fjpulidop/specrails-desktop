@@ -62,8 +62,8 @@ export const LIVE_LIMITS = {
 
 /** What is read over the line, and not in the copy: a mission as it is at this moment, with what its agent is writing. */
 export const isLiveRead = (tool: string, args: Args): boolean => tool === 'specrails_missions' && args.action === 'get'
-/** What moves a mission that is on the screen. It is read over the same line, so nobody waits for the copy to have it. */
-const QUICK: ReadonlySet<unknown> = new Set(['send', 'abort', 'card_decide', 'queue_edit', 'queue_remove', 'queue_steer'])
+/** What begins a mission, or moves one that is on the screen. It is read over the same line, so nobody waits for the copy to have it. */
+const QUICK: ReadonlySet<unknown> = new Set(['create', 'send', 'abort', 'card_decide', 'queue_edit', 'queue_remove', 'queue_steer'])
 export const isQuick = (tool: string, args: Args): boolean => tool === 'specrails_missions' && QUICK.has(args.action)
 
 // ── Where each one is ──────────────────────────────────────────────────────────────────────

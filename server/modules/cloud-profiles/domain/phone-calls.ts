@@ -32,8 +32,10 @@ const RECORD_READS: ReadonlySet<unknown> = new Set([undefined, '', 'state', 'ske
 export const isOfSchedule = (tool: string, args: Args): boolean => (tool === 'specrails_specs' && args.action === 'schedule') || isOfPlanCard(args)
 /** What its agent proposed to leave for an hour: it may have Specs of any of them. Until they say yes, it is only what the card shows. */
 const isOfPlanCard = ({ action, cardId }: Args): boolean => action === 'card_decide' && /:schedule-plan:/.test(String(cardId))
+/** A file that is left for the next message of a mission: until that one goes, only its computer has to know of it. */
+const isForNextMessage = (args: Args): boolean => args.action === 'attach' && itemOfCall(args).startsWith('mission/')
 /** Nothing changes there that others have to see: nothing has to reach the cloud before it is answered. What has an hour is known only there, until it begins. */
-export const isCallRead = (args: Args): boolean => args.action === 'schedule' ? !['now', 'go_on'].includes(String(inside(args, 'options').op)) : isOfPlanCard(args) ? args.decision === 'approve' && !args.confirm : args.action === 'record' ? RECORD_READS.has(inside(args, 'options').op) : READS.has(String(args.action))
+export const isCallRead = (args: Args): boolean => isForNextMessage(args) || (args.action === 'schedule' ? !['now', 'go_on'].includes(String(inside(args, 'options').op)) : isOfPlanCard(args) ? args.decision === 'approve' && !args.confirm : args.action === 'record' ? RECORD_READS.has(inside(args, 'options').op) : READS.has(String(args.action)))
 
 /** What the answer changes things of, for the order that takes it: a Spec, a chain, a mission, or only the project. */
 export function itemOfCall(args: Args): string {
