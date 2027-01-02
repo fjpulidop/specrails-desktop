@@ -56,6 +56,7 @@ Sur l'écran où vous les activez :
 - **Elles sont désactivées là-bas.** Sur cet ordinateur-là, **Envoyer des notifications à ce téléphone** doit être activé, dans **Paramètres ▸ Profils**.
 - **Certains projets n'en envoient aucune** : ceux de **Local**, et ceux que vous avez désactivés dans **Paramètres ▸ Notifications** sur cet ordinateur-là.
 - **Cela date d'avant.** Vous n'êtes pas prévenu de ce qui attendait déjà quand vous les avez activées, de ce qui s'est passé il y a plus de six heures, ni de ce qui attend depuis plus d'un jour.
+- **Vous avez l'app sous les yeux.** C'est elle qui vous dit ce qu'il y a de nouveau. Juste après avoir rangé le téléphone, une notification peut mettre un peu plus d'une minute.
 - **Vous avez répondu avant.** Ce à quoi on peut répondre sur l'ordinateur attend une minute avant d'arriver au téléphone.
 - **Une question que l'agent pose avec ses mots**, sans options à choisir, n'est signalée que si vous lui aviez écrit depuis ce téléphone.
 - **Vous n'avez pas ouvert l'app depuis longtemps.** Au bout de six semaines environ, elles s'arrêtent. L'écran indique jusqu'à quel jour elles arrivent.

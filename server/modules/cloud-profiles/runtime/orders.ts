@@ -462,6 +462,8 @@ export function createOrders(deps: OrdersDeps) {
     news: links.news,
     /** A phone is connected to this computer. */
     isLinked: links.isAny,
+    /** What that phone said over its line, the last time. */
+    heard: links.heard,
     /** Nothing more is taken from any of them. */
     unlink: (): void => links.close(),
     /** This computer is another one for the server, which keeps nothing of what the one before sent or was asked for. */

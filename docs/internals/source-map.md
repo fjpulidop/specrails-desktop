@@ -5,7 +5,7 @@ architectural dependency declaration. Search a heading or filename and read only
 the relevant source and tests. Feature prefixes group the legacy server files;
 new bounded modules live under `server/modules/`.
 
-Includes 1859 source/build files. Nearby tests are linked where names
+Includes 1860 source/build files. Nearby tests are linked where names
 match; integration suites may live elsewhere. Use `rg` to find other consumers.
 
 ## cli
@@ -1839,6 +1839,7 @@ match; integration suites may live elsewhere. Use `rg` to find other consumers.
 - [documents.ts](../../server/modules/cloud-profiles/runtime/documents.ts)
 - [history-files.ts](../../server/modules/cloud-profiles/runtime/history-files.ts) · [test](../../server/modules/cloud-profiles/runtime/history-files.test.ts)
 - [identity-file.ts](../../server/modules/cloud-profiles/runtime/identity-file.ts)
+- [in-front.ts](../../server/modules/cloud-profiles/runtime/in-front.ts) · [test](../../server/modules/cloud-profiles/runtime/in-front.test.ts)
 - [kept-values.ts](../../server/modules/cloud-profiles/runtime/kept-values.ts)
 - [live-links.ts](../../server/modules/cloud-profiles/runtime/live-links.ts) · [test](../../server/modules/cloud-profiles/runtime/live-links.test.ts)
 - [machine-id.ts](../../server/modules/cloud-profiles/runtime/machine-id.ts) · [test](../../server/modules/cloud-profiles/runtime/machine-id.test.ts)

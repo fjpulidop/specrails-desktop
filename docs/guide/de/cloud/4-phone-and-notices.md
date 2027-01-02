@@ -56,6 +56,7 @@ Auf dem Bildschirm, auf dem du sie einschaltest:
 - **Sie sind dort ausgeschaltet.** Dort muss **Benachrichtigungen an dieses Telefon senden** eingeschaltet sein, in **Einstellungen ▸ Profile**.
 - **Manche Projekte senden keine**: die unter **Lokal** und die, die du dort in **Einstellungen ▸ Benachrichtigungen** ausgeschaltet hast.
 - **Es ist von vorher.** Was schon wartete, als du sie eingeschaltet hast, was mehr als sechs Stunden her ist und was seit über einem Tag wartet, wird nicht gemeldet.
+- **Du hast die App gerade vor dir.** Dann sagt sie dir selbst, was neu ist. Gleich nachdem du das Telefon weggelegt hast, kann eine Benachrichtigung etwas über eine Minute brauchen.
 - **Du hast schon geantwortet.** Was sich am Computer beantworten lässt, wartet eine Minute, bevor das Telefon Bescheid bekommt.
 - **Eine Frage in den eigenen Worten des Agenten**, ohne Optionen zur Auswahl, wird nur gemeldet, wenn du ihm von diesem Telefon aus geschrieben hattest.
 - **Du hast die App länger nicht geöffnet.** Nach etwa sechs Wochen hören sie auf. Der Bildschirm sagt, bis zu welchem Tag sie kommen.

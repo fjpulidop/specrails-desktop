@@ -776,6 +776,9 @@
         "path",
         "zod"
       ],
+      "runtime/in-front.ts": [
+        "./session"
+      ],
       "runtime/kept-values.ts": [
         "../domain/contract",
         "../domain/merge"
@@ -783,6 +786,7 @@
       "runtime/live-links.ts": [
         "../domain/live-link",
         "../domain/orders",
+        "./in-front",
         "crypto",
         "zlib"
       ],
@@ -832,6 +836,7 @@
         "../domain/shapes",
         "../ports",
         "./documents",
+        "./in-front",
         "./notice-ledger",
         "./refusal",
         "./session",

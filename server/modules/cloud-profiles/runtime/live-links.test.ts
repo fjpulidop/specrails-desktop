@@ -256,6 +256,22 @@ describe('how long each one is there', () => {
     one.said('{"t":"bye"}'); one.said('{"t":"order","id":"1","body":"x"}')
     expect([one.closed_, orders]).toEqual([true, []])
   })
+  it('remembers when a phone was heard and what it had on its screen, also once its line is over, until it is not listened to any more', async () => {
+    expect(links.heard('a')).toBeNull()
+    const one = await open(), began = at
+    at += 5_000; one.said(JSON.stringify({ t: 'watch', missions: [MISSION] })); at += 5_000; one.said('{"t":"ping","n":1}'); at += 5_000
+    // It is over, and nobody was there by then.
+    one.said('{"t":"bye"}')
+    expect(links.heard('a')).toEqual({ at: began + 10_000, askedAt: began, isShowing: true, missions: new Map([[MISSION, began + 10_000]]) })
+    const other = await open(); at += 1_000
+    for (let number = 0; number < 60; number++) other.said(JSON.stringify({ t: 'watch', missions: [`m${number}`] }))
+    other.said(JSON.stringify({ t: 'watch', missions: [] }))
+    expect([links.heard('a')!.missions.size, links.heard('a')!.missions.has('m59'), links.heard('a')!.isShowing, links.heard('b')]).toEqual([50, true, false, null])
+    links.close('a'); expect(links.heard('a')).toBeNull()
+    // It asks for one, and has not said anything over it.
+    await links.open('b', 'offer'); letIn.delete('c'); await links.open('c', 'offer')
+    expect([links.heard('b'), links.heard('c')]).toEqual([{ at: -Infinity, askedAt: at, isShowing: false, missions: new Map() }, null])
+  })
   it('reads a few things at once', async () => {
     const one = await open()
     for (let n = 0; n <= LIVE_LIMITS.readsAtOnce; n++) one.said(JSON.stringify({ t: 'read', n, profile: 'p', project: 'q', slug: 's', tool: 't', args: {} }))

@@ -236,6 +236,8 @@ export function createCloudProfiles(deps: CloudProfilesDeps) {
     ours: () => { const here = session.deviceId(); return [...(here ? [here] : []), ...formerly()] },
     nameOf: id => { const project = store.project(id); return (project && metaOf(project)?.name) ?? '' },
     asItIs: name => { const place = parseDocumentName(name), project = place && store.project(place.cloudProjectId); return project?.projectId ? asItIs({ ...project, projectId: project.projectId }, place!.local) : undefined },
+    heard: orders.heard,
+    askAgain: () => { refreshedAt = null; soon() },
     changed: isAwaited => { announce(); if (isAwaited) soon() },
   })
   // Before anything else is begun: a round may be asked for while Specrails is still opening, and what begins in it is not of before.

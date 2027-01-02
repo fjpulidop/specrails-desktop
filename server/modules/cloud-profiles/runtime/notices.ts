@@ -6,6 +6,7 @@
  *
  * - A box is opened, and something sent with it, only while this computer is in the account and the letters of that phone were compared
  *   here, with that key and not the one that the server lists. Both are asked right before each one leaves.
+ * - A phone that has its app in front is told nothing: the app says it (`in-front.ts`).
  * - It only tells: it asks nothing of anybody, and nothing here waits for it. What goes wrong is logged and stays here.
  * - What is in a box is only in memory. After opening Specrails it comes again with the first list.
  */
@@ -22,6 +23,7 @@ import { wrongIn } from '../domain/shapes'
 import type { DeviceKeys, SendPush } from '../ports'
 import { messageOf, titleIn } from './documents'
 import { createNoticeLedger, type Changed, type NoticePhone, type Waiting } from './notice-ledger'
+import { createInFront, type Happened, type HeardPhone } from './in-front'
 import { CloudError } from './refusal'
 import type { CloudSession } from './session'
 import type { CloudStore } from './store'
@@ -46,6 +48,10 @@ export interface NoticesDeps {
   nameOf(cloudProjectId: string): string
   /** A document of one of them, as this computer would write it now, whatever the last round took. Undefined: it is not here any more, or it cannot be read. */
   asItIs(name: string): Json | undefined
+  /** What that phone said over its direct line, the last time. Null: it has had none. */
+  heard(phone: string): HeardPhone | null
+  /** Who is in the account is asked again, soon, and with it when each phone was seen. */
+  askAgain(): void
   /** How one went may be shown. `isAwaited`: whoever asked for it on the phone looks for it in what this computer says of itself. */
   changed(isAwaited: boolean): void
 }
@@ -108,7 +114,7 @@ function writeNotice({ app, lang, names }: NoticeBox, kind: NoticeKind, about: P
 
 export type Notices = ReturnType<typeof createNotices>
 export function createNotices(deps: NoticesDeps) {
-  const { store, session, now } = deps, ledger = createNoticeLedger(deps.db)
+  const { store, session, now } = deps, ledger = createNoticeLedger(deps.db), inFront = createInFront(deps)
   const boxes = new Map<string, Held>()
   /** The ones that are not used: they are not opened again, and are told in the log once. */
   const unused = new Set<string>()
@@ -133,7 +139,7 @@ export function createNotices(deps: NoticesDeps) {
   function quietly<T>(what: string, work: () => T, otherwise: T): T { try { return work() } catch (error) { failed(what, error); return otherwise } }
   /** The key whose letters were compared here, of a phone. Not in the account, nobody. */
   const phoneOf = (id: string): string | null => { const who = session.self() && session.compared(id); return who && who.kind === 'phone' ? b64(who.publicKey) : null }
-  function letBoxesGo(): void { boxes.clear(); unused.clear(); rests.clear(); refused.clear(); asides = []; seen = null; isRead = false }
+  function letBoxesGo(): void { inFront.forget(); boxes.clear(); unused.clear(); rests.clear(); refused.clear(); asides = []; seen = null; isRead = false }
   function dropPhone(id: string): void {
     boxes.delete(id); rests.delete(id); refused.delete(id)
     asides = asides.filter(({ phone }) => phone !== id)
@@ -146,6 +152,7 @@ export function createNotices(deps: NoticesDeps) {
   /** With each list of who is in the account. */
   async function takeList(): Promise<void> {
     const listed = session.listed()
+    inFront.look()
     if (!listed || listed === seen) return
     seen = listed
     isOffered ||= session.offers('notices') || listed.some(({ notices }) => notices !== undefined)
@@ -219,7 +226,7 @@ export function createNotices(deps: NoticesDeps) {
     spec: number => contentIn(documentName(project, `spec/${number}`)) as unknown as SpecDocument | null,
     isChained: number => store.documents(profile, documentName(project, 'chain/')).some(({ content }) => ((content as { specs?: number[] } | null)?.specs ?? []).includes(number)),
     isAutomatic: ({ content, refs }) => isAppAuthored(content, refs),
-    isCut: mission => ['aborted', 'failed'].includes(ledger.lastTurn(mission) ?? ''),
+    isCut: mission => ['aborted', 'failed'].includes(ledger.lastTurn(mission)?.status ?? ''),
   })
   /** One that is not open here tells nothing either. */
   function isQuiet(name: string): boolean { const projectId = store.project(parseDocumentName(name)!.cloudProjectId)?.projectId; return !projectId || deps.isMuted(projectId) }
@@ -292,8 +299,11 @@ export function createNotices(deps: NoticesDeps) {
     const aside = others.find(({ nextAt }) => dueAt(nextAt) <= now())
     if (aside) { deliverAside(aside); return null }
     const quiet = deps.quietUntil?.() ?? null, isHushed = ({ profile, name }: Waiting): boolean => quiet !== null && quiet > now() && isAlone(name, contentOf(profile, name))
-    const due = rows.filter(row => dueAt(row.nextAt) <= now() && !isHushed(row) && canBeTold(row))
+    const due = rows.filter(row => dueAt(row.nextAt) <= now() && !isHushed(row) && canBeTold(row) && !isSaidThere(row))
     if (!due.length) return later(...(rows.some(isHushed) ? [quiet!] : []), ...[...rows, ...others].map(({ nextAt }) => dueAt(nextAt)).filter(moment => moment > now()))
+    // Somebody may be looking at it there at this moment.
+    const unsure = inFront.unsureUntil(id)
+    if (unsure !== null) return later(unsure)
     if (!way) {
       // Before the first list it is not known what the phone left.
       if (isRead) noteEnd(id, 'no_pass')
@@ -319,6 +329,20 @@ export function createNotices(deps: NoticesDeps) {
     }
     if (stands === 'over' || isQuiet(name)) { ledger.drop(row); return false }
     return stands === 'yes'
+  }
+  /** The phone has it in front of the person already: it is not told again. */
+  function isSaidThere(row: Waiting): boolean {
+    const isSaid = inFront.hasSaid(row.phone, happened(row))
+    if (isSaid) ledger.drop(row)
+    return isSaid
+  }
+  /** Whoever had the mission on the screen when its agent ended has read its answer, though this computer looked at it a moment later. */
+  function happened({ profile, name, fact, kind, since }: Waiting): Happened {
+    const { kind: place, key, cloudProjectId } = parseDocumentName(name)!
+    if (place !== 'mission') return { since }
+    const answeredAt = kind === 'answers' ? factsIn(name, contentOf(profile, name), readingOf(profile, cloudProjectId)).find(other => other.fact === fact)?.at : undefined, endedAt = ledger.lastTurn(key!)?.endedAt
+    // One that ended before the answer was written is another one. Messages are kept by the second.
+    return { since, on: { mission: key!, from: answeredAt && endedAt && endedAt >= answeredAt ? Math.min(endedAt, since) : since } }
   }
   const whatItIs = ({ profile, name }: Waiting): Pick<NoticeAbout, 'project' | 'title'> => ({ project: deps.nameOf(parseDocumentName(name)!.cloudProjectId), title: titleIn(contentOf(profile, name)) })
 
